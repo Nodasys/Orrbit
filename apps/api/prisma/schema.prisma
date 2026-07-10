@@ -64,6 +64,13 @@ enum ExportStatus {
   expired
 }
 
+enum UserPresenceStatus {
+  online
+  idle
+  do_not_disturb
+  invisible
+}
+
 // ---------------------------------------------------------------------------
 // Users & auth
 // ---------------------------------------------------------------------------
@@ -93,6 +100,8 @@ model User {
   profileBannerUrl          String?
   customStatus              String?
   statusExpiresAt           DateTime?
+  presenceStatus            UserPresenceStatus @default(online)
+  presenceStatusUpdatedAt   DateTime?
   timeZone                  String?
   websiteUrl                String?
   socialLinks               Json      @default("[]")
@@ -279,7 +288,9 @@ model WorkspaceMember {
   role         WorkspaceRole            @default(member)
   customRoleId String?                  @db.Uuid
   customRole   WorkspaceRoleDefinition? @relation(fields: [customRoleId], references: [id], onDelete: SetNull)
-  createdAt    DateTime                 @default(now())
+  workspaceDisplayName   String?
+  nicknameUpdatedAt      DateTime?
+  createdAt              DateTime                 @default(now())
   updatedAt    DateTime                 @updatedAt
 
   @@unique([workspaceId, userId])

@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { LIMITS, PRESENCE_STATUSES } from "../constants/limits.js";
+import { LIMITS } from "../constants/limits.js";
+import { USER_PRESENCE_STATUSES } from "../constants/presence.js";
 import {
   CONVERSATION_MESSAGE_TYPES,
   CONVERSATION_STATUSES,
@@ -29,7 +30,7 @@ export const typingPayloadSchema = z.object({
 });
 
 export const presenceUpdatePayloadSchema = z.object({
-  status: z.enum(PRESENCE_STATUSES),
+  status: z.enum(USER_PRESENCE_STATUSES),
 });
 
 export const conversationRoomPayloadSchema = z.object({

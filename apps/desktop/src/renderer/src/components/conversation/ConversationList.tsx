@@ -3,9 +3,11 @@ import { useTranslation } from "react-i18next";
 import type { ConversationFilter } from "@orrbit/shared";
 import { useConversationStore } from "../../store/conversations.js";
 import { useUiStore } from "../../store/ui.js";
+import { useSettingsStore } from "../../store/settings.js";
 import { cn } from "../../lib/cn.js";
 import { Icon } from "../ui/Icons.js";
 import { Spinner } from "../ui/Spinner.js";
+import { CollapsiblePanelToggle } from "../layout/CollapsiblePanelToggle.js";
 import { ConversationListItem } from "./ConversationListItem.js";
 
 const tabs: Array<{ value: ConversationFilter; labelKey: string }> = [
@@ -30,6 +32,10 @@ export function ConversationList() {
   const setSearch = useConversationStore((state) => state.setSearch);
   const activeSelection = useUiStore((state) => state.activeSelection);
   const selectUiConversation = useUiStore((state) => state.selectConversation);
+  const collapsed = useUiStore((state) => state.conversationsPanelCollapsed);
+  const toggleConversationsPanel = useUiStore((state) => state.toggleConversationsPanel);
+  const machine = useSettingsStore((state) => state.machine);
+  const reducedMotion = machine?.reducedMotion ?? false;
   const [query, setQuery] = useState(search);
 
   useEffect(() => {
@@ -45,18 +51,31 @@ export function ConversationList() {
   };
 
   return (
-    <section className="flex h-full w-[284px] shrink-0 flex-col border-r border-border bg-bg">
+    <section
+      className={cn(
+        "flex h-full shrink-0 flex-col overflow-hidden border-r border-border bg-bg transition-[width] duration-200 ease-in-out",
+        collapsed ? "w-0 border-r-0" : "w-[284px]",
+        reducedMotion && "transition-none",
+      )}
+      aria-hidden={collapsed}
+    >
       <header className="flex h-11 shrink-0 items-center justify-between border-b border-border px-3">
         <div>
           <h1 className="text-xs font-semibold text-content">{t("conversations.title")}</h1>
           <p className="text-[10px] text-content-faint">{t("conversations.inView", { count: conversations.length })}</p>
         </div>
-        <button
-          title={t("conversations.filters")}
-          className="rounded-md border border-border p-1.5 text-content-faint hover:bg-bg-hover hover:text-content"
-        >
-          <Icon name="filter" size={13} />
-        </button>
+        <div className="flex items-center gap-1">
+          <CollapsiblePanelToggle
+            collapsed={collapsed}
+            onToggle={() => void toggleConversationsPanel()}
+          />
+          <button
+            title={t("conversations.filters")}
+            className="rounded-md border border-border p-1.5 text-content-faint hover:bg-bg-hover hover:text-content"
+          >
+            <Icon name="filter" size={13} />
+          </button>
+        </div>
       </header>
 
       <div className="border-b border-border p-2">

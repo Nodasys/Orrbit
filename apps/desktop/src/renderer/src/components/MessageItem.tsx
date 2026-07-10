@@ -17,6 +17,8 @@ function formatTime(iso: string): string {
 export function MessageItem({ message, showHeader, isOwn }: MessageItemProps) {
   const editMessage = useChatStore((s) => s.editMessage);
   const deleteMessage = useChatStore((s) => s.deleteMessage);
+  const getMemberDisplayName = useChatStore((s) => s.getMemberDisplayName);
+  const authorName = getMemberDisplayName(message.author.id, message.author.displayName);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(message.content);
 
@@ -32,7 +34,7 @@ export function MessageItem({ message, showHeader, isOwn }: MessageItemProps) {
     <div className="group relative flex gap-3 px-4 py-0.5 hover:bg-bg-raised/60">
       <div className="w-9 shrink-0">
         {showHeader ? (
-          <Avatar name={message.author.displayName} avatarUrl={message.author.avatarUrl} size={36} />
+          <Avatar name={authorName} avatarUrl={message.author.avatarUrl} size={36} />
         ) : (
           <span className="hidden text-[10px] leading-6 text-content-faint group-hover:block">
             {formatTime(message.createdAt)}
@@ -44,7 +46,7 @@ export function MessageItem({ message, showHeader, isOwn }: MessageItemProps) {
         {showHeader && (
           <div className="flex items-baseline gap-2">
             <span className="text-sm font-semibold text-content">
-              {message.author.displayName}
+              {authorName}
             </span>
             <span className="text-xs text-content-faint">{formatTime(message.createdAt)}</span>
           </div>

@@ -21,5 +21,10 @@ export const LIMITS = {
 export const CHANNEL_TYPES = ["public", "private"] as const;
 export type ChannelType = (typeof CHANNEL_TYPES)[number];
 
+import type { UserPresenceStatus } from "./presence.js";
+
+/** @deprecated Use UserPresenceStatus for selection and DisplayPresenceStatus for display. */
 export const PRESENCE_STATUSES = ["online", "away", "offline"] as const;
 export type PresenceStatus = (typeof PRESENCE_STATUSES)[number];
+
+export type { UserPresenceStatus };

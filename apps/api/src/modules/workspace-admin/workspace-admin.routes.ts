@@ -5,6 +5,7 @@ import {
   memberListQuerySchema,
   settingsPageQuerySchema,
   updateWorkspaceMemberSchema,
+  updateWorkspaceMemberProfileSchema,
   updateWorkspaceRoleSchema,
   workspaceIdParamSchema,
   workspaceMemberParamsSchema,
@@ -26,6 +27,17 @@ export async function workspaceAdminRoutes(app: FastifyInstance): Promise<void> 
       workspaceId,
       memberListQuerySchema.parse(request.query),
     );
+  });
+
+  app.patch("/workspaces/:workspaceId/members/me/profile", async (request) => {
+    const { workspaceId } = workspaceIdParamSchema.parse(request.params);
+    const input = updateWorkspaceMemberProfileSchema.parse(request.body);
+    const member = await memberService.updateMyWorkspaceProfile(
+      requireUser(request).id,
+      workspaceId,
+      input.displayName ?? null,
+    );
+    return { member };
   });
 
   app.post("/workspaces/:workspaceId/members", async (request, reply) => {

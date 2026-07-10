@@ -24,7 +24,7 @@ import {
 } from "../lib/permissions.js";
 import * as conversationService from "../modules/conversations/conversation.service.js";
 import * as messageService from "../modules/messages/message.service.js";
-import { addConnection, removeConnection, setStatus } from "./presence.js";
+import { addConnection, removeConnection } from "./presence.js";
 import {
   channelRoom,
   conversationRoom,
@@ -32,6 +32,8 @@ import {
   userRoom,
   workspaceRoom,
 } from "./emitter.js";
+import * as presenceService from "../modules/presence/presence.service.js";
+import { emitPresenceUpdated } from "./emitter.js";
 
 interface SocketData {
   userId: string;
@@ -88,8 +90,17 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
 
   socket.join(userRoom(userId));
   const wentOnline = await addConnection(userId);
+  const displayStatus = await presenceService.loadPresenceOnConnect(userId);
+  const workspaceIds = await presenceService.getWorkspaceIdsForUser(userId);
+
   if (wentOnline) {
-    io.emit(SOCKET_EVENTS.PRESENCE_UPDATED, { userId, status: "online" });
+    emitPresenceUpdated({
+      userId,
+      presenceStatus: displayStatus,
+      isConnected: true,
+      lastSeenAt: null,
+      workspaceIds,
+    });
   }
 
   // --- Join a workspace room (for workspace-scoped broadcasts) ---
@@ -290,8 +301,7 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
   socket.on(SOCKET_EVENTS.PRESENCE_UPDATE, async (raw) => {
     try {
       const { status } = presenceUpdatePayloadSchema.parse(raw);
-      await setStatus(userId, status);
-      io.emit(SOCKET_EVENTS.PRESENCE_UPDATED, { userId, status });
+      await presenceService.updateUserPresence(userId, status);
     } catch {
       /* ignore malformed presence events */
     }
@@ -300,7 +310,15 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
   socket.on("disconnect", async () => {
     const wentOffline = await removeConnection(userId);
     if (wentOffline) {
-      io.emit(SOCKET_EVENTS.PRESENCE_UPDATED, { userId, status: "offline" });
+      await presenceService.markUserLastSeen(userId);
+      const workspaceIds = await presenceService.getWorkspaceIdsForUser(userId);
+      emitPresenceUpdated({
+        userId,
+        presenceStatus: "offline",
+        isConnected: false,
+        lastSeenAt: new Date().toISOString(),
+        workspaceIds,
+      });
     }
   });
 }

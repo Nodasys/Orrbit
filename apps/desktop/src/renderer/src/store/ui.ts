@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { MachineSettings } from "../../../preload/bridge-types.js";
 
 export type ActiveSelection =
   | { kind: "channel"; id: string }
@@ -17,6 +18,10 @@ interface UiState {
   isFilterPanelOpen: boolean;
   isRightPanelOpen: boolean;
   rightPanelView: RightPanelView;
+  conversationsPanelCollapsed: boolean;
+  conversationsPanelPreferenceSet: boolean;
+  createChannelOpen: boolean;
+  userMenuOpen: boolean;
 
   openSettings: (section?: SettingsSectionId) => void;
   closeSettings: () => void;
@@ -29,6 +34,12 @@ interface UiState {
   setFilterPanelOpen: (open: boolean) => void;
   setRightPanelOpen: (open: boolean) => void;
   setRightPanelView: (view: RightPanelView) => void;
+  hydrateConversationsPanel: (machine: MachineSettings) => void;
+  setConversationsPanelCollapsed: (collapsed: boolean, persist?: boolean) => Promise<void>;
+  toggleConversationsPanel: () => Promise<void>;
+  applySelectionPanelDefault: (selection: ActiveSelection | null) => Promise<void>;
+  setCreateChannelOpen: (open: boolean) => void;
+  setUserMenuOpen: (open: boolean) => void;
   reset: () => void;
 }
 
@@ -41,9 +52,17 @@ const initialState = {
   isFilterPanelOpen: false,
   isRightPanelOpen: false,
   rightPanelView: "details" as RightPanelView,
+  conversationsPanelCollapsed: false,
+  conversationsPanelPreferenceSet: false,
+  createChannelOpen: false,
+  userMenuOpen: false,
 };
 
-export const useUiStore = create<UiState>((set) => ({
+function defaultCollapsedForSelection(selection: ActiveSelection | null): boolean {
+  return selection?.kind === "channel";
+}
+
+export const useUiStore = create<UiState>((set, get) => ({
   ...initialState,
 
   openSettings(section) {
@@ -68,10 +87,12 @@ export const useUiStore = create<UiState>((set) => ({
 
   selectChannel(id) {
     set({ activeSelection: { kind: "channel", id } });
+    void get().applySelectionPanelDefault({ kind: "channel", id });
   },
 
   selectConversation(id) {
     set({ activeSelection: { kind: "conversation", id } });
+    void get().applySelectionPanelDefault({ kind: "conversation", id });
   },
 
   clearSelection() {
@@ -92,6 +113,48 @@ export const useUiStore = create<UiState>((set) => ({
 
   setRightPanelView(rightPanelView) {
     set({ rightPanelView, isRightPanelOpen: true });
+  },
+
+  hydrateConversationsPanel(machine) {
+    set({
+      conversationsPanelCollapsed: machine.conversationsPanelCollapsed,
+      conversationsPanelPreferenceSet: machine.conversationsPanelPreferenceSet,
+    });
+  },
+
+  async setConversationsPanelCollapsed(collapsed, persist = true) {
+    set({
+      conversationsPanelCollapsed: collapsed,
+      conversationsPanelPreferenceSet: persist ? true : get().conversationsPanelPreferenceSet,
+    });
+    if (persist && window.orrbit?.settings) {
+      await window.orrbit.settings.set({
+        conversationsPanelCollapsed: collapsed,
+        conversationsPanelPreferenceSet: true,
+      });
+    }
+  },
+
+  async toggleConversationsPanel() {
+    const next = !get().conversationsPanelCollapsed;
+    await get().setConversationsPanelCollapsed(next, true);
+  },
+
+  async applySelectionPanelDefault(selection) {
+    if (get().conversationsPanelPreferenceSet) return;
+    const collapsed = defaultCollapsedForSelection(selection);
+    set({ conversationsPanelCollapsed: collapsed });
+    if (window.orrbit?.settings) {
+      await window.orrbit.settings.set({ conversationsPanelCollapsed: collapsed });
+    }
+  },
+
+  setCreateChannelOpen(createChannelOpen) {
+    set({ createChannelOpen });
+  },
+
+  setUserMenuOpen(userMenuOpen) {
+    set({ userMenuOpen });
   },
 
   reset() {

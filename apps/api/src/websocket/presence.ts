@@ -1,25 +1,20 @@
-import type { PresenceStatus } from "@orrbit/shared";
+import type { DisplayPresenceStatus } from "@orrbit/shared";
 import { redis } from "../lib/redis.js";
 
 /**
  * Redis-backed presence tracking.
- *  - presence:status         hash of userId -> status
+ *  - presence:status         hash of userId -> display status
  *  - presence:conn:{userId}  connection counter (supports multiple devices)
- *
- * A user is considered online while they hold at least one live socket.
  */
 
 const STATUS_KEY = "presence:status";
 const connKey = (userId: string) => `presence:conn:${userId}`;
 
-/** Register a new socket connection for a user. Returns true on first connect. */
 export async function addConnection(userId: string): Promise<boolean> {
   const count = await redis.incr(connKey(userId));
-  await redis.hset(STATUS_KEY, userId, "online");
   return count === 1;
 }
 
-/** Remove a socket connection. Returns true when the user goes fully offline. */
 export async function removeConnection(userId: string): Promise<boolean> {
   const count = await redis.decr(connKey(userId));
   if (count <= 0) {
@@ -30,25 +25,46 @@ export async function removeConnection(userId: string): Promise<boolean> {
   return false;
 }
 
-/** Update the presence status (e.g. away) while remaining connected. */
-export async function setStatus(userId: string, status: PresenceStatus): Promise<void> {
+export async function setDisplayStatus(
+  userId: string,
+  status: DisplayPresenceStatus,
+): Promise<void> {
   await redis.hset(STATUS_KEY, userId, status);
 }
 
-export async function getStatus(userId: string): Promise<PresenceStatus> {
+export async function getDisplayStatus(userId: string): Promise<DisplayPresenceStatus> {
   const status = await redis.hget(STATUS_KEY, userId);
-  return (status as PresenceStatus | null) ?? "offline";
+  if (
+    status === "online" ||
+    status === "away" ||
+    status === "do_not_disturb" ||
+    status === "offline"
+  ) {
+    return status;
+  }
+  return "offline";
 }
 
-/** Bulk fetch statuses for a set of users. */
-export async function getStatuses(
+export async function getDisplayStatuses(
   userIds: string[],
-): Promise<Record<string, PresenceStatus>> {
+): Promise<Record<string, DisplayPresenceStatus>> {
   if (userIds.length === 0) return {};
   const values = await redis.hmget(STATUS_KEY, ...userIds);
-  const result: Record<string, PresenceStatus> = {};
+  const result: Record<string, DisplayPresenceStatus> = {};
   userIds.forEach((id, idx) => {
-    result[id] = (values[idx] as PresenceStatus | null) ?? "offline";
+    const status = values[idx];
+    result[id] =
+      status === "online" ||
+      status === "away" ||
+      status === "do_not_disturb" ||
+      status === "offline"
+        ? status
+        : "offline";
   });
   return result;
+}
+
+export async function isConnected(userId: string): Promise<boolean> {
+  const count = await redis.get(connKey(userId));
+  return Number(count) > 0;
 }

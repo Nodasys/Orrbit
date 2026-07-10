@@ -91,3 +91,24 @@ export function emitConversationLabelsUpdated(
     ?.to(conversationRoom(update.conversationId))
     .emit(SOCKET_EVENTS.CONVERSATION_LABELS_UPDATED, update);
 }
+
+export function emitPresenceUpdated(payload: {
+  userId: string;
+  presenceStatus: string;
+  isConnected: boolean;
+  lastSeenAt: string | null;
+  workspaceIds: string[];
+}): void {
+  const event = {
+    userId: payload.userId,
+    presenceStatus: payload.presenceStatus,
+    isConnected: payload.isConnected,
+    lastSeenAt: payload.lastSeenAt,
+  };
+  io?.emit(SOCKET_EVENTS.PRESENCE_UPDATED, event);
+  for (const workspaceId of payload.workspaceIds) {
+    io
+      ?.to(workspaceRoom(workspaceId))
+      .emit(SOCKET_EVENTS.WORKSPACE_MEMBER_PRESENCE_UPDATED, { workspaceId, ...event });
+  }
+}

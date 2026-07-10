@@ -7,8 +7,10 @@ import { useUiStore } from "../../store/ui.js";
 import { cn } from "../../lib/cn.js";
 import { Icon, type IconName } from "../ui/Icons.js";
 import { Spinner } from "../ui/Spinner.js";
-import { UserStatusBar } from "../UserStatusBar.js";
+import { UserStatusMenu } from "../presence/UserStatusMenu.js";
 import { CreateChannelModal } from "../modals/CreateChannelModal.js";
+import { openContextMenu } from "../context-menu/ContextMenu.js";
+import { buildChannelContextMenu, buildWorkspaceContextMenu } from "../../lib/contextMenus.js";
 
 const filters: Array<{ value: ConversationFilter; labelKey: string; icon: IconName }> = [
   { value: "all", labelKey: "navigation.allConversations", icon: "message" },
@@ -33,6 +35,8 @@ export function NavigationSidebar() {
   const setSearch = useConversationStore((state) => state.setSearch);
   const search = useConversationStore((state) => state.search);
   const [createOpen, setCreateOpen] = useState(false);
+  const createChannelOpen = useUiStore((state) => state.createChannelOpen);
+  const setCreateChannelOpen = useUiStore((state) => state.setCreateChannelOpen);
 
   const workspace = workspaces.find((item) => item.id === workspaceId);
   const folders = useMemo(
@@ -58,7 +62,10 @@ export function NavigationSidebar() {
 
   return (
     <aside className="flex h-full w-[214px] shrink-0 flex-col border-r border-border bg-bg-raised">
-      <div className="app-drag flex h-11 shrink-0 items-center border-b border-border px-3">
+      <div
+        className="app-drag flex h-11 shrink-0 items-center border-b border-border px-3"
+        onContextMenu={(event) => openContextMenu(event, buildWorkspaceContextMenu())}
+      >
         <div className="min-w-0">
           <p className="truncate text-xs font-semibold text-content">{workspace?.name ?? "Orrbit"}</p>
           <p className="text-[10px] uppercase tracking-[0.16em] text-content-faint">{t("navigation.operationsDesk")}</p>
@@ -119,7 +126,7 @@ export function NavigationSidebar() {
           action={
             <button
               title={t("navigation.createChannel")}
-              onClick={() => setCreateOpen(true)}
+              onClick={() => setCreateChannelOpen(true)}
               className="rounded p-0.5 text-content-faint hover:bg-bg-hover hover:text-content"
             >
               <Icon name="plus" size={13} />
@@ -136,6 +143,7 @@ export function NavigationSidebar() {
                 label={channel.name}
                 active={activeSelection?.kind === "channel" && activeSelection.id === channel.id}
                 onClick={() => void chooseChannel(channel.id)}
+                onContextMenu={(event) => openContextMenu(event, buildChannelContextMenu(channel))}
               />
             ))
           ) : (
@@ -144,8 +152,14 @@ export function NavigationSidebar() {
         </NavSection>
       </nav>
 
-      <UserStatusBar />
-      <CreateChannelModal open={createOpen} onClose={() => setCreateOpen(false)} />
+      <UserStatusMenu />
+      <CreateChannelModal
+        open={createOpen || createChannelOpen}
+        onClose={() => {
+          setCreateOpen(false);
+          setCreateChannelOpen(false);
+        }}
+      />
     </aside>
   );
 }
@@ -176,16 +190,19 @@ function NavButton({
   active,
   count,
   onClick,
+  onContextMenu,
 }: {
   icon: IconName;
   label: string;
   active: boolean;
   count?: number;
   onClick: () => void;
+  onContextMenu?: (event: React.MouseEvent) => void;
 }) {
   return (
     <button
       onClick={onClick}
+      onContextMenu={onContextMenu}
       className={cn(
         "flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-xs transition-colors",
         active

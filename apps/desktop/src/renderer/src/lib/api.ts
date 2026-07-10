@@ -38,8 +38,11 @@ import type {
   UpdateProfileInput,
   UpdateSessionInput,
   UpdateConversationInput,
+  UserPresenceDTO,
+  UserPresenceStatus,
   UpdateConversationPriorityInput,
   UpdateConversationStatusInput,
+  UpdateChannelInput,
   UpdateWorkspaceInput,
   UserDTO,
   UsernameCheckResult,
@@ -311,6 +314,19 @@ export class ApiClient {
     return data.profile;
   }
 
+  async getUserPresence(): Promise<UserPresenceDTO> {
+    const data = await this.request<{ presence: UserPresenceDTO }>("/users/me/presence");
+    return data.presence;
+  }
+
+  async updateUserPresence(status: UserPresenceStatus): Promise<UserPresenceDTO> {
+    const data = await this.request<{ presence: UserPresenceDTO }>("/users/me/presence", {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    });
+    return data.presence;
+  }
+
   private async uploadRequest<T>(path: string, formData: FormData, method = "POST"): Promise<T> {
     const headers = new Headers();
     if (this.accessToken) headers.set("Authorization", `Bearer ${this.accessToken}`);
@@ -524,6 +540,33 @@ export class ApiClient {
       { method: "PATCH", body: JSON.stringify(input) },
     );
     return data.workspace;
+  }
+
+  deleteWorkspace(workspaceId: string): Promise<void> {
+    return this.request<void>(`/workspaces/${workspaceId}`, { method: "DELETE" });
+  }
+
+  async updateChannel(channelId: string, input: UpdateChannelInput): Promise<ChannelDTO> {
+    const data = await this.request<{ channel: ChannelDTO }>(`/channels/${channelId}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+    return data.channel;
+  }
+
+  deleteChannel(channelId: string): Promise<void> {
+    return this.request<void>(`/channels/${channelId}`, { method: "DELETE" });
+  }
+
+  async updateMyWorkspaceProfile(
+    workspaceId: string,
+    displayName: string | null,
+  ): Promise<import("@orrbit/shared").WorkspaceMemberDTO> {
+    const data = await this.request<{ member: import("@orrbit/shared").WorkspaceMemberDTO }>(
+      `/workspaces/${workspaceId}/members/me/profile`,
+      { method: "PATCH", body: JSON.stringify({ displayName }) },
+    );
+    return data.member;
   }
 
   async listWorkspaceLabels(workspaceId: string): Promise<LabelDTO[]> {

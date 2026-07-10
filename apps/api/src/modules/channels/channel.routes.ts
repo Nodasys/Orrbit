@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import {
   channelIdParamSchema,
   createChannelSchema,
+  updateChannelSchema,
   workspaceIdParamSchema,
 } from "@orrbit/shared";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
@@ -30,5 +31,23 @@ export async function channelRoutes(app: FastifyInstance): Promise<void> {
     const { channelId } = channelIdParamSchema.parse(request.params);
     const channel = await channelService.getChannel(id, channelId);
     return reply.send({ channel });
+  });
+
+  app.patch("/channels/:channelId", async (request, reply) => {
+    const { id } = requireUser(request);
+    const { channelId } = channelIdParamSchema.parse(request.params);
+    const channel = await channelService.updateChannel(
+      id,
+      channelId,
+      updateChannelSchema.parse(request.body),
+    );
+    return reply.send({ channel });
+  });
+
+  app.delete("/channels/:channelId", async (request, reply) => {
+    const { id } = requireUser(request);
+    const { channelId } = channelIdParamSchema.parse(request.params);
+    await channelService.deleteChannel(id, channelId);
+    return reply.status(204).send();
   });
 }

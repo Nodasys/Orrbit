@@ -1,16 +1,21 @@
 import { useEffect, useState } from "react";
 import { useChatStore } from "../store/chat.js";
 import { useConversationStore } from "../store/conversations.js";
+import { useSettingsStore } from "../store/settings.js";
 import { useUiStore } from "../store/ui.js";
 import { WorkspaceRail } from "../components/layout/WorkspaceRail.js";
 import { NavigationSidebar } from "../components/layout/NavigationSidebar.js";
 import { ConversationList } from "../components/conversation/ConversationList.js";
 import { ConversationView } from "../components/conversation/ConversationView.js";
 import { RightContextPanel } from "../components/layout/RightContextPanel.js";
+import { WorkspaceMembersPanel } from "../components/layout/WorkspaceMembersPanel.js";
+import { CollapsiblePanelToggle } from "../components/layout/CollapsiblePanelToggle.js";
 import { CenteredSpinner } from "../components/ui/Spinner.js";
 import { Button } from "../components/ui/Button.js";
 import { Icon } from "../components/ui/Icons.js";
 import { CreateWorkspaceModal } from "../components/modals/CreateWorkspaceModal.js";
+import { ContextMenuRoot } from "../components/context-menu/ContextMenu.js";
+import { LayoutOverlays } from "../components/layout/LayoutOverlays.js";
 
 export function AppShell() {
   const loadWorkspaces = useChatStore((s) => s.loadWorkspaces);
@@ -25,7 +30,20 @@ export function AppShell() {
   const conversationError = useConversationStore((s) => s.error);
   const activeSelection = useUiStore((s) => s.activeSelection);
   const selectUiChannel = useUiStore((s) => s.selectChannel);
+  const collapsed = useUiStore((s) => s.conversationsPanelCollapsed);
+  const toggleConversationsPanel = useUiStore((s) => s.toggleConversationsPanel);
+  const hydrateConversationsPanel = useUiStore((s) => s.hydrateConversationsPanel);
+  const machine = useSettingsStore((s) => s.machine);
+  const hydrateMachine = useSettingsStore((s) => s.hydrateMachine);
   const [createOpen, setCreateOpen] = useState(false);
+
+  useEffect(() => {
+    void hydrateMachine();
+  }, [hydrateMachine]);
+
+  useEffect(() => {
+    if (machine) hydrateConversationsPanel(machine);
+  }, [machine, hydrateConversationsPanel]);
 
   useEffect(() => {
     void loadWorkspaces();
@@ -74,8 +92,23 @@ export function AppShell() {
       <WorkspaceRail />
       <NavigationSidebar />
       <ConversationList />
-      <ConversationView />
-      <RightContextPanel />
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        {collapsed && (
+          <div className="absolute left-0 top-2 z-20">
+            <CollapsiblePanelToggle
+              collapsed={collapsed}
+              onToggle={() => void toggleConversationsPanel()}
+              className="ml-2 bg-bg-panel shadow-md"
+            />
+          </div>
+        )}
+        <ConversationView />
+      </div>
+      {activeSelection?.kind === "channel" ? (
+        <WorkspaceMembersPanel />
+      ) : (
+        <RightContextPanel />
+      )}
       {(chatError || conversationError) && (
         <div className="pointer-events-none absolute bottom-3 left-[566px] right-3 z-40 flex justify-center">
           <div className="max-w-xl rounded-md border border-danger/30 bg-[#241419] px-3 py-2 text-[11px] text-red-200 shadow-xl">
@@ -83,6 +116,8 @@ export function AppShell() {
           </div>
         </div>
       )}
+      <ContextMenuRoot />
+      <LayoutOverlays />
     </div>
   );
 }

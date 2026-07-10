@@ -16,4 +16,25 @@ export const channelIdParamSchema = z.object({
   channelId: z.string().uuid(),
 });
 
+export const updateChannelSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(2)
+      .max(32)
+      .regex(
+        /^[a-z0-9-_]+$/,
+        "Channel name may only contain lowercase letters, numbers, dashes and underscores",
+      )
+      .optional(),
+    topic: z.string().trim().max(200).nullable().optional(),
+    type: z.enum(CHANNEL_TYPES).optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "At least one field must be provided",
+  });
+
+export type UpdateChannelInput = z.infer<typeof updateChannelSchema>;
+
 export type CreateChannelInput = z.infer<typeof createChannelSchema>;

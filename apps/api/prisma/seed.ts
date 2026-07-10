@@ -137,6 +137,29 @@ async function main() {
   ]);
   const users = [user, alex, maya, jordan, priya];
 
+  await Promise.all([
+    prisma.user.update({
+      where: { id: user.id },
+      data: { presenceStatus: "online", presenceStatusUpdatedAt: new Date() },
+    }),
+    prisma.user.update({
+      where: { id: alex.id },
+      data: { presenceStatus: "idle", presenceStatusUpdatedAt: new Date() },
+    }),
+    prisma.user.update({
+      where: { id: maya.id },
+      data: { presenceStatus: "do_not_disturb", presenceStatusUpdatedAt: new Date() },
+    }),
+    prisma.user.update({
+      where: { id: jordan.id },
+      data: { presenceStatus: "online", presenceStatusUpdatedAt: new Date() },
+    }),
+    prisma.user.update({
+      where: { id: priya.id },
+      data: { presenceStatus: "invisible", presenceStatusUpdatedAt: new Date() },
+    }),
+  ]);
+
   const workspace = await prisma.workspace.upsert({
     where: { slug: "nodasys" },
     update: {},

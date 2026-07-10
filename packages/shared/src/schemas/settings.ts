@@ -148,6 +148,24 @@ export const workspaceRoleParamsSchema = z.object({
   roleId: z.string().uuid(),
 });
 
+export const updateWorkspaceMemberProfileSchema = z.object({
+  displayName: z.preprocess(
+    (value) => {
+      if (value === null || value === undefined) return null;
+      if (typeof value === "string") {
+        const trimmed = value.trim();
+        return trimmed.length === 0 ? null : trimmed;
+      }
+      return value;
+    },
+    z.string().min(1).max(32).nullable(),
+  ),
+});
+
+export type UpdateWorkspaceMemberProfileInput = z.infer<
+  typeof updateWorkspaceMemberProfileSchema
+>;
+
 export const memberListQuerySchema = z.object({
   search: z.string().trim().max(100).default(""),
   role: z.enum(WORKSPACE_ROLES).optional(),

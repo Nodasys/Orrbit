@@ -2,15 +2,18 @@ import { create } from "zustand";
 import {
   LIMITS,
   SOCKET_EVENTS,
+  resolveWorkspaceMemberName,
   type ChannelDTO,
   type CreateChannelInput,
+  type DisplayPresenceStatus,
   type MessageDTO,
-  type PresenceStatus,
   type TypingUpdateDTO,
   type WorkspaceDTO,
+  type WorkspaceMemberDTO,
 } from "@orrbit/shared";
 import { api } from "../lib/api.js";
 import { socketManager } from "../lib/socket.js";
+import { useAuthStore } from "./auth.js";
 
 export interface TypingUser {
   userId: string;
@@ -24,7 +27,11 @@ interface ChatState {
   activeChannelId: string | null;
   messagesByChannel: Record<string, MessageDTO[]>;
   hasMoreByChannel: Record<string, boolean>;
-  presence: Record<string, PresenceStatus>;
+  presence: Record<string, DisplayPresenceStatus>;
+  workspaceMembers: WorkspaceMemberDTO[];
+  myWorkspaceMember: WorkspaceMemberDTO | null;
+  loadingMembers: boolean;
+  membersError: string | null;
   typingByChannel: Record<string, TypingUser[]>;
 
   loadingWorkspaces: boolean;
@@ -37,6 +44,20 @@ interface ChatState {
   loadWorkspaces: () => Promise<void>;
   selectWorkspace: (workspaceId: string) => Promise<void>;
   selectChannel: (channelId: string) => Promise<void>;
+  loadWorkspaceMembers: (workspaceId: string) => Promise<void>;
+  updateWorkspaceDetails: (
+    workspaceId: string,
+    input: import("@orrbit/shared").UpdateWorkspaceInput,
+  ) => Promise<boolean>;
+  deleteWorkspaceById: (workspaceId: string) => Promise<boolean>;
+  updateChannelDetails: (
+    channelId: string,
+    input: import("@orrbit/shared").UpdateChannelInput,
+  ) => Promise<boolean>;
+  deleteChannelById: (channelId: string) => Promise<boolean>;
+  updateMyWorkspaceProfile: (displayName: string | null) => Promise<boolean>;
+  removeWorkspaceMember: (memberId: string) => Promise<boolean>;
+  getMemberDisplayName: (userId: string, fallback: string) => string;
   loadOlderMessages: (channelId: string) => Promise<void>;
   sendMessage: (channelId: string, content: string) => void;
   editMessage: (messageId: string, content: string) => Promise<void>;
@@ -53,7 +74,11 @@ const initialState = {
   activeChannelId: null as string | null,
   messagesByChannel: {} as Record<string, MessageDTO[]>,
   hasMoreByChannel: {} as Record<string, boolean>,
-  presence: {} as Record<string, PresenceStatus>,
+  presence: {} as Record<string, DisplayPresenceStatus>,
+  workspaceMembers: [] as WorkspaceMemberDTO[],
+  myWorkspaceMember: null as WorkspaceMemberDTO | null,
+  loadingMembers: false,
+  membersError: null as string | null,
   typingByChannel: {} as Record<string, TypingUser[]>,
   loadingWorkspaces: false,
   loadingChannels: false,
@@ -121,10 +146,36 @@ export const useChatStore = create<ChatState>((set, get) => ({
       });
     };
 
-    const onPresence = (payload: { userId: string; status: PresenceStatus }) => {
+    const onPresence = (payload: {
+      userId: string;
+      presenceStatus: DisplayPresenceStatus;
+      isConnected?: boolean;
+      lastSeenAt?: string | null;
+    }) => {
       set((state) => ({
-        presence: { ...state.presence, [payload.userId]: payload.status },
+        presence: { ...state.presence, [payload.userId]: payload.presenceStatus },
+        workspaceMembers: state.workspaceMembers.map((member) =>
+          member.user.id === payload.userId
+            ? {
+                ...member,
+                presenceStatus: payload.presenceStatus,
+                isConnected: payload.isConnected ?? member.isConnected,
+                lastSeenAt: payload.lastSeenAt ?? member.lastSeenAt,
+              }
+            : member,
+        ),
       }));
+    };
+
+    const onWorkspaceMemberPresence = (payload: {
+      workspaceId: string;
+      userId: string;
+      presenceStatus: DisplayPresenceStatus;
+      isConnected: boolean;
+      lastSeenAt: string | null;
+    }) => {
+      if (payload.workspaceId !== get().activeWorkspaceId) return;
+      onPresence(payload);
     };
 
     socket.on(SOCKET_EVENTS.MESSAGE_NEW, onNew);
@@ -132,6 +183,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     socket.on(SOCKET_EVENTS.MESSAGE_DELETED, onDeleted);
     socket.on(SOCKET_EVENTS.TYPING_UPDATE, onTyping);
     socket.on(SOCKET_EVENTS.PRESENCE_UPDATED, onPresence);
+    socket.on(SOCKET_EVENTS.WORKSPACE_MEMBER_PRESENCE_UPDATED, onWorkspaceMemberPresence);
 
     return () => {
       socket.off(SOCKET_EVENTS.MESSAGE_NEW, onNew);
@@ -139,6 +191,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       socket.off(SOCKET_EVENTS.MESSAGE_DELETED, onDeleted);
       socket.off(SOCKET_EVENTS.TYPING_UPDATE, onTyping);
       socket.off(SOCKET_EVENTS.PRESENCE_UPDATED, onPresence);
+      socket.off(SOCKET_EVENTS.WORKSPACE_MEMBER_PRESENCE_UPDATED, onWorkspaceMemberPresence);
     };
   },
 
@@ -169,12 +222,15 @@ export const useChatStore = create<ChatState>((set, get) => ({
       loadingChannels: true,
       channels: [],
       activeChannelId: null,
+      workspaceMembers: [],
+      myWorkspaceMember: null,
       error: null,
     });
     socketManager.joinWorkspace(workspaceId);
     try {
       const channels = await api.listChannels(workspaceId);
       set({ channels, loadingChannels: false });
+      void get().loadWorkspaceMembers(workspaceId);
       const first = channels[0];
       if (first) await get().selectChannel(first.id);
     } catch (err) {
@@ -204,6 +260,132 @@ export const useChatStore = create<ChatState>((set, get) => ({
     } catch (err) {
       set({ loadingMessages: false, error: toMessage(err) });
     }
+  },
+
+  async loadWorkspaceMembers(workspaceId) {
+    set({ loadingMembers: true, membersError: null });
+    try {
+      const page = await api.listWorkspaceMembers(workspaceId, { limit: 100 });
+      const userId = useAuthStore.getState().user?.id;
+      const myWorkspaceMember =
+        page.members.find((member) => member.user.id === userId) ?? null;
+      const presence = Object.fromEntries(
+        page.members.map((member) => [member.user.id, member.presenceStatus ?? "offline"]),
+      ) as Record<string, DisplayPresenceStatus>;
+      set((state) => ({
+        workspaceMembers: page.members,
+        myWorkspaceMember,
+        loadingMembers: false,
+        membersError: null,
+        presence: { ...state.presence, ...presence },
+      }));
+    } catch (err) {
+      set({ loadingMembers: false, membersError: toMessage(err) });
+    }
+  },
+
+  async updateWorkspaceDetails(workspaceId, input) {
+    try {
+      const workspace = await api.updateWorkspace(workspaceId, input);
+      set((state) => ({
+        workspaces: state.workspaces.map((item) =>
+          item.id === workspaceId ? { ...item, ...workspace } : item,
+        ),
+        error: null,
+      }));
+      return true;
+    } catch (err) {
+      set({ error: toMessage(err) });
+      return false;
+    }
+  },
+
+  async deleteWorkspaceById(workspaceId) {
+    try {
+      await api.deleteWorkspace(workspaceId);
+      const remaining = get().workspaces.filter((workspace) => workspace.id !== workspaceId);
+      set({ workspaces: remaining });
+      if (get().activeWorkspaceId === workspaceId) {
+        const next = remaining[0]?.id;
+        if (next) await get().selectWorkspace(next);
+        else set({ activeWorkspaceId: null, channels: [], activeChannelId: null });
+      }
+      return true;
+    } catch (err) {
+      set({ error: toMessage(err) });
+      return false;
+    }
+  },
+
+  async updateChannelDetails(channelId, input) {
+    try {
+      const channel = await api.updateChannel(channelId, input);
+      set((state) => ({
+        channels: state.channels.map((item) => (item.id === channelId ? channel : item)),
+        error: null,
+      }));
+      return true;
+    } catch (err) {
+      set({ error: toMessage(err) });
+      return false;
+    }
+  },
+
+  async deleteChannelById(channelId) {
+    try {
+      await api.deleteChannel(channelId);
+      const channels = get().channels.filter((channel) => channel.id !== channelId);
+      set({ channels });
+      if (get().activeChannelId === channelId) {
+        const next = channels[0]?.id;
+        if (next) await get().selectChannel(next);
+        else set({ activeChannelId: null });
+      }
+      return true;
+    } catch (err) {
+      set({ error: toMessage(err) });
+      return false;
+    }
+  },
+
+  async updateMyWorkspaceProfile(displayName) {
+    const workspaceId = get().activeWorkspaceId;
+    if (!workspaceId) return false;
+    try {
+      const member = await api.updateMyWorkspaceProfile(workspaceId, displayName);
+      set((state) => ({
+        workspaceMembers: state.workspaceMembers.map((item) =>
+          item.id === member.id ? member : item,
+        ),
+        myWorkspaceMember: member,
+        error: null,
+      }));
+      return true;
+    } catch (err) {
+      set({ error: toMessage(err) });
+      return false;
+    }
+  },
+
+  async removeWorkspaceMember(memberId) {
+    const workspaceId = get().activeWorkspaceId;
+    if (!workspaceId) return false;
+    try {
+      await api.removeWorkspaceMember(workspaceId, memberId);
+      set((state) => ({
+        workspaceMembers: state.workspaceMembers.filter((member) => member.id !== memberId),
+        error: null,
+      }));
+      return true;
+    } catch (err) {
+      set({ error: toMessage(err) });
+      return false;
+    }
+  },
+
+  getMemberDisplayName(userId, fallback) {
+    const member = get().workspaceMembers.find((item) => item.user.id === userId);
+    return member ? resolveWorkspaceMemberName(member) : fallback;
   },
 
   async loadOlderMessages(channelId) {

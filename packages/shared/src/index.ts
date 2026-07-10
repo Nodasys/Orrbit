@@ -1,6 +1,7 @@
 export * from "./constants/roles.js";
 export * from "./constants/events.js";
 export * from "./constants/limits.js";
+export * from "./constants/presence.js";
 export * from "./constants/usernames.js";
 export * from "./constants/conversations.js";
 
@@ -12,5 +13,7 @@ export * from "./schemas/socket.js";
 export * from "./schemas/conversation.js";
 export * from "./schemas/organization.js";
 export * from "./schemas/settings.js";
+export * from "./schemas/presence.js";
+export * from "./utils/member.js";
 
 export * from "./types/dto.js";

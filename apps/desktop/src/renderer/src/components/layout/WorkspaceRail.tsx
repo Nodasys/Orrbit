@@ -5,6 +5,8 @@ import { cn, colorFromString, initials } from "../../lib/cn.js";
 import { OrrbitLogo } from "../ui/OrrbitLogo.js";
 import { Icon } from "../ui/Icons.js";
 import { CreateWorkspaceModal } from "../modals/CreateWorkspaceModal.js";
+import { openContextMenu } from "../context-menu/ContextMenu.js";
+import { buildWorkspaceContextMenu } from "../../lib/contextMenus.js";
 
 export function WorkspaceRail() {
   const workspaces = useChatStore((state) => state.workspaces);
@@ -34,6 +36,10 @@ export function WorkspaceRail() {
               key={workspace.id}
               title={workspace.name}
               onClick={() => void activateWorkspace(workspace.id)}
+              onContextMenu={(event) => {
+                if (workspace.id !== activeWorkspaceId) return;
+                openContextMenu(event, buildWorkspaceContextMenu());
+              }}
               className={cn(
                 "app-no-drag relative flex h-8 w-8 shrink-0 items-center justify-center rounded-md border text-[10px] font-bold tracking-wide text-white transition-colors",
                 active

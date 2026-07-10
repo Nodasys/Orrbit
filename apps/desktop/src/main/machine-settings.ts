@@ -16,6 +16,8 @@ export const DEFAULT_MACHINE_SETTINGS: MachineSettings = {
   showAvatars: true,
   showTimestamps: true,
   showMemberList: true,
+  conversationsPanelCollapsed: false,
+  conversationsPanelPreferenceSet: false,
   reducedMotion: false,
   highContrast: false,
   focusIndicators: true,
@@ -105,6 +107,14 @@ export function sanitizeMachineSettings(value: unknown): MachineSettings {
     showAvatars: asBool(candidate.showAvatars, defaults.showAvatars),
     showTimestamps: asBool(candidate.showTimestamps, defaults.showTimestamps),
     showMemberList: asBool(candidate.showMemberList, defaults.showMemberList),
+    conversationsPanelCollapsed: asBool(
+      candidate.conversationsPanelCollapsed,
+      defaults.conversationsPanelCollapsed,
+    ),
+    conversationsPanelPreferenceSet: asBool(
+      candidate.conversationsPanelPreferenceSet,
+      defaults.conversationsPanelPreferenceSet,
+    ),
     reducedMotion: asBool(candidate.reducedMotion, defaults.reducedMotion),
     highContrast: asBool(candidate.highContrast, defaults.highContrast),
     focusIndicators: asBool(candidate.focusIndicators, defaults.focusIndicators),

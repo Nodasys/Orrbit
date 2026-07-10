@@ -1,17 +1,18 @@
+import type { DisplayPresenceStatus } from "@orrbit/shared";
 import { cn, colorFromString, initials } from "../../lib/cn.js";
-import type { PresenceStatus } from "@orrbit/shared";
 
 interface AvatarProps {
   name: string;
   avatarUrl?: string | null;
   size?: number;
-  status?: PresenceStatus;
+  status?: DisplayPresenceStatus;
   className?: string;
 }
 
-const statusColor: Record<PresenceStatus, string> = {
+const statusColor: Record<DisplayPresenceStatus, string> = {
   online: "bg-success",
   away: "bg-yellow-500",
+  do_not_disturb: "bg-danger",
   offline: "bg-content-faint",
 };
 

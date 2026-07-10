@@ -1,5 +1,6 @@
 import type { WorkspaceRoleName } from "../constants/roles.js";
 import type { ChannelType, PresenceStatus } from "../constants/limits.js";
+import type { DisplayPresenceStatus, UserPresenceStatus } from "../constants/presence.js";
 import type {
   ConversationKind,
   ConversationMessageType,
@@ -67,8 +68,19 @@ export interface WorkspaceMemberDTO {
   role: WorkspaceRoleName;
   customRoleId: string | null;
   user: UserDTO;
+  workspaceDisplayName: string | null;
+  presenceStatus: DisplayPresenceStatus;
+  isConnected: boolean;
+  lastSeenAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface UserPresenceDTO {
+  status: UserPresenceStatus;
+  displayStatus: DisplayPresenceStatus;
+  isConnected: boolean;
+  updatedAt: string | null;
 }
 
 export interface WorkspaceRoleDefinitionDTO {

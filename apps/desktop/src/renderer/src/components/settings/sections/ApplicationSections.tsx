@@ -358,22 +358,6 @@ export function NotificationsSection() {
         formatValue={(value) => `${value}s`}
         onChange={(durationSeconds) => void updateNotifications({ durationSeconds })}
       />
-      <ToggleRow
-        label="Do not disturb"
-        checked={notifications.doNotDisturb?.enabled ?? false}
-        onChange={(enabled) =>
-          void updateNotifications({
-            doNotDisturb: enabled
-              ? {
-                  enabled: true,
-                  start: notifications.doNotDisturb?.start ?? "22:00",
-                  end: notifications.doNotDisturb?.end ?? "08:00",
-                  timeZone: notifications.doNotDisturb?.timeZone ?? "UTC",
-                }
-              : null,
-          })
-        }
-      />
     </SettingsSection>
   );
 }

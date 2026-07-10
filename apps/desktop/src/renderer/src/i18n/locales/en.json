@@ -165,6 +165,57 @@
     "settings": "Settings",
     "logout": "Log out"
   },
+  "presence": {
+    "online": "Online",
+    "away": "Away",
+    "do_not_disturb": "Do Not Disturb",
+    "offline": "Offline",
+    "invisible": "Invisible",
+    "setStatus": "Set status"
+  },
+  "members": {
+    "title": "Members",
+    "count": "{{count}} members",
+    "empty": "No members found"
+  },
+  "layout": {
+    "showConversations": "Show conversations",
+    "hideConversations": "Hide conversations"
+  },
+  "contextMenus": {
+    "editWorkspace": "Edit workspace",
+    "workspaceSettings": "Workspace settings",
+    "createChannel": "Create channel",
+    "inviteMembers": "Invite members",
+    "manageMembers": "Manage members",
+    "leaveWorkspace": "Leave workspace",
+    "deleteWorkspace": "Delete workspace",
+    "editChannel": "Edit channel",
+    "deleteChannel": "Delete channel",
+    "channelName": "Channel name",
+    "channelDescription": "Channel description",
+    "workspaceName": "Workspace name",
+    "workspaceDescription": "Workspace description",
+    "editWorkspaceProfile": "Edit workspace profile",
+    "workspaceDisplayName": "Workspace display name",
+    "workspaceProfileHint": "Shown only in this workspace. Default: {{name}}",
+    "resetToDefault": "Reset to default",
+    "viewProfile": "View profile",
+    "sendMessage": "Send message",
+    "copyUsername": "Copy username",
+    "copyUserId": "Copy user ID",
+    "copyChannelId": "Copy channel ID",
+    "userSettings": "User settings",
+    "muteChannel": "Mute channel",
+    "markAsRead": "Mark as read",
+    "removeFromWorkspace": "Remove from workspace",
+    "areYouSure": "Are you sure?",
+    "cannotBeUndone": "This action cannot be undone.",
+    "workspaceNameRequired": "Workspace name is required.",
+    "channelNameInvalid": "Channel name must be 2-32 lowercase characters.",
+    "workspaceDisplayNameInvalid": "Display name must be 1-32 characters.",
+    "saveFailed": "Could not save changes."
+  },
   "navigation": {
     "operationsDesk": "Operations desk",
     "myInbox": "My Inbox",

@@ -121,3 +121,22 @@ export async function updateWorkspace(
     throw err;
   }
 }
+
+export async function deleteWorkspace(
+  userId: string,
+  workspaceId: string,
+): Promise<void> {
+  const membership = await requireWorkspaceRole(userId, workspaceId, "owner");
+  await prisma.workspace.update({
+    where: { id: workspaceId },
+    data: { deletedAt: new Date() },
+  });
+  await recordAuditEvent({
+    actorId: userId,
+    workspaceId,
+    action: "workspace.deleted",
+    targetType: "workspace",
+    targetId: workspaceId,
+    metadata: { role: membership.role },
+  });
+}

@@ -4,7 +4,7 @@ import {
   type AssignConversationInput,
   type ConversationMessageType,
   type ConversationStatus,
-  type PresenceStatus,
+  type UserPresenceStatus,
 } from "@orrbit/shared";
 import { config } from "./config.js";
 
@@ -129,7 +129,7 @@ class SocketManager {
     });
   }
 
-  updatePresence(status: PresenceStatus): void {
+  updatePresence(status: UserPresenceStatus): void {
     this.socket?.emit(SOCKET_EVENTS.PRESENCE_UPDATE, { status });
   }
 }

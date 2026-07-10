@@ -38,4 +38,11 @@ export async function workspaceRoutes(app: FastifyInstance): Promise<void> {
     const workspace = await workspaceService.updateWorkspace(id, workspaceId, input);
     return reply.send({ workspace });
   });
+
+  app.delete("/workspaces/:workspaceId", async (request, reply) => {
+    const { id } = requireUser(request);
+    const { workspaceId } = workspaceIdParamSchema.parse(request.params);
+    await workspaceService.deleteWorkspace(id, workspaceId);
+    return reply.status(204).send();
+  });
 }

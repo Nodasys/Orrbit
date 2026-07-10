@@ -3,7 +3,6 @@ import type { ConversationPriority, ConversationStatus } from "@orrbit/shared";
 import { useChatStore } from "../../store/chat.js";
 import { useConversationStore } from "../../store/conversations.js";
 import { useUiStore } from "../../store/ui.js";
-import { cn } from "../../lib/cn.js";
 import { AssignmentSelect } from "../ui/AssignmentSelect.js";
 import { Avatar } from "../ui/Avatar.js";
 import { LabelBadge, PriorityBadge, StatusBadge } from "../ui/ConversationBadges.js";
@@ -11,9 +10,8 @@ import { Icon } from "../ui/Icons.js";
 
 export function RightContextPanel() {
   const { t } = useTranslation();
-  const open = useUiStore((state) => state.isRightPanelOpen);
-  const setOpen = useUiStore((state) => state.setRightPanelOpen);
   const selection = useUiStore((state) => state.activeSelection);
+  const presence = useChatStore((state) => state.presence);
   const conversation = useConversationStore((state) => state.selectedConversation);
   const teams = useConversationStore((state) => state.workspaceTeams);
   const loadingMetadata = useConversationStore((state) => state.loadingMetadata);
@@ -25,32 +23,14 @@ export function RightContextPanel() {
   const removeLabel = useConversationStore((state) => state.removeLabel);
   const updateConversation = useConversationStore((state) => state.updateConversation);
   const labels = useConversationStore((state) => state.workspaceLabels);
-  const channels = useChatStore((state) => state.channels);
-  const channel = selection?.kind === "channel"
-    ? channels.find((item) => item.id === selection.id) ?? null
-    : null;
 
   return (
-    <aside
-      className={cn(
-        "right-0 top-0 z-30 h-full w-[272px] shrink-0 flex-col border-l border-border bg-bg-raised shadow-2xl xl:static xl:flex xl:shadow-none",
-        open ? "absolute flex" : "hidden",
-      )}
-    >
+    <aside className="flex h-full w-[272px] shrink-0 flex-col border-l border-border bg-bg-raised">
       <header className="app-drag flex h-11 shrink-0 items-center justify-between border-b border-border px-3">
         <div>
           <h2 className="text-xs font-semibold text-content">{t("context.title")}</h2>
-          <p className="text-[10px] text-content-faint">
-            {selection?.kind === "conversation" ? t("context.conversationDetails") : t("context.channelDetails")}
-          </p>
+          <p className="text-[10px] text-content-faint">{t("context.conversationDetails")}</p>
         </div>
-        <button
-          title={t("context.closePanel")}
-          onClick={() => setOpen(false)}
-          className="app-no-drag rounded p-1 text-content-faint hover:bg-bg-hover hover:text-content xl:hidden"
-        >
-          <Icon name="close" size={14} />
-        </button>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -194,7 +174,12 @@ export function RightContextPanel() {
               <div className="space-y-2">
                 {conversation.participants.slice(0, 6).map(({ user }) => (
                   <div key={user.id} className="flex items-center gap-2">
-                    <Avatar name={user.displayName} avatarUrl={user.avatarUrl} size={24} />
+                    <Avatar
+                      name={user.displayName}
+                      avatarUrl={user.avatarUrl}
+                      size={24}
+                      status={presence[user.id]}
+                    />
                     <div className="min-w-0">
                       <p className="truncate text-[11px] text-content">{user.displayName}</p>
                       <p className="truncate text-[9px] text-content-faint">{user.email}</p>
@@ -204,20 +189,6 @@ export function RightContextPanel() {
               </div>
             </ContextSection>
           </>
-        ) : channel ? (
-          <div className="p-4">
-            <div className="flex h-10 w-10 items-center justify-center rounded-md border border-border bg-bg text-brand">
-              <Icon name={channel.type === "private" ? "lock" : "hash"} size={18} />
-            </div>
-            <h3 className="mt-3 text-sm font-semibold text-content">{channel.name}</h3>
-            <p className="mt-1 text-xs leading-5 text-content-muted">
-              {channel.topic ?? t("context.noTopic")}
-            </p>
-            <div className="mt-4 border-t border-border pt-3">
-              <InfoRow label={t("context.visibility")} value={t(`channels.${channel.type}`)} />
-              <InfoRow label={t("context.created")} value={new Date(channel.createdAt).toLocaleDateString()} />
-            </div>
-          </div>
         ) : (
           <div className="flex h-full flex-col items-center justify-center px-5 text-center">
             <Icon name="menu" size={20} className="text-content-faint" />

@@ -165,6 +165,57 @@
     "settings": "Paramètres",
     "logout": "Se déconnecter"
   },
+  "presence": {
+    "online": "En ligne",
+    "away": "Absent",
+    "do_not_disturb": "Ne pas déranger",
+    "offline": "Hors ligne",
+    "invisible": "Invisible",
+    "setStatus": "Définir le statut"
+  },
+  "members": {
+    "title": "Membres",
+    "count": "{{count}} membres",
+    "empty": "Aucun membre trouvé"
+  },
+  "layout": {
+    "showConversations": "Afficher les conversations",
+    "hideConversations": "Masquer les conversations"
+  },
+  "contextMenus": {
+    "editWorkspace": "Modifier le workspace",
+    "workspaceSettings": "Paramètres du workspace",
+    "createChannel": "Créer un salon",
+    "inviteMembers": "Inviter des membres",
+    "manageMembers": "Gérer les membres",
+    "leaveWorkspace": "Quitter le workspace",
+    "deleteWorkspace": "Supprimer le workspace",
+    "editChannel": "Modifier le salon",
+    "deleteChannel": "Supprimer le salon",
+    "channelName": "Nom du salon",
+    "channelDescription": "Description du salon",
+    "workspaceName": "Nom du workspace",
+    "workspaceDescription": "Description du workspace",
+    "editWorkspaceProfile": "Modifier mon profil sur ce workspace",
+    "workspaceDisplayName": "Nom affiché sur ce workspace",
+    "workspaceProfileHint": "Affiché uniquement dans ce workspace. Par défaut : {{name}}",
+    "resetToDefault": "Réinitialiser",
+    "viewProfile": "Voir le profil",
+    "sendMessage": "Envoyer un message",
+    "copyUsername": "Copier le nom d'utilisateur",
+    "copyUserId": "Copier l'ID utilisateur",
+    "copyChannelId": "Copier l'ID du salon",
+    "userSettings": "Paramètres utilisateur",
+    "muteChannel": "Mettre en sourdine",
+    "markAsRead": "Marquer comme lu",
+    "removeFromWorkspace": "Retirer du workspace",
+    "areYouSure": "Êtes-vous sûr ?",
+    "cannotBeUndone": "Cette action est irréversible.",
+    "workspaceNameRequired": "Le nom du workspace est requis.",
+    "channelNameInvalid": "Le nom du salon doit contenir 2 à 32 caractères minuscules.",
+    "workspaceDisplayNameInvalid": "Le nom affiché doit contenir 1 à 32 caractères.",
+    "saveFailed": "Impossible d'enregistrer les modifications."
+  },
   "navigation": {
     "operationsDesk": "Bureau opérations",
     "myInbox": "Ma boîte",

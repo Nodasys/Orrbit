@@ -4,6 +4,7 @@ import type {
   UpdateWorkspaceMemberInput,
   WorkspaceMemberDTO,
 } from "@orrbit/shared";
+import { resolveDisplayPresence } from "@orrbit/shared";
 import { prisma } from "../../lib/prisma.js";
 import {
   ConflictError,
@@ -16,20 +17,36 @@ import {
 } from "../../lib/permissions.js";
 import { toUserDTO } from "../../lib/mappers.js";
 import { recordAuditEvent } from "../settings/audit.service.js";
+import * as redisPresence from "../../websocket/presence.js";
 
-function toDTO(member: {
+async function toMemberDTO(member: {
   id: string;
   role: "owner" | "admin" | "member";
   customRoleId: string | null;
+  workspaceDisplayName: string | null;
   createdAt: Date;
   updatedAt: Date;
-  user: Parameters<typeof toUserDTO>[0];
-}): WorkspaceMemberDTO {
+  user: Parameters<typeof toUserDTO>[0] & {
+    presenceStatus: string;
+    lastSeenAt: Date | null;
+  };
+}): Promise<WorkspaceMemberDTO> {
+  const isConnected = await redisPresence.isConnected(member.user.id);
+  const selectedStatus =
+    member.user.presenceStatus === "idle" ||
+    member.user.presenceStatus === "do_not_disturb" ||
+    member.user.presenceStatus === "invisible"
+      ? member.user.presenceStatus
+      : "online";
   return {
     id: member.id,
     role: member.role,
     customRoleId: member.customRoleId,
     user: toUserDTO(member.user),
+    workspaceDisplayName: member.workspaceDisplayName,
+    presenceStatus: resolveDisplayPresence(selectedStatus, isConnected),
+    isConnected,
+    lastSeenAt: member.user.lastSeenAt?.toISOString() ?? null,
     createdAt: member.createdAt.toISOString(),
     updatedAt: member.updatedAt.toISOString(),
   };
@@ -53,7 +70,7 @@ export async function listMembers(
   const members = await prisma.workspaceMember.findMany({
     where: {
       workspaceId,
-      role: query.role,
+      ...(query.role ? { role: query.role } : {}),
       user: {
         deletedAt: null,
         ...(query.search
@@ -76,7 +93,7 @@ export async function listMembers(
   const hasMore = members.length > query.limit;
   const page = members.slice(0, query.limit);
   return {
-    members: page.map(toDTO),
+    members: await Promise.all(page.map(toMemberDTO)),
     nextCursor: hasMore ? page.at(-1)?.id ?? null : null,
   };
 }
@@ -120,7 +137,7 @@ export async function addMember(
     targetId: member.id,
     metadata: { userId: user.id, role: member.role },
   });
-  return toDTO(member);
+  return await toMemberDTO(member);
 }
 
 export async function updateMember(
@@ -151,7 +168,7 @@ export async function updateMember(
     targetId: member.id,
     metadata: { role: member.role, customRoleId: member.customRoleId },
   });
-  return toDTO(member);
+  return await toMemberDTO(member);
 }
 
 export async function removeMember(
@@ -195,4 +212,21 @@ export async function leaveWorkspace(
     targetType: "user",
     targetId: userId,
   });
+}
+
+export async function updateMyWorkspaceProfile(
+  userId: string,
+  workspaceId: string,
+  displayName: string | null,
+): Promise<WorkspaceMemberDTO> {
+  await requireWorkspaceMembership(userId, workspaceId);
+  const member = await prisma.workspaceMember.update({
+    where: { workspaceId_userId: { workspaceId, userId } },
+    data: {
+      workspaceDisplayName: displayName,
+      nicknameUpdatedAt: new Date(),
+    },
+    include: { user: true },
+  });
+  return await toMemberDTO(member);
 }
