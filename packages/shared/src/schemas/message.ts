@@ -4,9 +4,13 @@ import { LIMITS } from "../constants/limits.js";
 export const createMessageSchema = z.object({
   content: z.string().trim().min(1).max(LIMITS.MESSAGE_MAX_LENGTH),
   parentId: z.string().uuid().nullable().optional(),
+  replyToMessageId: z.string().uuid().nullable().optional(),
   mentionedUserIds: z.array(z.string().uuid()).max(50).optional(),
   mentionedChannelIds: z.array(z.string().uuid()).max(20).optional(),
-});
+}).refine(
+  (data) => !(data.parentId && data.replyToMessageId),
+  { message: "A message cannot be both a thread reply and an inline reply" },
+);
 
 export const updateMessageSchema = z.object({
   content: z.string().trim().min(1).max(LIMITS.MESSAGE_MAX_LENGTH),
@@ -27,10 +31,22 @@ export const listMessagesQuerySchema = z.object({
   search: z.string().trim().min(1).max(200).optional(),
 });
 
+export const listThreadRepliesQuerySchema = z.object({
+  before: z.string().uuid().optional(),
+  after: z.string().uuid().optional(),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(LIMITS.MESSAGE_PAGE_SIZE_MAX)
+    .default(LIMITS.MESSAGE_PAGE_SIZE),
+});
+
 export const messageIdParamSchema = z.object({
   messageId: z.string().uuid(),
 });
 
 export type CreateMessageInput = z.infer<typeof createMessageSchema>;
+export type ListThreadRepliesQuery = z.infer<typeof listThreadRepliesQuerySchema>;
 export type UpdateMessageInput = z.infer<typeof updateMessageSchema>;
 export type ListMessagesQuery = z.infer<typeof listMessagesQuerySchema>;

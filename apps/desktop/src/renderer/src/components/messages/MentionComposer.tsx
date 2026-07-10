@@ -15,6 +15,7 @@ export interface MentionComposerSubmit {
 
 export interface MentionComposerHandle {
   submit: () => void;
+  insertAtCaret: (text: string) => void;
 }
 
 interface MentionComposerProps {
@@ -169,6 +170,20 @@ export const MentionComposer = forwardRef<MentionComposerHandle, MentionComposer
       });
     };
 
+    const insertAtCaret = (text: string) => {
+      const textarea = textareaRef.current;
+      const start = textarea?.selectionStart ?? value.length;
+      const end = textarea?.selectionEnd ?? value.length;
+      const nextValue = `${value.slice(0, start)}${text}${value.slice(end)}`;
+      onChange(nextValue);
+      const nextCursor = start + text.length;
+      requestAnimationFrame(() => {
+        textarea?.focus();
+        textarea?.setSelectionRange(nextCursor, nextCursor);
+        setCursor(nextCursor);
+      });
+    };
+
     const submit = () => {
       const trimmed = value.trim();
       if (!trimmed || disabled) return;
@@ -181,12 +196,13 @@ export const MentionComposer = forwardRef<MentionComposerHandle, MentionComposer
       setMentionedChannelIds([]);
     };
 
-    useImperativeHandle(ref, () => ({ submit }), [
+    useImperativeHandle(ref, () => ({ submit, insertAtCaret }), [
       value,
       disabled,
       mentionedUserIds,
       mentionedChannelIds,
       onSubmit,
+      onChange,
     ]);
 
     const menuOpen = Boolean(trigger);

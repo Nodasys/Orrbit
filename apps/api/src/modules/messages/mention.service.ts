@@ -6,6 +6,9 @@ const mentionMessageSelect = {
   id: true,
   channelId: true,
   parentId: true,
+  replyToMessageId: true,
+  threadReplyCount: true,
+  lastThreadReplyAt: true,
   type: true,
   encryptedContent: true,
   contentIv: true,
@@ -58,6 +61,27 @@ const mentionMessageSelect = {
       previewUrl: true,
       width: true,
       height: true,
+    },
+  },
+  reactions: {
+    select: {
+      emoji: true,
+      emojiUnified: true,
+      userId: true,
+      user: { select: { id: true, displayName: true, avatarUrl: true } },
+    },
+  },
+  replyToMessage: {
+    select: {
+      id: true,
+      type: true,
+      deletedAt: true,
+      encryptedContent: true,
+      contentIv: true,
+      contentAuthTag: true,
+      encryptionKeyVersion: true,
+      author: { select: { id: true, displayName: true, avatarUrl: true } },
+      gifEmbed: { select: { title: true } },
     },
   },
 } as const;

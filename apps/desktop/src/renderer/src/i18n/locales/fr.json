@@ -364,7 +364,40 @@
     "openLink": "Ouvrir le lien",
     "openLinkFailed": "Impossible d'ouvrir le lien dans le navigateur",
     "hidePreview": "Masquer l'aperçu",
-    "linkPreviewUnavailable": "Aperçu du lien indisponible"
+    "linkPreviewUnavailable": "Aperçu du lien indisponible",
+    "reply": "Répondre",
+    "replyInThread": "Répondre dans un fil",
+    "replyingTo": "En réponse à {{author}}",
+    "viewThread": "Voir le fil",
+    "openThread": "Ouvrir le fil",
+    "closeThread": "Fermer le fil",
+    "oneReply": "1 réponse",
+    "replies": "{{count}} réponses",
+    "addReaction": "Ajouter une réaction",
+    "removeReaction": "Retirer la réaction",
+    "originalUnavailable": "Message d'origine indisponible",
+    "originalDeleted": "Message d'origine supprimé",
+    "thread": "Fil",
+    "followThread": "Suivre le fil",
+    "unfollowThread": "Ne plus suivre le fil",
+    "sendingReply": "Envoi de la réponse",
+    "failedToSendReply": "Échec de l'envoi"
+  },
+  "emoji": {
+    "search": "Rechercher des emojis",
+    "recent": "Récemment utilisés",
+    "frequent": "Fréquemment utilisés",
+    "noResults": "Aucun emoji trouvé",
+    "categories": {
+      "people": "Smileys et personnes",
+      "nature": "Animaux et nature",
+      "foods": "Nourriture et boissons",
+      "activity": "Activités",
+      "places": "Voyages et lieux",
+      "objects": "Objets",
+      "symbols": "Symboles",
+      "flags": "Drapeaux"
+    }
   },
   "connection": {
     "reconnecting": "Reconnexion en cours…",

@@ -81,6 +81,7 @@ class SocketManager {
       content: string;
       mentionedUserIds?: string[];
       mentionedChannelIds?: string[];
+      replyToMessageId?: string | null;
     },
     ack?: (response: { ok: boolean; message?: unknown; error?: string }) => void,
   ): void {
@@ -96,6 +97,7 @@ class SocketManager {
         content: input.content,
         mentionedUserIds: input.mentionedUserIds,
         mentionedChannelIds: input.mentionedChannelIds,
+        replyToMessageId: input.replyToMessageId ?? null,
       },
       (response: { ok: boolean; message?: unknown; error?: string }) => {
         clearTimeout(timeout);
@@ -165,6 +167,60 @@ class SocketManager {
 
   updateActivityState(activityState: "active" | "idle"): void {
     this.socket?.emit(SOCKET_EVENTS.PRESENCE_ACTIVITY_UPDATE, { activityState });
+  }
+
+  joinThread(threadRootMessageId: string): void {
+    this.socket?.emit(SOCKET_EVENTS.THREAD_JOIN, { threadRootMessageId });
+  }
+
+  leaveThread(threadRootMessageId: string): void {
+    this.socket?.emit(SOCKET_EVENTS.THREAD_LEAVE, { threadRootMessageId });
+  }
+
+  sendThreadReply(
+    channelId: string,
+    threadRootMessageId: string,
+    input: {
+      content: string;
+      mentionedUserIds?: string[];
+      mentionedChannelIds?: string[];
+    },
+    ack?: (response: { ok: boolean; message?: unknown; error?: string }) => void,
+  ): void {
+    if (!this.socket) {
+      ack?.({ ok: false, error: "disconnected" });
+      return;
+    }
+    const timeout = setTimeout(() => ack?.({ ok: false, error: "timeout" }), 15_000);
+    this.socket.emit(
+      SOCKET_EVENTS.THREAD_REPLY_SEND,
+      { channelId, threadRootMessageId, ...input },
+      (response: { ok: boolean; message?: unknown; error?: string }) => {
+        clearTimeout(timeout);
+        ack?.(response);
+      },
+    );
+  }
+
+  threadTypingStart(channelId: string, threadRootMessageId: string): void {
+    this.socket?.emit(SOCKET_EVENTS.THREAD_TYPING_START, { channelId, threadRootMessageId });
+  }
+
+  threadTypingStop(channelId: string, threadRootMessageId: string): void {
+    this.socket?.emit(SOCKET_EVENTS.THREAD_TYPING_STOP, { channelId, threadRootMessageId });
+  }
+
+  toggleReaction(
+    channelId: string,
+    messageId: string,
+    emoji: string,
+    ack?: (response: { ok: boolean; reactions?: unknown; error?: string }) => void,
+  ): void {
+    this.socket?.emit(
+      SOCKET_EVENTS.REACTION_TOGGLE,
+      { channelId, messageId, emoji },
+      ack,
+    );
   }
 }
 

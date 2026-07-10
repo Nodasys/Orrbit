@@ -6,10 +6,15 @@ import { Button } from "./ui/Button.js";
 import { useChatStore } from "../store/chat.js";
 import { useAuthStore } from "../store/auth.js";
 import { useUserProfileStore, profileAnchorFromEvent } from "../store/userProfile.js";
+import { useMessageUiStore, buildReplyTarget } from "../store/messageUi.js";
+import { useThreadStore } from "../store/thread.js";
 import { MessageContent } from "./messages/MessageContent.js";
 import { GifMessage } from "./messages/GifMessage.js";
 import { MessageLinkPreviews } from "./messages/MessageLinkPreviews.js";
-import { fieldClass, textareaClass } from "../lib/fieldStyles.js";
+import { InlineReplyQuote } from "./messages/InlineReplyQuote.js";
+import { ThreadSummary } from "./messages/ThreadSummary.js";
+import { MessageReactions } from "./messages/MessageReactions.js";
+import { textareaClass } from "../lib/fieldStyles.js";
 import { cn } from "../lib/cn.js";
 import { useSettingsStore } from "../store/settings.js";
 
@@ -18,19 +23,30 @@ interface MessageItemProps {
   showHeader: boolean;
   isOwn: boolean;
   groupStart: boolean;
+  inThread?: boolean;
 }
 
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-export function MessageItem({ message, showHeader, isOwn, groupStart }: MessageItemProps) {
+export function MessageItem({
+  message,
+  showHeader,
+  isOwn,
+  groupStart,
+  inThread = false,
+}: MessageItemProps) {
   const { t } = useTranslation();
   const editMessage = useChatStore((s) => s.editMessage);
   const deleteMessage = useChatStore((s) => s.deleteMessage);
   const retryMessage = useChatStore((s) => s.retryMessage);
+  const toggleReaction = useChatStore((s) => s.toggleReaction);
   const getMemberDisplayName = useChatStore((s) => s.getMemberDisplayName);
   const openProfile = useUserProfileStore((s) => s.openProfile);
+  const setReplyTarget = useMessageUiStore((s) => s.setReplyTarget);
+  const setHighlightMessageId = useMessageUiStore((s) => s.setHighlightMessageId);
+  const openThread = useThreadStore((s) => s.openThread);
   const currentUserId = useAuthStore((s) => s.user?.id ?? null);
   const linkPreviewsEnabled = useSettingsStore(
     (s) => s.preferenceDocument.textMedia.linkPreviews,
@@ -39,6 +55,7 @@ export function MessageItem({ message, showHeader, isOwn, groupStart }: MessageI
   const authorName = getMemberDisplayName(message.author.id, message.author.displayName);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(message.content);
+  const highlighted = useMessageUiStore((s) => s.highlightMessageId === message.id);
 
   const openAuthorProfile = (event: React.MouseEvent) => {
     openProfile(message.author.id, profileAnchorFromEvent(event));
@@ -52,12 +69,22 @@ export function MessageItem({ message, showHeader, isOwn, groupStart }: MessageI
     setEditing(false);
   };
 
+  const jumpToReferenced = () => {
+    if (!message.replyTo) return;
+    setHighlightMessageId(message.replyTo.id);
+    document
+      .querySelector(`[data-message-id="${message.replyTo.id}"]`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    window.setTimeout(() => setHighlightMessageId(null), 1800);
+  };
+
   return (
     <div
+      data-message-id={message.id}
       className={cn(
         "group relative flex gap-3 px-3 hover:bg-bg-raised/60",
         groupStart ? "mt-4 pt-0.5 first:mt-0" : "mt-1 py-0.5",
-        !groupStart && "py-0.5",
+        highlighted && "bg-brand/10 ring-1 ring-brand/30",
       )}
     >
       <div className="w-9 shrink-0">
@@ -84,6 +111,10 @@ export function MessageItem({ message, showHeader, isOwn, groupStart }: MessageI
             </button>
             <span className="text-xs text-content-faint">{formatTime(message.createdAt)}</span>
           </div>
+        )}
+
+        {message.replyTo && (
+          <InlineReplyQuote replyTo={message.replyTo} onJump={jumpToReferenced} />
         )}
 
         {editing ? (
@@ -161,27 +192,66 @@ export function MessageItem({ message, showHeader, isOwn, groupStart }: MessageI
             />
           </>
         )}
+
+        <MessageReactions
+          reactions={message.reactions}
+          onToggle={(emoji) => void toggleReaction(message.channelId, message.id, emoji)}
+        />
+
+        {!inThread && message.thread && (
+          <ThreadSummary
+            summary={message.thread}
+            onOpen={() => void openThread(message.id)}
+          />
+        )}
       </div>
 
-      {isOwn && !editing && (
-        <div className="absolute right-3 top-0 hidden gap-1 rounded-md border border-border bg-bg-panel p-0.5 group-hover:flex">
-          <button
-            onClick={() => {
-              setDraft(message.content);
-              setEditing(true);
-            }}
-            className="rounded px-2 py-1 text-xs text-content-muted hover:bg-bg-hover hover:text-content"
-          >
-            Edit
-          </button>
-          <button
-            onClick={() => void deleteMessage(message.id)}
-            className="rounded px-2 py-1 text-xs text-danger hover:bg-danger/10"
-          >
-            Delete
-          </button>
-        </div>
-      )}
+      <div className="absolute right-3 top-0 hidden gap-1 rounded-md border border-border bg-bg-panel p-0.5 group-hover:flex">
+        <button
+          type="button"
+          onClick={() => void toggleReaction(message.channelId, message.id, "👍")}
+          className="rounded px-2 py-1 text-xs text-content-muted hover:bg-bg-hover hover:text-content"
+        >
+          👍
+        </button>
+        {!inThread && (
+          <>
+            <button
+              type="button"
+              onClick={() => setReplyTarget(buildReplyTarget(message, authorName))}
+              className="rounded px-2 py-1 text-xs text-content-muted hover:bg-bg-hover hover:text-content"
+            >
+              {t("message.reply")}
+            </button>
+            <button
+              type="button"
+              onClick={() => void openThread(message.id)}
+              className="rounded px-2 py-1 text-xs text-content-muted hover:bg-bg-hover hover:text-content"
+            >
+              {t("message.replyInThread")}
+            </button>
+          </>
+        )}
+        {isOwn && !editing && (
+          <>
+            <button
+              onClick={() => {
+                setDraft(message.content);
+                setEditing(true);
+              }}
+              className="rounded px-2 py-1 text-xs text-content-muted hover:bg-bg-hover hover:text-content"
+            >
+              Edit
+            </button>
+            <button
+              onClick={() => void deleteMessage(message.id)}
+              className="rounded px-2 py-1 text-xs text-danger hover:bg-danger/10"
+            >
+              Delete
+            </button>
+          </>
+        )}
+      </div>
     </div>
   );
 }

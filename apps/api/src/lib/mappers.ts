@@ -8,10 +8,14 @@ import type {
   FolderDTO,
   LabelDTO,
   MessageDTO,
+  MessageReplyPreviewDTO,
+  ReactionSummaryDTO,
   TeamDTO,
+  ThreadSummaryDTO,
   UserDTO,
   WorkspaceDTO,
 } from "@orrbit/shared";
+import { excerptMessageContent } from "@orrbit/shared";
 
 import { decryptMessageContent, toEncryptedMessageFields } from "./message-crypto.js";
 
@@ -109,6 +113,9 @@ type MessageRow = {
   id: string;
   channelId: string;
   parentId: string | null;
+  replyToMessageId: string | null;
+  threadReplyCount?: number;
+  lastThreadReplyAt?: Date | null;
   type?: "text" | "gif" | "system";
   encryptedContent: string;
   contentIv: string;
@@ -159,20 +166,115 @@ type MessageRow = {
     width: number | null;
     height: number | null;
   } | null;
+  reactions?: Array<{
+    emoji: string;
+    emojiUnified: string;
+    userId: string;
+    user: { id: string; displayName: string | null; avatarUrl: string | null };
+  }>;
+  replyToMessage?: {
+    id: string;
+    type: "text" | "gif" | "system";
+    deletedAt: Date | null;
+    encryptedContent: string;
+    contentIv: string;
+    contentAuthTag: string;
+    encryptionKeyVersion: number;
+    author: { id: string; displayName: string | null; avatarUrl: string | null };
+    gifEmbed?: { title: string | null } | null;
+  } | null;
 };
+
+function buildReactionSummariesFromRows(
+  rows: MessageRow["reactions"],
+  currentUserId?: string,
+): ReactionSummaryDTO[] {
+  if (!rows?.length) return [];
+  const grouped = new Map<string, ReactionSummaryDTO>();
+  for (const row of rows) {
+    const existing = grouped.get(row.emojiUnified);
+    const user = {
+      id: row.user.id,
+      displayName: row.user.displayName ?? row.user.id,
+      avatarUrl: row.user.avatarUrl,
+    };
+    if (existing) {
+      existing.count += 1;
+      if (row.userId === currentUserId) existing.reactedByCurrentUser = true;
+      if ((existing.recentUsers?.length ?? 0) < 5) {
+        existing.recentUsers = [...(existing.recentUsers ?? []), user];
+      }
+    } else {
+      grouped.set(row.emojiUnified, {
+        emoji: row.emoji,
+        emojiUnified: row.emojiUnified,
+        count: 1,
+        reactedByCurrentUser: row.userId === currentUserId,
+        recentUsers: [user],
+      });
+    }
+  }
+  return [...grouped.values()];
+}
+
+function buildReplyPreview(message: NonNullable<MessageRow["replyToMessage"]>): MessageReplyPreviewDTO {
+  if (message.deletedAt) {
+    return {
+      id: message.id,
+      author: {
+        id: message.author.id,
+        displayName: message.author.displayName ?? message.author.id,
+        avatarUrl: message.author.avatarUrl,
+      },
+      type: message.type,
+      content: null,
+      deleted: true,
+    };
+  }
+  const content =
+    message.type === "gif"
+      ? message.gifEmbed?.title ?? "GIF"
+      : excerptMessageContent(decryptMessageContent(message));
+  return {
+    id: message.id,
+    author: {
+      id: message.author.id,
+      displayName: message.author.displayName ?? message.author.id,
+      avatarUrl: message.author.avatarUrl,
+    },
+    type: message.type,
+    content,
+    deleted: false,
+  };
+}
 
 export function toMessageDTO(
   message: MessageRow,
   options?: {
     accessibleChannelIds?: Set<string>;
     memberDisplayNames?: Map<string, string>;
+    currentUserId?: string;
+    threadParticipants?: ThreadSummaryDTO["participants"];
+    threadUnreadCount?: number;
   },
 ): MessageDTO {
   const accessibleChannelIds = options?.accessibleChannelIds;
+  const thread: ThreadSummaryDTO | null =
+    message.parentId === null && (message.threadReplyCount ?? 0) > 0
+      ? {
+          replyCount: message.threadReplyCount ?? 0,
+          lastReplyAt: message.lastThreadReplyAt?.toISOString() ?? null,
+          unreadCount: options?.threadUnreadCount ?? 0,
+          participants: options?.threadParticipants ?? [],
+        }
+      : null;
+
   return {
     id: message.id,
     channelId: message.channelId,
     parentId: message.parentId,
+    replyToMessageId: message.replyToMessageId,
+    replyTo: message.replyToMessage ? buildReplyPreview(message.replyToMessage) : null,
     type: message.type ?? "text",
     content: decryptMessageContent(message),
     author: {
@@ -224,6 +326,8 @@ export function toMessageDTO(
           height: message.gifEmbed.height,
         }
       : null,
+    reactions: buildReactionSummariesFromRows(message.reactions, options?.currentUserId),
+    thread,
     createdAt: message.createdAt.toISOString(),
     updatedAt: message.updatedAt.toISOString(),
   };

@@ -13,6 +13,10 @@ import {
   presenceActivityUpdatePayloadSchema,
   presenceManualUpdatePayloadSchema,
   presenceUpdatePayloadSchema,
+  reactionTogglePayloadSchema,
+  threadReplySendPayloadSchema,
+  threadRoomPayloadSchema,
+  threadTypingPayloadSchema,
   typingPayloadSchema,
   workspaceJoinPayloadSchema,
 } from "@orrbit/shared";
@@ -26,11 +30,13 @@ import {
 } from "../lib/permissions.js";
 import * as conversationService from "../modules/conversations/conversation.service.js";
 import * as messageService from "../modules/messages/message.service.js";
+import * as reactionService from "../modules/messages/reaction.service.js";
 import { addConnection, removeConnection } from "./presence.js";
 import {
   channelRoom,
   conversationRoom,
   registerIO,
+  threadRoom,
   userRoom,
   workspaceRoom,
 } from "./emitter.js";
@@ -262,6 +268,7 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
       const message = await messageService.createMessage(userId, payload.channelId, {
         content: payload.content,
         parentId: payload.parentId ?? null,
+        replyToMessageId: payload.replyToMessageId ?? null,
         mentionedUserIds: payload.mentionedUserIds,
         mentionedChannelIds: payload.mentionedChannelIds,
       });
@@ -298,6 +305,96 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
       });
     } catch {
       /* ignore malformed typing events */
+    }
+  });
+
+  socket.on(SOCKET_EVENTS.THREAD_JOIN, async (raw, ack?: (res: unknown) => void) => {
+    try {
+      const { threadRootMessageId } = threadRoomPayloadSchema.parse(raw);
+      const root = await prisma.message.findFirst({
+        where: { id: threadRootMessageId, deletedAt: null, parentId: null },
+        select: { channelId: true },
+      });
+      if (!root) throw new Error("Thread not found");
+      await requireChannelAccess(userId, root.channelId);
+      await socket.join(threadRoom(threadRootMessageId));
+      ack?.({ ok: true });
+    } catch (err) {
+      emitError(socket, err, ack);
+    }
+  });
+
+  socket.on(SOCKET_EVENTS.THREAD_LEAVE, async (raw, ack?: (res: unknown) => void) => {
+    try {
+      const { threadRootMessageId } = threadRoomPayloadSchema.parse(raw);
+      await socket.leave(threadRoom(threadRootMessageId));
+      ack?.({ ok: true });
+    } catch (err) {
+      emitError(socket, err, ack);
+    }
+  });
+
+  socket.on(SOCKET_EVENTS.THREAD_REPLY_SEND, async (raw, ack?: (res: unknown) => void) => {
+    try {
+      const payload = threadReplySendPayloadSchema.parse(raw);
+      const message = await messageService.createThreadReply(
+        userId,
+        payload.channelId,
+        payload.threadRootMessageId,
+        {
+          content: payload.content,
+          mentionedUserIds: payload.mentionedUserIds,
+          mentionedChannelIds: payload.mentionedChannelIds,
+        },
+      );
+      ack?.({ ok: true, message });
+    } catch (err) {
+      emitError(socket, err, ack);
+    }
+  });
+
+  socket.on(SOCKET_EVENTS.THREAD_TYPING_START, (raw) => {
+    try {
+      const { channelId, threadRootMessageId } = threadTypingPayloadSchema.parse(raw);
+      socket.to(threadRoom(threadRootMessageId)).emit(SOCKET_EVENTS.THREAD_TYPING_UPDATE, {
+        channelId,
+        threadRootMessageId,
+        userId,
+        displayName,
+        isTyping: true,
+      });
+    } catch {
+      /* ignore */
+    }
+  });
+
+  socket.on(SOCKET_EVENTS.THREAD_TYPING_STOP, (raw) => {
+    try {
+      const { channelId, threadRootMessageId } = threadTypingPayloadSchema.parse(raw);
+      socket.to(threadRoom(threadRootMessageId)).emit(SOCKET_EVENTS.THREAD_TYPING_UPDATE, {
+        channelId,
+        threadRootMessageId,
+        userId,
+        displayName,
+        isTyping: false,
+      });
+    } catch {
+      /* ignore */
+    }
+  });
+
+  socket.on(SOCKET_EVENTS.REACTION_TOGGLE, async (raw, ack?: (res: unknown) => void) => {
+    try {
+      const payload = reactionTogglePayloadSchema.parse(raw);
+      await requireChannelAccess(userId, payload.channelId);
+      const result = await reactionService.toggleMessageReaction(
+        userId,
+        payload.messageId,
+        payload.emoji,
+      );
+      ack?.({ ok: true, ...result });
+    } catch (err) {
+      emitError(socket, err, ack);
     }
   });
 

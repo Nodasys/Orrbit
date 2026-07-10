@@ -7,6 +7,8 @@ import {
   type CreateChannelInput,
   type DisplayPresenceStatus,
   type MessageDTO,
+  type ReactionUpdatedDTO,
+  type ThreadSummaryUpdateDTO,
   type TypingUpdateDTO,
   type WorkspaceDTO,
   type WorkspaceMemberDTO,
@@ -69,10 +71,12 @@ interface ChatState {
       content: string;
       mentionedUserIds?: string[];
       mentionedChannelIds?: string[];
+      replyToMessageId?: string | null;
     },
   ) => void;
+  toggleReaction: (channelId: string, messageId: string, emoji: string) => Promise<void>;
   retryMessage: (channelId: string, clientTempId: string) => void;
-  sendGifMessage: (channelId: string, gif: import("@orrbit/shared").GifItemDTO) => Promise<void>;
+  sendGifMessage: (channelId: string, gif: import("@orrbit/shared").GifItemDTO, parentId?: string | null) => Promise<void>;
   syncMissedMessages: (channelId: string) => Promise<void>;
   editMessage: (messageId: string, content: string) => Promise<void>;
   deleteMessage: (messageId: string) => Promise<void>;
@@ -107,6 +111,10 @@ function normalizeMessageForStore(message: MessageDTO): MessageDTO {
     mentions: message.mentions ?? [],
     channelReferences: message.channelReferences ?? [],
     linkPreviews: message.linkPreviews ?? [],
+    reactions: message.reactions ?? [],
+    replyToMessageId: message.replyToMessageId ?? null,
+    replyTo: message.replyTo ?? null,
+    thread: message.thread ?? null,
   };
 }
 
@@ -117,14 +125,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const socket = socketManager.instance;
     if (!socket) return () => undefined;
 
-    const normalizeMessage = (message: MessageDTO): MessageDTO => ({
-      ...message,
-      mentions: message.mentions ?? [],
-      channelReferences: message.channelReferences ?? [],
-      linkPreviews: message.linkPreviews ?? [],
-    });
+    const normalizeMessage = (message: MessageDTO): MessageDTO => normalizeMessageForStore(message);
 
     const upsertMessage = (message: MessageDTO) => {
+      if (message.parentId) return;
       const normalized = normalizeMessage(message);
       set((state) => {
         const existing = state.messagesByChannel[normalized.channelId] ?? [];
@@ -155,7 +159,39 @@ export const useChatStore = create<ChatState>((set, get) => ({
     };
 
     const onNew = (message: MessageDTO) => {
+      if (message.parentId) {
+        void import("./thread.js").then(({ useThreadStore }) => {
+          useThreadStore.getState().upsertThreadReply(message.parentId!, message);
+        });
+        return;
+      }
       upsertMessage({ ...message, deliveryState: undefined });
+    };
+
+    const onThreadReply = (message: MessageDTO) => {
+      if (!message.parentId) return;
+      void import("./thread.js").then(({ useThreadStore }) => {
+        useThreadStore.getState().upsertThreadReply(message.parentId!, message);
+      });
+    };
+
+    const onThreadSummary = (update: ThreadSummaryUpdateDTO) => {
+      void import("./thread.js").then(({ useThreadStore }) => {
+        useThreadStore.getState().applyThreadSummary(update);
+      });
+    };
+
+    const onReactionUpdated = (update: ReactionUpdatedDTO) => {
+      void import("./thread.js").then(({ useThreadStore }) => {
+        useThreadStore
+          .getState()
+          .updateMessageReactions(
+            update.messageId,
+            update.reactions,
+            update.channelId,
+            update.threadRootMessageId,
+          );
+      });
     };
 
     const onUpdated = (message: MessageDTO) => {
@@ -245,6 +281,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
     socket.on(SOCKET_EVENTS.MESSAGE_NEW, onNew);
     socket.on(SOCKET_EVENTS.MESSAGE_UPDATED, onUpdated);
     socket.on(SOCKET_EVENTS.MESSAGE_DELETED, onDeleted);
+    socket.on(SOCKET_EVENTS.THREAD_REPLY_NEW, onThreadReply);
+    socket.on(SOCKET_EVENTS.THREAD_SUMMARY_UPDATED, onThreadSummary);
+    socket.on(SOCKET_EVENTS.REACTION_UPDATED, onReactionUpdated);
     socket.on(SOCKET_EVENTS.TYPING_UPDATE, onTyping);
     socket.on(SOCKET_EVENTS.PRESENCE_UPDATED, onPresence);
     socket.on(SOCKET_EVENTS.WORKSPACE_MEMBER_PRESENCE_UPDATED, onWorkspaceMemberPresence);
@@ -254,6 +293,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
       socket.off(SOCKET_EVENTS.MESSAGE_NEW, onNew);
       socket.off(SOCKET_EVENTS.MESSAGE_UPDATED, onUpdated);
       socket.off(SOCKET_EVENTS.MESSAGE_DELETED, onDeleted);
+      socket.off(SOCKET_EVENTS.THREAD_REPLY_NEW, onThreadReply);
+      socket.off(SOCKET_EVENTS.THREAD_SUMMARY_UPDATED, onThreadSummary);
+      socket.off(SOCKET_EVENTS.REACTION_UPDATED, onReactionUpdated);
       socket.off(SOCKET_EVENTS.TYPING_UPDATE, onTyping);
       socket.off(SOCKET_EVENTS.PRESENCE_UPDATED, onPresence);
       socket.off(SOCKET_EVENTS.WORKSPACE_MEMBER_PRESENCE_UPDATED, onWorkspaceMemberPresence);
@@ -504,6 +546,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
       clientTempId: tempId,
       channelId,
       parentId: null,
+      replyToMessageId: input.replyToMessageId ?? null,
+      replyTo: null,
       type: "text",
       content: input.content,
       author: {
@@ -515,6 +559,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
       mentions: [],
       channelReferences: [],
       linkPreviews: [],
+      reactions: [],
+      thread: null,
       deliveryState: "sending",
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -581,14 +627,24 @@ export const useChatStore = create<ChatState>((set, get) => ({
     get().sendMessage(channelId, { content: message.content });
   },
 
-  async sendGifMessage(channelId, gif) {
+  async toggleReaction(channelId, messageId, emoji) {
+    try {
+      await api.toggleMessageReaction(messageId, emoji);
+    } catch (err) {
+      set({ error: toMessage(err) });
+    }
+  },
+
+  async sendGifMessage(channelId, gif, parentId = null) {
     if (!navigator.onLine || socketManager.connectionState !== "connected") return;
     const clientTempId = `gif-${Date.now()}`;
     const user = useAuthStore.getState().user;
     const optimistic: import("@orrbit/shared").MessageDTO = {
       id: clientTempId,
       channelId,
-      parentId: null,
+      parentId,
+      replyToMessageId: null,
+      replyTo: null,
       type: "gif",
       content: gif.title ?? "GIF",
       author: {
@@ -600,17 +656,27 @@ export const useChatStore = create<ChatState>((set, get) => ({
       mentions: [],
       channelReferences: [],
       gifEmbed: gif,
+      reactions: [],
+      thread: null,
       deliveryState: "sending",
       clientTempId,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
-    set((state) => ({
-      messagesByChannel: {
-        ...state.messagesByChannel,
-        [channelId]: [...(state.messagesByChannel[channelId] ?? []), normalizeMessageForStore(optimistic)],
-      },
-    }));
+
+    if (parentId) {
+      void import("./thread.js").then(({ useThreadStore }) => {
+        useThreadStore.getState().upsertThreadReply(parentId, optimistic);
+      });
+    } else {
+      set((state) => ({
+        messagesByChannel: {
+          ...state.messagesByChannel,
+          [channelId]: [...(state.messagesByChannel[channelId] ?? []), normalizeMessageForStore(optimistic)],
+        },
+      }));
+    }
+
     try {
       const result = await api.sendGifMessage(channelId, {
         provider: gif.provider as "internal" | "giphy" | "custom",
@@ -621,8 +687,31 @@ export const useChatStore = create<ChatState>((set, get) => ({
         previewUrl: gif.previewUrl,
         width: gif.width,
         height: gif.height,
+        parentId,
       });
       const persisted = result.message;
+      if (parentId) {
+        void import("./thread.js").then(({ useThreadStore }) => {
+          const store = useThreadStore.getState();
+          const existing = store.repliesByThread[parentId] ?? [];
+          const filtered = existing.filter(
+            (item) => item.clientTempId !== clientTempId && item.id !== persisted.id,
+          );
+          store.upsertThreadReply(parentId, { ...normalizeMessageForStore(persisted), deliveryState: "sent" });
+          if (filtered.length !== existing.length) {
+            useThreadStore.setState({
+              repliesByThread: {
+                ...store.repliesByThread,
+                [parentId]: [
+                  ...filtered.filter((item) => item.id !== persisted.id),
+                  { ...normalizeMessageForStore(persisted), deliveryState: "sent" },
+                ],
+              },
+            });
+          }
+        });
+        return;
+      }
       set((state) => {
         const existing = state.messagesByChannel[channelId] ?? [];
         const withoutTemp = existing.filter((item) => item.clientTempId !== clientTempId);
@@ -639,6 +728,19 @@ export const useChatStore = create<ChatState>((set, get) => ({
         };
       });
     } catch {
+      if (parentId) {
+        void import("./thread.js").then(({ useThreadStore }) => {
+          useThreadStore.setState((state) => ({
+            repliesByThread: {
+              ...state.repliesByThread,
+              [parentId]: (state.repliesByThread[parentId] ?? []).map((item) =>
+                item.clientTempId === clientTempId ? { ...item, deliveryState: "failed" } : item,
+              ),
+            },
+          }));
+        });
+        return;
+      }
       set((state) => ({
         messagesByChannel: {
           ...state.messagesByChannel,

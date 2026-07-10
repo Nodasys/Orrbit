@@ -1,44 +1,59 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { GifItemDTO, WorkspaceGifSettingsDTO } from "@orrbit/shared";
 import { LIMITS } from "@orrbit/shared";
 import { api } from "../lib/api.js";
 import { useChatStore } from "../store/chat.js";
 import { useConnectionStore } from "../store/connection.js";
+import { useMessageUiStore } from "../store/messageUi.js";
+import { useThreadStore } from "../store/thread.js";
 import { socketManager } from "../lib/socket.js";
 import { composerShellClass, composerSendButtonClass } from "../lib/fieldStyles.js";
 import { MentionComposer, type MentionComposerHandle } from "./messages/MentionComposer.js";
 import { GifPicker } from "./messages/GifMessage.js";
+import { EmojiPickerPopover } from "./messages/EmojiPicker.js";
 import { cn } from "../lib/cn.js";
-import { useRef } from "react";
+import { Icon } from "./ui/Icons.js";
 
 export function MessageComposer({
   channelId,
   channelName,
+  threadRootMessageId,
+  disabled = false,
+  compact = false,
 }: {
   channelId: string;
   channelName: string;
+  threadRootMessageId?: string;
+  disabled?: boolean;
+  compact?: boolean;
 }) {
   const { t } = useTranslation();
   const sendMessage = useChatStore((s) => s.sendMessage);
   const sendGifMessage = useChatStore((s) => s.sendGifMessage);
+  const sendThreadReply = useThreadStore((s) => s.sendThreadReply);
+  const replyTarget = useMessageUiStore((s) => s.replyTarget);
+  const setReplyTarget = useMessageUiStore((s) => s.setReplyTarget);
   const activeWorkspaceId = useChatStore((s) => s.activeWorkspaceId);
   const members = useChatStore((s) => s.workspaceMembers);
   const channels = useChatStore((s) => s.channels);
   const connectionStatus = useConnectionStore((s) => s.status);
   const [value, setValue] = useState("");
   const [gifOpen, setGifOpen] = useState(false);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const [recentEmojis, setRecentEmojis] = useState<string[]>([]);
   const [gifSettings, setGifSettings] = useState<WorkspaceGifSettingsDTO | null>(null);
   const typingRef = useRef(false);
   const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const composerRef = useRef<MentionComposerHandle>(null);
   const offline = connectionStatus === "offline" || socketManager.connectionState !== "connected";
   const gifsEnabled = gifSettings?.gifsEnabled !== false && gifSettings?.provider !== "disabled";
+  const activeReply = !threadRootMessageId && replyTarget?.channelId === channelId ? replyTarget : null;
 
   useEffect(() => {
     setValue("");
     stopTyping();
-  }, [channelId]);
+  }, [channelId, threadRootMessageId]);
 
   useEffect(() => {
     if (!activeWorkspaceId) {
@@ -46,12 +61,17 @@ export function MessageComposer({
       return;
     }
     void api.getWorkspaceGifSettings(activeWorkspaceId).then((result) => setGifSettings(result.settings));
+    void api.getUserEmojiUsage().then((result) => setRecentEmojis(result.usage.map((item) => item.emoji)));
   }, [activeWorkspaceId]);
 
   const startTyping = () => {
     if (!typingRef.current) {
       typingRef.current = true;
-      socketManager.typingStart(channelId);
+      if (threadRootMessageId) {
+        socketManager.threadTypingStart(channelId, threadRootMessageId);
+      } else {
+        socketManager.typingStart(channelId);
+      }
     }
     if (stopTimer.current) clearTimeout(stopTimer.current);
     stopTimer.current = setTimeout(stopTyping, 2500);
@@ -60,7 +80,11 @@ export function MessageComposer({
   const stopTyping = () => {
     if (typingRef.current) {
       typingRef.current = false;
-      socketManager.typingStop(channelId);
+      if (threadRootMessageId) {
+        socketManager.threadTypingStop(channelId, threadRootMessageId);
+      } else {
+        socketManager.typingStop(channelId);
+      }
     }
     if (stopTimer.current) {
       clearTimeout(stopTimer.current);
@@ -74,30 +98,79 @@ export function MessageComposer({
     mentionedChannelIds: string[];
   }) => {
     const trimmed = payload.content.trim();
-    if (!trimmed || offline) return;
-    sendMessage(channelId, {
-      content: trimmed.slice(0, LIMITS.MESSAGE_MAX_LENGTH),
-      mentionedUserIds: payload.mentionedUserIds,
-      mentionedChannelIds: payload.mentionedChannelIds,
-    });
+    if (!trimmed || offline || disabled) return;
+    if (threadRootMessageId) {
+      sendThreadReply(channelId, threadRootMessageId, {
+        content: trimmed.slice(0, LIMITS.MESSAGE_MAX_LENGTH),
+        mentionedUserIds: payload.mentionedUserIds,
+        mentionedChannelIds: payload.mentionedChannelIds,
+      });
+    } else {
+      sendMessage(channelId, {
+        content: trimmed.slice(0, LIMITS.MESSAGE_MAX_LENGTH),
+        mentionedUserIds: payload.mentionedUserIds,
+        mentionedChannelIds: payload.mentionedChannelIds,
+        replyToMessageId: activeReply?.messageId ?? null,
+      });
+      if (activeReply) setReplyTarget(null);
+    }
     setValue("");
     stopTyping();
   };
 
   const onGifSelect = (gif: GifItemDTO) => {
-    if (offline) return;
-    void sendGifMessage(channelId, gif);
+    if (offline || disabled) return;
+    void sendGifMessage(channelId, gif, threadRootMessageId ?? null);
   };
 
   return (
-    <div className="px-4 pb-4 pt-2">
+    <div className={compact ? "" : "px-4 pb-4 pt-2"}>
+      {activeReply && (
+        <div className="mb-2 flex items-start justify-between gap-2 rounded-md border border-border bg-bg-panel px-3 py-2">
+          <div className="min-w-0">
+            <p className="text-[11px] text-content-faint">
+              {t("message.replyingTo", { author: activeReply.authorName })}
+            </p>
+            <p className="truncate text-sm text-content-muted">
+              {activeReply.deleted ? t("message.originalUnavailable") : activeReply.excerpt}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setReplyTarget(null)}
+            className="shrink-0 rounded-md p-1 text-content-faint hover:bg-bg-hover hover:text-content"
+          >
+            <Icon name="close" size={14} />
+          </button>
+        </div>
+      )}
       {offline && (
         <p className="mb-2 text-xs text-content-faint">{t("connection.offlineComposer")}</p>
       )}
       <div className={composerShellClass}>
+        <div className="relative shrink-0">
+          <button
+            type="button"
+            disabled={offline || disabled}
+            onClick={() => setEmojiOpen((open) => !open)}
+            className="app-no-drag rounded-md px-2 py-1 text-xs text-content-muted hover:bg-bg-hover hover:text-content disabled:opacity-40"
+          >
+            🙂
+          </button>
+          <EmojiPickerPopover
+            open={emojiOpen}
+            mode="insert"
+            recentEmojis={recentEmojis}
+            onSelect={(emoji) => {
+              composerRef.current?.insertAtCaret(emoji);
+              setEmojiOpen(false);
+            }}
+            onClose={() => setEmojiOpen(false)}
+          />
+        </div>
         <button
           type="button"
-          disabled={offline || !gifsEnabled}
+          disabled={offline || disabled || !gifsEnabled}
           onClick={() => setGifOpen(true)}
           className={cn(
             "app-no-drag shrink-0 rounded-md px-2 py-1 text-xs text-content-muted hover:bg-bg-hover hover:text-content disabled:opacity-40",
@@ -115,14 +188,19 @@ export function MessageComposer({
             else stopTyping();
           }}
           onSubmit={submit}
-          placeholder={t("composer.messagePlaceholder", { channel: channelName })}
+          placeholder={
+            threadRootMessageId
+              ? t("message.threadReplyPlaceholder")
+              : t("composer.messagePlaceholder", { channel: channelName })
+          }
           members={members}
           channels={channels}
+          disabled={disabled || offline}
         />
         <button
           type="button"
           onClick={() => composerRef.current?.submit()}
-          disabled={!value.trim() || offline}
+          disabled={!value.trim() || offline || disabled}
           className={composerSendButtonClass}
         >
           {t("composer.send")}

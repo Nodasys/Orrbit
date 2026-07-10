@@ -9,6 +9,8 @@ import { ConversationList } from "../components/conversation/ConversationList.js
 import { ConversationView } from "../components/conversation/ConversationView.js";
 import { RightContextPanel } from "../components/layout/RightContextPanel.js";
 import { WorkspaceMembersPanel } from "../components/layout/WorkspaceMembersPanel.js";
+import { ThreadPanel } from "../components/thread/ThreadPanel.js";
+import { useThreadStore } from "../store/thread.js";
 import { CollapsiblePanelToggle } from "../components/layout/CollapsiblePanelToggle.js";
 import { CenteredSpinner } from "../components/ui/Spinner.js";
 import { Button } from "../components/ui/Button.js";
@@ -78,6 +80,7 @@ export function AppShell() {
 
   const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId);
   const conversationsEnabled = activeWorkspace?.conversationsEnabled ?? true;
+  const activeThreadId = useThreadStore((s) => s.activeThreadId);
 
   useEffect(() => {
     if (!conversationsEnabled && activeSelection?.kind === "conversation") {
@@ -137,7 +140,7 @@ export function AppShell() {
         <ConversationView />
       </div>
       {activeSelection?.kind === "channel" ? (
-        <WorkspaceMembersPanel />
+        activeThreadId ? <ThreadPanel /> : <WorkspaceMembersPanel />
       ) : (
         <RightContextPanel />
       )}

@@ -819,6 +819,36 @@ export class ApiClient {
     return this.request<void>(`/messages/${messageId}`, { method: "DELETE" });
   }
 
+  listThreadReplies(
+    messageId: string,
+    query: Partial<import("@orrbit/shared").ListThreadRepliesQuery> = {},
+  ): Promise<MessagePageDTO> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined) params.set(key, String(value));
+    }
+    const suffix = params.size ? `?${params.toString()}` : "";
+    return this.request(`/messages/${messageId}/replies${suffix}`);
+  }
+
+  getThreadRootMessage(messageId: string): Promise<{ message: MessageDTO }> {
+    return this.request(`/messages/${messageId}/thread`);
+  }
+
+  toggleMessageReaction(
+    messageId: string,
+    emoji: string,
+  ): Promise<{ reactions: import("@orrbit/shared").ReactionSummaryDTO[] }> {
+    return this.request(`/messages/${messageId}/reactions`, {
+      method: "POST",
+      body: JSON.stringify({ emoji }),
+    });
+  }
+
+  getUserEmojiUsage(): Promise<{ usage: import("@orrbit/shared").UserEmojiUsageDTO[] }> {
+    return this.request("/users/me/emoji-usage");
+  }
+
   // ---------------------- Workspace administration -----------------------
   listWorkspaceMembers(
     workspaceId: string,

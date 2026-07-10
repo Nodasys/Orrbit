@@ -364,7 +364,40 @@
     "openLink": "Open link",
     "openLinkFailed": "Could not open link in browser",
     "hidePreview": "Hide preview",
-    "linkPreviewUnavailable": "Link preview unavailable"
+    "linkPreviewUnavailable": "Link preview unavailable",
+    "reply": "Reply",
+    "replyInThread": "Reply in thread",
+    "replyingTo": "Replying to {{author}}",
+    "viewThread": "View thread",
+    "openThread": "Open thread",
+    "closeThread": "Close thread",
+    "oneReply": "1 reply",
+    "replies": "{{count}} replies",
+    "addReaction": "Add reaction",
+    "removeReaction": "Remove reaction",
+    "originalUnavailable": "Original message unavailable",
+    "originalDeleted": "Original message deleted",
+    "thread": "Thread",
+    "followThread": "Follow thread",
+    "unfollowThread": "Unfollow thread",
+    "sendingReply": "Sending reply",
+    "failedToSendReply": "Failed to send reply"
+  },
+  "emoji": {
+    "search": "Search emojis",
+    "recent": "Recently used",
+    "frequent": "Frequently used",
+    "noResults": "No emojis found",
+    "categories": {
+      "people": "Smileys and people",
+      "nature": "Animals and nature",
+      "foods": "Food and drink",
+      "activity": "Activities",
+      "places": "Travel and places",
+      "objects": "Objects",
+      "symbols": "Symbols",
+      "flags": "Flags"
+    }
   },
   "connection": {
     "reconnecting": "Reconnecting…",

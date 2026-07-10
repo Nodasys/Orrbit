@@ -5,6 +5,7 @@ export * from "./constants/limits.js";
 export * from "./constants/presence.js";
 export * from "./constants/usernames.js";
 export * from "./constants/conversations.js";
+export * from "./constants/notifications.js";
 
 export * from "./schemas/auth.js";
 export * from "./schemas/workspace.js";
@@ -21,6 +22,8 @@ export * from "./schemas/gif.js";
 export * from "./schemas/links.js";
 export * from "./utils/member.js";
 export * from "./utils/audit.js";
+export * from "./schemas/reaction.js";
+export * from "./utils/emoji.js";
 export * from "./utils/urls.js";
 
 export * from "./types/dto.js";

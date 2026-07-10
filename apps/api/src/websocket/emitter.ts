@@ -7,6 +7,8 @@ import type {
   ConversationPriorityUpdateDTO,
   ConversationStatusUpdateDTO,
   MessageDTO,
+  ReactionUpdatedDTO,
+  ThreadSummaryUpdateDTO,
 } from "@orrbit/shared";
 
 /**
@@ -22,6 +24,7 @@ export function registerIO(server: IOServer): void {
 }
 
 export const channelRoom = (channelId: string): string => `channel:${channelId}`;
+export const threadRoom = (threadRootMessageId: string): string => `thread:${threadRootMessageId}`;
 export const conversationRoom = (conversationId: string): string =>
   `conversation:${conversationId}`;
 export const workspaceRoom = (workspaceId: string): string => `workspace:${workspaceId}`;
@@ -40,6 +43,22 @@ export function emitMessageDeleted(channelId: string, messageId: string): void {
     channelId,
     messageId,
   });
+}
+
+export function emitThreadReplyNew(threadRootMessageId: string, message: MessageDTO): void {
+  io?.to(threadRoom(threadRootMessageId)).emit(SOCKET_EVENTS.THREAD_REPLY_NEW, message);
+}
+
+export function emitThreadSummaryUpdated(update: ThreadSummaryUpdateDTO): void {
+  io?.to(channelRoom(update.channelId)).emit(SOCKET_EVENTS.THREAD_SUMMARY_UPDATED, update);
+  io?.to(threadRoom(update.threadRootMessageId)).emit(SOCKET_EVENTS.THREAD_SUMMARY_UPDATED, update);
+}
+
+export function emitReactionUpdated(update: ReactionUpdatedDTO): void {
+  io?.to(channelRoom(update.channelId)).emit(SOCKET_EVENTS.REACTION_UPDATED, update);
+  if (update.threadRootMessageId) {
+    io?.to(threadRoom(update.threadRootMessageId)).emit(SOCKET_EVENTS.REACTION_UPDATED, update);
+  }
 }
 
 export function emitConversationMessageNew(

@@ -260,10 +260,35 @@ export interface GifEmbedDTO {
   attribution?: GifAttributionDTO | null;
 }
 
+export interface MessageReplyPreviewDTO {
+  id: string;
+  author: MessageAuthorDTO;
+  type: MessageContentType;
+  content: string | null;
+  deleted: boolean;
+}
+
+export interface ReactionSummaryDTO {
+  emoji: string;
+  emojiUnified: string;
+  count: number;
+  reactedByCurrentUser: boolean;
+  recentUsers?: MessageAuthorDTO[];
+}
+
+export interface ThreadSummaryDTO {
+  replyCount: number;
+  lastReplyAt: string | null;
+  unreadCount: number;
+  participants: MessageAuthorDTO[];
+}
+
 export interface MessageDTO {
   id: string;
   channelId: string;
   parentId: string | null;
+  replyToMessageId: string | null;
+  replyTo: MessageReplyPreviewDTO | null;
   type: MessageContentType;
   content: string;
   author: MessageAuthorDTO;
@@ -272,10 +297,42 @@ export interface MessageDTO {
   channelReferences: MessageChannelReferenceDTO[];
   linkPreviews?: LinkPreviewDTO[];
   gifEmbed?: GifEmbedDTO | null;
+  reactions: ReactionSummaryDTO[];
+  thread: ThreadSummaryDTO | null;
   deliveryState?: MessageDeliveryState;
   clientTempId?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ThreadSummaryUpdateDTO {
+  channelId: string;
+  threadRootMessageId: string;
+  replyCount: number;
+  lastReplyAt: string | null;
+  participants: MessageAuthorDTO[];
+}
+
+export interface ReactionUpdatedDTO {
+  messageId: string;
+  channelId: string;
+  threadRootMessageId: string | null;
+  reactions: ReactionSummaryDTO[];
+}
+
+export interface ThreadTypingUpdateDTO {
+  channelId: string;
+  threadRootMessageId: string;
+  userId: string;
+  displayName: string;
+  isTyping: boolean;
+}
+
+export interface UserEmojiUsageDTO {
+  emoji: string;
+  emojiUnified: string;
+  useCount: number;
+  lastUsedAt: string;
 }
 
 export interface MessagePageDTO {

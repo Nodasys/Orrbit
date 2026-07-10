@@ -7,10 +7,11 @@ import {
   type MessagePageDTO,
   type UpdateMessageInput,
 } from "@orrbit/shared";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { toMessageDTO } from "../../lib/mappers.js";
 import { toEncryptedMessageFields } from "../../lib/message-crypto.js";
-import { ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import {
   requireChannelAccess,
   requireWorkspaceMembership,
@@ -21,6 +22,8 @@ import {
   emitMessageDeleted,
   emitMessageNew,
   emitMessageUpdated,
+  emitThreadReplyNew,
+  emitThreadSummaryUpdated,
 } from "../../websocket/emitter.js";
 import {
   getAccessibleChannelIds,
@@ -36,6 +39,15 @@ import {
 } from "../gifs/gif-library.service.js";
 import { recordRecentGif } from "../gifs/gif-recent.service.js";
 import { resolveGifContext } from "../gifs/providers/resolve.js";
+import {
+  getThreadParticipants,
+  getThreadUnreadCount,
+  markThreadRead,
+  upsertThreadParticipant,
+} from "./thread.service.js";
+import type { ListThreadRepliesQuery } from "@orrbit/shared";
+
+type MentionMessageRow = Prisma.MessageGetPayload<{ select: typeof mentionMessageSelect }>;
 
 const authorSelect = {
   id: true,
@@ -69,6 +81,87 @@ async function validateChannelReferences(
   }
 }
 
+async function resolveThreadRootId(messageId: string): Promise<string> {
+  const message = await prisma.message.findFirst({
+    where: { id: messageId, deletedAt: null },
+    select: { id: true, parentId: true },
+  });
+  if (!message) throw new NotFoundError("Message not found");
+  return message.parentId ?? message.id;
+}
+
+async function validateReplyTarget(
+  userId: string,
+  channelId: string,
+  replyToMessageId: string,
+): Promise<void> {
+  const target = await prisma.message.findFirst({
+    where: { id: replyToMessageId, channelId, deletedAt: null },
+    select: { id: true, parentId: true },
+  });
+  if (!target) throw new NotFoundError("Referenced message not found");
+  if (target.parentId) {
+    throw new BadRequestError("Cannot inline-reply to a thread reply");
+  }
+  await requireChannelAccess(userId, channelId);
+}
+
+async function validateThreadRoot(
+  userId: string,
+  channelId: string,
+  threadRootMessageId: string,
+): Promise<void> {
+  const root = await prisma.message.findFirst({
+    where: { id: threadRootMessageId, channelId, deletedAt: null, parentId: null },
+    select: { id: true },
+  });
+  if (!root) throw new NotFoundError("Thread root message not found");
+  await requireChannelAccess(userId, channelId);
+}
+
+async function mapMessagesForUser(
+  userId: string,
+  workspaceId: string,
+  rows: MentionMessageRow[],
+) {
+  const [accessibleChannelIds, memberDisplayNames] = await Promise.all([
+    getAccessibleChannelIds(userId, workspaceId),
+    getMemberDisplayNames(workspaceId),
+  ]);
+
+  const rootIds = rows
+    .filter((row) => row.parentId === null && (row.threadReplyCount ?? 0) > 0)
+    .map((row) => row.id);
+
+  const participantsByRoot = new Map<string, Awaited<ReturnType<typeof getThreadParticipants>>>();
+  const unreadByRoot = new Map<string, number>();
+  await Promise.all(
+    rootIds.map(async (rootId) => {
+      const [participants, row] = await Promise.all([
+        getThreadParticipants(rootId),
+        Promise.resolve(rows.find((item) => item.id === rootId)),
+      ]);
+      participantsByRoot.set(rootId, participants);
+      if (row?.lastThreadReplyAt) {
+        unreadByRoot.set(
+          rootId,
+          await getThreadUnreadCount(userId, rootId, row.lastThreadReplyAt),
+        );
+      }
+    }),
+  );
+
+  return rows.map((row) =>
+    toMessageDTO(row, {
+      accessibleChannelIds,
+      memberDisplayNames,
+      currentUserId: userId,
+      threadParticipants: participantsByRoot.get(row.id),
+      threadUnreadCount: unreadByRoot.get(row.id),
+    }),
+  );
+}
+
 export async function listMessages(
   userId: string,
   channelId: string,
@@ -97,11 +190,11 @@ export async function listMessages(
     }
   }
 
-  const [rows, accessibleChannelIds, memberDisplayNames] = await Promise.all([
-    prisma.message.findMany({
+  const rows = await prisma.message.findMany({
       where: {
         channelId,
         deletedAt: null,
+        parentId: null,
         ...(cursorDate ? { createdAt: { lt: cursorDate } } : {}),
         ...(afterDate ? { createdAt: { gt: afterDate } } : {}),
       },
@@ -109,22 +202,128 @@ export async function listMessages(
         ? [{ createdAt: "asc" }, { id: "asc" }]
         : [{ createdAt: "desc" }, { id: "desc" }],
       take: query.limit + 1,
-      select: mentionMessageSelect,
-    }),
-    getAccessibleChannelIds(userId, access.workspaceId),
-    getMemberDisplayNames(access.workspaceId),
-  ]);
+    select: mentionMessageSelect,
+  });
 
   const hasMore = rows.length > query.limit;
   const page = hasMore ? rows.slice(0, query.limit) : rows;
   const nextCursor = hasMore ? (page[page.length - 1]?.id ?? null) : null;
 
-  const messages = afterDate
-    ? page.map((row) => toMessageDTO(row, { accessibleChannelIds, memberDisplayNames }))
-    : page
-        .reverse()
-        .map((row) => toMessageDTO(row, { accessibleChannelIds, memberDisplayNames }));
+  const ordered = afterDate ? page : [...page].reverse();
+  const messages = await mapMessagesForUser(userId, access.workspaceId, ordered);
   return { messages, hasMore, nextCursor };
+}
+
+export async function listThreadReplies(
+  userId: string,
+  threadRootMessageId: string,
+  query: ListThreadRepliesQuery,
+): Promise<MessagePageDTO> {
+  const root = await prisma.message.findFirst({
+    where: { id: threadRootMessageId, parentId: null },
+    select: { id: true, channelId: true, parentId: true },
+  });
+  if (!root) throw new NotFoundError("Thread not found");
+
+  const access = await requireChannelAccess(userId, root.channelId);
+  const rootId = root.id;
+
+  let cursorDate: Date | undefined;
+  let afterDate: Date | undefined;
+  if (query.before) {
+    const cursorMessage = await prisma.message.findFirst({
+      where: { id: query.before, parentId: rootId },
+      select: { createdAt: true },
+    });
+    if (cursorMessage) cursorDate = cursorMessage.createdAt;
+  }
+  if (query.after) {
+    const afterMessage = await prisma.message.findFirst({
+      where: { id: query.after, parentId: rootId },
+      select: { createdAt: true },
+    });
+    if (afterMessage) afterDate = afterMessage.createdAt;
+  }
+
+  const rows = await prisma.message.findMany({
+    where: {
+      parentId: rootId,
+      deletedAt: null,
+      ...(cursorDate ? { createdAt: { lt: cursorDate } } : {}),
+      ...(afterDate ? { createdAt: { gt: afterDate } } : {}),
+    },
+    orderBy: afterDate
+      ? [{ createdAt: "asc" }, { id: "asc" }]
+      : [{ createdAt: "desc" }, { id: "desc" }],
+    take: query.limit + 1,
+    select: mentionMessageSelect,
+  });
+
+  const hasMore = rows.length > query.limit;
+  const page = hasMore ? rows.slice(0, query.limit) : rows;
+  const nextCursor = hasMore ? (page[page.length - 1]?.id ?? null) : null;
+  const ordered = afterDate ? page : [...page].reverse();
+  const messages = await mapMessagesForUser(userId, access.workspaceId, ordered);
+  await markThreadRead(userId, rootId);
+  return { messages, hasMore, nextCursor };
+}
+
+export async function getThreadRootMessage(
+  userId: string,
+  threadRootMessageId: string,
+): Promise<MessageDTO> {
+  const root = await prisma.message.findFirst({
+    where: { id: threadRootMessageId, parentId: null },
+    select: mentionMessageSelect,
+  });
+  if (!root) throw new NotFoundError("Thread not found");
+  const access = await requireChannelAccess(userId, root.channelId);
+  const [messages] = await Promise.all([
+    mapMessagesForUser(userId, access.workspaceId, [root]),
+    markThreadRead(userId, threadRootMessageId),
+  ]);
+  return messages[0]!;
+}
+
+async function emitThreadSummary(
+  channelId: string,
+  threadRootMessageId: string,
+): Promise<void> {
+  const root = await prisma.message.findFirst({
+    where: { id: threadRootMessageId },
+    select: { threadReplyCount: true, lastThreadReplyAt: true },
+  });
+  if (!root) return;
+  const participants = await getThreadParticipants(threadRootMessageId);
+  emitThreadSummaryUpdated({
+    channelId,
+    threadRootMessageId,
+    replyCount: root.threadReplyCount,
+    lastReplyAt: root.lastThreadReplyAt?.toISOString() ?? null,
+    participants,
+  });
+}
+
+async function finalizeMessageDto(
+  userId: string,
+  workspaceId: string,
+  message: MentionMessageRow,
+): Promise<MessageDTO> {
+  const [dto] = await mapMessagesForUser(userId, workspaceId, [message]);
+  return dto!;
+}
+
+export async function createThreadReply(
+  userId: string,
+  channelId: string,
+  threadRootMessageId: string,
+  input: Omit<CreateMessageInput, "parentId" | "replyToMessageId">,
+): Promise<MessageDTO> {
+  await validateThreadRoot(userId, channelId, threadRootMessageId);
+  return createMessage(userId, channelId, {
+    ...input,
+    parentId: threadRootMessageId,
+  });
 }
 
 export async function createGifMessage(
@@ -141,6 +340,10 @@ export async function createGifMessage(
 
   if (input.provider === "internal" && input.internalGifId) {
     await assertInternalGifExists(access.workspaceId, input.internalGifId);
+  }
+
+  if (input.parentId) {
+    await validateThreadRoot(userId, channelId, input.parentId);
   }
 
   const message = await prisma.$transaction(async (tx) => {
@@ -167,8 +370,21 @@ export async function createGifMessage(
       },
       select: mentionMessageSelect,
     });
+    if (input.parentId) {
+      await tx.message.update({
+        where: { id: input.parentId },
+        data: {
+          threadReplyCount: { increment: 1 },
+          lastThreadReplyAt: new Date(),
+        },
+      });
+    }
     return created;
   });
+
+  if (input.parentId) {
+    await upsertThreadParticipant(userId, input.parentId);
+  }
 
   if (input.provider === "internal" && input.internalGifId) {
     await recordInternalGifUse(access.workspaceId, input.internalGifId);
@@ -179,13 +395,13 @@ export async function createGifMessage(
     internalGifId: input.internalGifId ?? null,
   });
 
-  const [accessibleChannelIds, memberDisplayNames] = await Promise.all([
-    getAccessibleChannelIds(userId, access.workspaceId),
-    getMemberDisplayNames(access.workspaceId),
-  ]);
-
-  const dto = toMessageDTO(message, { accessibleChannelIds, memberDisplayNames });
-  emitMessageNew(channelId, dto);
+  const dto = await finalizeMessageDto(userId, access.workspaceId, message);
+  if (input.parentId) {
+    emitThreadReplyNew(input.parentId, dto);
+    await emitThreadSummary(channelId, input.parentId);
+  } else {
+    emitMessageNew(channelId, dto);
+  }
   return dto;
 }
 
@@ -201,6 +417,13 @@ export async function createMessage(
   await requireWorkspaceUsers(access.workspaceId, mentionedUserIds);
   await validateChannelReferences(userId, access.workspaceId, mentionedChannelIds);
 
+  if (input.replyToMessageId) {
+    await validateReplyTarget(userId, channelId, input.replyToMessageId);
+  }
+  if (input.parentId) {
+    await validateThreadRoot(userId, channelId, input.parentId);
+  }
+
   const message = await prisma.$transaction(async (tx) => {
     const created = await tx.message.create({
       data: {
@@ -208,6 +431,7 @@ export async function createMessage(
         authorId: userId,
         type: "text",
         parentId: input.parentId ?? null,
+        replyToMessageId: input.replyToMessageId ?? null,
         ...toEncryptedMessageFields(input.content),
         mentions:
           mentionedUserIds.length > 0
@@ -232,16 +456,29 @@ export async function createMessage(
       },
       select: mentionMessageSelect,
     });
+    if (input.parentId) {
+      await tx.message.update({
+        where: { id: input.parentId },
+        data: {
+          threadReplyCount: { increment: 1 },
+          lastThreadReplyAt: new Date(),
+        },
+      });
+    }
     return created;
   });
 
-  const [accessibleChannelIds, memberDisplayNames] = await Promise.all([
-    getAccessibleChannelIds(userId, access.workspaceId),
-    getMemberDisplayNames(access.workspaceId),
-  ]);
+  if (input.parentId) {
+    await upsertThreadParticipant(userId, input.parentId);
+  }
 
-  const dto = toMessageDTO(message, { accessibleChannelIds, memberDisplayNames });
-  emitMessageNew(channelId, dto);
+  const dto = await finalizeMessageDto(userId, access.workspaceId, message);
+  if (input.parentId) {
+    emitThreadReplyNew(input.parentId, dto);
+    await emitThreadSummary(channelId, input.parentId);
+  } else {
+    emitMessageNew(channelId, dto);
+  }
   void indexMessageLinks({
     messageId: message.id,
     workspaceId: access.workspaceId,
@@ -295,7 +532,7 @@ export async function updateMessage(
 export async function deleteMessage(userId: string, messageId: string): Promise<void> {
   const existing = await prisma.message.findFirst({
     where: { id: messageId, deletedAt: null },
-    select: { id: true, authorId: true, channelId: true },
+    select: { id: true, authorId: true, channelId: true, parentId: true },
   });
   if (!existing) {
     throw new NotFoundError("Message not found");
@@ -311,10 +548,30 @@ export async function deleteMessage(userId: string, messageId: string): Promise<
     }
   }
 
-  await prisma.message.update({
-    where: { id: messageId },
-    data: { deletedAt: new Date() },
+  await prisma.$transaction(async (tx) => {
+    await tx.message.update({
+      where: { id: messageId },
+      data: { deletedAt: new Date() },
+    });
+    if (existing.parentId) {
+      const root = await tx.message.findFirst({
+        where: { id: existing.parentId, deletedAt: null },
+        select: { threadReplyCount: true },
+      });
+      if (root && root.threadReplyCount > 0) {
+        await tx.message.update({
+          where: { id: existing.parentId },
+          data: { threadReplyCount: { decrement: 1 } },
+        });
+      }
+    }
   });
+
+  if (existing.parentId) {
+    emitMessageDeleted(existing.channelId, messageId);
+    await emitThreadSummary(existing.channelId, existing.parentId);
+    return;
+  }
 
   emitMessageDeleted(existing.channelId, messageId);
 }

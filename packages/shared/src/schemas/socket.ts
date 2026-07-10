@@ -23,8 +23,33 @@ export const messageSendPayloadSchema = z.object({
   channelId: z.string().uuid(),
   content: z.string().trim().min(1).max(LIMITS.MESSAGE_MAX_LENGTH),
   parentId: z.string().uuid().nullable().optional(),
+  replyToMessageId: z.string().uuid().nullable().optional(),
   mentionedUserIds: z.array(z.string().uuid()).max(50).optional(),
   mentionedChannelIds: z.array(z.string().uuid()).max(20).optional(),
+}).refine(
+  (data) => !(data.parentId && data.replyToMessageId),
+  { message: "A message cannot be both a thread reply and an inline reply" },
+);
+
+export const threadRoomPayloadSchema = z.object({
+  threadRootMessageId: z.string().uuid(),
+});
+
+export const threadReplySendPayloadSchema = threadRoomPayloadSchema.extend({
+  channelId: z.string().uuid(),
+  content: z.string().trim().min(1).max(LIMITS.MESSAGE_MAX_LENGTH),
+  mentionedUserIds: z.array(z.string().uuid()).max(50).optional(),
+  mentionedChannelIds: z.array(z.string().uuid()).max(20).optional(),
+});
+
+export const threadTypingPayloadSchema = threadRoomPayloadSchema.extend({
+  channelId: z.string().uuid(),
+});
+
+export const reactionTogglePayloadSchema = z.object({
+  messageId: z.string().uuid(),
+  channelId: z.string().uuid(),
+  emoji: z.string().trim().min(1).max(32),
 });
 
 export const typingPayloadSchema = z.object({
