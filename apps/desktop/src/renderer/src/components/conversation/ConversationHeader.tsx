@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { ConversationDTO, ConversationPriority, ConversationStatus } from "@orrbit/shared";
 import { useConversationStore } from "../../store/conversations.js";
 import { useUiStore } from "../../store/ui.js";
@@ -6,6 +7,7 @@ import { Icon } from "../ui/Icons.js";
 import { PriorityBadge, StatusBadge } from "../ui/ConversationBadges.js";
 
 export function ConversationHeader({ conversation }: { conversation: ConversationDTO }) {
+  const { t } = useTranslation();
   const rightPanelOpen = useUiStore((state) => state.isRightPanelOpen);
   const setRightPanelOpen = useUiStore((state) => state.setRightPanelOpen);
   const teams = useConversationStore((state) => state.workspaceTeams);
@@ -23,22 +25,24 @@ export function ConversationHeader({ conversation }: { conversation: Conversatio
           <PriorityBadge priority={conversation.priority} />
         </div>
         <p className="mt-0.5 truncate text-[10px] text-content-faint">
-          {conversation.channel?.name ?? conversation.source} · {conversation.participantCount} participants
+          {conversation.channel?.name ?? conversation.source} · {t("conversations.participantsCount", { count: conversation.participantCount })}
         </p>
       </div>
       <div className="app-no-drag hidden w-40 lg:block">
         <AssignmentSelect assignment={conversation.assignment} teams={teams} disabled={busy} onChange={(value) => void assign(value)} />
       </div>
       <select
-        aria-label="Conversation priority"
+        aria-label={t("conversations.priorityLabel")}
         value={conversation.priority}
         disabled={busy}
         onChange={(event) => void setPriority(event.target.value as ConversationPriority)}
         className="app-no-drag hidden h-8 rounded-md border border-border bg-bg-raised px-2 text-[11px] capitalize text-content outline-none hover:border-content-faint md:block"
       >
-        {(["low", "normal", "high", "urgent"] as const).map((priority) => <option key={priority}>{priority}</option>)}
+        {(["low", "normal", "high", "urgent"] as const).map((priority) => (
+          <option key={priority} value={priority}>{t(`priority.${priority}`)}</option>
+        ))}
       </select>
-      <div className="app-no-drag flex rounded-md border border-border bg-bg-raised p-0.5" aria-label="Conversation status">
+      <div className="app-no-drag flex rounded-md border border-border bg-bg-raised p-0.5" aria-label={t("conversations.statusLabel")}>
         {(["open", "pending", "resolved"] as ConversationStatus[]).map((status) => (
           <button
             key={status}
@@ -47,20 +51,20 @@ export function ConversationHeader({ conversation }: { conversation: Conversatio
             aria-pressed={conversation.status === status}
             className={`rounded px-2 py-1 text-[10px] font-medium capitalize ${conversation.status === status ? "bg-brand-muted text-brand" : "text-content-faint hover:bg-bg-hover hover:text-content"}`}
           >
-            {status}
+            {t(`status.${status}`)}
           </button>
         ))}
       </div>
       <button
         disabled
-        title="More actions are not available yet"
-        aria-label="More conversation actions (not available)"
+        title={t("conversations.moreActionsTitle")}
+        aria-label={t("conversations.moreActionsUnavailable")}
         className="app-no-drag rounded-md border border-border p-1.5 text-content-faint disabled:cursor-not-allowed disabled:opacity-45"
       >
         <Icon name="menu" size={14} />
       </button>
       <button
-        title={rightPanelOpen ? "Hide details" : "Show details"}
+        title={rightPanelOpen ? t("conversations.hideDetails") : t("conversations.showDetails")}
         onClick={() => setRightPanelOpen(!rightPanelOpen)}
         className="app-no-drag rounded-md border border-border p-1.5 text-content-faint hover:bg-bg-hover hover:text-content 2xl:hidden"
       >

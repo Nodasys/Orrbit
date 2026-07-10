@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { ConversationAssignmentDTO, TeamDTO } from "@orrbit/shared";
 import { Icon } from "./Icons.js";
 
@@ -14,6 +15,7 @@ export function AssignmentSelect({
   disabled,
   onChange,
 }: AssignmentSelectProps) {
+  const { t } = useTranslation();
   const users = Array.from(
     new Map(teams.flatMap((team) => team.members).map((user) => [user.id, user])).values(),
   );
@@ -31,7 +33,7 @@ export function AssignmentSelect({
         className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-content-faint"
       />
       <select
-        aria-label="Conversation assignment"
+        aria-label={t("assignment.label")}
         value={value}
         disabled={disabled || !onChange}
         onChange={(event) => {
@@ -42,9 +44,9 @@ export function AssignmentSelect({
         }}
         className="h-8 w-full appearance-none rounded-md border border-border bg-bg-raised pl-8 pr-7 text-xs text-content outline-none transition-colors hover:border-content-faint focus:border-brand disabled:cursor-default disabled:opacity-70"
       >
-        <option value="unassigned">Unassigned</option>
+        <option value="unassigned">{t("assignment.unassigned")}</option>
         {teams.length > 0 && (
-          <optgroup label="Teams">
+          <optgroup label={t("assignment.teams")}>
             {teams.map((team) => (
               <option key={team.id} value={`team:${team.id}`}>
                 {team.name}
@@ -53,7 +55,7 @@ export function AssignmentSelect({
           </optgroup>
         )}
         {users.length > 0 && (
-          <optgroup label="People">
+          <optgroup label={t("assignment.people")}>
             {users.map((user) => (
               <option key={user.id} value={`user:${user.id}`}>
                 {user.displayName}

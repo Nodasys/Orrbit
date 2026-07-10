@@ -79,7 +79,6 @@ model User {
   phone            String?
   company          String?
   location         String?
-  pronouns         String?
   biography        String?   @db.Text
   profileBannerUrl String?
   customStatus     String?

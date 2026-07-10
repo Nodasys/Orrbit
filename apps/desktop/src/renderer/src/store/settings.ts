@@ -16,7 +16,7 @@ import type {
 import type { MachineSettings } from "../../../preload/bridge-types.js";
 import { api, ApiError } from "../lib/api.js";
 import { applyAppearance } from "../lib/appearance.js";
-import i18n from "../lib/i18n.js";
+import i18n from "../i18n/index.js";
 import {
   normalizePreferenceDocument,
   patchPreferenceDocument,
@@ -55,6 +55,8 @@ interface SettingsState {
   hydrated: boolean;
   loading: boolean;
   saveState: SaveState;
+  avatarUploading: boolean;
+  avatarError: string | null;
   error: string | null;
   apiState: ApiState;
   socketState: SocketState;
@@ -71,6 +73,8 @@ interface SettingsState {
     patch: Partial<NotificationPreferencesInput>,
   ) => Promise<boolean>;
   updateProfile: (patch: UpdateProfileInput) => Promise<boolean>;
+  uploadAvatar: (file: File) => Promise<boolean>;
+  removeAvatar: () => Promise<boolean>;
   changePassword: (input: ChangePasswordInput) => Promise<boolean>;
   refreshSessions: () => Promise<void>;
   updateSession: (sessionId: string, input: UpdateSessionInput) => Promise<boolean>;
@@ -121,6 +125,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   hydrated: false,
   loading: false,
   saveState: "idle",
+  avatarUploading: false,
+  avatarError: null,
   error: null,
   apiState: navigator.onLine ? "unknown" : "offline",
   socketState: socketManager.connectionState,
@@ -282,6 +288,38 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       return true;
     } catch (error) {
       set({ profile: previous, saveState: "error", error: message(error) });
+      return false;
+    }
+  },
+
+  async uploadAvatar(file) {
+    set({ avatarUploading: true, avatarError: null });
+    try {
+      const profile = await api.uploadAvatar(file);
+      await useAuthStore.getState().updateUser(profile);
+      set({ profile, avatarUploading: false, saveState: "saved", apiState: "online" });
+      return true;
+    } catch (error) {
+      set({
+        avatarUploading: false,
+        avatarError: error instanceof ApiError ? error.message : i18n.t("settings.avatarErrors.uploadFailed"),
+      });
+      return false;
+    }
+  },
+
+  async removeAvatar() {
+    set({ avatarUploading: true, avatarError: null });
+    try {
+      const profile = await api.removeAvatar();
+      await useAuthStore.getState().updateUser(profile);
+      set({ profile, avatarUploading: false, saveState: "saved", apiState: "online" });
+      return true;
+    } catch (error) {
+      set({
+        avatarUploading: false,
+        avatarError: error instanceof ApiError ? error.message : i18n.t("settings.avatarErrors.removeFailed"),
+      });
       return false;
     }
   },

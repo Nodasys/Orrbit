@@ -107,7 +107,13 @@ export class ApiClient {
 
   private async doFetch(path: string, init: RequestInit): Promise<Response> {
     const headers = new Headers(init.headers);
-    headers.set("Content-Type", "application/json");
+    const body = init.body;
+    const hasJsonBody = body !== undefined && body !== null && typeof body === "string";
+
+    if (hasJsonBody) {
+      headers.set("Content-Type", "application/json");
+    }
+
     if (this.accessToken) headers.set("Authorization", `Bearer ${this.accessToken}`);
     return fetch(`${config.apiBase}${path}`, { ...init, headers });
   }
@@ -195,10 +201,35 @@ export class ApiClient {
     return data.profile;
   }
 
-  async updateAvatar(avatarUrl: string | null): Promise<ProfileDTO> {
+  private async uploadRequest<T>(path: string, formData: FormData, method = "POST"): Promise<T> {
+    const headers = new Headers();
+    if (this.accessToken) headers.set("Authorization", `Bearer ${this.accessToken}`);
+
+    let res = await fetch(`${config.apiBase}${path}`, { method, headers, body: formData });
+
+    if (res.status === 401 && this.refreshToken) {
+      const refreshed = await this.refreshAccessToken();
+      if (refreshed) {
+        const retryHeaders = new Headers();
+        if (this.accessToken) retryHeaders.set("Authorization", `Bearer ${this.accessToken}`);
+        res = await fetch(`${config.apiBase}${path}`, { method, headers: retryHeaders, body: formData });
+      }
+    }
+
+    if (!res.ok) throw await this.parseError(res);
+    return (await res.json()) as T;
+  }
+
+  async uploadAvatar(file: File): Promise<ProfileDTO> {
+    const formData = new FormData();
+    formData.append("avatar", file);
+    const data = await this.uploadRequest<{ profile: ProfileDTO }>("/settings/avatar", formData);
+    return data.profile;
+  }
+
+  async removeAvatar(): Promise<ProfileDTO> {
     const data = await this.request<{ profile: ProfileDTO }>("/settings/avatar", {
-      method: "PATCH",
-      body: JSON.stringify({ avatarUrl }),
+      method: "DELETE",
     });
     return data.profile;
   }

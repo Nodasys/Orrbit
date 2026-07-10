@@ -4,6 +4,7 @@ import { useAuthStore } from "../../../store/auth.js";
 import { useSettingsStore } from "../../../store/settings.js";
 import { Avatar } from "../../ui/Avatar.js";
 import { Button } from "../../ui/Button.js";
+import { AvatarUploader } from "../AvatarUploader.js";
 import {
   ConfirmDialog,
   DangerZone,
@@ -33,10 +34,8 @@ export function MyAccountSection() {
 
   return (
     <SettingsSection
-      title={t("settings.nav.myAccount", { defaultValue: "My account" })}
-      description={t("settings.accountDescription", {
-        defaultValue: "Your account details and identifiers.",
-      })}
+      title={t("settings.nav.myAccount")}
+      description={t("settings.accountDescription")}
       action={<SaveFeedback state={saveState} />}
     >
       <div className="flex items-center gap-4 border-b border-border px-4 py-4">
@@ -57,21 +56,19 @@ export function MyAccountSection() {
           )}
         </div>
       </div>
-      <SettingsRow label={t("settings.memberSince", { defaultValue: "Member since" })}>
+      <SettingsRow label={t("settings.memberSince")}>
         <span className="text-sm text-content">
           {new Date(user.createdAt).toLocaleDateString(i18n.language)}
         </span>
       </SettingsRow>
       <SettingsRow
-        label={t("settings.userId", { defaultValue: "User ID" })}
-        description={t("settings.userIdHint", {
-          defaultValue: "Use this when contacting support.",
-        })}
+        label={t("settings.userId")}
+        description={t("settings.userIdHint")}
       >
         <div className="flex items-center gap-2">
           <code className="truncate text-xs text-content-faint">{user.id}</code>
           <Button size="sm" variant="subtle" onClick={() => void copyId()}>
-            {copied ? "Copied" : "Copy"}
+            {copied ? t("common.copied") : t("common.copy")}
           </Button>
         </div>
       </SettingsRow>
@@ -83,131 +80,85 @@ export function ProfileSection() {
   const { t } = useTranslation();
   const profile = useSettingsStore((s) => s.profile);
   const updateProfile = useSettingsStore((s) => s.updateProfile);
+  const uploadAvatar = useSettingsStore((s) => s.uploadAvatar);
+  const removeAvatar = useSettingsStore((s) => s.removeAvatar);
+  const avatarUploading = useSettingsStore((s) => s.avatarUploading);
+  const avatarError = useSettingsStore((s) => s.avatarError);
   const saveState = useSettingsStore((s) => s.saveState);
   const loading = useSettingsStore((s) => s.loading);
 
   const [displayName, setDisplayName] = useState(profile?.displayName ?? "");
   const [username, setUsername] = useState(profile?.username ?? "");
-  const [jobTitle, setJobTitle] = useState(profile?.jobTitle ?? "");
-  const [company, setCompany] = useState(profile?.company ?? "");
-  const [location, setLocation] = useState(profile?.location ?? "");
-  const [phone, setPhone] = useState(profile?.phone ?? "");
-  const [pronouns, setPronouns] = useState(profile?.pronouns ?? "");
-  const [biography, setBiography] = useState(profile?.biography ?? "");
-  const [customStatus, setCustomStatus] = useState(profile?.customStatus ?? "");
-  const [websiteUrl, setWebsiteUrl] = useState(profile?.websiteUrl ?? "");
-  const [timeZone, setTimeZone] = useState(profile?.timeZone ?? "");
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!profile) return;
     setDisplayName(profile.displayName);
     setUsername(profile.username ?? "");
-    setJobTitle(profile.jobTitle ?? "");
-    setCompany(profile.company ?? "");
-    setLocation(profile.location ?? "");
-    setPhone(profile.phone ?? "");
-    setPronouns(profile.pronouns ?? "");
-    setBiography(profile.biography ?? "");
-    setCustomStatus(profile.customStatus ?? "");
-    setWebsiteUrl(profile.websiteUrl ?? "");
-    setTimeZone(profile.timeZone ?? "");
   }, [profile]);
 
-  const saveField = (patch: Record<string, string | null>) => {
-    void updateProfile(patch);
+  const handleSave = async () => {
+    if (!profile) return;
+    setSaving(true);
+    await updateProfile({
+      displayName: displayName.trim() || profile.displayName,
+      username: username.trim() || null,
+    });
+    setSaving(false);
   };
 
   if (loading && !profile) {
-    return <p className="text-sm text-content-muted">Loading profile…</p>;
+    return <p className="text-sm text-content-muted">{t("common.loading")}</p>;
   }
   if (!profile) {
     return (
       <p className="text-sm text-content-muted">
-        Profile could not be loaded. Check your connection and try again.
+        {t("profile.loadError")}
       </p>
     );
   }
 
   return (
     <SettingsSection
-      title={t("settings.nav.profile", { defaultValue: "Profile" })}
-      description={t("settings.profileDescription", {
-        defaultValue: "Information visible to others in your workspace.",
-      })}
+      title={t("settings.nav.profile")}
+      description={t("settings.profileDescription")}
       action={<SaveFeedback state={saveState} />}
     >
+      <AvatarUploader
+        displayName={displayName || profile.displayName}
+        avatarUrl={profile.avatarUrl}
+        uploading={avatarUploading}
+        error={avatarError}
+        onUpload={uploadAvatar}
+        onRemove={removeAvatar}
+      />
       <TextFieldRow
-        label="Display name"
+        label={t("profile.displayName")}
         value={displayName}
         onChange={setDisplayName}
-        onBlur={() => saveField({ displayName: displayName.trim() || profile.displayName })}
       />
       <TextFieldRow
-        label="Username"
+        label={t("profile.username")}
         value={username}
-        placeholder="username"
+        placeholder={t("profile.usernamePlaceholder")}
         onChange={setUsername}
-        onBlur={() => saveField({ username: username.trim() || null })}
       />
       <TextFieldRow
-        label="Job title"
-        value={jobTitle}
-        onChange={setJobTitle}
-        onBlur={() => saveField({ jobTitle: jobTitle.trim() || null })}
+        label={t("profile.email")}
+        description={t("profile.emailReadOnly")}
+        value={profile.email}
+        disabled
+        onChange={() => {}}
       />
-      <TextFieldRow
-        label="Company"
-        value={company}
-        onChange={setCompany}
-        onBlur={() => saveField({ company: company.trim() || null })}
-      />
-      <TextFieldRow
-        label="Location"
-        value={location}
-        onChange={setLocation}
-        onBlur={() => saveField({ location: location.trim() || null })}
-      />
-      <TextFieldRow
-        label="Phone"
-        value={phone}
-        type="tel"
-        onChange={setPhone}
-        onBlur={() => saveField({ phone: phone.trim() || null })}
-      />
-      <TextFieldRow
-        label="Pronouns"
-        value={pronouns}
-        onChange={setPronouns}
-        onBlur={() => saveField({ pronouns: pronouns.trim() || null })}
-      />
-      <TextFieldRow
-        label="Custom status"
-        value={customStatus}
-        onChange={setCustomStatus}
-        onBlur={() => saveField({ customStatus: customStatus.trim() || null })}
-      />
-      <TextFieldRow
-        label="Website"
-        value={websiteUrl}
-        type="url"
-        placeholder="https://"
-        onChange={setWebsiteUrl}
-        onBlur={() => saveField({ websiteUrl: websiteUrl.trim() || null })}
-      />
-      <TextFieldRow
-        label="Time zone"
-        value={timeZone}
-        placeholder="Europe/Paris"
-        onChange={setTimeZone}
-        onBlur={() => saveField({ timeZone: timeZone.trim() || null })}
-      />
-      <TextFieldRow
-        label="Bio"
-        value={biography}
-        multiline
-        onChange={setBiography}
-        onBlur={() => saveField({ biography: biography.trim() || null })}
-      />
+      <div className="border-t border-border px-4 py-4">
+        <Button
+          size="sm"
+          loading={saving || saveState === "saving"}
+          onClick={() => void handleSave()}
+        >
+          {t("profile.saveProfile")}
+        </Button>
+      </div>
     </SettingsSection>
   );
 }

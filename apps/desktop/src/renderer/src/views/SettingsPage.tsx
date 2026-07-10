@@ -62,7 +62,7 @@ export function SettingsPage() {
             onClick={() =>
               showContent ? setSettingsMobilePane("nav") : closeSettings()
             }
-            aria-label={showContent ? "Back to settings navigation" : "Close settings"}
+            aria-label={showContent ? t("settings.backToNav") : t("settings.closeSettings")}
           >
             <Icon name="chevron" size={18} className={showNav ? "-scale-x-100" : ""} />
           </button>
@@ -79,7 +79,7 @@ export function SettingsPage() {
             size="sm"
             className="hidden md:inline-flex"
             onClick={closeSettings}
-            aria-label="Close settings"
+            aria-label={t("settings.closeSettings")}
           >
             <Icon name="close" size={16} />
           </Button>

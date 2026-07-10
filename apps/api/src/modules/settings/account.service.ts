@@ -14,7 +14,7 @@ import {
 import { hashPassword, verifyPassword } from "../../lib/password.js";
 import { recordAuditEvent } from "./audit.service.js";
 
-function toProfileDTO(user: {
+export function toProfileDTO(user: {
   id: string;
   email: string;
   displayName: string;
@@ -24,7 +24,6 @@ function toProfileDTO(user: {
   phone: string | null;
   company: string | null;
   location: string | null;
-  pronouns: string | null;
   biography: string | null;
   profileBannerUrl: string | null;
   customStatus: string | null;
@@ -94,21 +93,6 @@ export async function updateProfile(
     }
     throw error;
   }
-}
-
-export async function updateAvatar(
-  userId: string,
-  avatarUrl: string | null,
-): Promise<ProfileDTO> {
-  await requireActiveUser(userId);
-  const user = await prisma.user.update({ where: { id: userId }, data: { avatarUrl } });
-  await recordAuditEvent({
-    actorId: userId,
-    action: "account.avatar_updated",
-    targetType: "user",
-    targetId: userId,
-  });
-  return toProfileDTO(user);
 }
 
 export async function changePassword(

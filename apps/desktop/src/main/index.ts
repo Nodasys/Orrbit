@@ -1,11 +1,24 @@
 import { join } from "node:path";
-import { app, BrowserWindow, ipcMain, shell } from "electron";
+import { existsSync } from "node:fs";
+import { app, BrowserWindow, ipcMain, nativeImage, shell } from "electron";
 import { registerSessionHandlers } from "./session-store.js";
 import { registerMachineSettingsHandlers } from "./machine-settings.js";
 
 const isDev = !app.isPackaged;
 
+function resolveLogoPath(): string | undefined {
+  const candidates = [
+    join(__dirname, "../../public/images/logo.png"),
+    join(process.cwd(), "public/images/logo.png"),
+    join(process.cwd(), "apps/desktop/public/images/logo.png"),
+  ];
+  return candidates.find((path) => existsSync(path));
+}
+
 function createWindow(): void {
+  const logoPath = resolveLogoPath();
+  const icon = logoPath ? nativeImage.createFromPath(logoPath) : undefined;
+
   const win = new BrowserWindow({
     width: 1280,
     height: 820,
@@ -14,6 +27,7 @@ function createWindow(): void {
     show: false,
     backgroundColor: "#0b0d12",
     title: "Orrbit",
+    ...(icon && !icon.isEmpty() ? { icon } : {}),
     autoHideMenuBar: true,
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
     webPreferences: {

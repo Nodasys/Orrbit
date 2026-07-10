@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useConversationStore } from "../../store/conversations.js";
 import { useAuthStore } from "../../store/auth.js";
 import { useUiStore } from "../../store/ui.js";
@@ -9,6 +10,7 @@ import { ConversationHeader } from "./ConversationHeader.js";
 import { MessageBubble } from "./MessageBubble.js";
 
 export function ConversationView() {
+  const { t } = useTranslation();
   const selection = useUiStore((state) => state.activeSelection);
   const conversation = useConversationStore((state) => state.selectedConversation);
   const messages = useConversationStore((state) => state.messages);
@@ -35,9 +37,9 @@ export function ConversationView() {
         <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-bg-raised text-brand">
           <Icon name="spark" size={20} />
         </div>
-        <h2 className="text-sm font-semibold text-content">Your Orrbit workspace</h2>
+        <h2 className="text-sm font-semibold text-content">{t("conversations.workspaceTitle")}</h2>
         <p className="mt-1 max-w-xs text-xs leading-5 text-content-faint">
-          Select a conversation or channel to begin.
+          {t("conversations.workspaceHint")}
         </p>
       </main>
     );
@@ -47,7 +49,7 @@ export function ConversationView() {
     return (
       <main className="flex min-w-0 flex-1 items-center justify-center bg-bg-panel">
         <div className="flex items-center gap-2 text-xs text-content-muted">
-          <Spinner /> Loading conversation
+          <Spinner /> {t("conversations.loading")}
         </div>
       </main>
     );
@@ -57,8 +59,8 @@ export function ConversationView() {
     return (
       <main className="flex min-w-0 flex-1 items-center justify-center bg-bg-panel px-8 text-center">
         <div>
-          <p className="text-sm font-medium text-content">Conversation unavailable</p>
-          <p className="mt-1 text-xs text-content-faint">{error ?? "Select another conversation."}</p>
+          <p className="text-sm font-medium text-content">{t("conversations.unavailable")}</p>
+          <p className="mt-1 text-xs text-content-faint">{error ?? t("conversations.selectAnother")}</p>
         </div>
       </main>
     );
@@ -75,14 +77,14 @@ export function ConversationView() {
             className="mx-auto mb-4 flex h-7 items-center gap-2 rounded-md border border-border px-3 text-[11px] text-content-muted hover:bg-bg-hover hover:text-content disabled:opacity-60"
           >
             {loadingOlder && <Spinner className="h-3 w-3" />}
-            Load earlier messages
+            {t("conversations.loadEarlier")}
           </button>
         )}
         {messages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center text-center">
             <Icon name="message" size={22} className="text-content-faint" />
-            <p className="mt-2 text-xs font-medium text-content">No messages yet</p>
-            <p className="mt-1 text-[11px] text-content-faint">The conversation history will appear here.</p>
+            <p className="mt-2 text-xs font-medium text-content">{t("conversations.noMessages")}</p>
+            <p className="mt-1 text-[11px] text-content-faint">{t("conversations.noMessagesHint")}</p>
           </div>
         ) : (
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
@@ -96,7 +98,7 @@ export function ConversationView() {
       <div className="shrink-0 border-t border-border px-4 py-3">
         {typingUsers.length > 0 && (
           <p className="mx-auto mb-1.5 max-w-3xl text-[10px] text-content-faint">
-            {typingUsers.map((user) => user.displayName).join(", ")} typing…
+            {t("conversations.typing", { names: typingUsers.map((user) => user.displayName).join(", ") })}
           </p>
         )}
         <div className="mx-auto max-w-3xl">

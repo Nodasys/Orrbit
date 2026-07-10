@@ -5,6 +5,7 @@ import {
   type ReactNode,
   type InputHTMLAttributes,
 } from "react";
+import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
 import { Button } from "../ui/Button.js";
 import { Icon } from "../ui/Icons.js";
@@ -253,9 +254,14 @@ export function TextFieldRow({
 }
 
 export function SaveFeedback({ state }: { state: "idle" | "saving" | "saved" | "error" }) {
+  const { t } = useTranslation();
   if (state === "idle") return null;
   const label =
-    state === "saving" ? "Saving…" : state === "saved" ? "Saved" : "Could not save";
+    state === "saving"
+      ? t("common.saving")
+      : state === "saved"
+        ? t("common.saved")
+        : t("common.errorSave");
   const tone =
     state === "error"
       ? "text-danger"

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { playTestSound } from "../../../lib/sound.js";
 import { useSettingsStore } from "../../../store/settings.js";
 import { Button } from "../../ui/Button.js";
+import { LanguageSelect } from "../LanguageSelect.js";
 import {
   ConfirmDialog,
   DeviceCard,
@@ -33,7 +34,7 @@ export function AppearanceSection() {
   return (
     <SettingsSection
       title={t("settings.nav.appearance", { defaultValue: "Appearance" })}
-      description="Theme, density, and layout preferences stored on this device."
+      description={t("settings.appearance.description")}
       action={<SaveFeedback state={saveState} />}
     >
       <SelectRow
@@ -49,13 +50,13 @@ export function AppearanceSection() {
         }
       />
       <SelectRow
-        label="Accent color"
+        label={t("settings.appearance.accentColor")}
         value={machine.accentColor}
         options={ACCENT_COLORS}
         onChange={(accentColor) => void updateMachine({ accentColor })}
       />
       <SelectRow
-        label="Message density"
+        label={t("settings.appearance.messageDensity")}
         value={machine.messageDensity}
         options={[
           { value: "comfortable", label: "Comfortable" },
@@ -66,7 +67,7 @@ export function AppearanceSection() {
         }
       />
       <SelectRow
-        label="Sidebar size"
+        label={t("settings.appearance.sidebarSize")}
         value={machine.sidebarSize}
         options={[
           { value: "compact", label: "Compact" },
@@ -106,7 +107,7 @@ export function AppearanceSection() {
         onChange={(reducedTransparency) => void updateMachine({ reducedTransparency })}
       />
       <ToggleRow
-        label="Show avatars"
+        label={t("settings.appearance.showAvatars")}
         checked={machine.showAvatars}
         onChange={(showAvatars) => void updateMachine({ showAvatars })}
       />
@@ -212,26 +213,22 @@ export function LanguageSection() {
   return (
     <SettingsSection
       title={t("settings.nav.language", { defaultValue: "Language and region" })}
-      description="Language, time zone, and formatting preferences."
+      description={t("settings.languageDescription")}
       action={<SaveFeedback state={saveState} />}
     >
+      <SettingsRow label={t("settings.language")}>
+        <LanguageSelect
+          value={machine.language}
+          onChange={(language) => void updateMachine({ language })}
+          showHint={false}
+        />
+      </SettingsRow>
       <SelectRow
-        label={t("settings.language", { defaultValue: "Language" })}
-        value={machine.language}
-        options={[
-          { value: "en", label: t("settings.english", { defaultValue: "English" }) },
-          { value: "fr", label: t("settings.french", { defaultValue: "French" }) },
-        ]}
-        onChange={(language) =>
-          void updateMachine({ language: language as typeof machine.language })
-        }
-      />
-      <SelectRow
-        label="Spellcheck language"
+        label={t("settings.region.spellcheckLanguage")}
         value={machine.spellcheckLanguage}
         options={[
-          { value: "en", label: "English" },
-          { value: "fr", label: "French" },
+          { value: "en", label: t("settings.english") },
+          { value: "fr", label: t("settings.french") },
         ]}
         onChange={(spellcheckLanguage) =>
           void updateMachine({
@@ -240,40 +237,40 @@ export function LanguageSection() {
         }
       />
       <SelectRow
-        label="Time zone"
+        label={t("settings.region.timeZone")}
         value={machine.timeZone}
         options={timeZones.map((zone) => ({ value: zone, label: zone }))}
         onChange={(timeZone) => void updateMachine({ timeZone })}
       />
       <SelectRow
-        label="Date format"
+        label={t("settings.region.dateFormat")}
         value={machine.dateFormat}
         options={[
-          { value: "mdy", label: "MM/DD/YYYY" },
-          { value: "dmy", label: "DD/MM/YYYY" },
-          { value: "ymd", label: "YYYY-MM-DD" },
+          { value: "mdy", label: t("settings.region.dateMdy") },
+          { value: "dmy", label: t("settings.region.dateDmy") },
+          { value: "ymd", label: t("settings.region.dateYmd") },
         ]}
         onChange={(dateFormat) =>
           void updateMachine({ dateFormat: dateFormat as typeof machine.dateFormat })
         }
       />
       <SelectRow
-        label="Time format"
+        label={t("settings.region.timeFormat")}
         value={machine.timeFormat}
         options={[
-          { value: "12h", label: "12-hour" },
-          { value: "24h", label: "24-hour" },
+          { value: "12h", label: t("settings.region.time12h") },
+          { value: "24h", label: t("settings.region.time24h") },
         ]}
         onChange={(timeFormat) =>
           void updateMachine({ timeFormat: timeFormat as typeof machine.timeFormat })
         }
       />
       <SelectRow
-        label="First day of week"
+        label={t("settings.region.firstDayOfWeek")}
         value={machine.firstDayOfWeek}
         options={[
-          { value: "sunday", label: "Sunday" },
-          { value: "monday", label: "Monday" },
+          { value: "sunday", label: t("settings.region.sunday") },
+          { value: "monday", label: t("settings.region.monday") },
         ]}
         onChange={(firstDayOfWeek) =>
           void updateMachine({
@@ -281,6 +278,9 @@ export function LanguageSection() {
           })
         }
       />
+      <p className="border-t border-border px-4 py-3 text-xs text-content-faint">
+        {t("settings.languageHint")}
+      </p>
     </SettingsSection>
   );
 }

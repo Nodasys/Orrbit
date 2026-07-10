@@ -60,14 +60,7 @@ async function upsertUser(
 ) {
   return prisma.user.upsert({
     where: { email: data.email },
-    update: {
-      displayName: data.displayName,
-      username: data.username,
-      jobTitle: data.jobTitle,
-      phone: data.phone,
-      company: data.company,
-      location: data.location,
-    },
+    update: {},
     create: { ...data, passwordHash },
   });
 }
@@ -153,16 +146,21 @@ async function main() {
     });
   }
 
-  await prisma.user.update({
+  const demoProfile = await prisma.user.findUnique({
     where: { id: user.id },
-    data: {
-      pronouns: "they/them",
-      biography: "Keeping the Nodasys team connected and moving.",
-      timeZone: "Europe/Paris",
-      websiteUrl: "https://nodasys.com",
-      socialLinks: ["https://github.com/nodasys"],
-    },
+    select: { biography: true },
   });
+  if (!demoProfile?.biography) {
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        biography: "Keeping the Nodasys team connected and moving.",
+        timeZone: "Europe/Paris",
+        websiteUrl: "https://nodasys.com",
+        socialLinks: ["https://github.com/nodasys"],
+      },
+    });
+  }
 
   await prisma.userPreference.upsert({
     where: { userId: user.id },

@@ -24,6 +24,7 @@ const envSchema = z.object({
 
   STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
   STORAGE_LOCAL_DIR: z.string().default("./storage/uploads"),
+  PUBLIC_BASE_URL: z.string().url().default("http://localhost:4000"),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -42,3 +43,5 @@ export const corsOrigins = env.CORS_ORIGIN.split(",")
   .filter(Boolean);
 
 export const isProd = env.NODE_ENV === "production";
+
+export const publicBaseUrl = env.PUBLIC_BASE_URL.replace(/\/$/, "");

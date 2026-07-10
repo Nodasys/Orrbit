@@ -1,8 +1,17 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import cors from "@fastify/cors";
-import { corsOrigins, isProd } from "./config/env.js";
+import multipart from "@fastify/multipart";
+import fastifyStatic from "@fastify/static";
+import { existsSync, mkdirSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { dirname } from "node:path";
+import { corsOrigins, env, isProd } from "./config/env.js";
 import { errorHandler } from "./middlewares/error-handler.js";
 import { registerRoutes } from "./routes/index.js";
+import { AVATAR_MAX_BYTES } from "./modules/settings/avatar.service.js";
+
+const apiRoot = dirname(fileURLToPath(import.meta.url));
 
 /** Build and configure the Fastify instance (without starting to listen). */
 export async function buildApp(): Promise<FastifyInstance> {
@@ -20,6 +29,25 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(cors, {
     origin: corsOrigins.length > 0 ? corsOrigins : true,
     credentials: true,
+  });
+
+  const storageRoot = resolve(apiRoot, "..", env.STORAGE_LOCAL_DIR);
+  const avatarDir = join(storageRoot, "avatars");
+  if (!existsSync(avatarDir)) {
+    mkdirSync(avatarDir, { recursive: true });
+  }
+
+  await app.register(multipart, {
+    limits: {
+      fileSize: AVATAR_MAX_BYTES,
+      files: 1,
+    },
+  });
+
+  await app.register(fastifyStatic, {
+    root: storageRoot,
+    prefix: "/uploads/",
+    decorateReply: false,
   });
 
   app.setErrorHandler(errorHandler);

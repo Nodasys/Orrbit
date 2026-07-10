@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { ConversationSummaryDTO } from "@orrbit/shared";
 import { cn } from "../../lib/cn.js";
 import { Avatar } from "../ui/Avatar.js";
@@ -14,8 +15,9 @@ export function ConversationListItem({
   onSelect: () => void;
   onToggleResolved: () => void;
 }) {
+  const { t } = useTranslation();
   const owner = conversation.assignment.user ?? conversation.createdBy;
-  const preview = conversation.lastMessage?.content ?? conversation.description ?? "No messages yet";
+  const preview = conversation.lastMessage?.content ?? conversation.description ?? t("conversations.noMessages");
 
   return (
     <div
@@ -51,7 +53,7 @@ export function ConversationListItem({
             <span className="truncate">
               {conversation.assignment.user?.displayName ??
                 conversation.assignment.team?.name ??
-                "Unassigned"}
+                t("assignment.unassigned")}
             </span>
           </div>
           <p className="mt-1 truncate text-[11px] text-content-muted">{preview}</p>
@@ -74,7 +76,7 @@ export function ConversationListItem({
               }}
               className="ml-auto hidden rounded border border-border bg-bg-raised px-1.5 py-0.5 text-[9px] text-content-muted hover:border-brand hover:text-content group-hover:inline group-focus-within:inline"
             >
-              {conversation.status === "resolved" ? "Reopen" : "Resolve"}
+              {conversation.status === "resolved" ? t("conversations.reopen") : t("conversations.markResolved")}
             </button>
           </div>
         </div>

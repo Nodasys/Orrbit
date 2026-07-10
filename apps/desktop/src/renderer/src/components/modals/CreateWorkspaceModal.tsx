@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useChatStore } from "../../store/chat.js";
 import { Modal } from "../ui/Modal.js";
 import { Input } from "../ui/Input.js";
@@ -11,6 +12,7 @@ export function CreateWorkspaceModal({
   open: boolean;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   const createWorkspace = useChatStore((s) => s.createWorkspace);
   const [name, setName] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -24,7 +26,7 @@ export function CreateWorkspaceModal({
 
   const submit = async () => {
     if (!name.trim()) {
-      setError("Workspace name is required");
+      setError(t("modals.createWorkspace.nameRequired"));
       return;
     }
     setSubmitting(true);
@@ -32,29 +34,29 @@ export function CreateWorkspaceModal({
     const workspace = await createWorkspace(name.trim());
     setSubmitting(false);
     if (workspace) handleClose();
-    else setError("Could not create workspace.");
+    else setError(t("modals.createWorkspace.errorCreate"));
   };
 
   return (
     <Modal
       open={open}
-      title="Create a workspace"
+      title={t("modals.createWorkspace.title")}
       onClose={handleClose}
       footer={
         <>
           <Button variant="ghost" onClick={handleClose}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button onClick={() => void submit()} loading={submitting}>
-            Create
+            {t("modals.createWorkspace.submit")}
           </Button>
         </>
       }
     >
       <Input
         id="workspace-name"
-        label="Workspace name"
-        placeholder="Acme Inc."
+        label={t("modals.createWorkspace.name")}
+        placeholder={t("modals.createWorkspace.namePlaceholder")}
         value={name}
         onChange={(e) => setName(e.target.value)}
         error={error ?? undefined}
@@ -64,7 +66,7 @@ export function CreateWorkspaceModal({
         }}
       />
       <p className="mt-3 text-xs text-content-faint">
-        A #general channel will be created automatically. You&apos;ll be the owner.
+        {t("modals.createWorkspace.autoGeneralHint")}
       </p>
     </Modal>
   );

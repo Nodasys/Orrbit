@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { ConversationPriority, ConversationStatus } from "@orrbit/shared";
 import { useChatStore } from "../../store/chat.js";
 import { useConversationStore } from "../../store/conversations.js";
@@ -9,6 +10,7 @@ import { LabelBadge, PriorityBadge, StatusBadge } from "../ui/ConversationBadges
 import { Icon } from "../ui/Icons.js";
 
 export function RightContextPanel() {
+  const { t } = useTranslation();
   const open = useUiStore((state) => state.isRightPanelOpen);
   const setOpen = useUiStore((state) => state.setRightPanelOpen);
   const selection = useUiStore((state) => state.activeSelection);
@@ -37,13 +39,13 @@ export function RightContextPanel() {
     >
       <header className="app-drag flex h-11 shrink-0 items-center justify-between border-b border-border px-3">
         <div>
-          <h2 className="text-xs font-semibold text-content">Context</h2>
+          <h2 className="text-xs font-semibold text-content">{t("context.title")}</h2>
           <p className="text-[10px] text-content-faint">
-            {selection?.kind === "conversation" ? "Conversation details" : "Channel details"}
+            {selection?.kind === "conversation" ? t("context.conversationDetails") : t("context.channelDetails")}
           </p>
         </div>
         <button
-          title="Close context panel"
+          title={t("context.closePanel")}
           onClick={() => setOpen(false)}
           className="app-no-drag rounded p-1 text-content-faint hover:bg-bg-hover hover:text-content xl:hidden"
         >
@@ -75,19 +77,19 @@ export function RightContextPanel() {
                 </div>
               </div>
               <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1">
-                <InfoRow label="Email" value={conversation.createdBy.email} />
-                <InfoRow label="Phone" value={conversation.createdBy.phone ?? "Not provided"} />
-                <InfoRow label="Company" value={conversation.createdBy.company ?? "Not provided"} />
-                <InfoRow label="Location" value={conversation.createdBy.location ?? "Not provided"} />
+                <InfoRow label={t("context.email")} value={conversation.createdBy.email} />
+                <InfoRow label={t("context.phone")} value={conversation.createdBy.phone ?? t("common.notProvided")} />
+                <InfoRow label={t("context.company")} value={conversation.createdBy.company ?? t("common.notProvided")} />
+                <InfoRow label={t("context.location")} value={conversation.createdBy.location ?? t("common.notProvided")} />
               </div>
               <div className="mt-3 flex gap-1.5">
-                <PlaceholderButton label="Email" />
-                <PlaceholderButton label="Call" />
-                <PlaceholderButton label="Profile" />
+                <PlaceholderButton labelKey="context.actionEmail" />
+                <PlaceholderButton labelKey="context.actionCall" />
+                <PlaceholderButton labelKey="context.actionProfile" />
               </div>
             </section>
 
-            <ContextSection title="Assignment">
+            <ContextSection title={t("context.assignment")}>
               <AssignmentSelect
                 assignment={conversation.assignment}
                 teams={teams}
@@ -96,31 +98,35 @@ export function RightContextPanel() {
               />
             </ContextSection>
 
-            <ContextSection title="Workflow">
+            <ContextSection title={t("context.workflow")}>
               <label className="mb-2 block text-[10px] text-content-faint">
-                Status
+                {t("context.status")}
                 <select
                   value={conversation.status}
                   disabled={mutatingWorkflow}
                   onChange={(event) => void setStatus(event.target.value as ConversationStatus)}
                   className="mt-1 h-8 w-full rounded-md border border-border bg-bg-raised px-2 text-xs capitalize text-content outline-none focus:border-brand"
                 >
-                  {(["open", "pending", "resolved", "archived"] as const).map((value) => <option key={value}>{value}</option>)}
+                  {(["open", "pending", "resolved", "archived"] as const).map((value) => (
+                    <option key={value} value={value}>{t(`status.${value}`)}</option>
+                  ))}
                 </select>
               </label>
               <label className="mb-2 block text-[10px] text-content-faint">
-                Priority
+                {t("context.priority")}
                 <select
                   value={conversation.priority}
                   disabled={mutatingWorkflow}
                   onChange={(event) => void setPriority(event.target.value as ConversationPriority)}
                   className="mt-1 h-8 w-full rounded-md border border-border bg-bg-raised px-2 text-xs capitalize text-content outline-none focus:border-brand"
                 >
-                  {(["low", "normal", "high", "urgent"] as const).map((value) => <option key={value}>{value}</option>)}
+                  {(["low", "normal", "high", "urgent"] as const).map((value) => (
+                    <option key={value} value={value}>{t(`priority.${value}`)}</option>
+                  ))}
                 </select>
               </label>
               <label className="block text-[10px] text-content-faint">
-                Due date
+                {t("context.dueDate")}
                 <input
                   type="datetime-local"
                   disabled={mutatingWorkflow}
@@ -131,10 +137,10 @@ export function RightContextPanel() {
                   className="mt-1 h-8 w-full rounded-md border border-border bg-bg-raised px-2 text-[11px] text-content outline-none focus:border-brand"
                 />
               </label>
-              <p className="mt-2 text-[10px] text-content-faint">SLA tracking is not available yet.</p>
+              <p className="mt-2 text-[10px] text-content-faint">{t("context.slaUnavailable")}</p>
             </ContextSection>
 
-            <ContextSection title="Labels">
+            <ContextSection title={t("context.labels")}>
               <div className="flex flex-wrap gap-1">
                 {conversation.labels.length ? (
                   conversation.labels.map((label) => (
@@ -142,18 +148,18 @@ export function RightContextPanel() {
                       key={label.id}
                       disabled={mutatingWorkflow}
                       onClick={() => void removeLabel(label.id)}
-                      title={`Remove ${label.name}`}
+                      title={t("context.removeLabel", { name: label.name })}
                       className="rounded focus:outline-none focus:ring-1 focus:ring-brand"
                     >
                       <LabelBadge label={label} />
                     </button>
                   ))
                 ) : (
-                  <span className="text-[11px] text-content-faint">No labels</span>
+                  <span className="text-[11px] text-content-faint">{t("context.noLabels")}</span>
                 )}
               </div>
               <select
-                aria-label="Add label"
+                aria-label={t("context.addLabel")}
                 value=""
                 disabled={mutatingWorkflow || labels.every((label) => conversation.labels.some((current) => current.id === label.id))}
                 onChange={(event) => {
@@ -161,30 +167,30 @@ export function RightContextPanel() {
                 }}
                 className="mt-2 h-8 w-full rounded-md border border-border bg-bg-raised px-2 text-[11px] text-content outline-none focus:border-brand disabled:opacity-50"
               >
-                <option value="">Add label…</option>
+                <option value="">{t("context.addLabel")}</option>
                 {labels.filter((label) => !conversation.labels.some((current) => current.id === label.id)).map((label) => (
                   <option key={label.id} value={label.id}>{label.name}</option>
                 ))}
               </select>
             </ContextSection>
 
-            <ContextSection title="Information">
-              <InfoRow label="Source" value={conversation.source} />
-              <InfoRow label="Channel" value={conversation.channel?.name ?? "None"} />
-              <InfoRow label="Type" value={conversation.kind.replaceAll("_", " ")} />
-              <InfoRow label="Participants" value={String(conversation.participantCount)} />
-              <InfoRow label="Private notes" value={String(conversation.privateNoteCount)} />
+            <ContextSection title={t("context.information")}>
+              <InfoRow label={t("context.source")} value={conversation.source} />
+              <InfoRow label={t("context.channel")} value={conversation.channel?.name ?? t("common.none")} />
+              <InfoRow label={t("context.type")} value={conversation.kind.replaceAll("_", " ")} />
+              <InfoRow label={t("context.participants")} value={String(conversation.participantCount)} />
+              <InfoRow label={t("context.privateNotes")} value={String(conversation.privateNoteCount)} />
               <InfoRow
-                label="Created"
+                label={t("context.created")}
                 value={new Date(conversation.createdAt).toLocaleDateString()}
               />
               <InfoRow
-                label="Last activity"
+                label={t("context.lastActivity")}
                 value={new Date(conversation.lastActivityAt).toLocaleString()}
               />
             </ContextSection>
 
-            <ContextSection title="Participants">
+            <ContextSection title={t("context.participantsSection")}>
               <div className="space-y-2">
                 {conversation.participants.slice(0, 6).map(({ user }) => (
                   <div key={user.id} className="flex items-center gap-2">
@@ -205,17 +211,17 @@ export function RightContextPanel() {
             </div>
             <h3 className="mt-3 text-sm font-semibold text-content">{channel.name}</h3>
             <p className="mt-1 text-xs leading-5 text-content-muted">
-              {channel.topic ?? "No channel topic has been added."}
+              {channel.topic ?? t("context.noTopic")}
             </p>
             <div className="mt-4 border-t border-border pt-3">
-              <InfoRow label="Visibility" value={channel.type} />
-              <InfoRow label="Created" value={new Date(channel.createdAt).toLocaleDateString()} />
+              <InfoRow label={t("context.visibility")} value={t(`channels.${channel.type}`)} />
+              <InfoRow label={t("context.created")} value={new Date(channel.createdAt).toLocaleDateString()} />
             </div>
           </div>
         ) : (
           <div className="flex h-full flex-col items-center justify-center px-5 text-center">
             <Icon name="menu" size={20} className="text-content-faint" />
-            <p className="mt-2 text-xs text-content-muted">Select an item to inspect its context.</p>
+            <p className="mt-2 text-xs text-content-muted">{t("context.emptySelection")}</p>
           </div>
         )}
       </div>
@@ -241,12 +247,14 @@ function InfoRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function PlaceholderButton({ label }: { label: string }) {
+function PlaceholderButton({ labelKey }: { labelKey: string }) {
+  const { t } = useTranslation();
+  const label = t(labelKey);
   return (
     <button
       type="button"
       disabled
-      title={`${label} action is not available yet`}
+      title={t("context.actionUnavailable", { label })}
       className="flex-1 rounded-md border border-border bg-bg px-2 py-1.5 text-[10px] text-content-faint disabled:cursor-not-allowed disabled:opacity-55"
     >
       {label}

@@ -8,13 +8,14 @@ import {
   revokeOtherSessionsSchema,
   sessionIdParamSchema,
   settingsPageQuerySchema,
-  updateAvatarSchema,
   updatePreferencesSchema,
   updateProfileSchema,
   updateSessionSchema,
 } from "@orrbit/shared";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
+import { BadRequestError } from "../../lib/errors.js";
 import * as accountService from "./account.service.js";
+import * as avatarService from "./avatar.service.js";
 import * as auditService from "./audit.service.js";
 import * as exportService from "./export.service.js";
 import * as preferenceService from "./preferences.service.js";
@@ -36,13 +37,16 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
     return { profile };
   });
 
-  app.patch("/settings/avatar", async (request) => {
-    const { avatarUrl } = updateAvatarSchema.parse(request.body);
-    const profile = await accountService.updateAvatar(
-      requireUser(request).id,
-      avatarUrl,
-    );
+  app.post("/settings/avatar", async (request) => {
+    const file = await request.file();
+    if (!file) throw new BadRequestError("No avatar file uploaded");
+    const profile = await avatarService.uploadAvatar(requireUser(request).id, file);
     return { profile };
+  });
+
+  app.delete("/settings/avatar", async (request, reply) => {
+    const profile = await avatarService.removeAvatar(requireUser(request).id);
+    return reply.send({ profile });
   });
 
   app.put("/settings/password", async (request, reply) => {

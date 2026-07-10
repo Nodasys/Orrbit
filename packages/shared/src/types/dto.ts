@@ -25,7 +25,6 @@ export interface UserDTO {
 }
 
 export interface ProfileDTO extends UserDTO {
-  pronouns: string | null;
   biography: string | null;
   profileBannerUrl: string | null;
   customStatus: string | null;

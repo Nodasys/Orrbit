@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { ConversationFilter } from "@orrbit/shared";
 import { useChatStore } from "../../store/chat.js";
 import { useConversationStore } from "../../store/conversations.js";
@@ -9,15 +10,16 @@ import { Spinner } from "../ui/Spinner.js";
 import { UserStatusBar } from "../UserStatusBar.js";
 import { CreateChannelModal } from "../modals/CreateChannelModal.js";
 
-const filters: Array<{ value: ConversationFilter; label: string; icon: IconName }> = [
-  { value: "all", label: "All conversations", icon: "message" },
-  { value: "mentions", label: "Mentions", icon: "at" },
-  { value: "participating", label: "Participating", icon: "team" },
-  { value: "unattended", label: "Unattended", icon: "activity" },
-  { value: "unassigned", label: "Unassigned", icon: "user" },
+const filters: Array<{ value: ConversationFilter; labelKey: string; icon: IconName }> = [
+  { value: "all", labelKey: "navigation.allConversations", icon: "message" },
+  { value: "mentions", labelKey: "navigation.mentions", icon: "at" },
+  { value: "participating", labelKey: "navigation.participating", icon: "team" },
+  { value: "unattended", labelKey: "navigation.unattended", icon: "activity" },
+  { value: "unassigned", labelKey: "navigation.unassigned", icon: "user" },
 ];
 
 export function NavigationSidebar() {
+  const { t } = useTranslation();
   const workspaces = useChatStore((state) => state.workspaces);
   const workspaceId = useChatStore((state) => state.activeWorkspaceId);
   const channels = useChatStore((state) => state.channels);
@@ -59,7 +61,7 @@ export function NavigationSidebar() {
       <div className="app-drag flex h-11 shrink-0 items-center border-b border-border px-3">
         <div className="min-w-0">
           <p className="truncate text-xs font-semibold text-content">{workspace?.name ?? "Orrbit"}</p>
-          <p className="text-[10px] uppercase tracking-[0.16em] text-content-faint">Operations desk</p>
+          <p className="text-[10px] uppercase tracking-[0.16em] text-content-faint">{t("navigation.operationsDesk")}</p>
         </div>
       </div>
 
@@ -69,7 +71,7 @@ export function NavigationSidebar() {
           <input
             value={search}
             onChange={(event) => void setSearch(event.target.value)}
-            placeholder="Search"
+            placeholder={t("navigation.searchPlaceholder")}
             className="h-7 w-full rounded-md border border-border bg-bg pl-7 pr-2 text-xs text-content outline-none placeholder:text-content-faint focus:border-brand"
           />
         </label>
@@ -78,24 +80,24 @@ export function NavigationSidebar() {
       <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         <NavButton
           icon="inbox"
-          label="My Inbox"
+          label={t("navigation.myInbox")}
           active={filtersState.filter === "mine"}
           onClick={() => void chooseFilter("mine")}
         />
 
-        <NavSection title="Conversations">
+        <NavSection title={t("navigation.conversations")}>
           {filters.map((item) => (
             <NavButton
               key={item.value}
               icon={item.icon}
-              label={item.label}
+              label={t(item.labelKey)}
               active={filtersState.filter === item.value && !filtersState.folderId}
               onClick={() => void chooseFilter(item.value)}
             />
           ))}
         </NavSection>
 
-        <NavSection title="Folders">
+        <NavSection title={t("navigation.folders")}>
           {folders.length ? (
             folders.map((folder) => (
               <NavButton
@@ -108,15 +110,15 @@ export function NavigationSidebar() {
               />
             ))
           ) : (
-            <p className="px-2 py-1 text-[11px] text-content-faint">No folders in this view</p>
+            <p className="px-2 py-1 text-[11px] text-content-faint">{t("navigation.noFolders")}</p>
           )}
         </NavSection>
 
         <NavSection
-          title="Channels"
+          title={t("navigation.channels")}
           action={
             <button
-              title="Create channel"
+              title={t("navigation.createChannel")}
               onClick={() => setCreateOpen(true)}
               className="rounded p-0.5 text-content-faint hover:bg-bg-hover hover:text-content"
             >
@@ -137,7 +139,7 @@ export function NavigationSidebar() {
               />
             ))
           ) : (
-            <p className="px-2 py-1 text-[11px] text-content-faint">No channels yet</p>
+            <p className="px-2 py-1 text-[11px] text-content-faint">{t("navigation.noChannels")}</p>
           )}
         </NavSection>
       </nav>

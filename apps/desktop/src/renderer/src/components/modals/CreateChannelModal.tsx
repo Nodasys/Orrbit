@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { ChannelType } from "@orrbit/shared";
 import { useChatStore } from "../../store/chat.js";
 import { Modal } from "../ui/Modal.js";
@@ -13,6 +14,7 @@ export function CreateChannelModal({
   open: boolean;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   const createChannel = useChatStore((s) => s.createChannel);
   const [name, setName] = useState("");
   const [topic, setTopic] = useState("");
@@ -35,7 +37,7 @@ export function CreateChannelModal({
   const submit = async () => {
     const normalized = name.trim().toLowerCase().replace(/\s+/g, "-");
     if (!normalized) {
-      setError("Channel name is required");
+      setError(t("modals.createChannel.nameRequired"));
       return;
     }
     setSubmitting(true);
@@ -47,21 +49,21 @@ export function CreateChannelModal({
     });
     setSubmitting(false);
     if (channel) handleClose();
-    else setError("Could not create channel. Name may already be taken.");
+    else setError(t("modals.createChannel.errorCreate"));
   };
 
   return (
     <Modal
       open={open}
-      title="Create a channel"
+      title={t("modals.createChannel.title")}
       onClose={handleClose}
       footer={
         <>
           <Button variant="ghost" onClick={handleClose}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button onClick={() => void submit()} loading={submitting}>
-            Create
+            {t("modals.createChannel.submit")}
           </Button>
         </>
       }
@@ -69,8 +71,8 @@ export function CreateChannelModal({
       <div className="flex flex-col gap-4">
         <Input
           id="channel-name"
-          label="Name"
-          placeholder="marketing"
+          label={t("modals.createChannel.name")}
+          placeholder={t("modals.createChannel.namePlaceholder")}
           value={name}
           onChange={(e) => setName(e.target.value)}
           error={error ?? undefined}
@@ -78,13 +80,13 @@ export function CreateChannelModal({
         />
         <Input
           id="channel-topic"
-          label="Topic (optional)"
-          placeholder="What's this channel about?"
+          label={t("modals.createChannel.topic")}
+          placeholder={t("modals.createChannel.topicPlaceholder")}
           value={topic}
           onChange={(e) => setTopic(e.target.value)}
         />
         <div className="flex flex-col gap-1.5">
-          <span className="text-xs font-medium text-content-muted">Visibility</span>
+          <span className="text-xs font-medium text-content-muted">{t("modals.createChannel.visibility")}</span>
           <div className="grid grid-cols-2 gap-2">
             {(["public", "private"] as ChannelType[]).map((option) => (
               <button
@@ -98,10 +100,14 @@ export function CreateChannelModal({
                 )}
               >
                 <div className="font-medium capitalize">
-                  {option === "private" ? "🔒 Private" : "# Public"}
+                  {option === "private"
+                    ? `🔒 ${t("modals.createChannel.privateLabel")}`
+                    : `# ${t("modals.createChannel.publicLabel")}`}
                 </div>
                 <div className="text-xs text-content-faint">
-                  {option === "private" ? "Invite only" : "Everyone in the workspace"}
+                  {option === "private"
+                    ? t("modals.createChannel.privateHint")
+                    : t("modals.createChannel.publicHint")}
                 </div>
               </button>
             ))}

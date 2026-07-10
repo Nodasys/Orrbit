@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { ConversationFilter } from "@orrbit/shared";
 import { useConversationStore } from "../../store/conversations.js";
 import { useUiStore } from "../../store/ui.js";
@@ -7,13 +8,14 @@ import { Icon } from "../ui/Icons.js";
 import { Spinner } from "../ui/Spinner.js";
 import { ConversationListItem } from "./ConversationListItem.js";
 
-const tabs: Array<{ value: ConversationFilter; label: string }> = [
-  { value: "mine", label: "Mine" },
-  { value: "unassigned", label: "Unassigned" },
-  { value: "all", label: "All" },
+const tabs: Array<{ value: ConversationFilter; labelKey: string }> = [
+  { value: "mine", labelKey: "conversations.tabMine" },
+  { value: "unassigned", labelKey: "conversations.tabUnassigned" },
+  { value: "all", labelKey: "conversations.tabAll" },
 ];
 
 export function ConversationList() {
+  const { t } = useTranslation();
   const conversations = useConversationStore((state) => state.conversations);
   const filters = useConversationStore((state) => state.filters);
   const setFilters = useConversationStore((state) => state.setFilters);
@@ -46,11 +48,11 @@ export function ConversationList() {
     <section className="flex h-full w-[284px] shrink-0 flex-col border-r border-border bg-bg">
       <header className="flex h-11 shrink-0 items-center justify-between border-b border-border px-3">
         <div>
-          <h1 className="text-xs font-semibold text-content">Conversations</h1>
-          <p className="text-[10px] text-content-faint">{conversations.length} in current view</p>
+          <h1 className="text-xs font-semibold text-content">{t("conversations.title")}</h1>
+          <p className="text-[10px] text-content-faint">{t("conversations.inView", { count: conversations.length })}</p>
         </div>
         <button
-          title="Conversation filters"
+          title={t("conversations.filters")}
           className="rounded-md border border-border p-1.5 text-content-faint hover:bg-bg-hover hover:text-content"
         >
           <Icon name="filter" size={13} />
@@ -59,13 +61,13 @@ export function ConversationList() {
 
       <div className="border-b border-border p-2">
         <label className="relative block">
-          <span className="sr-only">Search conversations</span>
+          <span className="sr-only">{t("conversations.searchLabel")}</span>
           <Icon name="search" size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-content-faint" />
           <input
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search conversations"
+            placeholder={t("conversations.searchPlaceholder")}
             className="h-8 w-full rounded-md border border-border bg-bg-raised pl-8 pr-2 text-[11px] text-content outline-none placeholder:text-content-faint focus:border-brand"
           />
         </label>
@@ -83,14 +85,14 @@ export function ConversationList() {
                 : "border-transparent text-content-faint hover:text-content-muted",
             )}
           >
-            {tab.label}
+            {t(tab.labelKey)}
           </button>
         ))}
       </div>
 
       {error && conversations.length === 0 ? (
         <div className="m-3 rounded-md border border-danger/30 bg-danger/10 p-3">
-          <p className="text-xs font-medium text-red-300">Could not load conversations</p>
+          <p className="text-xs font-medium text-red-300">{t("conversations.loadError")}</p>
           <p className="mt-1 text-[11px] text-content-muted">{error}</p>
         </div>
       ) : loadingList && conversations.length === 0 ? (
@@ -102,9 +104,9 @@ export function ConversationList() {
           <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-md border border-border bg-bg-raised text-content-faint">
             <Icon name="inbox" size={17} />
           </div>
-          <p className="text-xs font-medium text-content">No conversations</p>
+          <p className="text-xs font-medium text-content">{t("conversations.emptyTitle")}</p>
           <p className="mt-1 text-[11px] leading-4 text-content-faint">
-            {query ? "No conversations match your search." : "This queue is clear. Try another filter or workspace."}
+            {query ? t("conversations.emptySearch") : t("conversations.emptyDefault")}
           </p>
         </div>
       ) : (
@@ -132,7 +134,7 @@ export function ConversationList() {
               className="flex h-9 w-full items-center justify-center gap-2 text-[11px] text-content-muted hover:bg-bg-hover hover:text-content disabled:opacity-60"
             >
               {loadingMore && <Spinner className="h-3.5 w-3.5" />}
-              Load older
+              {t("common.loadMore")}
             </button>
           )}
         </div>

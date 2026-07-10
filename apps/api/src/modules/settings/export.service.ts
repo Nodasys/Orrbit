@@ -51,7 +51,6 @@ async function buildPayload(userId: string, sections: string[]) {
         jobTitle: true,
         company: true,
         location: true,
-        pronouns: true,
         biography: true,
         customStatus: true,
         timeZone: true,

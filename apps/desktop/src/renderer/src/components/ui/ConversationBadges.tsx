@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type {
   ConversationPriority,
   ConversationStatus,
@@ -46,7 +47,8 @@ export function PriorityBadge({
   priority: ConversationPriority;
   className?: string;
 }) {
-  return <span className={cn(badgeBase, priorityClasses[priority], className)}>{priority}</span>;
+  const { t } = useTranslation();
+  return <span className={cn(badgeBase, priorityClasses[priority], className)}>{t(`priority.${priority}`)}</span>;
 }
 
 export function StatusBadge({
@@ -56,5 +58,6 @@ export function StatusBadge({
   status: ConversationStatus;
   className?: string;
 }) {
-  return <span className={cn(badgeBase, statusClasses[status], className)}>{status}</span>;
+  const { t } = useTranslation();
+  return <span className={cn(badgeBase, statusClasses[status], className)}>{t(`status.${status}`)}</span>;
 }

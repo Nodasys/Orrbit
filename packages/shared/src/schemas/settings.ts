@@ -27,7 +27,6 @@ export const updateProfileSchema = z
     jobTitle: optionalText(100),
     company: optionalText(100),
     location: optionalText(100),
-    pronouns: optionalText(50),
     biography: optionalText(2_000),
     profileBannerUrl: z.string().url().max(2_048).nullable().optional(),
     customStatus: optionalText(128),
@@ -39,18 +38,14 @@ export const updateProfileSchema = z
   })
   .strict();
 
-export const updateAvatarSchema = z
-  .object({
-    avatarUrl: z
-      .string()
-      .url()
-      .max(2_048)
-      .refine((value) => new URL(value).protocol === "https:", {
-        message: "Avatar URL must use HTTPS",
-      })
-      .nullable(),
-  })
-  .strict();
+export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+
+export const AVATAR_ALLOWED_MIME_TYPES = [
+  "image/png",
+  "image/jpeg",
+  "image/jpg",
+  "image/webp",
+] as const;
 
 export const changePasswordSchema = z
   .object({

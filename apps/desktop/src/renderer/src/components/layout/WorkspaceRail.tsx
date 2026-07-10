@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useChatStore } from "../../store/chat.js";
 import { useUiStore } from "../../store/ui.js";
 import { cn, colorFromString, initials } from "../../lib/cn.js";
+import { OrrbitLogo } from "../ui/OrrbitLogo.js";
 import { Icon } from "../ui/Icons.js";
 import { CreateWorkspaceModal } from "../modals/CreateWorkspaceModal.js";
 
@@ -21,9 +22,7 @@ export function WorkspaceRail() {
   return (
     <aside className="flex h-full w-[52px] shrink-0 flex-col items-center border-r border-border bg-bg py-2">
       <div className="app-drag flex h-8 w-full items-center justify-center">
-        <div className="flex h-7 w-7 items-center justify-center rounded-md border border-brand/40 bg-brand/10 text-brand">
-          <Icon name="spark" size={14} />
-        </div>
+        <OrrbitLogo size={28} className="rounded-md" />
       </div>
 
       <div className="my-2 h-px w-7 bg-border" />

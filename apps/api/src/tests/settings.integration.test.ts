@@ -103,10 +103,9 @@ test("login rotation keeps refresh tokens on one durable session", async () => {
 test("profile and preference updates remain isolated per user", async () => {
   const profile = await updateProfile(ownerId, {
     username: `owner.${suffix}`.slice(0, 32),
-    pronouns: "they/them",
     timeZone: "Europe/Paris",
   });
-  assert.equal(profile.pronouns, "they/them");
+  assert.equal(profile.timeZone, "Europe/Paris");
 
   await updatePreferences(ownerId, {
     version: 1,

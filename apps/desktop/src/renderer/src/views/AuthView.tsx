@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useAuthStore } from "../store/auth.js";
+import { OrrbitLogo } from "../components/ui/OrrbitLogo.js";
 import { Button } from "../components/ui/Button.js";
 import { Input } from "../components/ui/Input.js";
 import { useTranslation } from "react-i18next";
@@ -34,9 +35,7 @@ export function AuthView() {
       <div className="absolute inset-x-0 top-0 h-10 app-drag" />
       <div className="w-full max-w-sm px-6">
         <div className="mb-8 flex flex-col items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand text-xl font-bold text-white">
-            O
-          </div>
+          <OrrbitLogo size={48} className="rounded-xl" />
           <div className="text-center">
             <h1 className="text-xl font-semibold text-content">
               {mode === "login" ? t("auth.welcome") : t("auth.createTitle")}
@@ -52,7 +51,7 @@ export function AuthView() {
             <Input
               id="displayName"
               label={t("auth.displayName")}
-              placeholder="Jane Doe"
+              placeholder={t("auth.displayNamePlaceholder")}
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               autoFocus
@@ -63,7 +62,7 @@ export function AuthView() {
             id="email"
             label={t("auth.email")}
             type="email"
-            placeholder="you@nodasys.com"
+            placeholder={t("auth.emailPlaceholder")}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             autoComplete="email"
@@ -73,7 +72,7 @@ export function AuthView() {
             id="password"
             label={t("auth.password")}
             type="password"
-            placeholder="••••••••"
+            placeholder={t("auth.passwordPlaceholder")}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete={mode === "login" ? "current-password" : "new-password"}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { LIMITS, type ConversationMessageType } from "@orrbit/shared";
 import { cn } from "../../lib/cn.js";
 import { Icon } from "../ui/Icons.js";
@@ -17,6 +18,7 @@ export function Composer({
   onTypingStart: () => void;
   onTypingStop: () => void;
 }) {
+  const { t } = useTranslation();
   const [mode, setMode] = useState<ConversationMessageType>("reply");
   const [content, setContent] = useState("");
   const [attempted, setAttempted] = useState(false);
@@ -66,7 +68,7 @@ export function Composer({
                 : "text-content-faint hover:bg-bg-hover hover:text-content",
             )}
           >
-            {value === "reply" ? "Reply" : "Private note"}
+            {value === "reply" ? t("composer.reply") : t("composer.privateNote")}
           </button>
         ))}
       </div>
@@ -75,9 +77,9 @@ export function Composer({
         disabled={disabled || sending}
         rows={3}
         maxLength={LIMITS.MESSAGE_MAX_LENGTH + 1}
-        aria-label={mode === "reply" ? "Write a reply" : "Write a private note"}
+        aria-label={mode === "reply" ? t("composer.replyLabel") : t("composer.noteLabel")}
         aria-invalid={attempted && invalid}
-        placeholder={mode === "reply" ? "Reply to the conversation…" : "Add an internal note…"}
+        placeholder={mode === "reply" ? t("composer.replyPlaceholder") : t("composer.notePlaceholder")}
         onKeyDown={handleKeyDown}
         onChange={(event) => {
           setContent(event.target.value);
@@ -89,14 +91,14 @@ export function Composer({
       />
       <div className="flex min-h-9 items-center justify-between gap-2 border-t border-border-subtle px-2">
         <div className="flex items-center gap-1">
-          <button type="button" disabled title="Attachments are not available yet" className="rounded p-1.5 text-content-faint disabled:cursor-not-allowed disabled:opacity-45">
+          <button type="button" disabled title={t("composer.attachUnavailable")} className="rounded p-1.5 text-content-faint disabled:cursor-not-allowed disabled:opacity-45">
             <span className="text-[11px] font-bold" aria-hidden="true">+</span>
-            <span className="sr-only">Attach file (not available)</span>
+            <span className="sr-only">{t("composer.attachUnavailable")}</span>
           </button>
-          <button type="button" disabled title="Voice messages are not available yet" className="rounded px-1.5 py-1 text-[10px] text-content-faint disabled:cursor-not-allowed disabled:opacity-45">
-            Voice
+          <button type="button" disabled title={t("composer.voiceUnavailable")} className="rounded px-1.5 py-1 text-[10px] text-content-faint disabled:cursor-not-allowed disabled:opacity-45">
+            {t("composer.voiceUnavailable")}
           </button>
-          <span className="text-[9px] text-content-faint">Type / for canned responses</span>
+          <span className="text-[9px] text-content-faint">{t("composer.cannedHint")}</span>
         </div>
         <div className="flex items-center gap-2">
           <span className={cn("text-[9px]", tooLong ? "text-red-300" : "text-content-faint")}>
@@ -112,12 +114,12 @@ export function Composer({
             )}
           >
             {sending ? <Spinner className="h-3 w-3" /> : <Icon name="send" size={12} />}
-            {sending ? "Sending" : mode === "reply" ? "Send reply" : "Add note"}
+            {sending ? t("common.sending") : mode === "reply" ? t("composer.sendReply") : t("composer.addNote")}
           </button>
         </div>
       </div>
-      {attempted && !trimmed && <p className="px-3 pb-2 text-[10px] text-red-300">Enter a message before sending.</p>}
-      {tooLong && <p className="px-3 pb-2 text-[10px] text-red-300">Message is too long.</p>}
+      {attempted && !trimmed && <p className="px-3 pb-2 text-[10px] text-red-300">{t("composer.emptyError")}</p>}
+      {tooLong && <p className="px-3 pb-2 text-[10px] text-red-300">{t("composer.tooLongError")}</p>}
     </div>
   );
 }
