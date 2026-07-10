@@ -1,0 +1,93 @@
+import type { Server as IOServer } from "socket.io";
+import { SOCKET_EVENTS } from "@orrbit/shared";
+import type {
+  ConversationAssignmentUpdateDTO,
+  ConversationLabelsUpdateDTO,
+  ConversationMessageDTO,
+  ConversationPriorityUpdateDTO,
+  ConversationStatusUpdateDTO,
+  MessageDTO,
+} from "@orrbit/shared";
+
+/**
+ * Thin indirection over the Socket.IO server so services (REST or socket
+ * handlers) can broadcast realtime events without importing socket wiring.
+ * The server instance is registered once during bootstrap.
+ */
+
+let io: IOServer | null = null;
+
+export function registerIO(server: IOServer): void {
+  io = server;
+}
+
+export const channelRoom = (channelId: string): string => `channel:${channelId}`;
+export const conversationRoom = (conversationId: string): string =>
+  `conversation:${conversationId}`;
+export const workspaceRoom = (workspaceId: string): string => `workspace:${workspaceId}`;
+export const userRoom = (userId: string): string => `user:${userId}`;
+
+export function emitMessageNew(channelId: string, message: MessageDTO): void {
+  io?.to(channelRoom(channelId)).emit(SOCKET_EVENTS.MESSAGE_NEW, message);
+}
+
+export function emitMessageUpdated(channelId: string, message: MessageDTO): void {
+  io?.to(channelRoom(channelId)).emit(SOCKET_EVENTS.MESSAGE_UPDATED, message);
+}
+
+export function emitMessageDeleted(channelId: string, messageId: string): void {
+  io?.to(channelRoom(channelId)).emit(SOCKET_EVENTS.MESSAGE_DELETED, {
+    channelId,
+    messageId,
+  });
+}
+
+export function emitConversationMessageNew(
+  conversationId: string,
+  message: ConversationMessageDTO,
+): void {
+  io
+    ?.to(conversationRoom(conversationId))
+    .emit(SOCKET_EVENTS.CONVERSATION_MESSAGE_NEW, message);
+}
+
+export function emitConversationMessageUpdated(
+  conversationId: string,
+  message: ConversationMessageDTO,
+): void {
+  io
+    ?.to(conversationRoom(conversationId))
+    .emit(SOCKET_EVENTS.CONVERSATION_MESSAGE_UPDATED, message);
+}
+
+export function emitConversationStatusUpdated(
+  update: ConversationStatusUpdateDTO,
+): void {
+  io
+    ?.to(conversationRoom(update.conversationId))
+    .emit(SOCKET_EVENTS.CONVERSATION_STATUS_UPDATED, update);
+}
+
+export function emitConversationAssignmentUpdated(
+  update: ConversationAssignmentUpdateDTO,
+): void {
+  io
+    ?.to(conversationRoom(update.conversationId))
+    .emit(SOCKET_EVENTS.CONVERSATION_ASSIGNMENT_UPDATED, update);
+}
+
+export function emitConversationPriorityUpdated(
+  update: ConversationPriorityUpdateDTO,
+): void {
+  io
+    ?.to(conversationRoom(update.conversationId))
+    .emit(SOCKET_EVENTS.CONVERSATION_PRIORITY_UPDATED, update);
+}
+
+export function emitConversationLabelsUpdated(
+  update: ConversationLabelsUpdateDTO,
+): void {
+  io
+    ?.to(conversationRoom(update.conversationId))
+    .emit(SOCKET_EVENTS.CONVERSATION_LABELS_UPDATED, update);
+}

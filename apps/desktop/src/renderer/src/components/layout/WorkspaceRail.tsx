@@ -1,0 +1,63 @@
+import { useState } from "react";
+import { useChatStore } from "../../store/chat.js";
+import { useUiStore } from "../../store/ui.js";
+import { cn, colorFromString, initials } from "../../lib/cn.js";
+import { Icon } from "../ui/Icons.js";
+import { CreateWorkspaceModal } from "../modals/CreateWorkspaceModal.js";
+
+export function WorkspaceRail() {
+  const workspaces = useChatStore((state) => state.workspaces);
+  const activeWorkspaceId = useChatStore((state) => state.activeWorkspaceId);
+  const selectWorkspace = useChatStore((state) => state.selectWorkspace);
+  const selectUiChannel = useUiStore((state) => state.selectChannel);
+  const [createOpen, setCreateOpen] = useState(false);
+
+  const activateWorkspace = async (workspaceId: string) => {
+    await selectWorkspace(workspaceId);
+    const channelId = useChatStore.getState().activeChannelId;
+    if (channelId) selectUiChannel(channelId);
+  };
+
+  return (
+    <aside className="flex h-full w-[52px] shrink-0 flex-col items-center border-r border-border bg-bg py-2">
+      <div className="app-drag flex h-8 w-full items-center justify-center">
+        <div className="flex h-7 w-7 items-center justify-center rounded-md border border-brand/40 bg-brand/10 text-brand">
+          <Icon name="spark" size={14} />
+        </div>
+      </div>
+
+      <div className="my-2 h-px w-7 bg-border" />
+      <div className="flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto px-1">
+        {workspaces.map((workspace) => {
+          const active = workspace.id === activeWorkspaceId;
+          return (
+            <button
+              key={workspace.id}
+              title={workspace.name}
+              onClick={() => void activateWorkspace(workspace.id)}
+              className={cn(
+                "app-no-drag relative flex h-8 w-8 shrink-0 items-center justify-center rounded-md border text-[10px] font-bold tracking-wide text-white transition-colors",
+                active
+                  ? "border-brand shadow-[0_0_0_1px_rgba(91,124,250,.18)]"
+                  : "border-border hover:border-content-faint",
+              )}
+              style={{ backgroundColor: colorFromString(workspace.name) }}
+            >
+              {initials(workspace.name)}
+              {active && <span className="absolute -left-[11px] h-4 w-0.5 rounded-r bg-brand" />}
+            </button>
+          );
+        })}
+      </div>
+
+      <button
+        title="Create workspace"
+        onClick={() => setCreateOpen(true)}
+        className="app-no-drag mt-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-dashed border-border text-content-faint transition-colors hover:border-brand hover:bg-brand/10 hover:text-brand"
+      >
+        <Icon name="plus" size={14} />
+      </button>
+      <CreateWorkspaceModal open={createOpen} onClose={() => setCreateOpen(false)} />
+    </aside>
+  );
+}

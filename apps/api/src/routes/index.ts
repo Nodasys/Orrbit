@@ -1,0 +1,30 @@
+import type { FastifyInstance } from "fastify";
+import { authRoutes } from "../modules/auth/auth.routes.js";
+import { workspaceRoutes } from "../modules/workspaces/workspace.routes.js";
+import { channelRoutes } from "../modules/channels/channel.routes.js";
+import { messageRoutes } from "../modules/messages/message.routes.js";
+import { conversationRoutes } from "../modules/conversations/conversation.routes.js";
+import { labelRoutes } from "../modules/labels/label.routes.js";
+import { teamRoutes } from "../modules/teams/team.routes.js";
+import { settingsRoutes } from "../modules/settings/settings.routes.js";
+import { workspaceAdminRoutes } from "../modules/workspace-admin/workspace-admin.routes.js";
+
+/** Register all HTTP routes under the /api prefix. */
+export async function registerRoutes(app: FastifyInstance): Promise<void> {
+  app.get("/health", async () => ({ status: "ok" }));
+
+  await app.register(
+    async (api) => {
+      await api.register(authRoutes);
+      await api.register(workspaceRoutes);
+      await api.register(channelRoutes);
+      await api.register(messageRoutes);
+      await api.register(conversationRoutes);
+      await api.register(labelRoutes);
+      await api.register(teamRoutes);
+      await api.register(settingsRoutes);
+      await api.register(workspaceAdminRoutes);
+    },
+    { prefix: "/api" },
+  );
+}

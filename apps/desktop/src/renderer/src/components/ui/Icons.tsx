@@ -1,0 +1,110 @@
+import type { SVGProps } from "react";
+
+export type IconName =
+  | "activity"
+  | "archive"
+  | "at"
+  | "chevron"
+  | "close"
+  | "filter"
+  | "folder"
+  | "hash"
+  | "inbox"
+  | "lock"
+  | "menu"
+  | "message"
+  | "plus"
+  | "search"
+  | "send"
+  | "settings"
+  | "spark"
+  | "team"
+  | "user";
+
+interface IconProps extends SVGProps<SVGSVGElement> {
+  name: IconName;
+  size?: number;
+}
+
+const paths: Record<IconName, React.ReactNode> = {
+  activity: <path d="M3 12h4l2-7 4 14 2-7h6" />,
+  archive: (
+    <>
+      <path d="M4 7h16v13H4zM3 3h18v4H3z" />
+      <path d="M9 11h6" />
+    </>
+  ),
+  at: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8" />
+    </>
+  ),
+  chevron: <path d="m9 18 6-6-6-6" />,
+  close: <path d="m6 6 12 12M18 6 6 18" />,
+  filter: <path d="M4 5h16M7 12h10M10 19h4" />,
+  folder: <path d="M3 6h7l2 2h9v11H3z" />,
+  hash: <path d="M10 3 8 21M16 3l-2 18M4 9h16M3 15h16" />,
+  inbox: (
+    <>
+      <path d="M4 4h16l2 10v6H2v-6z" />
+      <path d="M2 14h6l2 3h4l2-3h6" />
+    </>
+  ),
+  lock: (
+    <>
+      <rect x="5" y="10" width="14" height="11" rx="2" />
+      <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+    </>
+  ),
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  message: <path d="M4 5h16v12H8l-4 4z" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  search: (
+    <>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-4-4" />
+    </>
+  ),
+  send: <path d="m3 11 18-8-8 18-2-8zM11 13 21 3" />,
+  settings: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.4-2.3 1A8 8 0 0 0 15 6l-.3-2.5h-4L10.4 6a8 8 0 0 0-1.7 1L6.5 6 4.5 9.5 6.6 11a7 7 0 0 0 0 2l-2 1.5 2 3.4 2.2-1A8 8 0 0 0 10.4 18l.3 2.5h4L15 18a8 8 0 0 0 1.7-1l2.2 1 2-3.5-2-1.5a7 7 0 0 0 .1-1Z" />
+    </>
+  ),
+  spark: <path d="m12 2 2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z" />,
+  team: (
+    <>
+      <circle cx="9" cy="8" r="3" />
+      <circle cx="17" cy="9" r="2" />
+      <path d="M3 20a6 6 0 0 1 12 0M15 15a5 5 0 0 1 6 5" />
+    </>
+  ),
+  user: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21a8 8 0 0 1 16 0" />
+    </>
+  ),
+};
+
+export function Icon({ name, size = 16, className, ...props }: IconProps) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      {...props}
+    >
+      {paths[name]}
+    </svg>
+  );
+}

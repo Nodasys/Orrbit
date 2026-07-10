@@ -1,0 +1,137 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --font-scale: 1;
+    --color-bg: 11 13 18;
+    --color-bg-raised: 18 21 28;
+    --color-bg-panel: 22 26 34;
+    --color-bg-hover: 28 33 43;
+    --color-border: 35 41 54;
+    --color-border-subtle: 27 32 40;
+    --color-brand: 249 115 22;
+    --color-brand-hover: 251 146 60;
+    --color-brand-muted: 67 40 24;
+    --color-content: 230 233 239;
+    --color-content-muted: 154 164 178;
+    --color-content-faint: 107 116 130;
+  }
+
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --color-bg: 248 250 252;
+    --color-bg-raised: 255 255 255;
+    --color-bg-panel: 241 245 249;
+    --color-bg-hover: 226 232 240;
+    --color-border: 203 213 225;
+    --color-border-subtle: 226 232 240;
+    --color-brand: 234 88 12;
+    --color-brand-hover: 194 65 12;
+    --color-brand-muted: 255 237 213;
+    --color-content: 15 23 42;
+    --color-content-muted: 71 85 105;
+    --color-content-faint: 100 116 139;
+  }
+
+  :root.high-contrast {
+    --color-border: 148 163 184;
+    --color-content-muted: 203 213 225;
+  }
+
+  :root.high-contrast[data-theme="light"] {
+    --color-border: 51 65 85;
+    --color-content-muted: 30 41 59;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-bg text-content font-sans antialiased;
+    font-size: calc(16px * var(--font-scale));
+    margin: 0;
+    overflow: hidden;
+  }
+
+  :root.reduce-motion *,
+  :root.reduce-motion *::before,
+  :root.reduce-motion *::after,
+  :root[data-color-blind="protanopia"],
+  :root[data-color-blind="deuteranopia"],
+  :root[data-color-blind="tritanopia"] {
+    scroll-behavior: auto !important;
+  }
+
+  :root.reduce-motion *,
+  :root.reduce-motion *::before,
+  :root.reduce-motion *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  :root[data-color-blind="protanopia"] {
+    filter: url("#protanopia-filter");
+  }
+
+  :root[data-color-blind="deuteranopia"] {
+    filter: url("#deuteranopia-filter");
+  }
+
+  :root[data-color-blind="tritanopia"] {
+    filter: url("#tritanopia-filter");
+  }
+
+  :root.dyslexia-font body {
+    font-family: "Comic Sans MS", "OpenDyslexic", system-ui, sans-serif;
+  }
+
+  :root.no-rounded * {
+    border-radius: 0 !important;
+  }
+
+  :root.reduced-transparency .bg-bg-panel,
+  :root.reduced-transparency .bg-bg-raised {
+    backdrop-filter: none;
+  }
+
+  :root.focus-visible-strong :focus-visible {
+    outline: 2px solid rgb(var(--color-brand));
+    outline-offset: 2px;
+  }
+
+  #root {
+    zoom: var(--interface-zoom, 1);
+  }
+
+  /* Thin, unobtrusive scrollbars that match the dark theme. */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply bg-border rounded-full;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-content-faint;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+@layer utilities {
+  /* Region used to drag the frameless-ish window (macOS inset title bar). */
+  .app-drag {
+    -webkit-app-region: drag;
+  }
+  .app-no-drag {
+    -webkit-app-region: no-drag;
+  }
+}

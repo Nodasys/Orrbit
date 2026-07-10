@@ -1,0 +1,31 @@
+{
+  "name": "orrbit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Orrbit - internal desktop collaboration tool for Nodasys",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build:shared": "npm run build --workspace @orrbit/shared",
+    "dev:api": "npm run dev --workspace @orrbit/api",
+    "dev:desktop": "npm run dev --workspace @orrbit/desktop",
+    "prisma:generate": "npm run prisma:generate --workspace @orrbit/api",
+    "prisma:migrate": "npm run prisma:migrate --workspace @orrbit/api",
+    "prisma:seed": "npm run prisma:seed --workspace @orrbit/api",
+    "up": "docker compose up --build",
+    "up:detached": "docker compose up --build -d",
+    "down": "docker compose down",
+    "logs": "docker compose logs -f api",
+    "db:up": "docker compose up -d postgres redis",
+    "db:down": "docker compose down",
+    "setup": "npm install && npm run build:shared && npm run prisma:generate --workspace @orrbit/api"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

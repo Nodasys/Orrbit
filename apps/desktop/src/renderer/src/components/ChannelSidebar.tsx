@@ -1,0 +1,82 @@
+import { useMemo, useState } from "react";
+import { useChatStore } from "../store/chat.js";
+import { cn } from "../lib/cn.js";
+import { Spinner } from "./ui/Spinner.js";
+import { UserStatusBar } from "./UserStatusBar.js";
+import { CreateChannelModal } from "./modals/CreateChannelModal.js";
+
+export function ChannelSidebar() {
+  const workspaces = useChatStore((s) => s.workspaces);
+  const activeWorkspaceId = useChatStore((s) => s.activeWorkspaceId);
+  const channels = useChatStore((s) => s.channels);
+  const activeChannelId = useChatStore((s) => s.activeChannelId);
+  const selectChannel = useChatStore((s) => s.selectChannel);
+  const loadingChannels = useChatStore((s) => s.loadingChannels);
+  const [createOpen, setCreateOpen] = useState(false);
+
+  const workspace = useMemo(
+    () => workspaces.find((w) => w.id === activeWorkspaceId) ?? null,
+    [workspaces, activeWorkspaceId],
+  );
+
+  return (
+    <div className="flex h-full w-60 flex-col border-r border-border bg-bg-raised">
+      <div className="app-drag flex h-12 items-center border-b border-border px-4">
+        <h1 className="truncate text-sm font-semibold text-content">
+          {workspace?.name ?? "Orrbit"}
+        </h1>
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-2 py-3">
+        <div className="mb-1 flex items-center justify-between px-2">
+          <span className="text-xs font-semibold uppercase tracking-wide text-content-faint">
+            Channels
+          </span>
+          <button
+            onClick={() => setCreateOpen(true)}
+            title="Create channel"
+            className="flex h-5 w-5 items-center justify-center rounded text-content-muted hover:bg-bg-hover hover:text-content"
+          >
+            +
+          </button>
+        </div>
+
+        {loadingChannels ? (
+          <div className="flex justify-center py-6">
+            <Spinner />
+          </div>
+        ) : channels.length === 0 ? (
+          <p className="px-2 py-4 text-sm text-content-faint">No channels yet.</p>
+        ) : (
+          <ul className="flex flex-col gap-0.5">
+            {channels.map((channel) => {
+              const active = channel.id === activeChannelId;
+              return (
+                <li key={channel.id}>
+                  <button
+                    onClick={() => void selectChannel(channel.id)}
+                    className={cn(
+                      "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors",
+                      active
+                        ? "bg-brand-muted text-content"
+                        : "text-content-muted hover:bg-bg-hover hover:text-content",
+                    )}
+                  >
+                    <span className="text-content-faint">
+                      {channel.type === "private" ? "🔒" : "#"}
+                    </span>
+                    <span className="truncate">{channel.name}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+
+      <UserStatusBar />
+
+      <CreateChannelModal open={createOpen} onClose={() => setCreateOpen(false)} />
+    </div>
+  );
+}

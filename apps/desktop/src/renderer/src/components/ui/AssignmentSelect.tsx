@@ -1,0 +1,72 @@
+import type { ConversationAssignmentDTO, TeamDTO } from "@orrbit/shared";
+import { Icon } from "./Icons.js";
+
+interface AssignmentSelectProps {
+  assignment: ConversationAssignmentDTO;
+  teams: TeamDTO[];
+  disabled?: boolean;
+  onChange?: (selection: { assignedUserId?: string | null; assignedTeamId?: string | null }) => void;
+}
+
+export function AssignmentSelect({
+  assignment,
+  teams,
+  disabled,
+  onChange,
+}: AssignmentSelectProps) {
+  const users = Array.from(
+    new Map(teams.flatMap((team) => team.members).map((user) => [user.id, user])).values(),
+  );
+  const value = assignment.user
+    ? `user:${assignment.user.id}`
+    : assignment.team
+      ? `team:${assignment.team.id}`
+      : "unassigned";
+
+  return (
+    <div className="relative">
+      <Icon
+        name={assignment.team ? "team" : "user"}
+        size={14}
+        className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-content-faint"
+      />
+      <select
+        aria-label="Conversation assignment"
+        value={value}
+        disabled={disabled || !onChange}
+        onChange={(event) => {
+          const [kind, id] = event.target.value.split(":");
+          if (kind === "user") onChange?.({ assignedUserId: id, assignedTeamId: null });
+          else if (kind === "team") onChange?.({ assignedTeamId: id, assignedUserId: null });
+          else onChange?.({ assignedUserId: null, assignedTeamId: null });
+        }}
+        className="h-8 w-full appearance-none rounded-md border border-border bg-bg-raised pl-8 pr-7 text-xs text-content outline-none transition-colors hover:border-content-faint focus:border-brand disabled:cursor-default disabled:opacity-70"
+      >
+        <option value="unassigned">Unassigned</option>
+        {teams.length > 0 && (
+          <optgroup label="Teams">
+            {teams.map((team) => (
+              <option key={team.id} value={`team:${team.id}`}>
+                {team.name}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {users.length > 0 && (
+          <optgroup label="People">
+            {users.map((user) => (
+              <option key={user.id} value={`user:${user.id}`}>
+                {user.displayName}
+              </option>
+            ))}
+          </optgroup>
+        )}
+      </select>
+      <Icon
+        name="chevron"
+        size={13}
+        className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rotate-90 text-content-faint"
+      />
+    </div>
+  );
+}

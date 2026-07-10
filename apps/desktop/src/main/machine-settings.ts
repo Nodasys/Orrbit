@@ -1,0 +1,216 @@
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { app, session, type IpcMain } from "electron";
+import type { AppMetadata, MachineSettings } from "../preload/bridge-types.js";
+
+export const DEFAULT_MACHINE_SETTINGS: MachineSettings = {
+  appearance: "system",
+  language: "en",
+  accentColor: "#f97316",
+  fontScale: 1,
+  interfaceZoom: 1,
+  messageDensity: "comfortable",
+  sidebarSize: "default",
+  roundedCorners: true,
+  reducedTransparency: false,
+  showAvatars: true,
+  showTimestamps: true,
+  showMemberList: true,
+  reducedMotion: false,
+  highContrast: false,
+  focusIndicators: true,
+  dyslexiaFont: false,
+  colorBlindFilter: "none",
+  disableAnimations: false,
+  autoplayMedia: false,
+  captionsEnabled: false,
+  dateFormat: "dmy",
+  timeFormat: "24h",
+  timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  firstDayOfWeek: "monday",
+  spellcheckLanguage: "en",
+  inputDeviceId: null,
+  outputDeviceId: null,
+  videoDeviceId: null,
+  inputVolume: 0.8,
+  outputVolume: 0.8,
+  noiseSuppression: true,
+  echoCancellation: true,
+  autoGainControl: true,
+  pushToTalk: false,
+  voiceActivityDetection: true,
+  backgroundBlur: false,
+  videoQuality: "auto",
+  hardwareAcceleration: true,
+  developerMode: false,
+  masterSoundEnabled: true,
+  messageSoundEnabled: true,
+  mentionSoundEnabled: true,
+  notificationVolume: 0.7,
+  soundPreset: "default",
+};
+
+const SETTINGS_FILE = () => join(app.getPath("userData"), "machine-settings.json");
+let writeQueue = Promise.resolve();
+
+export const MACHINE_CHANNELS = {
+  GET: "machine-settings:get",
+  SET: "machine-settings:set",
+  RESET: "machine-settings:reset",
+  CLEAR_CACHE: "app:clear-cache",
+  METADATA: "app:metadata",
+} as const;
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+function asBool(value: unknown, fallback: boolean): boolean {
+  return typeof value === "boolean" ? value : fallback;
+}
+
+function asString(value: unknown, fallback: string): string {
+  return typeof value === "string" && value.trim() ? value : fallback;
+}
+
+function asNullableString(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value : null;
+}
+
+function asAccent(value: unknown): string {
+  const candidate = asString(value, DEFAULT_MACHINE_SETTINGS.accentColor);
+  return /^#[0-9a-fA-F]{6}$/.test(candidate) ? candidate : DEFAULT_MACHINE_SETTINGS.accentColor;
+}
+
+export function sanitizeMachineSettings(value: unknown): MachineSettings {
+  if (!value || typeof value !== "object") return { ...DEFAULT_MACHINE_SETTINGS };
+  const candidate = value as Partial<MachineSettings>;
+  const defaults = DEFAULT_MACHINE_SETTINGS;
+  return {
+    appearance:
+      candidate.appearance === "light" || candidate.appearance === "dark"
+        ? candidate.appearance
+        : "system",
+    language: candidate.language === "fr" ? "fr" : "en",
+    accentColor: asAccent(candidate.accentColor),
+    fontScale: clamp(Number(candidate.fontScale) || defaults.fontScale, 0.8, 1.5),
+    interfaceZoom: clamp(Number(candidate.interfaceZoom) || defaults.interfaceZoom, 0.85, 1.25),
+    messageDensity: candidate.messageDensity === "compact" ? "compact" : "comfortable",
+    sidebarSize:
+      candidate.sidebarSize === "compact" || candidate.sidebarSize === "wide"
+        ? candidate.sidebarSize
+        : "default",
+    roundedCorners: asBool(candidate.roundedCorners, defaults.roundedCorners),
+    reducedTransparency: asBool(candidate.reducedTransparency, defaults.reducedTransparency),
+    showAvatars: asBool(candidate.showAvatars, defaults.showAvatars),
+    showTimestamps: asBool(candidate.showTimestamps, defaults.showTimestamps),
+    showMemberList: asBool(candidate.showMemberList, defaults.showMemberList),
+    reducedMotion: asBool(candidate.reducedMotion, defaults.reducedMotion),
+    highContrast: asBool(candidate.highContrast, defaults.highContrast),
+    focusIndicators: asBool(candidate.focusIndicators, defaults.focusIndicators),
+    dyslexiaFont: asBool(candidate.dyslexiaFont, defaults.dyslexiaFont),
+    colorBlindFilter:
+      candidate.colorBlindFilter === "protanopia" ||
+      candidate.colorBlindFilter === "deuteranopia" ||
+      candidate.colorBlindFilter === "tritanopia"
+        ? candidate.colorBlindFilter
+        : "none",
+    disableAnimations: asBool(candidate.disableAnimations, defaults.disableAnimations),
+    autoplayMedia: asBool(candidate.autoplayMedia, defaults.autoplayMedia),
+    captionsEnabled: asBool(candidate.captionsEnabled, defaults.captionsEnabled),
+    dateFormat:
+      candidate.dateFormat === "mdy" || candidate.dateFormat === "ymd"
+        ? candidate.dateFormat
+        : "dmy",
+    timeFormat: candidate.timeFormat === "12h" ? "12h" : "24h",
+    timeZone: asString(candidate.timeZone, defaults.timeZone),
+    firstDayOfWeek: candidate.firstDayOfWeek === "sunday" ? "sunday" : "monday",
+    spellcheckLanguage: candidate.spellcheckLanguage === "fr" ? "fr" : "en",
+    inputDeviceId: asNullableString(candidate.inputDeviceId),
+    outputDeviceId: asNullableString(candidate.outputDeviceId),
+    videoDeviceId: asNullableString(candidate.videoDeviceId),
+    inputVolume: clamp(Number(candidate.inputVolume) || defaults.inputVolume, 0, 1),
+    outputVolume: clamp(Number(candidate.outputVolume) || defaults.outputVolume, 0, 1),
+    noiseSuppression: asBool(candidate.noiseSuppression, defaults.noiseSuppression),
+    echoCancellation: asBool(candidate.echoCancellation, defaults.echoCancellation),
+    autoGainControl: asBool(candidate.autoGainControl, defaults.autoGainControl),
+    pushToTalk: asBool(candidate.pushToTalk, defaults.pushToTalk),
+    voiceActivityDetection: asBool(
+      candidate.voiceActivityDetection,
+      defaults.voiceActivityDetection,
+    ),
+    backgroundBlur: asBool(candidate.backgroundBlur, defaults.backgroundBlur),
+    videoQuality:
+      candidate.videoQuality === "720p" || candidate.videoQuality === "1080p"
+        ? candidate.videoQuality
+        : "auto",
+    hardwareAcceleration: asBool(
+      candidate.hardwareAcceleration,
+      defaults.hardwareAcceleration,
+    ),
+    developerMode: asBool(candidate.developerMode, defaults.developerMode),
+    masterSoundEnabled: asBool(candidate.masterSoundEnabled, defaults.masterSoundEnabled),
+    messageSoundEnabled: asBool(candidate.messageSoundEnabled, defaults.messageSoundEnabled),
+    mentionSoundEnabled: asBool(candidate.mentionSoundEnabled, defaults.mentionSoundEnabled),
+    notificationVolume: clamp(
+      Number(candidate.notificationVolume) || defaults.notificationVolume,
+      0,
+      1,
+    ),
+    soundPreset: asString(candidate.soundPreset, defaults.soundPreset),
+  };
+}
+
+async function readSettings(): Promise<MachineSettings> {
+  try {
+    return sanitizeMachineSettings(JSON.parse(await readFile(SETTINGS_FILE(), "utf8")));
+  } catch {
+    return { ...DEFAULT_MACHINE_SETTINGS };
+  }
+}
+
+async function persist(settings: MachineSettings): Promise<void> {
+  const path = SETTINGS_FILE();
+  const temporaryPath = `${path}.tmp`;
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(temporaryPath, JSON.stringify(settings, null, 2), {
+    encoding: "utf8",
+    mode: 0o600,
+  });
+  await rename(temporaryPath, path);
+}
+
+function queueWrite(settings: MachineSettings): Promise<void> {
+  writeQueue = writeQueue.then(() => persist(settings), () => persist(settings));
+  return writeQueue;
+}
+
+export function registerMachineSettingsHandlers(ipcMain: IpcMain): void {
+  ipcMain.handle(MACHINE_CHANNELS.GET, () => readSettings());
+  ipcMain.handle(
+    MACHINE_CHANNELS.SET,
+    async (_event, patch: Partial<MachineSettings>) => {
+      const current = await readSettings();
+      const next = sanitizeMachineSettings({ ...current, ...patch });
+      await queueWrite(next);
+      return next;
+    },
+  );
+  ipcMain.handle(MACHINE_CHANNELS.RESET, async () => {
+    await queueWrite({ ...DEFAULT_MACHINE_SETTINGS });
+    return { ...DEFAULT_MACHINE_SETTINGS };
+  });
+  ipcMain.handle(MACHINE_CHANNELS.CLEAR_CACHE, async () => {
+    await session.defaultSession.clearCache();
+  });
+  ipcMain.handle(
+    MACHINE_CHANNELS.METADATA,
+    (): AppMetadata => ({
+      name: app.getName(),
+      version: app.getVersion(),
+      platform: process.platform,
+      isPackaged: app.isPackaged,
+      userDataPath: app.getPath("userData"),
+    }),
+  );
+}

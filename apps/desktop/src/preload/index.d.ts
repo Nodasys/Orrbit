@@ -1,0 +1,37 @@
+import type { UserDTO, AuthTokensDTO } from "@orrbit/shared";
+import type {
+  AppMetadata,
+  MachineSettings,
+} from "./bridge-types.js";
+
+/** Session payload persisted by the main process. */
+export interface OrrbitSession {
+  user: UserDTO;
+  tokens: AuthTokensDTO;
+}
+
+export interface OrrbitBridgeApi {
+  platform: NodeJS.Platform;
+  session: {
+    get: () => Promise<OrrbitSession | null>;
+    set: (data: OrrbitSession) => Promise<void>;
+    clear: () => Promise<void>;
+  };
+  settings: {
+    get: () => Promise<MachineSettings>;
+    set: (patch: Partial<MachineSettings>) => Promise<MachineSettings>;
+    reset: () => Promise<MachineSettings>;
+  };
+  app: {
+    metadata: () => Promise<AppMetadata>;
+    clearCache: () => Promise<void>;
+  };
+}
+
+declare global {
+  interface Window {
+    orrbit: OrrbitBridgeApi;
+  }
+}
+
+export {};

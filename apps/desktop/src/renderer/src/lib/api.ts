@@ -1,0 +1,669 @@
+import type {
+  ApiErrorDTO,
+  AuditEventDTO,
+  AuthResultDTO,
+  AuthTokensDTO,
+  ChannelDTO,
+  AddConversationLabelInput,
+  AssignConversationInput,
+  ConversationDTO,
+  ConversationMessageDTO,
+  ConversationMessagePageDTO,
+  ConversationPageDTO,
+  DataExportJobDTO,
+  ExportSectionsInput,
+  CreateConversationInput,
+  CreateConversationMessageInput,
+  CreateChannelInput,
+  CreateMessageInput,
+  CreateWorkspaceInput,
+  LabelDTO,
+  ListConversationMessagesQuery,
+  ListConversationsQuery,
+  ListMessagesQuery,
+  LoginInput,
+  MessageDTO,
+  MessagePageDTO,
+  NotificationPreferencesInput,
+  ProfileDTO,
+  RegisterInput,
+  SettingsCapabilitiesDTO,
+  TeamDTO,
+  ChangePasswordInput,
+  UpdatePreferencesInput,
+  UpdateProfileInput,
+  UpdateSessionInput,
+  UpdateConversationInput,
+  UpdateConversationPriorityInput,
+  UpdateConversationStatusInput,
+  UpdateWorkspaceInput,
+  UserDTO,
+  UserSessionDTO,
+  WorkspaceDTO,
+} from "@orrbit/shared";
+import { config } from "./config.js";
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly details?: unknown;
+
+  constructor(status: number, code: string, message: string, details?: unknown) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+type TokensListener = (tokens: AuthTokensDTO | null) => void;
+
+/**
+ * Thin API client over fetch. Injects the access token, transparently refreshes
+ * it on a 401 (once), and notifies listeners so the session can be persisted.
+ */
+export class ApiClient {
+  private accessToken: string | null = null;
+  private refreshToken: string | null = null;
+  private refreshing: Promise<boolean> | null = null;
+  private listeners = new Set<TokensListener>();
+
+  setTokens(tokens: AuthTokensDTO | null): void {
+    this.accessToken = tokens?.accessToken ?? null;
+    this.refreshToken = tokens?.refreshToken ?? null;
+  }
+
+  getAccessToken(): string | null {
+    return this.accessToken;
+  }
+
+  /** Current token pair, or null when unauthenticated. */
+  getTokens(): AuthTokensDTO | null {
+    if (!this.accessToken || !this.refreshToken) return null;
+    return { accessToken: this.accessToken, refreshToken: this.refreshToken };
+  }
+
+  onTokensChanged(listener: TokensListener): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private emitTokens(tokens: AuthTokensDTO | null): void {
+    for (const listener of this.listeners) listener(tokens);
+  }
+
+  private async parseError(res: Response): Promise<ApiError> {
+    let body: ApiErrorDTO | null = null;
+    try {
+      body = (await res.json()) as ApiErrorDTO;
+    } catch {
+      /* non-JSON error */
+    }
+    const code = body?.error?.code ?? "HTTP_ERROR";
+    const message = body?.error?.message ?? res.statusText ?? "Request failed";
+    return new ApiError(res.status, code, message, body?.error?.details);
+  }
+
+  private async doFetch(path: string, init: RequestInit): Promise<Response> {
+    const headers = new Headers(init.headers);
+    headers.set("Content-Type", "application/json");
+    if (this.accessToken) headers.set("Authorization", `Bearer ${this.accessToken}`);
+    return fetch(`${config.apiBase}${path}`, { ...init, headers });
+  }
+
+  private async refreshAccessToken(): Promise<boolean> {
+    if (!this.refreshToken) return false;
+    // De-duplicate concurrent refreshes.
+    if (!this.refreshing) {
+      this.refreshing = (async () => {
+        try {
+          const res = await fetch(`${config.apiBase}/auth/refresh`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ refreshToken: this.refreshToken }),
+          });
+          if (!res.ok) {
+            this.setTokens(null);
+            this.emitTokens(null);
+            return false;
+          }
+          const data = (await res.json()) as { tokens: AuthTokensDTO };
+          this.setTokens(data.tokens);
+          this.emitTokens(data.tokens);
+          return true;
+        } finally {
+          this.refreshing = null;
+        }
+      })();
+    }
+    return this.refreshing;
+  }
+
+  private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    let res = await this.doFetch(path, init);
+
+    if (res.status === 401 && this.refreshToken) {
+      const refreshed = await this.refreshAccessToken();
+      if (refreshed) {
+        res = await this.doFetch(path, init);
+      }
+    }
+
+    if (!res.ok) throw await this.parseError(res);
+    if (res.status === 204) return undefined as T;
+    return (await res.json()) as T;
+  }
+
+  // ----------------------------- Auth ------------------------------------
+  register(input: RegisterInput): Promise<AuthResultDTO> {
+    return this.request("/auth/register", { method: "POST", body: JSON.stringify(input) });
+  }
+
+  login(input: LoginInput): Promise<AuthResultDTO> {
+    return this.request("/auth/login", { method: "POST", body: JSON.stringify(input) });
+  }
+
+  async logout(): Promise<void> {
+    if (!this.refreshToken) return;
+    try {
+      await this.request<void>("/auth/logout", {
+        method: "POST",
+        body: JSON.stringify({ refreshToken: this.refreshToken }),
+      });
+    } catch {
+      /* best-effort logout */
+    }
+  }
+
+  async me(): Promise<UserDTO> {
+    const data = await this.request<{ user: UserDTO }>("/auth/me");
+    return data.user;
+  }
+
+  // ---------------------------- Settings ---------------------------------
+  async getProfile(): Promise<ProfileDTO> {
+    const data = await this.request<{ profile: ProfileDTO }>("/settings/profile");
+    return data.profile;
+  }
+
+  async updateProfile(input: UpdateProfileInput): Promise<ProfileDTO> {
+    const data = await this.request<{ profile: ProfileDTO }>("/settings/profile", {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+    return data.profile;
+  }
+
+  async updateAvatar(avatarUrl: string | null): Promise<ProfileDTO> {
+    const data = await this.request<{ profile: ProfileDTO }>("/settings/avatar", {
+      method: "PATCH",
+      body: JSON.stringify({ avatarUrl }),
+    });
+    return data.profile;
+  }
+
+  changePassword(input: ChangePasswordInput): Promise<void> {
+    return this.request<void>("/settings/password", {
+      method: "PUT",
+      body: JSON.stringify(input),
+    });
+  }
+
+  async getPreferences(): Promise<{
+    version: number;
+    preferences: Record<string, unknown>;
+    updatedAt: string | null;
+  }> {
+    const data = await this.request<{
+      preferences: {
+        version: number;
+        preferences: Record<string, unknown>;
+        updatedAt: string | null;
+      };
+    }>("/settings/preferences");
+    return data.preferences;
+  }
+
+  async updatePreferences(input: UpdatePreferencesInput): Promise<{
+    version: number;
+    preferences: Record<string, unknown>;
+    updatedAt: string;
+  }> {
+    const data = await this.request<{
+      preferences: {
+        version: number;
+        preferences: Record<string, unknown>;
+        updatedAt: string;
+      };
+    }>("/settings/preferences", {
+      method: "PUT",
+      body: JSON.stringify(input),
+    });
+    return data.preferences;
+  }
+
+  async getNotificationPreferences(): Promise<NotificationPreferencesInput> {
+    const data = await this.request<{ preferences: NotificationPreferencesInput }>(
+      "/settings/notifications",
+    );
+    return data.preferences;
+  }
+
+  async updateNotificationPreferences(
+    input: NotificationPreferencesInput,
+  ): Promise<NotificationPreferencesInput> {
+    const data = await this.request<{ preferences: NotificationPreferencesInput }>(
+      "/settings/notifications",
+      { method: "PUT", body: JSON.stringify(input) },
+    );
+    return data.preferences;
+  }
+
+  async listSessions(): Promise<UserSessionDTO[]> {
+    const data = await this.request<{ sessions: UserSessionDTO[] }>("/settings/sessions");
+    return data.sessions;
+  }
+
+  async updateSession(
+    sessionId: string,
+    input: UpdateSessionInput,
+  ): Promise<UserSessionDTO> {
+    const data = await this.request<{ session: UserSessionDTO }>(
+      `/settings/sessions/${sessionId}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+    );
+    return data.session;
+  }
+
+  revokeSession(sessionId: string): Promise<void> {
+    return this.request<void>(`/settings/sessions/${sessionId}`, { method: "DELETE" });
+  }
+
+  async revokeOtherSessions(keepSessionId?: string): Promise<number> {
+    const data = await this.request<{ revokedCount: number }>(
+      "/settings/sessions/revoke-others",
+      {
+        method: "POST",
+        body: JSON.stringify(keepSessionId ? { keepSessionId } : {}),
+      },
+    );
+    return data.revokedCount;
+  }
+
+  disableAccount(password: string): Promise<void> {
+    return this.request<void>("/settings/account/disable", {
+      method: "POST",
+      body: JSON.stringify({ password }),
+    });
+  }
+
+  deleteAccount(password: string): Promise<void> {
+    return this.request<void>("/settings/account", {
+      method: "DELETE",
+      body: JSON.stringify({ password }),
+    });
+  }
+
+  getAccountActivity(query: {
+    cursor?: string;
+    limit?: number;
+    action?: string;
+  } = {}): Promise<{
+    events: AuditEventDTO[];
+    nextCursor: string | null;
+  }> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined) params.set(key, String(value));
+    }
+    const suffix = params.size ? `?${params.toString()}` : "";
+    return this.request(`/settings/activity${suffix}`);
+  }
+
+  async requestDataExport(input: ExportSectionsInput): Promise<DataExportJobDTO> {
+    const data = await this.request<{ job: DataExportJobDTO }>("/settings/exports", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+    return data.job;
+  }
+
+  async listDataExports(): Promise<DataExportJobDTO[]> {
+    const data = await this.request<{ jobs: DataExportJobDTO[] }>("/settings/exports");
+    return data.jobs;
+  }
+
+  async getDataExport(exportId: string): Promise<DataExportJobDTO> {
+    const data = await this.request<{ job: DataExportJobDTO }>(
+      `/settings/exports/${exportId}`,
+    );
+    return data.job;
+  }
+
+  downloadDataExport(exportId: string): Promise<Record<string, unknown>> {
+    return this.request(`/settings/exports/${exportId}/download`);
+  }
+
+  async getSettingsCapabilities(): Promise<SettingsCapabilitiesDTO> {
+    const data = await this.request<{ capabilities: SettingsCapabilitiesDTO }>(
+      "/settings/capabilities",
+    );
+    return data.capabilities;
+  }
+
+  // --------------------------- Workspaces --------------------------------
+  async listWorkspaces(): Promise<WorkspaceDTO[]> {
+    const data = await this.request<{ workspaces: WorkspaceDTO[] }>("/workspaces");
+    return data.workspaces;
+  }
+
+  async createWorkspace(input: CreateWorkspaceInput): Promise<WorkspaceDTO> {
+    const data = await this.request<{ workspace: WorkspaceDTO }>("/workspaces", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+    return data.workspace;
+  }
+
+  async getWorkspace(workspaceId: string): Promise<WorkspaceDTO> {
+    const data = await this.request<{ workspace: WorkspaceDTO }>(
+      `/workspaces/${workspaceId}`,
+    );
+    return data.workspace;
+  }
+
+  async updateWorkspace(
+    workspaceId: string,
+    input: UpdateWorkspaceInput,
+  ): Promise<WorkspaceDTO> {
+    const data = await this.request<{ workspace: WorkspaceDTO }>(
+      `/workspaces/${workspaceId}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+    );
+    return data.workspace;
+  }
+
+  async listWorkspaceLabels(workspaceId: string): Promise<LabelDTO[]> {
+    const data = await this.request<{ labels: LabelDTO[] }>(
+      `/workspaces/${workspaceId}/labels`,
+    );
+    return data.labels;
+  }
+
+  async listWorkspaceTeams(workspaceId: string): Promise<TeamDTO[]> {
+    const data = await this.request<{ teams: TeamDTO[] }>(
+      `/workspaces/${workspaceId}/teams`,
+    );
+    return data.teams;
+  }
+
+  // -------------------------- Conversations ------------------------------
+  listConversations(query: ListConversationsQuery): Promise<ConversationPageDTO> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined) params.set(key, String(value));
+    }
+    return this.request<ConversationPageDTO>(`/conversations?${params.toString()}`);
+  }
+
+  async createConversation(input: CreateConversationInput): Promise<ConversationDTO> {
+    const data = await this.request<{ conversation: ConversationDTO }>("/conversations", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+    return data.conversation;
+  }
+
+  getConversation(
+    conversationId: string,
+    query: Partial<ListConversationMessagesQuery> = {},
+  ): Promise<{ conversation: ConversationDTO; messagePage: ConversationMessagePageDTO }> {
+    const params = new URLSearchParams();
+    if (query.before) params.set("before", query.before);
+    if (query.limit) params.set("limit", String(query.limit));
+    const qs = params.toString();
+    return this.request(`/conversations/${conversationId}${qs ? `?${qs}` : ""}`);
+  }
+
+  async listConversationMessages(
+    conversationId: string,
+    query: Partial<ListConversationMessagesQuery> = {},
+  ): Promise<ConversationMessagePageDTO> {
+    const data = await this.getConversation(conversationId, query);
+    return data.messagePage;
+  }
+
+  async updateConversation(
+    conversationId: string,
+    input: UpdateConversationInput,
+  ): Promise<ConversationDTO> {
+    const data = await this.request<{ conversation: ConversationDTO }>(
+      `/conversations/${conversationId}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+    );
+    return data.conversation;
+  }
+
+  async createConversationMessage(
+    conversationId: string,
+    input: CreateConversationMessageInput,
+  ): Promise<ConversationMessageDTO> {
+    const data = await this.request<{ message: ConversationMessageDTO }>(
+      `/conversations/${conversationId}/messages`,
+      { method: "POST", body: JSON.stringify(input) },
+    );
+    return data.message;
+  }
+
+  async assignConversation(
+    conversationId: string,
+    input: AssignConversationInput,
+  ): Promise<ConversationDTO> {
+    return this.patchConversationWorkflow(conversationId, "assign", input);
+  }
+
+  async updateConversationStatus(
+    conversationId: string,
+    input: UpdateConversationStatusInput,
+  ): Promise<ConversationDTO> {
+    return this.patchConversationWorkflow(conversationId, "status", input);
+  }
+
+  async updateConversationPriority(
+    conversationId: string,
+    input: UpdateConversationPriorityInput,
+  ): Promise<ConversationDTO> {
+    return this.patchConversationWorkflow(conversationId, "priority", input);
+  }
+
+  async addConversationLabel(
+    conversationId: string,
+    input: AddConversationLabelInput,
+  ): Promise<ConversationDTO> {
+    const data = await this.request<{ conversation: ConversationDTO }>(
+      `/conversations/${conversationId}/labels`,
+      { method: "POST", body: JSON.stringify(input) },
+    );
+    return data.conversation;
+  }
+
+  async removeConversationLabel(
+    conversationId: string,
+    labelId: string,
+  ): Promise<ConversationDTO> {
+    const data = await this.request<{ conversation: ConversationDTO }>(
+      `/conversations/${conversationId}/labels/${labelId}`,
+      { method: "DELETE" },
+    );
+    return data.conversation;
+  }
+
+  private async patchConversationWorkflow(
+    conversationId: string,
+    action: "assign" | "status" | "priority",
+    input:
+      | AssignConversationInput
+      | UpdateConversationStatusInput
+      | UpdateConversationPriorityInput,
+  ): Promise<ConversationDTO> {
+    const data = await this.request<{ conversation: ConversationDTO }>(
+      `/conversations/${conversationId}/${action}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+    );
+    return data.conversation;
+  }
+
+  // ---------------------------- Channels ---------------------------------
+  async listChannels(workspaceId: string): Promise<ChannelDTO[]> {
+    const data = await this.request<{ channels: ChannelDTO[] }>(
+      `/workspaces/${workspaceId}/channels`,
+    );
+    return data.channels;
+  }
+
+  async createChannel(
+    workspaceId: string,
+    input: CreateChannelInput,
+  ): Promise<ChannelDTO> {
+    const data = await this.request<{ channel: ChannelDTO }>(
+      `/workspaces/${workspaceId}/channels`,
+      { method: "POST", body: JSON.stringify(input) },
+    );
+    return data.channel;
+  }
+
+  async getChannel(channelId: string): Promise<ChannelDTO> {
+    const data = await this.request<{ channel: ChannelDTO }>(`/channels/${channelId}`);
+    return data.channel;
+  }
+
+  // ---------------------------- Messages ---------------------------------
+  listMessages(channelId: string, query: Partial<ListMessagesQuery> = {}): Promise<MessagePageDTO> {
+    const params = new URLSearchParams();
+    if (query.before) params.set("before", query.before);
+    if (query.limit) params.set("limit", String(query.limit));
+    if (query.search) params.set("search", query.search);
+    const qs = params.toString();
+    return this.request<MessagePageDTO>(
+      `/channels/${channelId}/messages${qs ? `?${qs}` : ""}`,
+    );
+  }
+
+  async createMessage(channelId: string, input: CreateMessageInput): Promise<MessageDTO> {
+    const data = await this.request<{ message: MessageDTO }>(
+      `/channels/${channelId}/messages`,
+      { method: "POST", body: JSON.stringify(input) },
+    );
+    return data.message;
+  }
+
+  async updateMessage(messageId: string, content: string): Promise<MessageDTO> {
+    const data = await this.request<{ message: MessageDTO }>(`/messages/${messageId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ content }),
+    });
+    return data.message;
+  }
+
+  deleteMessage(messageId: string): Promise<void> {
+    return this.request<void>(`/messages/${messageId}`, { method: "DELETE" });
+  }
+
+  // ---------------------- Workspace administration -----------------------
+  listWorkspaceMembers(
+    workspaceId: string,
+    query: { search?: string; role?: string; cursor?: string; limit?: number } = {},
+  ): Promise<{ members: import("@orrbit/shared").WorkspaceMemberDTO[]; nextCursor: string | null }> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined && value !== "") params.set(key, String(value));
+    }
+    const suffix = params.size ? `?${params.toString()}` : "";
+    return this.request(`/workspaces/${workspaceId}/members${suffix}`);
+  }
+
+  addWorkspaceMember(
+    workspaceId: string,
+    input: import("@orrbit/shared").AddWorkspaceMemberInput,
+  ): Promise<import("@orrbit/shared").WorkspaceMemberDTO> {
+    return this.request<{ member: import("@orrbit/shared").WorkspaceMemberDTO }>(
+      `/workspaces/${workspaceId}/members`,
+      { method: "POST", body: JSON.stringify(input) },
+    ).then((data) => data.member);
+  }
+
+  updateWorkspaceMember(
+    workspaceId: string,
+    memberId: string,
+    input: import("@orrbit/shared").UpdateWorkspaceMemberInput,
+  ): Promise<import("@orrbit/shared").WorkspaceMemberDTO> {
+    return this.request<{ member: import("@orrbit/shared").WorkspaceMemberDTO }>(
+      `/workspaces/${workspaceId}/members/${memberId}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+    ).then((data) => data.member);
+  }
+
+  removeWorkspaceMember(workspaceId: string, memberId: string): Promise<void> {
+    return this.request<void>(`/workspaces/${workspaceId}/members/${memberId}`, {
+      method: "DELETE",
+    });
+  }
+
+  leaveWorkspace(workspaceId: string): Promise<void> {
+    return this.request<void>(`/workspaces/${workspaceId}/leave`, { method: "POST" });
+  }
+
+  listWorkspaceRoles(workspaceId: string): Promise<import("@orrbit/shared").WorkspaceRoleDefinitionDTO[]> {
+    return this.request<{ roles: import("@orrbit/shared").WorkspaceRoleDefinitionDTO[] }>(
+      `/workspaces/${workspaceId}/roles`,
+    ).then((data) => data.roles);
+  }
+
+  createWorkspaceRole(
+    workspaceId: string,
+    input: import("@orrbit/shared").CreateWorkspaceRoleInput,
+  ): Promise<import("@orrbit/shared").WorkspaceRoleDefinitionDTO> {
+    return this.request<{ role: import("@orrbit/shared").WorkspaceRoleDefinitionDTO }>(
+      `/workspaces/${workspaceId}/roles`,
+      { method: "POST", body: JSON.stringify(input) },
+    ).then((data) => data.role);
+  }
+
+  updateWorkspaceRole(
+    workspaceId: string,
+    roleId: string,
+    input: import("@orrbit/shared").UpdateWorkspaceRoleInput,
+  ): Promise<import("@orrbit/shared").WorkspaceRoleDefinitionDTO> {
+    return this.request<{ role: import("@orrbit/shared").WorkspaceRoleDefinitionDTO }>(
+      `/workspaces/${workspaceId}/roles/${roleId}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+    ).then((data) => data.role);
+  }
+
+  deleteWorkspaceRole(workspaceId: string, roleId: string): Promise<void> {
+    return this.request<void>(`/workspaces/${workspaceId}/roles/${roleId}`, {
+      method: "DELETE",
+    });
+  }
+
+  getWorkspaceActivity(
+    workspaceId: string,
+    query: { cursor?: string; limit?: number; action?: string } = {},
+  ): Promise<{ events: import("@orrbit/shared").AuditEventDTO[]; nextCursor: string | null }> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined) params.set(key, String(value));
+    }
+    const suffix = params.size ? `?${params.toString()}` : "";
+    return this.request(`/workspaces/${workspaceId}/activity${suffix}`);
+  }
+
+  getWorkspaceCapabilities(workspaceId: string): Promise<Record<string, unknown>> {
+    return this.request<{ capabilities: Record<string, unknown> }>(
+      `/workspaces/${workspaceId}/capabilities`,
+    ).then((data) => data.capabilities);
+  }
+}
+
+export const api = new ApiClient();

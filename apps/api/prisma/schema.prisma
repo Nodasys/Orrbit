@@ -1,0 +1,547 @@
+// Orrbit database schema.
+// Conventions: UUID primary keys, createdAt/updatedAt everywhere, deletedAt for
+// soft deletion where useful, explicit indexes for hot query paths.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum WorkspaceRole {
+  owner
+  admin
+  member
+}
+
+enum ChannelType {
+  public
+  private
+}
+
+enum ConversationStatus {
+  open
+  pending
+  resolved
+  archived
+}
+
+enum ConversationPriority {
+  low
+  normal
+  high
+  urgent
+}
+
+enum ConversationMessageType {
+  reply
+  private_note
+}
+
+enum ConversationKind {
+  internal_discussion
+  support
+  incident
+  request
+  escalation
+  project
+}
+
+enum ConversationSource {
+  internal
+  channel
+  email
+  api
+}
+
+enum ExportStatus {
+  pending
+  ready
+  failed
+  expired
+}
+
+// ---------------------------------------------------------------------------
+// Users & auth
+// ---------------------------------------------------------------------------
+
+model User {
+  id               String    @id @default(uuid()) @db.Uuid
+  email            String    @unique
+  displayName      String
+  passwordHash     String
+  avatarUrl        String?
+  username         String?   @unique
+  jobTitle         String?
+  phone            String?
+  company          String?
+  location         String?
+  pronouns         String?
+  biography        String?   @db.Text
+  profileBannerUrl String?
+  customStatus     String?
+  statusExpiresAt  DateTime?
+  timeZone         String?
+  websiteUrl       String?
+  socialLinks      Json      @default("[]")
+  recoveryEmail    String?
+  lastSeenAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  disabledAt       DateTime?
+  deletedAt        DateTime?
+
+  ownedWorkspaces          Workspace[]               @relation("WorkspaceOwner")
+  workspaceMemberships     WorkspaceMember[]
+  channelMemberships       ChannelMember[]
+  messages                 Message[]
+  reactions                MessageReaction[]
+  refreshTokens            RefreshToken[]
+  sessions                 UserSession[]
+  preference               UserPreference?
+  auditEvents              AuditEvent[]              @relation("AuditActor")
+  exportJobs               DataExportJob[]
+  uploadedAttachments      Attachment[]
+  notificationPref         NotificationPreference?
+  createdConversations     Conversation[]            @relation("ConversationCreator")
+  assignedConversations    Conversation[]            @relation("ConversationAssignee")
+  conversationMessages     ConversationMessage[]
+  conversationParticipants ConversationParticipant[]
+  conversationMentions     ConversationMention[]
+  teamMemberships          TeamMember[]
+
+  @@index([email])
+  @@index([username])
+  @@index([disabledAt])
+}
+
+model RefreshToken {
+  id        String       @id @default(uuid()) @db.Uuid
+  userId    String       @db.Uuid
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId String?      @db.Uuid
+  session   UserSession? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  // Only a hash of the token is stored; the raw token lives on the client.
+  tokenHash String       @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@index([userId])
+  @@index([sessionId])
+  @@index([expiresAt])
+}
+
+model UserSession {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name         String
+  userAgent    String?
+  platform     String?
+  ipAddress    String?
+  trusted      Boolean   @default(false)
+  lastActiveAt DateTime  @default(now())
+  revokedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  refreshTokens RefreshToken[]
+
+  @@index([userId, revokedAt])
+  @@index([userId, lastActiveAt])
+}
+
+model UserPreference {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @unique @db.Uuid
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  version     Int      @default(1)
+  preferences Json     @default("{}")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Workspaces
+// ---------------------------------------------------------------------------
+
+model Workspace {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String
+  slug        String    @unique
+  description String?
+  ownerId     String    @db.Uuid
+  owner       User      @relation("WorkspaceOwner", fields: [ownerId], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  members       WorkspaceMember[]
+  channels      Channel[]
+  customRoles   WorkspaceRoleDefinition[]
+  conversations Conversation[]
+  teams         Team[]
+  labels        Label[]
+  folders       Folder[]
+  auditEvents   AuditEvent[]
+
+  @@index([ownerId])
+  @@index([slug])
+}
+
+model WorkspaceMember {
+  id           String                   @id @default(uuid()) @db.Uuid
+  workspaceId  String                   @db.Uuid
+  workspace    Workspace                @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId       String                   @db.Uuid
+  user         User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role         WorkspaceRole            @default(member)
+  customRoleId String?                  @db.Uuid
+  customRole   WorkspaceRoleDefinition? @relation(fields: [customRoleId], references: [id], onDelete: SetNull)
+  createdAt    DateTime                 @default(now())
+  updatedAt    DateTime                 @updatedAt
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+  @@index([workspaceId])
+  @@index([customRoleId])
+}
+
+// Reserved for future fine-grained permissions. Permissions kept as flexible
+// JSON so the permission model can evolve without migrations.
+model WorkspaceRoleDefinition {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  color       String    @default("#f97316")
+  sortOrder   Int       @default(0)
+  permissions Json      @default("{}")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  members WorkspaceMember[]
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId, sortOrder])
+}
+
+model AuditEvent {
+  id          String     @id @default(uuid()) @db.Uuid
+  actorId     String?    @db.Uuid
+  actor       User?      @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  workspaceId String?    @db.Uuid
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  action      String
+  targetType  String?
+  targetId    String?
+  metadata    Json       @default("{}")
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([actorId, createdAt])
+  @@index([workspaceId, createdAt])
+  @@index([action, createdAt])
+}
+
+model DataExportJob {
+  id                String       @id @default(uuid()) @db.Uuid
+  userId            String       @db.Uuid
+  user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status            ExportStatus @default(pending)
+  requestedSections Json
+  payload           Json?
+  error             String?
+  expiresAt         DateTime
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status, expiresAt])
+}
+
+// ---------------------------------------------------------------------------
+// Channels
+// ---------------------------------------------------------------------------
+
+model Channel {
+  id          String      @id @default(uuid()) @db.Uuid
+  workspaceId String      @db.Uuid
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  topic       String?
+  type        ChannelType @default(public)
+  createdById String      @db.Uuid
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  deletedAt   DateTime?
+
+  members       ChannelMember[]
+  messages      Message[]
+  conversations Conversation[]
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId])
+}
+
+// ---------------------------------------------------------------------------
+// Structured conversations
+// ---------------------------------------------------------------------------
+
+model Conversation {
+  id             String               @id @default(uuid()) @db.Uuid
+  workspaceId    String               @db.Uuid
+  workspace      Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  title          String
+  description    String?              @db.Text
+  kind           ConversationKind     @default(internal_discussion)
+  source         ConversationSource   @default(internal)
+  status         ConversationStatus   @default(open)
+  priority       ConversationPriority @default(normal)
+  createdById    String               @db.Uuid
+  createdBy      User                 @relation("ConversationCreator", fields: [createdById], references: [id])
+  assignedUserId String?              @db.Uuid
+  assignedUser   User?                @relation("ConversationAssignee", fields: [assignedUserId], references: [id], onDelete: SetNull)
+  assignedTeamId String?              @db.Uuid
+  assignedTeam   Team?                @relation(fields: [assignedTeamId], references: [id], onDelete: SetNull)
+  folderId       String?              @db.Uuid
+  folder         Folder?              @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  channelId      String?              @db.Uuid
+  channel        Channel?             @relation(fields: [channelId], references: [id], onDelete: SetNull)
+  lastActivityAt DateTime             @default(now())
+  dueAt          DateTime?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  deletedAt      DateTime?
+
+  messages     ConversationMessage[]
+  participants ConversationParticipant[]
+  labels       ConversationLabel[]
+  mentions     ConversationMention[]
+
+  @@index([workspaceId, status, lastActivityAt])
+  @@index([workspaceId, priority, lastActivityAt])
+  @@index([assignedUserId, status, lastActivityAt])
+  @@index([assignedTeamId, status, lastActivityAt])
+  @@index([folderId, status, lastActivityAt])
+  @@index([channelId])
+  @@index([createdById])
+}
+
+model ConversationMessage {
+  id             String                  @id @default(uuid()) @db.Uuid
+  conversationId String                  @db.Uuid
+  conversation   Conversation            @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  authorId       String                  @db.Uuid
+  author         User                    @relation(fields: [authorId], references: [id])
+  type           ConversationMessageType @default(reply)
+  content        String                  @db.Text
+  editedAt       DateTime?
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+  deletedAt      DateTime?
+
+  mentions ConversationMention[]
+
+  @@index([conversationId, createdAt])
+  @@index([authorId, createdAt])
+  @@index([conversationId, type, createdAt])
+}
+
+model ConversationParticipant {
+  id             String       @id @default(uuid()) @db.Uuid
+  conversationId String       @db.Uuid
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  userId         String       @db.Uuid
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unreadCount    Int          @default(0)
+  lastReadAt     DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([conversationId, userId])
+  @@index([userId, unreadCount])
+  @@index([conversationId])
+}
+
+model ConversationLabel {
+  id             String       @id @default(uuid()) @db.Uuid
+  conversationId String       @db.Uuid
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  labelId        String       @db.Uuid
+  label          Label        @relation(fields: [labelId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now())
+
+  @@unique([conversationId, labelId])
+  @@index([labelId, conversationId])
+}
+
+model ConversationMention {
+  id             String              @id @default(uuid()) @db.Uuid
+  conversationId String              @db.Uuid
+  conversation   Conversation        @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  messageId      String              @db.Uuid
+  message        ConversationMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  userId         String              @db.Uuid
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt      DateTime            @default(now())
+
+  @@unique([messageId, userId])
+  @@index([userId, createdAt])
+  @@index([conversationId, userId, createdAt])
+}
+
+model Team {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  colorKey    String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  members       TeamMember[]
+  conversations Conversation[]
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId, deletedAt])
+}
+
+model TeamMember {
+  id        String   @id @default(uuid()) @db.Uuid
+  teamId    String   @db.Uuid
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([teamId, userId])
+  @@index([userId, teamId])
+}
+
+model Label {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  colorKey    String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  conversations ConversationLabel[]
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId, deletedAt])
+}
+
+model Folder {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  conversations Conversation[]
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId, sortOrder])
+}
+
+model ChannelMember {
+  id        String   @id @default(uuid()) @db.Uuid
+  channelId String   @db.Uuid
+  channel   Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([channelId, userId])
+  @@index([userId])
+  @@index([channelId])
+}
+
+// ---------------------------------------------------------------------------
+// Messages
+// ---------------------------------------------------------------------------
+
+model Message {
+  id        String    @id @default(uuid()) @db.Uuid
+  channelId String    @db.Uuid
+  channel   Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  authorId  String    @db.Uuid
+  author    User      @relation(fields: [authorId], references: [id])
+  content   String    @db.Text
+  // Self relation reserved for threads.
+  parentId  String?   @db.Uuid
+  parent    Message?  @relation("MessageThread", fields: [parentId], references: [id])
+  replies   Message[] @relation("MessageThread")
+  editedAt  DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  reactions   MessageReaction[]
+  attachments Attachment[]
+
+  @@index([channelId, createdAt])
+  @@index([parentId])
+  @@index([authorId])
+}
+
+model MessageReaction {
+  id        String   @id @default(uuid()) @db.Uuid
+  messageId String   @db.Uuid
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emoji     String
+  createdAt DateTime @default(now())
+
+  @@unique([messageId, userId, emoji])
+  @@index([messageId])
+}
+
+// ---------------------------------------------------------------------------
+// Attachments (metadata only; binary lives on disk/S3)
+// ---------------------------------------------------------------------------
+
+model Attachment {
+  id         String   @id @default(uuid()) @db.Uuid
+  messageId  String?  @db.Uuid
+  message    Message? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  uploaderId String   @db.Uuid
+  uploader   User     @relation(fields: [uploaderId], references: [id])
+  fileName   String
+  mimeType   String
+  sizeBytes  Int
+  // Driver-agnostic storage key (local path or S3 object key).
+  storageKey String
+  createdAt  DateTime @default(now())
+
+  @@index([messageId])
+  @@index([uploaderId])
+}
+
+// ---------------------------------------------------------------------------
+// Notifications
+// ---------------------------------------------------------------------------
+
+model NotificationPreference {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @unique @db.Uuid
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  preferences Json     @default("{}")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}

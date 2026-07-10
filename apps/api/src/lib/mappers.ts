@@ -1,0 +1,318 @@
+import type { WorkspaceRoleName } from "@orrbit/shared";
+import type {
+  ChannelDTO,
+  ConversationDTO,
+  ConversationMessageDTO,
+  ConversationSummaryDTO,
+  ConversationUserDTO,
+  FolderDTO,
+  LabelDTO,
+  MessageDTO,
+  TeamDTO,
+  UserDTO,
+  WorkspaceDTO,
+} from "@orrbit/shared";
+
+/** Prisma -> DTO mappers. Keep serialization in one place. */
+
+type UserRow = {
+  id: string;
+  email: string;
+  displayName: string;
+  username: string | null;
+  avatarUrl: string | null;
+  jobTitle: string | null;
+  phone: string | null;
+  company: string | null;
+  location: string | null;
+  createdAt: Date;
+};
+
+export function toUserDTO(user: UserRow): UserDTO {
+  return {
+    id: user.id,
+    email: user.email,
+    displayName: user.displayName,
+    username: user.username,
+    avatarUrl: user.avatarUrl,
+    jobTitle: user.jobTitle,
+    phone: user.phone,
+    company: user.company,
+    location: user.location,
+    createdAt: user.createdAt.toISOString(),
+  };
+}
+
+type WorkspaceRow = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  ownerId: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export function toWorkspaceDTO(
+  workspace: WorkspaceRow,
+  role: WorkspaceRoleName,
+): WorkspaceDTO {
+  return {
+    id: workspace.id,
+    name: workspace.name,
+    slug: workspace.slug,
+    description: workspace.description,
+    ownerId: workspace.ownerId,
+    role,
+    createdAt: workspace.createdAt.toISOString(),
+    updatedAt: workspace.updatedAt.toISOString(),
+  };
+}
+
+type ChannelRow = {
+  id: string;
+  workspaceId: string;
+  name: string;
+  topic: string | null;
+  type: "public" | "private";
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export function toChannelDTO(channel: ChannelRow): ChannelDTO {
+  return {
+    id: channel.id,
+    workspaceId: channel.workspaceId,
+    name: channel.name,
+    topic: channel.topic,
+    type: channel.type,
+    createdAt: channel.createdAt.toISOString(),
+    updatedAt: channel.updatedAt.toISOString(),
+  };
+}
+
+type MessageRow = {
+  id: string;
+  channelId: string;
+  parentId: string | null;
+  content: string;
+  editedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  author: {
+    id: string;
+    displayName: string;
+    avatarUrl: string | null;
+  };
+};
+
+export function toMessageDTO(message: MessageRow): MessageDTO {
+  return {
+    id: message.id,
+    channelId: message.channelId,
+    parentId: message.parentId,
+    content: message.content,
+    author: {
+      id: message.author.id,
+      displayName: message.author.displayName,
+      avatarUrl: message.author.avatarUrl,
+    },
+    isEdited: message.editedAt !== null,
+    createdAt: message.createdAt.toISOString(),
+    updatedAt: message.updatedAt.toISOString(),
+  };
+}
+
+type ConversationUserRow = {
+  id: string;
+  email: string;
+  displayName: string;
+  avatarUrl: string | null;
+  jobTitle: string | null;
+  phone: string | null;
+  company: string | null;
+  location: string | null;
+};
+
+export function toConversationUserDTO(user: ConversationUserRow): ConversationUserDTO {
+  return { ...user };
+}
+
+type LabelRow = {
+  id: string;
+  workspaceId: string;
+  name: string;
+  colorKey: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export function toLabelDTO(label: LabelRow): LabelDTO {
+  return {
+    ...label,
+    colorKey: label.colorKey as LabelDTO["colorKey"],
+    createdAt: label.createdAt.toISOString(),
+    updatedAt: label.updatedAt.toISOString(),
+  };
+}
+
+type TeamRow = {
+  id: string;
+  workspaceId: string;
+  name: string;
+  description: string | null;
+  colorKey: string;
+  createdAt: Date;
+  updatedAt: Date;
+  members: Array<{ user: ConversationUserRow }>;
+};
+
+export function toTeamDTO(team: TeamRow): TeamDTO {
+  return {
+    id: team.id,
+    workspaceId: team.workspaceId,
+    name: team.name,
+    description: team.description,
+    colorKey: team.colorKey as TeamDTO["colorKey"],
+    members: team.members.map(({ user }) => toConversationUserDTO(user)),
+    createdAt: team.createdAt.toISOString(),
+    updatedAt: team.updatedAt.toISOString(),
+  };
+}
+
+type FolderRow = {
+  id: string;
+  workspaceId: string;
+  name: string;
+  sortOrder: number;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export function toFolderDTO(folder: FolderRow): FolderDTO {
+  return {
+    ...folder,
+    createdAt: folder.createdAt.toISOString(),
+    updatedAt: folder.updatedAt.toISOString(),
+  };
+}
+
+type ConversationMessageRow = {
+  id: string;
+  conversationId: string;
+  type: ConversationMessageDTO["type"];
+  content: string;
+  editedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  author: ConversationUserRow;
+  mentions: Array<{
+    id: string;
+    conversationId: string;
+    messageId: string;
+    userId: string;
+    createdAt: Date;
+  }>;
+};
+
+export function toConversationMessageDTO(
+  message: ConversationMessageRow,
+): ConversationMessageDTO {
+  return {
+    id: message.id,
+    conversationId: message.conversationId,
+    type: message.type,
+    content: message.content,
+    author: toConversationUserDTO(message.author),
+    mentions: message.mentions.map((mention) => ({
+      ...mention,
+      createdAt: mention.createdAt.toISOString(),
+    })),
+    isEdited: message.editedAt !== null,
+    createdAt: message.createdAt.toISOString(),
+    updatedAt: message.updatedAt.toISOString(),
+  };
+}
+
+type ConversationRow = {
+  id: string;
+  workspaceId: string;
+  title: string;
+  description: string | null;
+  kind: ConversationSummaryDTO["kind"];
+  source: ConversationSummaryDTO["source"];
+  status: ConversationSummaryDTO["status"];
+  priority: ConversationSummaryDTO["priority"];
+  createdBy: ConversationUserRow;
+  assignedUser: ConversationUserRow | null;
+  assignedTeam: TeamRow | null;
+  folder: FolderRow | null;
+  channel: ChannelRow | null;
+  labels: Array<{ label: LabelRow }>;
+  participants: Array<{
+    user: ConversationUserRow;
+    unreadCount: number;
+    lastReadAt: Date | null;
+    createdAt: Date;
+  }>;
+  messages: ConversationMessageRow[];
+  _count: { participants: number; messages: number };
+  lastActivityAt: Date;
+  dueAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export function toConversationSummaryDTO(
+  conversation: ConversationRow,
+  viewerId: string,
+): ConversationSummaryDTO {
+  const viewer = conversation.participants.find((p) => p.user.id === viewerId);
+  return {
+    id: conversation.id,
+    workspaceId: conversation.workspaceId,
+    title: conversation.title,
+    description: conversation.description,
+    kind: conversation.kind,
+    source: conversation.source,
+    status: conversation.status,
+    priority: conversation.priority,
+    createdBy: toConversationUserDTO(conversation.createdBy),
+    assignment: {
+      user: conversation.assignedUser
+        ? toConversationUserDTO(conversation.assignedUser)
+        : null,
+      team: conversation.assignedTeam
+        ? toTeamDTO(conversation.assignedTeam)
+        : null,
+    },
+    folder: conversation.folder ? toFolderDTO(conversation.folder) : null,
+    channel: conversation.channel ? toChannelDTO(conversation.channel) : null,
+    labels: conversation.labels.map(({ label }) => toLabelDTO(label)),
+    participantCount: conversation._count.participants,
+    unreadCount: viewer?.unreadCount ?? 0,
+    privateNoteCount: conversation._count.messages,
+    lastMessage: conversation.messages[0]
+      ? toConversationMessageDTO(conversation.messages[0])
+      : null,
+    lastActivityAt: conversation.lastActivityAt.toISOString(),
+    dueAt: conversation.dueAt?.toISOString() ?? null,
+    createdAt: conversation.createdAt.toISOString(),
+    updatedAt: conversation.updatedAt.toISOString(),
+  };
+}
+
+export function toConversationDTO(
+  conversation: ConversationRow,
+  viewerId: string,
+): ConversationDTO {
+  return {
+    ...toConversationSummaryDTO(conversation, viewerId),
+    participants: conversation.participants.map((participant) => ({
+      user: toConversationUserDTO(participant.user),
+      unreadCount: participant.unreadCount,
+      lastReadAt: participant.lastReadAt?.toISOString() ?? null,
+      createdAt: participant.createdAt.toISOString(),
+    })),
+  };
+}

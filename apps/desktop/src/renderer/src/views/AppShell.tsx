@@ -1,0 +1,88 @@
+import { useEffect, useState } from "react";
+import { useChatStore } from "../store/chat.js";
+import { useConversationStore } from "../store/conversations.js";
+import { useUiStore } from "../store/ui.js";
+import { WorkspaceRail } from "../components/layout/WorkspaceRail.js";
+import { NavigationSidebar } from "../components/layout/NavigationSidebar.js";
+import { ConversationList } from "../components/conversation/ConversationList.js";
+import { ConversationView } from "../components/conversation/ConversationView.js";
+import { RightContextPanel } from "../components/layout/RightContextPanel.js";
+import { CenteredSpinner } from "../components/ui/Spinner.js";
+import { Button } from "../components/ui/Button.js";
+import { Icon } from "../components/ui/Icons.js";
+import { CreateWorkspaceModal } from "../components/modals/CreateWorkspaceModal.js";
+
+export function AppShell() {
+  const loadWorkspaces = useChatStore((s) => s.loadWorkspaces);
+  const attachChannelRealtime = useChatStore((s) => s.attachRealtime);
+  const attachConversationRealtime = useConversationStore((s) => s.attachRealtime);
+  const workspaces = useChatStore((s) => s.workspaces);
+  const loadingWorkspaces = useChatStore((s) => s.loadingWorkspaces);
+  const activeWorkspaceId = useChatStore((s) => s.activeWorkspaceId);
+  const activeChannelId = useChatStore((s) => s.activeChannelId);
+  const chatError = useChatStore((s) => s.error);
+  const setConversationWorkspace = useConversationStore((s) => s.setWorkspace);
+  const conversationError = useConversationStore((s) => s.error);
+  const activeSelection = useUiStore((s) => s.activeSelection);
+  const selectUiChannel = useUiStore((s) => s.selectChannel);
+  const [createOpen, setCreateOpen] = useState(false);
+
+  useEffect(() => {
+    void loadWorkspaces();
+    const detachChannel = attachChannelRealtime();
+    const detachConversation = attachConversationRealtime();
+    return () => {
+      detachChannel();
+      detachConversation();
+    };
+  }, [loadWorkspaces, attachChannelRealtime, attachConversationRealtime]);
+
+  useEffect(() => {
+    void setConversationWorkspace(activeWorkspaceId);
+  }, [activeWorkspaceId, setConversationWorkspace]);
+
+  useEffect(() => {
+    if (activeChannelId && !activeSelection) selectUiChannel(activeChannelId);
+  }, [activeChannelId, activeSelection, selectUiChannel]);
+
+  if (loadingWorkspaces && workspaces.length === 0) {
+    return <CenteredSpinner label="Loading your workspaces..." />;
+  }
+
+  if (!loadingWorkspaces && workspaces.length === 0) {
+    return (
+      <div className="flex h-full w-full flex-col items-center justify-center gap-4 bg-bg text-center">
+        <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-brand/30 bg-brand/10 text-brand">
+          <Icon name="spark" size={22} />
+        </div>
+        <div>
+          <h1 className="text-lg font-semibold text-content">Welcome to Orrbit</h1>
+          <p className="mt-1 text-sm text-content-muted">
+            {chatError
+              ? `We couldn't load your workspaces: ${chatError}`
+              : "You're not part of any workspace yet. Create one to get started."}
+          </p>
+        </div>
+        <Button onClick={() => setCreateOpen(true)}>Create a workspace</Button>
+        <CreateWorkspaceModal open={createOpen} onClose={() => setCreateOpen(false)} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative flex h-full min-w-[860px] w-full overflow-hidden bg-bg">
+      <WorkspaceRail />
+      <NavigationSidebar />
+      <ConversationList />
+      <ConversationView />
+      <RightContextPanel />
+      {(chatError || conversationError) && (
+        <div className="pointer-events-none absolute bottom-3 left-[566px] right-3 z-40 flex justify-center">
+          <div className="max-w-xl rounded-md border border-danger/30 bg-[#241419] px-3 py-2 text-[11px] text-red-200 shadow-xl">
+            {chatError ?? conversationError}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

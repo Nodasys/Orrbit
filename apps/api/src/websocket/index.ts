@@ -1,0 +1,335 @@
+import type { Server as HttpServer } from "node:http";
+import { Server as IOServer, type Socket } from "socket.io";
+import type { DefaultEventsMap } from "socket.io";
+import {
+  SOCKET_EVENTS,
+  channelJoinPayloadSchema,
+  channelLeavePayloadSchema,
+  conversationAssignmentUpdatePayloadSchema,
+  conversationMessageSendPayloadSchema,
+  conversationRoomPayloadSchema,
+  conversationStatusUpdatePayloadSchema,
+  messageSendPayloadSchema,
+  presenceUpdatePayloadSchema,
+  typingPayloadSchema,
+  workspaceJoinPayloadSchema,
+} from "@orrbit/shared";
+import { corsOrigins } from "../config/env.js";
+import { verifyAccessToken } from "../lib/tokens.js";
+import { prisma } from "../lib/prisma.js";
+import {
+  requireChannelAccess,
+  requireConversationAccess,
+  requireWorkspaceMembership,
+} from "../lib/permissions.js";
+import * as conversationService from "../modules/conversations/conversation.service.js";
+import * as messageService from "../modules/messages/message.service.js";
+import { addConnection, removeConnection, setStatus } from "./presence.js";
+import {
+  channelRoom,
+  conversationRoom,
+  registerIO,
+  userRoom,
+  workspaceRoom,
+} from "./emitter.js";
+
+interface SocketData {
+  userId: string;
+  displayName: string;
+}
+
+type OrrbitSocket = Socket<
+  DefaultEventsMap,
+  DefaultEventsMap,
+  DefaultEventsMap,
+  SocketData
+>;
+
+/** Initialize the Socket.IO server, wire auth and event handlers. */
+export function initSocketServer(httpServer: HttpServer): IOServer {
+  const io = new IOServer(httpServer, {
+    cors: {
+      origin: corsOrigins.length > 0 ? corsOrigins : true,
+      credentials: true,
+    },
+  });
+
+  // Handshake authentication: token supplied via socket.handshake.auth.token.
+  io.use(async (socket, next) => {
+    try {
+      const token = socket.handshake.auth?.token as string | undefined;
+      if (!token) throw new Error("Missing auth token");
+
+      const payload = verifyAccessToken(token);
+      const user = await prisma.user.findUnique({
+        where: { id: payload.sub },
+        select: { id: true, displayName: true, deletedAt: true },
+      });
+      if (!user || user.deletedAt) throw new Error("User not found");
+
+      socket.data.userId = user.id;
+      socket.data.displayName = user.displayName;
+      next();
+    } catch (err) {
+      next(err instanceof Error ? err : new Error("Unauthorized"));
+    }
+  });
+
+  io.on("connection", (socket: OrrbitSocket) => {
+    void handleConnection(io, socket);
+  });
+
+  registerIO(io);
+  return io;
+}
+
+async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<void> {
+  const { userId, displayName } = socket.data;
+
+  socket.join(userRoom(userId));
+  const wentOnline = await addConnection(userId);
+  if (wentOnline) {
+    io.emit(SOCKET_EVENTS.PRESENCE_UPDATED, { userId, status: "online" });
+  }
+
+  // --- Join a workspace room (for workspace-scoped broadcasts) ---
+  socket.on(SOCKET_EVENTS.WORKSPACE_JOIN, async (raw, ack?: (res: unknown) => void) => {
+    try {
+      const { workspaceId } = workspaceJoinPayloadSchema.parse(raw);
+      await requireWorkspaceMembership(userId, workspaceId);
+      await socket.join(workspaceRoom(workspaceId));
+      ack?.({ ok: true });
+    } catch (err) {
+      emitError(socket, err, ack);
+    }
+  });
+
+  // --- Join a channel room after a server-side access check ---
+  socket.on(SOCKET_EVENTS.CHANNEL_JOIN, async (raw, ack?: (res: unknown) => void) => {
+    try {
+      const { channelId } = channelJoinPayloadSchema.parse(raw);
+      await requireChannelAccess(userId, channelId);
+      await socket.join(channelRoom(channelId));
+      socket.to(channelRoom(channelId)).emit(SOCKET_EVENTS.CHANNEL_USER_JOINED, {
+        channelId,
+        userId,
+        displayName,
+      });
+      ack?.({ ok: true });
+    } catch (err) {
+      emitError(socket, err, ack);
+    }
+  });
+
+  socket.on(SOCKET_EVENTS.CHANNEL_LEAVE, async (raw, ack?: (res: unknown) => void) => {
+    try {
+      const { channelId } = channelLeavePayloadSchema.parse(raw);
+      await socket.leave(channelRoom(channelId));
+      socket.to(channelRoom(channelId)).emit(SOCKET_EVENTS.CHANNEL_USER_LEFT, {
+        channelId,
+        userId,
+        displayName,
+      });
+      ack?.({ ok: true });
+    } catch (err) {
+      emitError(socket, err, ack);
+    }
+  });
+
+  // --- Conversation rooms and persisted mutations ---
+  socket.on(
+    SOCKET_EVENTS.CONVERSATION_JOIN,
+    async (raw, ack?: (res: unknown) => void) => {
+      let conversationId: string | undefined;
+      try {
+        ({ conversationId } = conversationRoomPayloadSchema.parse(raw));
+        await requireConversationAccess(userId, conversationId);
+        await socket.join(conversationRoom(conversationId));
+        ack?.({ ok: true });
+      } catch (err) {
+        if (conversationId) await socket.leave(conversationRoom(conversationId));
+        emitError(socket, err, ack);
+      }
+    },
+  );
+
+  socket.on(
+    SOCKET_EVENTS.CONVERSATION_LEAVE,
+    async (raw, ack?: (res: unknown) => void) => {
+      try {
+        const { conversationId } = conversationRoomPayloadSchema.parse(raw);
+        await socket.leave(conversationRoom(conversationId));
+        ack?.({ ok: true });
+      } catch (err) {
+        emitError(socket, err, ack);
+      }
+    },
+  );
+
+  socket.on(
+    SOCKET_EVENTS.CONVERSATION_MESSAGE_SEND,
+    async (raw, ack?: (res: unknown) => void) => {
+      let conversationId: string | undefined;
+      try {
+        const payload = conversationMessageSendPayloadSchema.parse(raw);
+        conversationId = payload.conversationId;
+        const message = await conversationService.createConversationMessage(
+          userId,
+          conversationId,
+          {
+            content: payload.content,
+            type: payload.type,
+            mentionedUserIds: payload.mentionedUserIds,
+          },
+        );
+        ack?.({ ok: true, message });
+      } catch (err) {
+        if (conversationId) await socket.leave(conversationRoom(conversationId));
+        emitError(socket, err, ack);
+      }
+    },
+  );
+
+  socket.on(
+    SOCKET_EVENTS.CONVERSATION_STATUS_UPDATE,
+    async (raw, ack?: (res: unknown) => void) => {
+      let conversationId: string | undefined;
+      try {
+        const payload = conversationStatusUpdatePayloadSchema.parse(raw);
+        conversationId = payload.conversationId;
+        const conversation = await conversationService.updateConversationStatus(
+          userId,
+          conversationId,
+          { status: payload.status },
+        );
+        ack?.({ ok: true, conversation });
+      } catch (err) {
+        if (conversationId) await socket.leave(conversationRoom(conversationId));
+        emitError(socket, err, ack);
+      }
+    },
+  );
+
+  socket.on(
+    SOCKET_EVENTS.CONVERSATION_ASSIGNMENT_UPDATE,
+    async (raw, ack?: (res: unknown) => void) => {
+      let conversationId: string | undefined;
+      try {
+        const payload = conversationAssignmentUpdatePayloadSchema.parse(raw);
+        conversationId = payload.conversationId;
+        const conversation = await conversationService.assignConversation(
+          userId,
+          conversationId,
+          {
+            assignedUserId: payload.assignedUserId,
+            assignedTeamId: payload.assignedTeamId,
+          },
+        );
+        ack?.({ ok: true, conversation });
+      } catch (err) {
+        if (conversationId) await socket.leave(conversationRoom(conversationId));
+        emitError(socket, err, ack);
+      }
+    },
+  );
+
+  // --- Conversation typing indicators (ephemeral; access checked) ---
+  socket.on(SOCKET_EVENTS.CONVERSATION_TYPING_START, async (raw) => {
+    await emitConversationTyping(socket, raw, true);
+  });
+
+  socket.on(SOCKET_EVENTS.CONVERSATION_TYPING_STOP, async (raw) => {
+    await emitConversationTyping(socket, raw, false);
+  });
+
+  // --- Send a message (persisted + broadcast via the message service) ---
+  socket.on(SOCKET_EVENTS.MESSAGE_SEND, async (raw, ack?: (res: unknown) => void) => {
+    try {
+      const payload = messageSendPayloadSchema.parse(raw);
+      const message = await messageService.createMessage(userId, payload.channelId, {
+        content: payload.content,
+        parentId: payload.parentId ?? null,
+      });
+      // Broadcast happens inside the service; ack returns the created message.
+      ack?.({ ok: true, message });
+    } catch (err) {
+      emitError(socket, err, ack);
+    }
+  });
+
+  // --- Typing indicators (ephemeral; not persisted) ---
+  socket.on(SOCKET_EVENTS.MESSAGE_TYPING_START, (raw) => {
+    try {
+      const { channelId } = typingPayloadSchema.parse(raw);
+      socket.to(channelRoom(channelId)).emit(SOCKET_EVENTS.TYPING_UPDATE, {
+        channelId,
+        userId,
+        displayName,
+        isTyping: true,
+      });
+    } catch {
+      /* ignore malformed typing events */
+    }
+  });
+
+  socket.on(SOCKET_EVENTS.MESSAGE_TYPING_STOP, (raw) => {
+    try {
+      const { channelId } = typingPayloadSchema.parse(raw);
+      socket.to(channelRoom(channelId)).emit(SOCKET_EVENTS.TYPING_UPDATE, {
+        channelId,
+        userId,
+        displayName,
+        isTyping: false,
+      });
+    } catch {
+      /* ignore malformed typing events */
+    }
+  });
+
+  // --- Explicit presence status changes (online/away) ---
+  socket.on(SOCKET_EVENTS.PRESENCE_UPDATE, async (raw) => {
+    try {
+      const { status } = presenceUpdatePayloadSchema.parse(raw);
+      await setStatus(userId, status);
+      io.emit(SOCKET_EVENTS.PRESENCE_UPDATED, { userId, status });
+    } catch {
+      /* ignore malformed presence events */
+    }
+  });
+
+  socket.on("disconnect", async () => {
+    const wentOffline = await removeConnection(userId);
+    if (wentOffline) {
+      io.emit(SOCKET_EVENTS.PRESENCE_UPDATED, { userId, status: "offline" });
+    }
+  });
+}
+
+function emitError(socket: OrrbitSocket, err: unknown, ack?: (res: unknown) => void): void {
+  const message = err instanceof Error ? err.message : "Unexpected error";
+  ack?.({ ok: false, error: message });
+  socket.emit(SOCKET_EVENTS.ERROR, { message });
+}
+
+async function emitConversationTyping(
+  socket: OrrbitSocket,
+  raw: unknown,
+  isTyping: boolean,
+): Promise<void> {
+  let conversationId: string | undefined;
+  try {
+    ({ conversationId } = conversationRoomPayloadSchema.parse(raw));
+    await requireConversationAccess(socket.data.userId, conversationId);
+    socket
+      .to(conversationRoom(conversationId))
+      .emit(SOCKET_EVENTS.CONVERSATION_TYPING_UPDATE, {
+        conversationId,
+        userId: socket.data.userId,
+        displayName: socket.data.displayName,
+        isTyping,
+      });
+  } catch (err) {
+    if (conversationId) await socket.leave(conversationRoom(conversationId));
+    emitError(socket, err);
+  }
+}

@@ -1,0 +1,67 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: orrbit-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: orrbit
+      POSTGRES_PASSWORD: orrbit
+      POSTGRES_DB: orrbit
+    ports:
+      # Host port 5433 avoids clashing with other local Postgres instances.
+      - "5433:5432"
+    volumes:
+      - orrbit-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orrbit -d orrbit"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: orrbit-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - orrbit-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: orrbit-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "4000:4000"
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      API_HOST: 0.0.0.0
+      API_PORT: 4000
+      # Desktop dev renderer origin (Vite). Adjust if you change ports.
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+      # Internal service hostnames (not localhost) inside the compose network.
+      DATABASE_URL: postgresql://orrbit:orrbit@postgres:5432/orrbit?schema=public
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev_access_secret_change_me}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev_refresh_secret_change_me}
+      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
+      JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-30d}
+      SEED_USER_EMAIL: ${SEED_USER_EMAIL:-demo@nodasys.com}
+      SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-Password123!}
+      SEED_USER_NAME: ${SEED_USER_NAME:-Demo User}
+
+volumes:
+  orrbit-postgres-data:
+  orrbit-redis-data:

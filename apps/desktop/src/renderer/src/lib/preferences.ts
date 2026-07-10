@@ -1,0 +1,130 @@
+export interface PrivacyPreferences {
+  allowDirectMessages: boolean;
+  allowFriendRequests: boolean;
+  showOnlineStatus: boolean;
+  showActivityStatus: boolean;
+  readReceipts: boolean;
+  typingIndicators: boolean;
+  profileVisibility: "everyone" | "workspace" | "nobody";
+  searchVisibility: "everyone" | "workspace" | "nobody";
+  whoCanAddToGroups: "everyone" | "workspace" | "nobody";
+  personalizedRecommendations: boolean;
+  dataCollection: boolean;
+  blockedUsers: string[];
+  mutedUsers: string[];
+}
+
+export interface TextMediaPreferences {
+  messagePreview: boolean;
+  markdownRendering: boolean;
+  linkPreviews: boolean;
+  embeddedMedia: boolean;
+  gifAutoplay: boolean;
+  videoAutoplay: boolean;
+  imageCompression: boolean;
+  uploadQuality: "original" | "balanced" | "compact";
+  emojiDisplay: "native" | "system";
+  animatedEmoji: boolean;
+  stickerSuggestions: boolean;
+  spellcheck: boolean;
+  messageGrouping: boolean;
+  showEditedLabels: boolean;
+  confirmBeforeDelete: boolean;
+}
+
+export interface StoragePreferences {
+  autoDownloadImages: boolean;
+  autoDownloadFiles: boolean;
+  dataSaver: boolean;
+  maxCacheMb: number;
+}
+
+export interface SecurityPreferences {
+  securityAlerts: boolean;
+}
+
+export interface UserPreferenceDocument {
+  privacy: PrivacyPreferences;
+  textMedia: TextMediaPreferences;
+  storage: StoragePreferences;
+  security: SecurityPreferences;
+}
+
+export const defaultPreferenceDocument: UserPreferenceDocument = {
+  privacy: {
+    allowDirectMessages: true,
+    allowFriendRequests: true,
+    showOnlineStatus: true,
+    showActivityStatus: true,
+    readReceipts: true,
+    typingIndicators: true,
+    profileVisibility: "workspace",
+    searchVisibility: "workspace",
+    whoCanAddToGroups: "workspace",
+    personalizedRecommendations: false,
+    dataCollection: false,
+    blockedUsers: [],
+    mutedUsers: [],
+  },
+  textMedia: {
+    messagePreview: true,
+    markdownRendering: true,
+    linkPreviews: true,
+    embeddedMedia: true,
+    gifAutoplay: false,
+    videoAutoplay: false,
+    imageCompression: true,
+    uploadQuality: "balanced",
+    emojiDisplay: "native",
+    animatedEmoji: true,
+    stickerSuggestions: true,
+    spellcheck: true,
+    messageGrouping: true,
+    showEditedLabels: true,
+    confirmBeforeDelete: true,
+  },
+  storage: {
+    autoDownloadImages: false,
+    autoDownloadFiles: false,
+    dataSaver: false,
+    maxCacheMb: 512,
+  },
+  security: {
+    securityAlerts: true,
+  },
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function mergeSection<T>(defaults: T, value: unknown): T {
+  if (!isRecord(value)) return { ...defaults };
+  return { ...defaults, ...value } as T;
+}
+
+export function normalizePreferenceDocument(
+  value: Record<string, unknown> | null | undefined,
+): UserPreferenceDocument {
+  return {
+    privacy: mergeSection(defaultPreferenceDocument.privacy, value?.privacy),
+    textMedia: mergeSection(defaultPreferenceDocument.textMedia, value?.textMedia),
+    storage: mergeSection(defaultPreferenceDocument.storage, value?.storage),
+    security: mergeSection(defaultPreferenceDocument.security, value?.security),
+  };
+}
+
+export function patchPreferenceDocument(
+  current: Record<string, unknown>,
+  patch: Partial<UserPreferenceDocument>,
+): Record<string, unknown> {
+  const normalized = normalizePreferenceDocument(current);
+  return {
+    ...normalized,
+    ...patch,
+    privacy: { ...normalized.privacy, ...patch.privacy },
+    textMedia: { ...normalized.textMedia, ...patch.textMedia },
+    storage: { ...normalized.storage, ...patch.storage },
+    security: { ...normalized.security, ...patch.security },
+  };
+}

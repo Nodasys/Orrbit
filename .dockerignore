@@ -1,0 +1,18 @@
+# Never copy host-built artifacts or platform-specific native modules into the
+# image (e.g. a Windows-built argon2 binary would break inside Linux).
+**/node_modules
+**/dist
+**/out
+**/release
+**/.turbo
+**/*.tsbuildinfo
+
+# Desktop app is not part of the API image.
+apps/desktop
+
+# Local env and VCS.
+.env
+.env.*
+!.env.example
+.git
+.gitignore

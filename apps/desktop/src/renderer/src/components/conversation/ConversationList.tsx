@@ -1,0 +1,142 @@
+import { useEffect, useState } from "react";
+import type { ConversationFilter } from "@orrbit/shared";
+import { useConversationStore } from "../../store/conversations.js";
+import { useUiStore } from "../../store/ui.js";
+import { cn } from "../../lib/cn.js";
+import { Icon } from "../ui/Icons.js";
+import { Spinner } from "../ui/Spinner.js";
+import { ConversationListItem } from "./ConversationListItem.js";
+
+const tabs: Array<{ value: ConversationFilter; label: string }> = [
+  { value: "mine", label: "Mine" },
+  { value: "unassigned", label: "Unassigned" },
+  { value: "all", label: "All" },
+];
+
+export function ConversationList() {
+  const conversations = useConversationStore((state) => state.conversations);
+  const filters = useConversationStore((state) => state.filters);
+  const setFilters = useConversationStore((state) => state.setFilters);
+  const selectConversation = useConversationStore((state) => state.selectConversation);
+  const setStatus = useConversationStore((state) => state.setStatus);
+  const loadingList = useConversationStore((state) => state.loadingList);
+  const loadingMore = useConversationStore((state) => state.loadingMore);
+  const hasMore = useConversationStore((state) => state.hasMore);
+  const loadMore = useConversationStore((state) => state.loadMore);
+  const error = useConversationStore((state) => state.error);
+  const search = useConversationStore((state) => state.search);
+  const setSearch = useConversationStore((state) => state.setSearch);
+  const activeSelection = useUiStore((state) => state.activeSelection);
+  const selectUiConversation = useUiStore((state) => state.selectConversation);
+  const [query, setQuery] = useState(search);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (query !== search) void setSearch(query);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [query, search, setSearch]);
+
+  const chooseConversation = async (conversationId: string) => {
+    selectUiConversation(conversationId);
+    await selectConversation(conversationId);
+  };
+
+  return (
+    <section className="flex h-full w-[284px] shrink-0 flex-col border-r border-border bg-bg">
+      <header className="flex h-11 shrink-0 items-center justify-between border-b border-border px-3">
+        <div>
+          <h1 className="text-xs font-semibold text-content">Conversations</h1>
+          <p className="text-[10px] text-content-faint">{conversations.length} in current view</p>
+        </div>
+        <button
+          title="Conversation filters"
+          className="rounded-md border border-border p-1.5 text-content-faint hover:bg-bg-hover hover:text-content"
+        >
+          <Icon name="filter" size={13} />
+        </button>
+      </header>
+
+      <div className="border-b border-border p-2">
+        <label className="relative block">
+          <span className="sr-only">Search conversations</span>
+          <Icon name="search" size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-content-faint" />
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search conversations"
+            className="h-8 w-full rounded-md border border-border bg-bg-raised pl-8 pr-2 text-[11px] text-content outline-none placeholder:text-content-faint focus:border-brand"
+          />
+        </label>
+      </div>
+
+      <div className="flex h-9 shrink-0 items-end gap-3 border-b border-border px-3">
+        {tabs.map((tab) => (
+          <button
+            key={tab.value}
+            onClick={() => void setFilters({ filter: tab.value, folderId: undefined })}
+            className={cn(
+              "h-9 border-b-2 px-0.5 text-[11px] font-medium transition-colors",
+              filters.filter === tab.value && !filters.folderId
+                ? "border-brand text-content"
+                : "border-transparent text-content-faint hover:text-content-muted",
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {error && conversations.length === 0 ? (
+        <div className="m-3 rounded-md border border-danger/30 bg-danger/10 p-3">
+          <p className="text-xs font-medium text-red-300">Could not load conversations</p>
+          <p className="mt-1 text-[11px] text-content-muted">{error}</p>
+        </div>
+      ) : loadingList && conversations.length === 0 ? (
+        <div className="flex flex-1 items-center justify-center">
+          <Spinner />
+        </div>
+      ) : conversations.length === 0 ? (
+        <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
+          <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-md border border-border bg-bg-raised text-content-faint">
+            <Icon name="inbox" size={17} />
+          </div>
+          <p className="text-xs font-medium text-content">No conversations</p>
+          <p className="mt-1 text-[11px] leading-4 text-content-faint">
+            {query ? "No conversations match your search." : "This queue is clear. Try another filter or workspace."}
+          </p>
+        </div>
+      ) : (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {loadingList && <div className="h-0.5 animate-pulse bg-brand" />}
+          {conversations.map((conversation) => (
+            <ConversationListItem
+              key={conversation.id}
+              conversation={conversation}
+              active={
+                activeSelection?.kind === "conversation" &&
+                activeSelection.id === conversation.id
+              }
+              onSelect={() => void chooseConversation(conversation.id)}
+              onToggleResolved={() => void (async () => {
+                await chooseConversation(conversation.id);
+                await setStatus(conversation.status === "resolved" ? "open" : "resolved");
+              })()}
+            />
+          ))}
+          {hasMore && (
+            <button
+              disabled={loadingMore}
+              onClick={() => void loadMore()}
+              className="flex h-9 w-full items-center justify-center gap-2 text-[11px] text-content-muted hover:bg-bg-hover hover:text-content disabled:opacity-60"
+            >
+              {loadingMore && <Spinner className="h-3.5 w-3.5" />}
+              Load older
+            </button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

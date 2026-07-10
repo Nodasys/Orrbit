@@ -1,0 +1,30 @@
+# Orrbit API image. Built from the monorepo root as build context.
+FROM node:20-bookworm-slim
+
+# openssl is required by Prisma at runtime; the build toolchain is a fallback
+# in case argon2 has no prebuilt binary for the target platform.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends openssl python3 make g++ ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Install dependencies first (better layer caching). Only manifests are copied.
+COPY package.json package-lock.json tsconfig.base.json ./
+COPY packages/shared/package.json ./packages/shared/
+COPY apps/api/package.json ./apps/api/
+RUN npm install
+
+# Copy sources needed to run the API.
+COPY packages/shared ./packages/shared
+COPY apps/api ./apps/api
+
+# Build the shared package and generate the Prisma client.
+RUN npm run build:shared \
+  && npm run prisma:generate --workspace @orrbit/api
+
+WORKDIR /app/apps/api
+EXPOSE 4000
+
+# On start: apply migrations, seed idempotently, then run the server.
+CMD ["sh", "-c", "npx prisma migrate deploy && npx tsx prisma/seed.ts && npx tsx src/server.ts"]

@@ -1,0 +1,876 @@
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { playTestSound } from "../../../lib/sound.js";
+import { useSettingsStore } from "../../../store/settings.js";
+import { Button } from "../../ui/Button.js";
+import {
+  ConfirmDialog,
+  DeviceCard,
+  SaveFeedback,
+  SelectRow,
+  SettingsRow,
+  SettingsSection,
+  SliderRow,
+  ToggleRow,
+} from "../SettingsControls.js";
+
+const ACCENT_COLORS = [
+  { value: "#f97316", label: "Orange" },
+  { value: "#5b7cfa", label: "Blue" },
+  { value: "#22c55e", label: "Green" },
+  { value: "#e0407e", label: "Pink" },
+  { value: "#8b5cf6", label: "Purple" },
+];
+
+export function AppearanceSection() {
+  const { t } = useTranslation();
+  const machine = useSettingsStore((s) => s.machine);
+  const updateMachine = useSettingsStore((s) => s.updateMachine);
+  const saveState = useSettingsStore((s) => s.saveState);
+
+  if (!machine) return null;
+
+  return (
+    <SettingsSection
+      title={t("settings.nav.appearance", { defaultValue: "Appearance" })}
+      description="Theme, density, and layout preferences stored on this device."
+      action={<SaveFeedback state={saveState} />}
+    >
+      <SelectRow
+        label={t("settings.theme", { defaultValue: "Theme" })}
+        value={machine.appearance}
+        options={[
+          { value: "system", label: t("settings.themeSystem", { defaultValue: "System" }) },
+          { value: "light", label: t("settings.themeLight", { defaultValue: "Light" }) },
+          { value: "dark", label: t("settings.themeDark", { defaultValue: "Dark" }) },
+        ]}
+        onChange={(appearance) =>
+          void updateMachine({ appearance: appearance as typeof machine.appearance })
+        }
+      />
+      <SelectRow
+        label="Accent color"
+        value={machine.accentColor}
+        options={ACCENT_COLORS}
+        onChange={(accentColor) => void updateMachine({ accentColor })}
+      />
+      <SelectRow
+        label="Message density"
+        value={machine.messageDensity}
+        options={[
+          { value: "comfortable", label: "Comfortable" },
+          { value: "compact", label: "Compact" },
+        ]}
+        onChange={(messageDensity) =>
+          void updateMachine({ messageDensity: messageDensity as typeof machine.messageDensity })
+        }
+      />
+      <SelectRow
+        label="Sidebar size"
+        value={machine.sidebarSize}
+        options={[
+          { value: "compact", label: "Compact" },
+          { value: "default", label: "Default" },
+          { value: "wide", label: "Wide" },
+        ]}
+        onChange={(sidebarSize) =>
+          void updateMachine({ sidebarSize: sidebarSize as typeof machine.sidebarSize })
+        }
+      />
+      <SliderRow
+        label={t("settings.fontScale", { defaultValue: "Text size" })}
+        value={machine.fontScale}
+        min={0.9}
+        max={1.3}
+        step={0.05}
+        formatValue={(value) => `${Math.round(value * 100)}%`}
+        onChange={(fontScale) => void updateMachine({ fontScale })}
+      />
+      <SliderRow
+        label="Interface zoom"
+        value={machine.interfaceZoom}
+        min={0.85}
+        max={1.25}
+        step={0.05}
+        formatValue={(value) => `${Math.round(value * 100)}%`}
+        onChange={(interfaceZoom) => void updateMachine({ interfaceZoom })}
+      />
+      <ToggleRow
+        label="Rounded corners"
+        checked={machine.roundedCorners}
+        onChange={(roundedCorners) => void updateMachine({ roundedCorners })}
+      />
+      <ToggleRow
+        label="Reduced transparency"
+        checked={machine.reducedTransparency}
+        onChange={(reducedTransparency) => void updateMachine({ reducedTransparency })}
+      />
+      <ToggleRow
+        label="Show avatars"
+        checked={machine.showAvatars}
+        onChange={(showAvatars) => void updateMachine({ showAvatars })}
+      />
+      <ToggleRow
+        label="Show timestamps"
+        checked={machine.showTimestamps}
+        onChange={(showTimestamps) => void updateMachine({ showTimestamps })}
+      />
+      <ToggleRow
+        label="Show member list"
+        checked={machine.showMemberList}
+        onChange={(showMemberList) => void updateMachine({ showMemberList })}
+      />
+    </SettingsSection>
+  );
+}
+
+export function AccessibilitySection() {
+  const { t } = useTranslation();
+  const machine = useSettingsStore((s) => s.machine);
+  const updateMachine = useSettingsStore((s) => s.updateMachine);
+  const saveState = useSettingsStore((s) => s.saveState);
+
+  if (!machine) return null;
+
+  return (
+    <SettingsSection
+      title={t("settings.nav.accessibility", { defaultValue: "Accessibility" })}
+      description="Visual and motion settings to improve readability."
+      action={<SaveFeedback state={saveState} />}
+    >
+      <ToggleRow
+        label={t("settings.reducedMotion", { defaultValue: "Reduce motion" })}
+        checked={machine.reducedMotion}
+        onChange={(reducedMotion) => void updateMachine({ reducedMotion })}
+      />
+      <ToggleRow
+        label={t("settings.highContrast", { defaultValue: "High contrast" })}
+        checked={machine.highContrast}
+        onChange={(highContrast) => void updateMachine({ highContrast })}
+      />
+      <ToggleRow
+        label="Strong focus indicators"
+        checked={machine.focusIndicators}
+        onChange={(focusIndicators) => void updateMachine({ focusIndicators })}
+      />
+      <ToggleRow
+        label="Dyslexia-friendly font"
+        checked={machine.dyslexiaFont}
+        onChange={(dyslexiaFont) => void updateMachine({ dyslexiaFont })}
+      />
+      <ToggleRow
+        label="Disable animations"
+        checked={machine.disableAnimations}
+        onChange={(disableAnimations) => void updateMachine({ disableAnimations })}
+      />
+      <SelectRow
+        label="Color blind filter"
+        value={machine.colorBlindFilter}
+        options={[
+          { value: "none", label: "None" },
+          { value: "protanopia", label: "Protanopia" },
+          { value: "deuteranopia", label: "Deuteranopia" },
+          { value: "tritanopia", label: "Tritanopia" },
+        ]}
+        onChange={(colorBlindFilter) =>
+          void updateMachine({
+            colorBlindFilter: colorBlindFilter as typeof machine.colorBlindFilter,
+          })
+        }
+      />
+      <ToggleRow
+        label="Captions"
+        checked={machine.captionsEnabled}
+        onChange={(captionsEnabled) => void updateMachine({ captionsEnabled })}
+      />
+      <ToggleRow
+        label="Autoplay media"
+        checked={machine.autoplayMedia}
+        onChange={(autoplayMedia) => void updateMachine({ autoplayMedia })}
+      />
+    </SettingsSection>
+  );
+}
+
+export function LanguageSection() {
+  const { t } = useTranslation();
+  const machine = useSettingsStore((s) => s.machine);
+  const updateMachine = useSettingsStore((s) => s.updateMachine);
+  const saveState = useSettingsStore((s) => s.saveState);
+
+  if (!machine) return null;
+
+  const timeZones = [
+    "UTC",
+    "Europe/Paris",
+    "Europe/London",
+    "America/New_York",
+    "America/Los_Angeles",
+    "Asia/Tokyo",
+  ];
+
+  return (
+    <SettingsSection
+      title={t("settings.nav.language", { defaultValue: "Language and region" })}
+      description="Language, time zone, and formatting preferences."
+      action={<SaveFeedback state={saveState} />}
+    >
+      <SelectRow
+        label={t("settings.language", { defaultValue: "Language" })}
+        value={machine.language}
+        options={[
+          { value: "en", label: t("settings.english", { defaultValue: "English" }) },
+          { value: "fr", label: t("settings.french", { defaultValue: "French" }) },
+        ]}
+        onChange={(language) =>
+          void updateMachine({ language: language as typeof machine.language })
+        }
+      />
+      <SelectRow
+        label="Spellcheck language"
+        value={machine.spellcheckLanguage}
+        options={[
+          { value: "en", label: "English" },
+          { value: "fr", label: "French" },
+        ]}
+        onChange={(spellcheckLanguage) =>
+          void updateMachine({
+            spellcheckLanguage: spellcheckLanguage as typeof machine.spellcheckLanguage,
+          })
+        }
+      />
+      <SelectRow
+        label="Time zone"
+        value={machine.timeZone}
+        options={timeZones.map((zone) => ({ value: zone, label: zone }))}
+        onChange={(timeZone) => void updateMachine({ timeZone })}
+      />
+      <SelectRow
+        label="Date format"
+        value={machine.dateFormat}
+        options={[
+          { value: "mdy", label: "MM/DD/YYYY" },
+          { value: "dmy", label: "DD/MM/YYYY" },
+          { value: "ymd", label: "YYYY-MM-DD" },
+        ]}
+        onChange={(dateFormat) =>
+          void updateMachine({ dateFormat: dateFormat as typeof machine.dateFormat })
+        }
+      />
+      <SelectRow
+        label="Time format"
+        value={machine.timeFormat}
+        options={[
+          { value: "12h", label: "12-hour" },
+          { value: "24h", label: "24-hour" },
+        ]}
+        onChange={(timeFormat) =>
+          void updateMachine({ timeFormat: timeFormat as typeof machine.timeFormat })
+        }
+      />
+      <SelectRow
+        label="First day of week"
+        value={machine.firstDayOfWeek}
+        options={[
+          { value: "sunday", label: "Sunday" },
+          { value: "monday", label: "Monday" },
+        ]}
+        onChange={(firstDayOfWeek) =>
+          void updateMachine({
+            firstDayOfWeek: firstDayOfWeek as typeof machine.firstDayOfWeek,
+          })
+        }
+      />
+    </SettingsSection>
+  );
+}
+
+export function NotificationsSection() {
+  const { t } = useTranslation();
+  const notifications = useSettingsStore((s) => s.notifications);
+  const updateNotifications = useSettingsStore((s) => s.updateNotifications);
+  const saveState = useSettingsStore((s) => s.saveState);
+  const loading = useSettingsStore((s) => s.loading);
+
+  if (loading && !notifications) {
+    return <p className="text-sm text-content-muted">Loading notification settings…</p>;
+  }
+  if (!notifications) {
+    return (
+      <p className="text-sm text-content-muted">
+        Notification preferences are unavailable right now.
+      </p>
+    );
+  }
+
+  return (
+    <SettingsSection
+      title={t("settings.nav.notifications", { defaultValue: "Notifications" })}
+      description="Choose how and when Orrbit alerts you."
+      action={<SaveFeedback state={saveState} />}
+    >
+      <ToggleRow
+        label="Desktop notifications"
+        checked={notifications.desktop}
+        onChange={(desktop) => void updateNotifications({ desktop })}
+      />
+      <ToggleRow
+        label="Direct messages"
+        checked={notifications.directMessages}
+        onChange={(directMessages) => void updateNotifications({ directMessages })}
+      />
+      <ToggleRow
+        label="Group messages"
+        checked={notifications.groupMessages}
+        onChange={(groupMessages) => void updateNotifications({ groupMessages })}
+      />
+      <ToggleRow
+        label="Workspace activity"
+        checked={notifications.workspace}
+        onChange={(workspace) => void updateNotifications({ workspace })}
+      />
+      <ToggleRow
+        label="Mentions only"
+        checked={notifications.mentionsOnly}
+        onChange={(mentionsOnly) => void updateNotifications({ mentionsOnly })}
+      />
+      <ToggleRow
+        label="Calls"
+        checked={notifications.calls}
+        onChange={(calls) => void updateNotifications({ calls })}
+      />
+      <ToggleRow
+        label="Event reminders"
+        checked={notifications.eventReminders}
+        onChange={(eventReminders) => void updateNotifications({ eventReminders })}
+      />
+      <ToggleRow
+        label="Show message preview"
+        checked={notifications.preview}
+        onChange={(preview) => void updateNotifications({ preview })}
+      />
+      <SliderRow
+        label="Banner duration"
+        value={notifications.durationSeconds}
+        min={1}
+        max={60}
+        step={1}
+        formatValue={(value) => `${value}s`}
+        onChange={(durationSeconds) => void updateNotifications({ durationSeconds })}
+      />
+      <ToggleRow
+        label="Do not disturb"
+        checked={notifications.doNotDisturb?.enabled ?? false}
+        onChange={(enabled) =>
+          void updateNotifications({
+            doNotDisturb: enabled
+              ? {
+                  enabled: true,
+                  start: notifications.doNotDisturb?.start ?? "22:00",
+                  end: notifications.doNotDisturb?.end ?? "08:00",
+                  timeZone: notifications.doNotDisturb?.timeZone ?? "UTC",
+                }
+              : null,
+          })
+        }
+      />
+    </SettingsSection>
+  );
+}
+
+export function SoundsSection() {
+  const { t } = useTranslation();
+  const machine = useSettingsStore((s) => s.machine);
+  const updateMachine = useSettingsStore((s) => s.updateMachine);
+  const saveState = useSettingsStore((s) => s.saveState);
+
+  if (!machine) return null;
+
+  return (
+    <SettingsSection
+      title={t("settings.nav.sounds", { defaultValue: "Sounds" })}
+      description="Notification sounds and volume on this device."
+      action={<SaveFeedback state={saveState} />}
+    >
+      <ToggleRow
+        label="Master sound"
+        checked={machine.masterSoundEnabled}
+        onChange={(masterSoundEnabled) => void updateMachine({ masterSoundEnabled })}
+      />
+      <ToggleRow
+        label="Message sounds"
+        checked={machine.messageSoundEnabled}
+        onChange={(messageSoundEnabled) => void updateMachine({ messageSoundEnabled })}
+      />
+      <ToggleRow
+        label="Mention sounds"
+        checked={machine.mentionSoundEnabled}
+        onChange={(mentionSoundEnabled) => void updateMachine({ mentionSoundEnabled })}
+      />
+      <SliderRow
+        label="Notification volume"
+        value={machine.notificationVolume}
+        min={0}
+        max={1}
+        step={0.05}
+        formatValue={(value) => `${Math.round(value * 100)}%`}
+        onChange={(notificationVolume) => void updateMachine({ notificationVolume })}
+      />
+      <SliderRow
+        label="Output volume"
+        value={machine.outputVolume}
+        min={0}
+        max={1}
+        step={0.05}
+        formatValue={(value) => `${Math.round(value * 100)}%`}
+        onChange={(outputVolume) => void updateMachine({ outputVolume })}
+      />
+      <SelectRow
+        label="Sound preset"
+        value={machine.soundPreset}
+        options={[
+          { value: "default", label: "Default" },
+          { value: "soft", label: "Soft" },
+          { value: "urgent", label: "Urgent" },
+        ]}
+        onChange={(soundPreset) => void updateMachine({ soundPreset })}
+      />
+      <SettingsRow label="Test sound">
+        <Button
+          size="sm"
+          variant="subtle"
+          onClick={() =>
+            playTestSound(machine.notificationVolume, machine.soundPreset)
+          }
+        >
+          Play test
+        </Button>
+      </SettingsRow>
+    </SettingsSection>
+  );
+}
+
+export function DevicesSection() {
+  const { t } = useTranslation();
+  const sessions = useSettingsStore((s) => s.sessions);
+  const refreshSessions = useSettingsStore((s) => s.refreshSessions);
+
+  useEffect(() => {
+    void refreshSessions();
+  }, [refreshSessions]);
+
+  return (
+    <SettingsSection
+      title={t("settings.nav.devices", { defaultValue: "Devices" })}
+      description="Browsers and platforms where you are signed in."
+      action={
+        <Button size="sm" variant="subtle" onClick={() => void refreshSessions()}>
+          Refresh
+        </Button>
+      }
+    >
+      {sessions.length === 0 ? (
+        <p className="px-4 py-4 text-sm text-content-muted">No devices found.</p>
+      ) : (
+        sessions.map((session) => (
+          <DeviceCard
+            key={session.id}
+            title={session.name}
+            subtitle={session.platform ?? "Unknown platform"}
+            meta={session.userAgent ?? undefined}
+            trusted={session.trusted}
+          />
+        ))
+      )}
+    </SettingsSection>
+  );
+}
+
+function MicLevelMeter({ deviceId }: { deviceId: string | null }) {
+  const [level, setLevel] = useState(0);
+  const [active, setActive] = useState(false);
+  const streamRef = useRef<MediaStream | null>(null);
+  const rafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+    };
+  }, []);
+
+  const start = async () => {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: deviceId ? { deviceId: { exact: deviceId } } : true,
+      });
+      streamRef.current = stream;
+      const context = new AudioContext();
+      const source = context.createMediaStreamSource(stream);
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 256;
+      source.connect(analyser);
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      setActive(true);
+
+      const tick = () => {
+        analyser.getByteFrequencyData(data);
+        const avg = data.reduce((sum, value) => sum + value, 0) / data.length;
+        setLevel(Math.min(100, Math.round((avg / 255) * 100)));
+        rafRef.current = requestAnimationFrame(tick);
+      };
+      tick();
+    } catch {
+      setActive(false);
+      setLevel(0);
+    }
+  };
+
+  const stop = () => {
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    setActive(false);
+    setLevel(0);
+  };
+
+  return (
+    <div className="flex w-full flex-col gap-2">
+      <div
+        className="h-2 w-full overflow-hidden rounded-full bg-border"
+        role="meter"
+        aria-valuenow={level}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label="Microphone input level"
+      >
+        <div
+          className="h-full rounded-full bg-brand transition-[width] duration-75"
+          style={{ width: `${level}%` }}
+        />
+      </div>
+      <Button size="sm" variant="subtle" onClick={() => (active ? stop() : void start())}>
+        {active ? "Stop mic test" : "Test microphone"}
+      </Button>
+    </div>
+  );
+}
+
+export function VoiceVideoSection() {
+  const { t } = useTranslation();
+  const machine = useSettingsStore((s) => s.machine);
+  const devices = useSettingsStore((s) => s.devices);
+  const updateMachine = useSettingsStore((s) => s.updateMachine);
+  const enumerateDevices = useSettingsStore((s) => s.enumerateDevices);
+  const saveState = useSettingsStore((s) => s.saveState);
+
+  useEffect(() => {
+    void enumerateDevices();
+  }, [enumerateDevices]);
+
+  if (!machine) return null;
+
+  const deviceOptions = (
+    list: MediaDeviceInfo[],
+    noneLabel = "System default",
+  ) => [
+    { value: "", label: noneLabel },
+    ...list.map((device) => ({
+      value: device.deviceId,
+      label: device.label || `${device.kind} (${device.deviceId.slice(0, 8)})`,
+    })),
+  ];
+
+  return (
+    <SettingsSection
+      title={t("settings.nav.voiceVideo", { defaultValue: "Voice and video" })}
+      description="Microphone, speaker, and camera settings."
+      action={<SaveFeedback state={saveState} />}
+    >
+      <SelectRow
+        label="Microphone"
+        value={machine.inputDeviceId ?? ""}
+        options={deviceOptions(devices.audioInputs)}
+        onChange={(inputDeviceId) =>
+          void updateMachine({ inputDeviceId: inputDeviceId || null })
+        }
+      />
+      <SettingsRow label="Microphone level">
+        <MicLevelMeter deviceId={machine.inputDeviceId} />
+      </SettingsRow>
+      <SelectRow
+        label="Speaker"
+        value={machine.outputDeviceId ?? ""}
+        options={deviceOptions(devices.audioOutputs)}
+        onChange={(outputDeviceId) =>
+          void updateMachine({ outputDeviceId: outputDeviceId || null })
+        }
+      />
+      <SelectRow
+        label="Camera"
+        value={machine.videoDeviceId ?? ""}
+        options={deviceOptions(devices.videoInputs)}
+        onChange={(videoDeviceId) =>
+          void updateMachine({ videoDeviceId: videoDeviceId || null })
+        }
+      />
+      <SliderRow
+        label="Input volume"
+        value={machine.inputVolume}
+        min={0}
+        max={1}
+        step={0.05}
+        formatValue={(value) => `${Math.round(value * 100)}%`}
+        onChange={(inputVolume) => void updateMachine({ inputVolume })}
+      />
+      <ToggleRow
+        label="Noise suppression"
+        checked={machine.noiseSuppression}
+        onChange={(noiseSuppression) => void updateMachine({ noiseSuppression })}
+      />
+      <ToggleRow
+        label="Echo cancellation"
+        checked={machine.echoCancellation}
+        onChange={(echoCancellation) => void updateMachine({ echoCancellation })}
+      />
+      <ToggleRow
+        label="Automatic gain control"
+        checked={machine.autoGainControl}
+        onChange={(autoGainControl) => void updateMachine({ autoGainControl })}
+      />
+      <ToggleRow
+        label="Push to talk"
+        checked={machine.pushToTalk}
+        onChange={(pushToTalk) => void updateMachine({ pushToTalk })}
+      />
+      <ToggleRow
+        label="Voice activity detection"
+        checked={machine.voiceActivityDetection}
+        onChange={(voiceActivityDetection) => void updateMachine({ voiceActivityDetection })}
+      />
+      <ToggleRow
+        label="Background blur"
+        checked={machine.backgroundBlur}
+        onChange={(backgroundBlur) => void updateMachine({ backgroundBlur })}
+      />
+      <SelectRow
+        label="Video quality"
+        value={machine.videoQuality}
+        options={[
+          { value: "auto", label: "Auto" },
+          { value: "720p", label: "720p" },
+          { value: "1080p", label: "1080p" },
+        ]}
+        onChange={(videoQuality) =>
+          void updateMachine({ videoQuality: videoQuality as typeof machine.videoQuality })
+        }
+      />
+      <div className="border-t border-border px-4 py-3">
+        <Button size="sm" variant="subtle" onClick={() => void enumerateDevices()}>
+          Refresh devices
+        </Button>
+      </div>
+    </SettingsSection>
+  );
+}
+
+export function TextMediaSection() {
+  const { t } = useTranslation();
+  const textMedia = useSettingsStore((s) => s.preferenceDocument.textMedia);
+  const updatePreferenceSection = useSettingsStore((s) => s.updatePreferenceSection);
+  const saveState = useSettingsStore((s) => s.saveState);
+
+  return (
+    <SettingsSection
+      title={t("settings.nav.textMedia", { defaultValue: "Text and media" })}
+      description="How messages, links, and media are displayed."
+      action={<SaveFeedback state={saveState} />}
+    >
+      <ToggleRow
+        label="Message preview"
+        checked={textMedia.messagePreview}
+        onChange={(messagePreview) =>
+          void updatePreferenceSection("textMedia", { messagePreview })
+        }
+      />
+      <ToggleRow
+        label="Markdown rendering"
+        checked={textMedia.markdownRendering}
+        onChange={(markdownRendering) =>
+          void updatePreferenceSection("textMedia", { markdownRendering })
+        }
+      />
+      <ToggleRow
+        label="Link previews"
+        checked={textMedia.linkPreviews}
+        onChange={(linkPreviews) =>
+          void updatePreferenceSection("textMedia", { linkPreviews })
+        }
+      />
+      <ToggleRow
+        label="Embedded media"
+        checked={textMedia.embeddedMedia}
+        onChange={(embeddedMedia) =>
+          void updatePreferenceSection("textMedia", { embeddedMedia })
+        }
+      />
+      <ToggleRow
+        label="GIF autoplay"
+        checked={textMedia.gifAutoplay}
+        onChange={(gifAutoplay) =>
+          void updatePreferenceSection("textMedia", { gifAutoplay })
+        }
+      />
+      <ToggleRow
+        label="Video autoplay"
+        checked={textMedia.videoAutoplay}
+        onChange={(videoAutoplay) =>
+          void updatePreferenceSection("textMedia", { videoAutoplay })
+        }
+      />
+      <ToggleRow
+        label="Image compression"
+        checked={textMedia.imageCompression}
+        onChange={(imageCompression) =>
+          void updatePreferenceSection("textMedia", { imageCompression })
+        }
+      />
+      <SelectRow
+        label="Upload quality"
+        value={textMedia.uploadQuality}
+        options={[
+          { value: "original", label: "Original" },
+          { value: "balanced", label: "Balanced" },
+          { value: "compact", label: "Compact" },
+        ]}
+        onChange={(uploadQuality) =>
+          void updatePreferenceSection("textMedia", {
+            uploadQuality: uploadQuality as typeof textMedia.uploadQuality,
+          })
+        }
+      />
+      <SelectRow
+        label="Emoji display"
+        value={textMedia.emojiDisplay}
+        options={[
+          { value: "native", label: "Native" },
+          { value: "system", label: "System" },
+        ]}
+        onChange={(emojiDisplay) =>
+          void updatePreferenceSection("textMedia", {
+            emojiDisplay: emojiDisplay as typeof textMedia.emojiDisplay,
+          })
+        }
+      />
+      <ToggleRow
+        label="Animated emoji"
+        checked={textMedia.animatedEmoji}
+        onChange={(animatedEmoji) =>
+          void updatePreferenceSection("textMedia", { animatedEmoji })
+        }
+      />
+      <ToggleRow
+        label="Spellcheck"
+        checked={textMedia.spellcheck}
+        onChange={(spellcheck) =>
+          void updatePreferenceSection("textMedia", { spellcheck })
+        }
+      />
+      <ToggleRow
+        label="Confirm before delete"
+        checked={textMedia.confirmBeforeDelete}
+        onChange={(confirmBeforeDelete) =>
+          void updatePreferenceSection("textMedia", { confirmBeforeDelete })
+        }
+      />
+    </SettingsSection>
+  );
+}
+
+export function AdvancedSection() {
+  const { t } = useTranslation();
+  const machine = useSettingsStore((s) => s.machine);
+  const updateMachine = useSettingsStore((s) => s.updateMachine);
+  const resetMachine = useSettingsStore((s) => s.resetMachine);
+  const apiState = useSettingsStore((s) => s.apiState);
+  const socketState = useSettingsStore((s) => s.socketState);
+  const saveState = useSettingsStore((s) => s.saveState);
+  const [cacheMessage, setCacheMessage] = useState<string | null>(null);
+  const [resetOpen, setResetOpen] = useState(false);
+
+  if (!machine) return null;
+
+  const clearCache = async () => {
+    try {
+      await window.orrbit.app.clearCache();
+      setCacheMessage("Cache cleared.");
+    } catch {
+      setCacheMessage("Could not clear cache.");
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-6">
+      <SettingsSection
+        title={t("settings.nav.advanced", { defaultValue: "Advanced" })}
+        description="Developer tools and local maintenance."
+        action={<SaveFeedback state={saveState} />}
+      >
+        <ToggleRow
+          label="Developer mode"
+          checked={machine.developerMode}
+          onChange={(developerMode) => void updateMachine({ developerMode })}
+        />
+        <ToggleRow
+          label="Hardware acceleration"
+          checked={machine.hardwareAcceleration}
+          onChange={(hardwareAcceleration) => void updateMachine({ hardwareAcceleration })}
+        />
+        <SettingsRow label={t("settings.connection", { defaultValue: "Connection" })}>
+          <div className="text-right text-xs text-content-muted">
+            <p>
+              {apiState === "offline"
+                ? t("settings.apiOffline", { defaultValue: "API offline" })
+                : t("settings.apiOnline", { defaultValue: "API online" })}
+            </p>
+            <p>
+              {t("settings.socket", { defaultValue: "Real-time" })}: {socketState}
+            </p>
+          </div>
+        </SettingsRow>
+        <SettingsRow label="Clear cache" description="Remove cached assets from this device.">
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="subtle" onClick={() => void clearCache()}>
+              Clear cache
+            </Button>
+            {cacheMessage && (
+              <span className="text-xs text-content-muted">{cacheMessage}</span>
+            )}
+          </div>
+        </SettingsRow>
+        <SettingsRow
+          label="Reset machine settings"
+          description="Restore appearance and device preferences to defaults."
+        >
+          <Button size="sm" variant="danger" onClick={() => setResetOpen(true)}>
+            Reset
+          </Button>
+        </SettingsRow>
+      </SettingsSection>
+
+      <ConfirmDialog
+        open={resetOpen}
+        title="Reset machine settings"
+        description="This resets all local preferences stored on this device."
+        confirmLabel="Reset settings"
+        destructive
+        onCancel={() => setResetOpen(false)}
+        onConfirm={() => {
+          void resetMachine();
+          setResetOpen(false);
+        }}
+      />
+    </div>
+  );
+}
