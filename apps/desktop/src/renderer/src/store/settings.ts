@@ -79,7 +79,7 @@ interface SettingsState {
   refreshSessions: () => Promise<void>;
   updateSession: (sessionId: string, input: UpdateSessionInput) => Promise<boolean>;
   revokeSession: (sessionId: string) => Promise<boolean>;
-  revokeOtherSessions: () => Promise<boolean>;
+  revokeOtherSessions: (keepSessionId?: string) => Promise<boolean>;
   disableAccount: (password: string) => Promise<boolean>;
   deleteAccount: (password: string) => Promise<boolean>;
   loadActivity: (reset?: boolean) => Promise<void>;
@@ -371,10 +371,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     }
   },
 
-  async revokeOtherSessions() {
+  async revokeOtherSessions(keepSessionId) {
     set({ saveState: "saving", error: null });
     try {
-      await api.revokeOtherSessions();
+      await api.revokeOtherSessions(keepSessionId);
       await get().refreshSessions();
       set({ saveState: "saved" });
       return true;

@@ -1,12 +1,27 @@
 import type { FastifyInstance } from "fastify";
 import {
+  emailChangeConfirmSchema,
+  emailChangeRequestSchema,
+  emailVerifySchema,
+  login2faSchema,
   loginSchema,
   logoutSchema,
   refreshSchema,
   registerSchema,
+  regenerateRecoveryCodesSchema,
+  resendEmailVerificationSchema,
+  twoFactorDisableSchema,
+  twoFactorSetupSchema,
+  twoFactorVerifySchema,
+  usernameCheckQuerySchema,
+  changeUsernameSchema,
 } from "@orrbit/shared";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
+import { enforceRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
 import * as authService from "./auth.service.js";
+import * as emailVerification from "./email-verification.service.js";
+import * as twoFactor from "./two-factor.service.js";
+import * as usernameService from "./username.service.js";
 
 function sessionMetadata(request: {
   headers: Record<string, string | string[] | undefined>;
@@ -23,7 +38,26 @@ function sessionMetadata(request: {
   };
 }
 
+function auditContext(request: { ip: string; headers: Record<string, string | string[] | undefined> }) {
+  const userAgent = request.headers["user-agent"];
+  return {
+    ipAddress: request.ip,
+    userAgent: (Array.isArray(userAgent) ? userAgent[0] : userAgent)?.slice(0, 512),
+  };
+}
+
 export async function authRoutes(app: FastifyInstance): Promise<void> {
+  app.get("/auth/username/check", async (request, reply) => {
+    const { username } = usernameCheckQuerySchema.parse(request.query);
+    await enforceRateLimit(
+      rateLimitKey("username-check", request.ip),
+      30,
+      60,
+    );
+    const result = await usernameService.checkUsernameAvailability(username);
+    return reply.send(result);
+  });
+
   app.post("/auth/register", async (request, reply) => {
     const input = registerSchema.parse(request.body);
     const result = await authService.register(input, sessionMetadata(request));
@@ -33,6 +67,15 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   app.post("/auth/login", async (request, reply) => {
     const input = loginSchema.parse(request.body);
     const result = await authService.login(input, sessionMetadata(request));
+    return reply.send(result);
+  });
+
+  app.post("/auth/login/2fa", async (request, reply) => {
+    const input = login2faSchema.parse(request.body);
+    const result = await authService.completeLogin2fa(
+      input,
+      sessionMetadata(request),
+    );
     return reply.send(result);
   });
 
@@ -51,6 +94,102 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   app.get("/auth/me", { preHandler: authenticate }, async (request, reply) => {
     const { id } = requireUser(request);
     const user = await authService.getCurrentUser(id);
+    return reply.send({ user });
+  });
+
+  app.post("/auth/email/verify", async (request, reply) => {
+    const { token } = emailVerifySchema.parse(request.body);
+    const user = await emailVerification.verifyEmail(token, auditContext(request));
+    return reply.send({ user });
+  });
+
+  app.post("/auth/email/resend-verification", async (request, reply) => {
+    const { email } = resendEmailVerificationSchema.parse(request.body);
+    await enforceRateLimit(rateLimitKey("email-resend", request.ip), 5, 3600);
+    await emailVerification.resendVerificationEmail(email, auditContext(request));
+    return reply.status(204).send();
+  });
+
+  app.post("/auth/2fa/setup", { preHandler: authenticate }, async (request, reply) => {
+    const { password } = twoFactorSetupSchema.parse(request.body);
+    const setup = await twoFactor.setupTwoFactor(
+      requireUser(request).id,
+      password,
+      auditContext(request),
+    );
+    return reply.send(setup);
+  });
+
+  app.post("/auth/2fa/verify", { preHandler: authenticate }, async (request, reply) => {
+    const { code } = twoFactorVerifySchema.parse(request.body);
+    const result = await twoFactor.verifyAndEnableTwoFactor(
+      requireUser(request).id,
+      code,
+      auditContext(request),
+    );
+    return reply.send(result);
+  });
+
+  app.post("/auth/2fa/disable", { preHandler: authenticate }, async (request, reply) => {
+    const input = twoFactorDisableSchema.parse(request.body);
+    const user = await twoFactor.disableTwoFactor(
+      requireUser(request).id,
+      input.password,
+      input.code,
+      auditContext(request),
+    );
+    return reply.send({ user });
+  });
+
+  app.post(
+    "/auth/2fa/recovery-codes/regenerate",
+    { preHandler: authenticate },
+    async (request, reply) => {
+      const { password } = regenerateRecoveryCodesSchema.parse(request.body);
+      const recoveryCodes = await twoFactor.regenerateRecoveryCodes(
+        requireUser(request).id,
+        password,
+        auditContext(request),
+      );
+      return reply.send({ recoveryCodes });
+    },
+  );
+
+  app.patch(
+    "/settings/profile/username",
+    { preHandler: authenticate },
+    async (request, reply) => {
+      const input = changeUsernameSchema.parse(request.body);
+      const user = await usernameService.changeUsername(
+        requireUser(request).id,
+        input,
+        auditContext(request),
+      );
+      return reply.send({ user });
+    },
+  );
+
+  app.post(
+    "/settings/email/change-request",
+    { preHandler: authenticate },
+    async (request, reply) => {
+      const input = emailChangeRequestSchema.parse(request.body);
+      await emailVerification.requestEmailChange(
+        requireUser(request).id,
+        input.newEmail,
+        input.password,
+        auditContext(request),
+      );
+      return reply.status(204).send();
+    },
+  );
+
+  app.post("/settings/email/confirm", async (request, reply) => {
+    const { token } = emailChangeConfirmSchema.parse(request.body);
+    const user = await emailVerification.confirmEmailChange(
+      token,
+      auditContext(request),
+    );
     return reply.send({ user });
   });
 }

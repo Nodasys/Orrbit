@@ -1,6 +1,7 @@
 export * from "./constants/roles.js";
 export * from "./constants/events.js";
 export * from "./constants/limits.js";
+export * from "./constants/usernames.js";
 export * from "./constants/conversations.js";
 
 export * from "./schemas/auth.js";

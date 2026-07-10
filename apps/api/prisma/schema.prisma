@@ -69,29 +69,39 @@ enum ExportStatus {
 // ---------------------------------------------------------------------------
 
 model User {
-  id               String    @id @default(uuid()) @db.Uuid
-  email            String    @unique
-  displayName      String
-  passwordHash     String
-  avatarUrl        String?
-  username         String?   @unique
-  jobTitle         String?
-  phone            String?
-  company          String?
-  location         String?
-  biography        String?   @db.Text
-  profileBannerUrl String?
-  customStatus     String?
-  statusExpiresAt  DateTime?
-  timeZone         String?
-  websiteUrl       String?
-  socialLinks      Json      @default("[]")
-  recoveryEmail    String?
-  lastSeenAt       DateTime?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
-  disabledAt       DateTime?
-  deletedAt        DateTime?
+  id                        String    @id @default(uuid()) @db.Uuid
+  email                     String    @unique
+  emailVerified             Boolean   @default(false)
+  emailVerifiedAt           DateTime?
+  username                  String    @unique
+  usernameNormalized        String    @unique
+  displayName               String?
+  passwordHash              String
+  avatarUrl                 String?
+  usernameChangedAt         DateTime?
+  usernameChangeAvailableAt DateTime?
+  twoFactorEnabled          Boolean   @default(false)
+  twoFactorSecretEncrypted  String?
+  pendingEmail              String?
+  pendingEmailTokenHash     String?
+  pendingEmailExpiresAt     DateTime?
+  jobTitle                  String?
+  phone                     String?
+  company                   String?
+  location                  String?
+  biography                 String?   @db.Text
+  profileBannerUrl          String?
+  customStatus              String?
+  statusExpiresAt           DateTime?
+  timeZone                  String?
+  websiteUrl                String?
+  socialLinks               Json      @default("[]")
+  recoveryEmail             String?
+  lastSeenAt                DateTime?
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+  disabledAt                DateTime?
+  deletedAt                 DateTime?
 
   ownedWorkspaces          Workspace[]               @relation("WorkspaceOwner")
   workspaceMemberships     WorkspaceMember[]
@@ -102,9 +112,14 @@ model User {
   sessions                 UserSession[]
   preference               UserPreference?
   auditEvents              AuditEvent[]              @relation("AuditActor")
+  securityAuditLogs        SecurityAuditLog[]
   exportJobs               DataExportJob[]
   uploadedAttachments      Attachment[]
   notificationPref         NotificationPreference?
+  emailVerificationTokens  EmailVerificationToken[]
+  recoveryCodes            RecoveryCode[]
+  loginChallenges          LoginChallenge[]
+  twoFactorSetupChallenges TwoFactorSetupChallenge[]
   createdConversations     Conversation[]            @relation("ConversationCreator")
   assignedConversations    Conversation[]            @relation("ConversationAssignee")
   conversationMessages     ConversationMessage[]
@@ -113,22 +128,22 @@ model User {
   teamMemberships          TeamMember[]
 
   @@index([email])
-  @@index([username])
+  @@index([usernameNormalized])
   @@index([disabledAt])
 }
 
 model RefreshToken {
-  id        String       @id @default(uuid()) @db.Uuid
-  userId    String       @db.Uuid
-  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  sessionId String?      @db.Uuid
-  session   UserSession? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  // Only a hash of the token is stored; the raw token lives on the client.
-  tokenHash String       @unique
-  expiresAt DateTime
-  revokedAt DateTime?
-  createdAt DateTime     @default(now())
-  updatedAt DateTime     @updatedAt
+  id                String        @id @default(uuid()) @db.Uuid
+  userId            String        @db.Uuid
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId         String?       @db.Uuid
+  session           UserSession?  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  tokenHash         String        @unique
+  expiresAt         DateTime
+  revokedAt         DateTime?
+  replacedByTokenId String?       @db.Uuid
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
   @@index([userId])
   @@index([sessionId])
@@ -145,6 +160,7 @@ model UserSession {
   ipAddress    String?
   trusted      Boolean   @default(false)
   lastActiveAt DateTime  @default(now())
+  expiresAt    DateTime?
   revokedAt    DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
@@ -153,6 +169,67 @@ model UserSession {
 
   @@index([userId, revokedAt])
   @@index([userId, lastActiveAt])
+}
+
+model EmailVerificationToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model RecoveryCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model LoginChallenge {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  sessionId String?  @db.Uuid
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model TwoFactorSetupChallenge {
+  id                      String   @id @default(uuid()) @db.Uuid
+  userId                  String   @db.Uuid
+  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  secretEncrypted         String
+  expiresAt               DateTime
+  createdAt               DateTime @default(now())
+
+  @@index([userId])
+}
+
+model SecurityAuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String?  @db.Uuid
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  ipAddress String?
+  userAgent String?
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([action, createdAt])
 }
 
 model UserPreference {
@@ -333,17 +410,20 @@ model Conversation {
 }
 
 model ConversationMessage {
-  id             String                  @id @default(uuid()) @db.Uuid
-  conversationId String                  @db.Uuid
-  conversation   Conversation            @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  authorId       String                  @db.Uuid
-  author         User                    @relation(fields: [authorId], references: [id])
-  type           ConversationMessageType @default(reply)
-  content        String                  @db.Text
-  editedAt       DateTime?
-  createdAt      DateTime                @default(now())
-  updatedAt      DateTime                @updatedAt
-  deletedAt      DateTime?
+  id                   String                  @id @default(uuid()) @db.Uuid
+  conversationId       String                  @db.Uuid
+  conversation         Conversation            @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  authorId             String                  @db.Uuid
+  author               User                    @relation(fields: [authorId], references: [id])
+  type                 ConversationMessageType @default(reply)
+  encryptedContent     String                  @db.Text
+  contentIv            String
+  contentAuthTag       String
+  encryptionKeyVersion Int                     @default(1)
+  editedAt             DateTime?
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+  deletedAt            DateTime?
 
   mentions ConversationMention[]
 
@@ -475,20 +555,22 @@ model ChannelMember {
 // ---------------------------------------------------------------------------
 
 model Message {
-  id        String    @id @default(uuid()) @db.Uuid
-  channelId String    @db.Uuid
-  channel   Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  authorId  String    @db.Uuid
-  author    User      @relation(fields: [authorId], references: [id])
-  content   String    @db.Text
-  // Self relation reserved for threads.
-  parentId  String?   @db.Uuid
-  parent    Message?  @relation("MessageThread", fields: [parentId], references: [id])
-  replies   Message[] @relation("MessageThread")
-  editedAt  DateTime?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  deletedAt DateTime?
+  id                   String    @id @default(uuid()) @db.Uuid
+  channelId            String    @db.Uuid
+  channel              Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  authorId             String    @db.Uuid
+  author               User      @relation(fields: [authorId], references: [id])
+  encryptedContent     String    @db.Text
+  contentIv            String
+  contentAuthTag       String
+  encryptionKeyVersion Int       @default(1)
+  parentId             String?   @db.Uuid
+  parent               Message?  @relation("MessageThread", fields: [parentId], references: [id])
+  replies              Message[] @relation("MessageThread")
+  editedAt             DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  deletedAt            DateTime?
 
   reactions   MessageReaction[]
   attachments Attachment[]
@@ -516,20 +598,26 @@ model MessageReaction {
 // ---------------------------------------------------------------------------
 
 model Attachment {
-  id         String   @id @default(uuid()) @db.Uuid
-  messageId  String?  @db.Uuid
-  message    Message? @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  uploaderId String   @db.Uuid
-  uploader   User     @relation(fields: [uploaderId], references: [id])
-  fileName   String
-  mimeType   String
-  sizeBytes  Int
-  // Driver-agnostic storage key (local path or S3 object key).
-  storageKey String
-  createdAt  DateTime @default(now())
+  id                     String               @id @default(uuid()) @db.Uuid
+  workspaceId            String?              @db.Uuid
+  messageId              String?              @db.Uuid
+  message                Message?             @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  conversationMessageId String?             @db.Uuid
+  uploaderId             String               @db.Uuid
+  uploader               User                 @relation(fields: [uploaderId], references: [id])
+  originalName           String
+  mimeType               String
+  sizeBytes              Int
+  encryptedPath          String
+  iv                     String
+  authTag                String
+  encryptionKeyVersion   Int                  @default(1)
+  createdAt              DateTime             @default(now())
 
   @@index([messageId])
+  @@index([conversationMessageId])
   @@index([uploaderId])
+  @@index([workspaceId])
 }
 
 // ---------------------------------------------------------------------------

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../../../lib/api.js";
+import { useAuthStore } from "../../../store/auth.js";
 import { useChatStore } from "../../../store/chat.js";
 import { useSettingsStore } from "../../../store/settings.js";
 import type {
@@ -113,6 +114,7 @@ export function WorkspacesSection() {
 
 export function MembersSection() {
   const { t } = useTranslation();
+  const authStatus = useAuthStore((s) => s.status);
   const activeWorkspaceId = useChatStore((s) => s.activeWorkspaceId);
   const [members, setMembers] = useState<WorkspaceMemberDTO[]>([]);
   const [loading, setLoading] = useState(false);
@@ -120,7 +122,7 @@ export function MembersSection() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!activeWorkspaceId) return;
+    if (!activeWorkspaceId || authStatus !== "authenticated") return;
     setLoading(true);
     setError(null);
     void api
@@ -130,7 +132,7 @@ export function MembersSection() {
         setError(err instanceof Error ? err.message : "Could not load members."),
       )
       .finally(() => setLoading(false));
-  }, [activeWorkspaceId, search]);
+  }, [activeWorkspaceId, authStatus, search]);
 
   if (!activeWorkspaceId) {
     return (

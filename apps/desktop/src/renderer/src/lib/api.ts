@@ -3,6 +3,7 @@ import type {
   AuditEventDTO,
   AuthResultDTO,
   AuthTokensDTO,
+  ChangeUsernameInput,
   ChannelDTO,
   AddConversationLabelInput,
   AssignConversationInput,
@@ -21,6 +22,7 @@ import type {
   ListConversationMessagesQuery,
   ListConversationsQuery,
   ListMessagesQuery,
+  Login2faInput,
   LoginInput,
   MessageDTO,
   MessagePageDTO,
@@ -30,6 +32,8 @@ import type {
   SettingsCapabilitiesDTO,
   TeamDTO,
   ChangePasswordInput,
+  TwoFactorSetupResultDTO,
+  TwoFactorVerifyResultDTO,
   UpdatePreferencesInput,
   UpdateProfileInput,
   UpdateSessionInput,
@@ -38,6 +42,7 @@ import type {
   UpdateConversationStatusInput,
   UpdateWorkspaceInput,
   UserDTO,
+  UsernameCheckResult,
   UserSessionDTO,
   WorkspaceDTO,
 } from "@orrbit/shared";
@@ -66,22 +71,31 @@ type TokensListener = (tokens: AuthTokensDTO | null) => void;
 export class ApiClient {
   private accessToken: string | null = null;
   private refreshToken: string | null = null;
+  private sessionId: string | null = null;
   private refreshing: Promise<boolean> | null = null;
   private listeners = new Set<TokensListener>();
 
   setTokens(tokens: AuthTokensDTO | null): void {
     this.accessToken = tokens?.accessToken ?? null;
     this.refreshToken = tokens?.refreshToken ?? null;
+    this.sessionId = tokens?.sessionId ?? null;
   }
 
   getAccessToken(): string | null {
     return this.accessToken;
   }
 
-  /** Current token pair, or null when unauthenticated. */
+  getSessionId(): string | null {
+    return this.sessionId;
+  }
+
   getTokens(): AuthTokensDTO | null {
     if (!this.accessToken || !this.refreshToken) return null;
-    return { accessToken: this.accessToken, refreshToken: this.refreshToken };
+    return {
+      accessToken: this.accessToken,
+      refreshToken: this.refreshToken,
+      sessionId: this.sessionId ?? "",
+    };
   }
 
   onTokensChanged(listener: TokensListener): () => void {
@@ -115,7 +129,13 @@ export class ApiClient {
     }
 
     if (this.accessToken) headers.set("Authorization", `Bearer ${this.accessToken}`);
+    if (this.sessionId) headers.set("x-session-id", this.sessionId);
     return fetch(`${config.apiBase}${path}`, { ...init, headers });
+  }
+
+  /** Refresh tokens using the stored refresh token. Returns false when unrecoverable. */
+  async refreshSession(): Promise<boolean> {
+    return this.refreshAccessToken();
   }
 
   private async refreshAccessToken(): Promise<boolean> {
@@ -146,6 +166,12 @@ export class ApiClient {
     return this.refreshing;
   }
 
+  private async authRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const headers = new Headers(init.headers);
+    headers.set("x-client-platform", "desktop");
+    return this.request<T>(path, { ...init, headers });
+  }
+
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
     let res = await this.doFetch(path, init);
 
@@ -163,11 +189,95 @@ export class ApiClient {
 
   // ----------------------------- Auth ------------------------------------
   register(input: RegisterInput): Promise<AuthResultDTO> {
-    return this.request("/auth/register", { method: "POST", body: JSON.stringify(input) });
+    return this.authRequest("/auth/register", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
   }
 
   login(input: LoginInput): Promise<AuthResultDTO> {
-    return this.request("/auth/login", { method: "POST", body: JSON.stringify(input) });
+    return this.authRequest("/auth/login", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  login2fa(input: Login2faInput): Promise<AuthResultDTO> {
+    return this.authRequest("/auth/login/2fa", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  usernameCheck(username: string): Promise<UsernameCheckResult> {
+    const params = new URLSearchParams({ username });
+    return this.authRequest(`/auth/username/check?${params.toString()}`);
+  }
+
+  verifyEmail(token: string): Promise<{ user: UserDTO }> {
+    return this.authRequest("/auth/email/verify", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    });
+  }
+
+  resendEmailVerification(email: string): Promise<void> {
+    return this.authRequest("/auth/email/resend", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+  }
+
+  setupTwoFactor(password: string): Promise<TwoFactorSetupResultDTO> {
+    return this.authRequest<{ otpauthUri: string; secret: string }>("/auth/2fa/setup", {
+      method: "POST",
+      body: JSON.stringify({ password }),
+    }).then((data) => ({
+      otpauthUrl: data.otpauthUri,
+      secret: data.secret,
+    }));
+  }
+
+  verifyTwoFactor(code: string): Promise<TwoFactorVerifyResultDTO> {
+    return this.authRequest<{ recoveryCodes: string[] }>("/auth/2fa/verify", {
+      method: "POST",
+      body: JSON.stringify({ code }),
+    });
+  }
+
+  disableTwoFactor(input: { password: string; code: string }): Promise<void> {
+    return this.authRequest<void>("/auth/2fa/disable", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  requestEmailChange(input: { newEmail: string; password: string }): Promise<void> {
+    return this.authRequest<void>("/settings/email/change-request", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  confirmEmailChange(token: string): Promise<{ user: UserDTO }> {
+    return this.authRequest<{ user: UserDTO }>("/settings/email/confirm", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    });
+  }
+
+  resendVerificationEmail(email: string): Promise<void> {
+    return this.authRequest<void>("/auth/email/resend-verification", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+  }
+
+  changeUsername(input: ChangeUsernameInput): Promise<{ user: UserDTO }> {
+    return this.authRequest<{ user: UserDTO }>("/settings/profile/username", {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
   }
 
   async logout(): Promise<void> {
@@ -204,6 +314,7 @@ export class ApiClient {
   private async uploadRequest<T>(path: string, formData: FormData, method = "POST"): Promise<T> {
     const headers = new Headers();
     if (this.accessToken) headers.set("Authorization", `Bearer ${this.accessToken}`);
+    if (this.sessionId) headers.set("x-session-id", this.sessionId);
 
     let res = await fetch(`${config.apiBase}${path}`, { method, headers, body: formData });
 
@@ -698,3 +809,41 @@ export class ApiClient {
 }
 
 export const api = new ApiClient();
+
+/** Debounced username availability helper (default 300 ms). */
+export class DebouncedUsernameChecker {
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private requestId = 0;
+
+  constructor(private debounceMs = 300) {}
+
+  check(
+    username: string,
+    callback: (result: UsernameCheckResult | null, failed?: boolean) => void,
+  ): void {
+    if (this.timer) clearTimeout(this.timer);
+    const trimmed = username.trim();
+    if (!trimmed) {
+      callback(null);
+      return;
+    }
+    const currentRequest = ++this.requestId;
+    this.timer = setTimeout(() => {
+      void api
+        .usernameCheck(trimmed)
+        .then((result) => {
+          if (currentRequest !== this.requestId) return;
+          callback(result);
+        })
+        .catch(() => {
+          if (currentRequest !== this.requestId) return;
+          callback(null, true);
+        });
+    }, this.debounceMs);
+  }
+
+  cancel(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.requestId += 1;
+  }
+}

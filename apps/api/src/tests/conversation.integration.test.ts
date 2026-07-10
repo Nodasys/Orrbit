@@ -41,15 +41,20 @@ before(async () => {
       { displayName: "Workspace Member", emailPrefix: "member" },
       { displayName: "Mention Person", emailPrefix: "mentioned" },
       { displayName: "Outsider", emailPrefix: "outsider" },
-    ].map(({ displayName, emailPrefix }) =>
-      prisma.user.create({
+    ].map(({ displayName, emailPrefix }) => {
+      const username = `${emailPrefix}_${suffix}`.slice(0, 24).toLowerCase();
+      return prisma.user.create({
         data: {
           email: `${emailPrefix}-${suffix}@test.orrbit.local`,
           displayName,
+          username,
+          usernameNormalized: username,
+          emailVerified: true,
+          emailVerifiedAt: new Date(),
           passwordHash: "integration-test-only",
         },
-      }),
-    ),
+      });
+    }),
   );
   ownerId = owner!.id;
   memberId = member!.id;

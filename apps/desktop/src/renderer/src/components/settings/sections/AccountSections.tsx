@@ -1,10 +1,15 @@
 import { useEffect, useState } from "react";
+import QRCode from "qrcode";
 import { useTranslation } from "react-i18next";
+import { LIMITS } from "@orrbit/shared";
 import { useAuthStore } from "../../../store/auth.js";
 import { useSettingsStore } from "../../../store/settings.js";
+import { api } from "../../../lib/api.js";
 import { Avatar } from "../../ui/Avatar.js";
 import { Button } from "../../ui/Button.js";
 import { AvatarUploader } from "../AvatarUploader.js";
+import { PasswordStrengthField } from "../PasswordStrengthField.js";
+import { UsernameField } from "../UsernameField.js";
 import {
   ConfirmDialog,
   DangerZone,
@@ -88,13 +93,11 @@ export function ProfileSection() {
   const loading = useSettingsStore((s) => s.loading);
 
   const [displayName, setDisplayName] = useState(profile?.displayName ?? "");
-  const [username, setUsername] = useState(profile?.username ?? "");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!profile) return;
     setDisplayName(profile.displayName);
-    setUsername(profile.username ?? "");
   }, [profile]);
 
   const handleSave = async () => {
@@ -102,7 +105,6 @@ export function ProfileSection() {
     setSaving(true);
     await updateProfile({
       displayName: displayName.trim() || profile.displayName,
-      username: username.trim() || null,
     });
     setSaving(false);
   };
@@ -139,9 +141,10 @@ export function ProfileSection() {
       />
       <TextFieldRow
         label={t("profile.username")}
-        value={username}
-        placeholder={t("profile.usernamePlaceholder")}
-        onChange={setUsername}
+        description={t("profile.usernameReadOnly")}
+        value={profile.username ?? ""}
+        disabled
+        onChange={() => {}}
       />
       <TextFieldRow
         label={t("profile.email")}
@@ -164,7 +167,8 @@ export function ProfileSection() {
 }
 
 export function SecuritySection() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const profile = useSettingsStore((s) => s.profile);
   const sessions = useSettingsStore((s) => s.sessions);
   const saveState = useSettingsStore((s) => s.saveState);
   const changePassword = useSettingsStore((s) => s.changePassword);
@@ -174,8 +178,11 @@ export function SecuritySection() {
   const refreshSessions = useSettingsStore((s) => s.refreshSessions);
   const disableAccount = useSettingsStore((s) => s.disableAccount);
   const deleteAccount = useSettingsStore((s) => s.deleteAccount);
+  const refreshProfile = useSettingsStore((s) => s.hydrateAccount);
   const preferenceDocument = useSettingsStore((s) => s.preferenceDocument);
   const updatePreferenceSection = useSettingsStore((s) => s.updatePreferenceSection);
+  const sessionId = useAuthStore((s) => s.sessionId);
+  const updateUser = useAuthStore((s) => s.updateUser);
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -186,20 +193,54 @@ export function SecuritySection() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState("");
 
+  const [twoFactorSetupPassword, setTwoFactorSetupPassword] = useState("");
+  const [twoFactorVerifyCode, setTwoFactorVerifyCode] = useState("");
+  const [twoFactorDisablePassword, setTwoFactorDisablePassword] = useState("");
+  const [twoFactorDisableCode, setTwoFactorDisableCode] = useState("");
+  const [otpauthUrl, setOtpauthUrl] = useState<string | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  const [twoFactorBusy, setTwoFactorBusy] = useState(false);
+  const [twoFactorMessage, setTwoFactorMessage] = useState<string | null>(null);
+
+  const [newEmail, setNewEmail] = useState("");
+  const [emailChangePassword, setEmailChangePassword] = useState("");
+  const [emailMessage, setEmailMessage] = useState<string | null>(null);
+  const [emailBusy, setEmailBusy] = useState(false);
+
+  const [newUsername, setNewUsername] = useState("");
+  const [usernameAvailable, setUsernameAvailable] = useState(false);
+  const [usernameMessage, setUsernameMessage] = useState<string | null>(null);
+  const [usernameBusy, setUsernameBusy] = useState(false);
+
+  const activeSessions = sessions.filter((session) => !session.revokedAt);
+
+  useEffect(() => {
+    if (!otpauthUrl) {
+      setQrDataUrl(null);
+      return;
+    }
+    void QRCode.toDataURL(otpauthUrl, { margin: 1, width: 180 }).then(setQrDataUrl);
+  }, [otpauthUrl]);
+
+  useEffect(() => {
+    if (profile?.username) setNewUsername(profile.username);
+  }, [profile?.username]);
+
   const submitPassword = async () => {
     setPasswordMessage(null);
     const ok = await changePassword({ currentPassword, newPassword });
     if (ok) {
       setCurrentPassword("");
       setNewPassword("");
-      setPasswordMessage("Password updated.");
+      setPasswordMessage(t("security.password.updated"));
     } else {
-      setPasswordMessage("Could not update password.");
+      setPasswordMessage(t("security.password.error"));
     }
   };
 
-  const startRename = (sessionId: string, name: string) => {
-    setEditingSessionId(sessionId);
+  const startRename = (id: string, name: string) => {
+    setEditingSessionId(id);
     setSessionName(name);
   };
 
@@ -210,43 +251,155 @@ export function SecuritySection() {
     setSessionName("");
   };
 
+  const startTwoFactorSetup = async () => {
+    setTwoFactorBusy(true);
+    setTwoFactorMessage(null);
+    try {
+      const result = await api.setupTwoFactor(twoFactorSetupPassword);
+      setOtpauthUrl(result.otpauthUrl);
+      setTwoFactorSetupPassword("");
+    } catch {
+      setTwoFactorMessage(t("security.twoFactor.setupError"));
+    } finally {
+      setTwoFactorBusy(false);
+    }
+  };
+
+  const verifyTwoFactorSetup = async () => {
+    setTwoFactorBusy(true);
+    setTwoFactorMessage(null);
+    try {
+      const result = await api.verifyTwoFactor(twoFactorVerifyCode);
+      setRecoveryCodes(result.recoveryCodes);
+      setOtpauthUrl(null);
+      setTwoFactorVerifyCode("");
+      setTwoFactorMessage(t("security.twoFactor.enabled"));
+      await refreshProfile();
+    } catch {
+      setTwoFactorMessage(t("security.twoFactor.verifyError"));
+    } finally {
+      setTwoFactorBusy(false);
+    }
+  };
+
+  const disableTwoFactor = async () => {
+    setTwoFactorBusy(true);
+    setTwoFactorMessage(null);
+    try {
+      await api.disableTwoFactor({
+        password: twoFactorDisablePassword,
+        code: twoFactorDisableCode,
+      });
+      setTwoFactorDisablePassword("");
+      setTwoFactorDisableCode("");
+      setRecoveryCodes(null);
+      setTwoFactorMessage(t("security.twoFactor.disabled"));
+      await refreshProfile();
+    } catch {
+      setTwoFactorMessage(t("security.twoFactor.disableError"));
+    } finally {
+      setTwoFactorBusy(false);
+    }
+  };
+
+  const resendVerification = async () => {
+    if (!profile?.email) return;
+    setEmailBusy(true);
+    setEmailMessage(null);
+    try {
+      await api.resendVerificationEmail(profile.email);
+      setEmailMessage(t("security.emailVerification.resent"));
+    } catch {
+      setEmailMessage(t("security.emailVerification.resendError"));
+    } finally {
+      setEmailBusy(false);
+    }
+  };
+
+  const submitEmailChange = async () => {
+    setEmailBusy(true);
+    setEmailMessage(null);
+    try {
+      await api.requestEmailChange({ newEmail, password: emailChangePassword });
+      setNewEmail("");
+      setEmailChangePassword("");
+      setEmailMessage(t("security.emailChange.pending"));
+      await refreshProfile();
+    } catch {
+      setEmailMessage(t("security.emailChange.error"));
+    } finally {
+      setEmailBusy(false);
+    }
+  };
+
+  const submitUsernameChange = async () => {
+    if (!usernameAvailable) return;
+    setUsernameBusy(true);
+    setUsernameMessage(null);
+    try {
+      const result = await api.changeUsername({ username: newUsername });
+      await updateUser(result.user);
+      setUsernameMessage(t("security.username.changed"));
+      await refreshProfile();
+    } catch {
+      setUsernameMessage(t("security.username.changeError"));
+    } finally {
+      setUsernameBusy(false);
+    }
+  };
+
+  const usernameCooldownDate = profile?.usernameChangeAvailableAt
+    ? new Date(profile.usernameChangeAvailableAt)
+    : null;
+  const usernameOnCooldown =
+    usernameCooldownDate !== null && usernameCooldownDate.getTime() > Date.now();
+
   return (
     <div className="flex flex-col gap-8">
       <SettingsSection
-        title={t("settings.nav.security", { defaultValue: "Security" })}
-        description="Password, active sessions, and account protection."
+        title={t("settings.nav.security")}
+        description={t("security.sectionDescription")}
         action={<SaveFeedback state={saveState} />}
       >
         <ToggleRow
-          label="Security alerts"
-          description="Email me about suspicious sign-in activity."
+          label={t("security.alerts.label")}
+          description={t("security.alerts.description")}
           checked={preferenceDocument.security.securityAlerts}
           onChange={(securityAlerts) =>
             void updatePreferenceSection("security", { securityAlerts })
           }
         />
         <div className="border-t border-border px-4 py-4">
-          <h3 className="text-sm font-medium text-content">Change password</h3>
+          <h3 className="text-sm font-medium text-content">{t("security.password.title")}</h3>
           <div className="mt-3 flex flex-col gap-3">
             <TextFieldRow
-              label="Current password"
+              label={t("security.password.current")}
               type="password"
               value={currentPassword}
               onChange={setCurrentPassword}
             />
             <TextFieldRow
-              label="New password"
+              label={t("security.password.new")}
               type="password"
               value={newPassword}
               onChange={setNewPassword}
             />
+            {newPassword.length > 0 && (
+              <div className="px-0 sm:px-0">
+                <PasswordStrengthField password={newPassword} />
+              </div>
+            )}
             <div className="flex items-center gap-3">
               <Button
                 size="sm"
-                disabled={!currentPassword || !newPassword}
+                disabled={
+                  !currentPassword ||
+                  !newPassword ||
+                  newPassword.length < LIMITS.PASSWORD_MIN
+                }
                 onClick={() => void submitPassword()}
               >
-                Update password
+                {t("security.password.update")}
               </Button>
               {passwordMessage && (
                 <span className="text-xs text-content-muted">{passwordMessage}</span>
@@ -257,20 +410,218 @@ export function SecuritySection() {
       </SettingsSection>
 
       <SettingsSection
-        title="Active sessions"
-        description="Devices and browsers signed in to your account."
+        title={t("security.twoFactor.title")}
+        description={t("security.twoFactor.description")}
+      >
+        {profile?.twoFactorEnabled ? (
+          <div className="border-b border-border px-4 py-4">
+            <p className="text-sm text-success">{t("security.twoFactor.statusEnabled")}</p>
+            <div className="mt-3 flex flex-col gap-3">
+              <TextFieldRow
+                label={t("security.password.current")}
+                type="password"
+                value={twoFactorDisablePassword}
+                onChange={setTwoFactorDisablePassword}
+              />
+              <TextFieldRow
+                label={t("security.twoFactor.codeLabel")}
+                value={twoFactorDisableCode}
+                onChange={setTwoFactorDisableCode}
+              />
+              <Button
+                size="sm"
+                variant="danger"
+                loading={twoFactorBusy}
+                disabled={!twoFactorDisablePassword || !twoFactorDisableCode}
+                onClick={() => void disableTwoFactor()}
+              >
+                {t("security.twoFactor.disable")}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="border-b border-border px-4 py-4">
+            <p className="text-sm text-content-muted">{t("security.twoFactor.statusDisabled")}</p>
+            {!otpauthUrl ? (
+              <div className="mt-3 flex flex-col gap-3">
+                <TextFieldRow
+                  label={t("security.password.current")}
+                  type="password"
+                  value={twoFactorSetupPassword}
+                  onChange={setTwoFactorSetupPassword}
+                />
+                <Button
+                  size="sm"
+                  loading={twoFactorBusy}
+                  disabled={!twoFactorSetupPassword}
+                  onClick={() => void startTwoFactorSetup()}
+                >
+                  {t("security.twoFactor.startSetup")}
+                </Button>
+              </div>
+            ) : (
+              <div className="mt-4 flex flex-col items-center gap-4 sm:flex-row sm:items-start">
+                {qrDataUrl && (
+                  <img
+                    src={qrDataUrl}
+                    alt={t("security.twoFactor.qrAlt")}
+                    className="rounded-lg border border-border bg-white p-2"
+                  />
+                )}
+                <div className="flex min-w-0 flex-1 flex-col gap-3">
+                  <p className="text-xs text-content-muted">{t("security.twoFactor.scanHint")}</p>
+                  <TextFieldRow
+                    label={t("security.twoFactor.codeLabel")}
+                    value={twoFactorVerifyCode}
+                    onChange={setTwoFactorVerifyCode}
+                  />
+                  <Button
+                    size="sm"
+                    loading={twoFactorBusy}
+                    disabled={twoFactorVerifyCode.length < 6}
+                    onClick={() => void verifyTwoFactorSetup()}
+                  >
+                    {t("security.twoFactor.verify")}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+        {recoveryCodes && (
+          <div className="px-4 py-4">
+            <h4 className="text-sm font-medium text-content">
+              {t("security.twoFactor.recoveryCodesTitle")}
+            </h4>
+            <p className="mt-1 text-xs text-content-muted">
+              {t("security.twoFactor.recoveryCodesHint")}
+            </p>
+            <ul className="mt-3 grid grid-cols-2 gap-2 rounded-md border border-border bg-bg px-3 py-3 font-mono text-xs text-content">
+              {recoveryCodes.map((code) => (
+                <li key={code}>{code}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {twoFactorMessage && (
+          <p className="px-4 pb-4 text-xs text-content-muted">{twoFactorMessage}</p>
+        )}
+      </SettingsSection>
+
+      <SettingsSection
+        title={t("security.email.title")}
+        description={t("security.email.description")}
+      >
+        <SettingsRow label={t("security.emailVerification.statusLabel")}>
+          <span
+            className={
+              profile?.emailVerified ? "text-sm text-success" : "text-sm text-yellow-500"
+            }
+          >
+            {profile?.emailVerified
+              ? t("security.emailVerification.verified")
+              : t("security.emailVerification.unverified")}
+          </span>
+        </SettingsRow>
+        {!profile?.emailVerified && (
+          <div className="border-t border-border px-4 py-3">
+            <Button size="sm" variant="subtle" loading={emailBusy} onClick={() => void resendVerification()}>
+              {t("security.emailVerification.resend")}
+            </Button>
+            {emailMessage && (
+              <p className="mt-2 text-xs text-content-muted">{emailMessage}</p>
+            )}
+          </div>
+        )}
+        <div className="border-t border-border px-4 py-4">
+          <h3 className="text-sm font-medium text-content">{t("security.emailChange.title")}</h3>
+          {profile?.pendingEmail && (
+            <p className="mt-1 text-xs text-content-muted">
+              {t("security.emailChange.pendingConfirmation", { email: profile.pendingEmail })}
+            </p>
+          )}
+          <div className="mt-3 flex flex-col gap-3">
+            <TextFieldRow
+              label={t("security.emailChange.newEmail")}
+              type="email"
+              value={newEmail}
+              onChange={setNewEmail}
+            />
+            <TextFieldRow
+              label={t("security.password.current")}
+              type="password"
+              value={emailChangePassword}
+              onChange={setEmailChangePassword}
+            />
+            <Button
+              size="sm"
+              loading={emailBusy}
+              disabled={!newEmail || !emailChangePassword}
+              onClick={() => void submitEmailChange()}
+            >
+              {t("security.emailChange.submit")}
+            </Button>
+            {emailMessage && profile?.emailVerified && (
+              <p className="text-xs text-content-muted">{emailMessage}</p>
+            )}
+          </div>
+        </div>
+      </SettingsSection>
+
+      <SettingsSection
+        title={t("security.username.changeTitle")}
+        description={t("security.username.changeDescription")}
+      >
+        {usernameOnCooldown && usernameCooldownDate && (
+          <div className="border-b border-border px-4 py-3">
+            <p className="text-xs text-content-muted">
+              {t("security.username.cooldown", {
+                date: usernameCooldownDate.toLocaleDateString(i18n.language),
+              })}
+            </p>
+          </div>
+        )}
+        <div className="px-4 py-4">
+          <UsernameField
+            label={t("security.username.label")}
+            value={newUsername}
+            onChange={setNewUsername}
+            onAvailabilityChange={setUsernameAvailable}
+            excludeUsername={profile?.username ?? undefined}
+            disabled={usernameOnCooldown}
+          />
+          <div className="mt-3 flex items-center gap-3">
+            <Button
+              size="sm"
+              loading={usernameBusy}
+              disabled={usernameOnCooldown || !usernameAvailable}
+              onClick={() => void submitUsernameChange()}
+            >
+              {t("security.username.changeSubmit")}
+            </Button>
+            {usernameMessage && (
+              <span className="text-xs text-content-muted">{usernameMessage}</span>
+            )}
+          </div>
+        </div>
+      </SettingsSection>
+
+      <SettingsSection
+        title={t("security.sessions.title")}
+        description={t("security.sessions.description")}
         action={
           <Button size="sm" variant="subtle" onClick={() => void refreshSessions()}>
-            Refresh
+            {t("common.retry")}
           </Button>
         }
       >
-        {sessions.length === 0 ? (
-          <p className="px-4 py-4 text-sm text-content-muted">No active sessions.</p>
+        {activeSessions.length === 0 ? (
+          <p className="px-4 py-4 text-sm text-content-muted">{t("security.sessions.empty")}</p>
         ) : (
-          sessions.map((session) => (
+          activeSessions.map((session) => (
             <DeviceCard
               key={session.id}
+              current={session.id === sessionId}
               title={
                 editingSessionId === session.id ? (
                   <input
@@ -286,8 +637,8 @@ export function SecuritySection() {
                   session.name
                 )
               }
-              subtitle={session.userAgent ?? session.platform ?? "Unknown device"}
-              meta={`Last active ${new Date(session.lastActiveAt).toLocaleString()}${
+              subtitle={session.userAgent ?? session.platform ?? t("security.sessions.unknownDevice")}
+              meta={`${t("security.sessions.lastActive")} ${new Date(session.lastActiveAt).toLocaleString()}${
                 session.ipAddress ? ` · ${session.ipAddress}` : ""
               }`}
               trusted={session.trusted}
@@ -295,7 +646,7 @@ export function SecuritySection() {
                 <>
                   {editingSessionId === session.id ? (
                     <Button size="sm" onClick={() => void submitRename()}>
-                      Save
+                      {t("common.save")}
                     </Button>
                   ) : (
                     <Button
@@ -303,7 +654,7 @@ export function SecuritySection() {
                       variant="ghost"
                       onClick={() => startRename(session.id, session.name)}
                     >
-                      Rename
+                      {t("settings.security.renameSession")}
                     </Button>
                   )}
                   <Button
@@ -313,54 +664,64 @@ export function SecuritySection() {
                       void updateSession(session.id, { trusted: !session.trusted })
                     }
                   >
-                    {session.trusted ? "Untrust" : "Trust"}
+                    {session.trusted
+                      ? t("security.sessions.untrust")
+                      : t("settings.security.trustSession")}
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    onClick={() => void revokeSession(session.id)}
-                  >
-                    Revoke
-                  </Button>
+                  {session.id !== sessionId && (
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      onClick={() => void revokeSession(session.id)}
+                    >
+                      {t("settings.security.revokeSession")}
+                    </Button>
+                  )}
                 </>
               }
             />
           ))
         )}
-        {sessions.length > 1 && (
+        {activeSessions.length > 1 && (
           <div className="border-t border-border px-4 py-3">
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => void revokeOtherSessions()}
+              onClick={() => void revokeOtherSessions(sessionId ?? undefined)}
             >
-              Sign out all other sessions
+              {t("settings.security.revokeOthers")}
             </Button>
           </div>
         )}
       </SettingsSection>
 
       <DangerZone
-        title="Danger zone"
-        description="Disabling or deleting your account cannot be undone easily."
+        title={t("security.dangerZone.title")}
+        description={t("security.dangerZone.description")}
       >
-        <SettingsRow label="Disable account" description="Temporarily deactivate your account.">
+        <SettingsRow
+          label={t("settings.security.disableAccount")}
+          description={t("security.dangerZone.disableDescription")}
+        >
           <Button variant="danger" size="sm" onClick={() => setDisableOpen(true)}>
-            Disable
+            {t("common.disable")}
           </Button>
         </SettingsRow>
-        <SettingsRow label="Delete account" description="Permanently remove your account and data.">
+        <SettingsRow
+          label={t("settings.security.deleteAccount")}
+          description={t("security.dangerZone.deleteDescription")}
+        >
           <Button variant="danger" size="sm" onClick={() => setDeleteOpen(true)}>
-            Delete
+            {t("common.delete")}
           </Button>
         </SettingsRow>
       </DangerZone>
 
       <ConfirmDialog
         open={disableOpen}
-        title="Disable account"
-        description="Enter your password to confirm. You will be signed out immediately."
-        confirmLabel="Disable account"
+        title={t("settings.security.disableAccount")}
+        description={t("security.dangerZone.disableConfirm")}
+        confirmLabel={t("settings.security.disableAccount")}
         destructive
         loading={saveState === "saving"}
         onCancel={() => {
@@ -377,7 +738,7 @@ export function SecuritySection() {
         }}
       >
         <TextFieldRow
-          label="Password"
+          label={t("auth.password")}
           type="password"
           value={confirmPassword}
           onChange={setConfirmPassword}
@@ -386,9 +747,9 @@ export function SecuritySection() {
 
       <ConfirmDialog
         open={deleteOpen}
-        title="Delete account"
-        description="This permanently deletes your account. Enter your password to confirm."
-        confirmLabel="Delete account"
+        title={t("settings.security.deleteAccount")}
+        description={t("security.dangerZone.deleteConfirm")}
+        confirmLabel={t("settings.security.deleteAccount")}
         destructive
         loading={saveState === "saving"}
         onCancel={() => {
@@ -405,7 +766,7 @@ export function SecuritySection() {
         }}
       >
         <TextFieldRow
-          label="Password"
+          label={t("auth.password")}
           type="password"
           value={confirmPassword}
           onChange={setConfirmPassword}

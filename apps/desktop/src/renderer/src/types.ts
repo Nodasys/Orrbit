@@ -4,4 +4,5 @@ import type { AuthTokensDTO, UserDTO } from "@orrbit/shared";
 export interface OrrbitSession {
   user: UserDTO;
   tokens: AuthTokensDTO;
+  sessionId: string;
 }

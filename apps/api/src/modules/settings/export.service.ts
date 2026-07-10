@@ -1,6 +1,7 @@
 import type { DataExportJobDTO, ExportSectionsInput } from "@orrbit/shared";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
+import { decryptMessageContent } from "../../lib/message-crypto.js";
 import { NotFoundError } from "../../lib/errors.js";
 import { recordAuditEvent } from "./audit.service.js";
 
@@ -65,13 +66,16 @@ async function buildPayload(userId: string, sections: string[]) {
   }
 
   if (sections.includes("messages")) {
-    const [channelMessages, conversationMessages] = await Promise.all([
+    const [channelRows, conversationRows] = await Promise.all([
       prisma.message.findMany({
         where: { authorId: userId, deletedAt: null },
         select: {
           id: true,
           channelId: true,
-          content: true,
+          encryptedContent: true,
+          contentIv: true,
+          contentAuthTag: true,
+          encryptionKeyVersion: true,
           createdAt: true,
           updatedAt: true,
         },
@@ -84,7 +88,10 @@ async function buildPayload(userId: string, sections: string[]) {
           id: true,
           conversationId: true,
           type: true,
-          content: true,
+          encryptedContent: true,
+          contentIv: true,
+          contentAuthTag: true,
+          encryptionKeyVersion: true,
           createdAt: true,
           updatedAt: true,
         },
@@ -92,7 +99,23 @@ async function buildPayload(userId: string, sections: string[]) {
         take: RECORD_LIMIT,
       }),
     ]);
-    payload.messages = { channelMessages, conversationMessages };
+    payload.messages = {
+      channelMessages: channelRows.map((row) => ({
+        id: row.id,
+        channelId: row.channelId,
+        content: decryptMessageContent(row),
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+      })),
+      conversationMessages: conversationRows.map((row) => ({
+        id: row.id,
+        conversationId: row.conversationId,
+        type: row.type,
+        content: decryptMessageContent(row),
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+      })),
+    };
   }
 
   if (sections.includes("files")) {
@@ -101,7 +124,7 @@ async function buildPayload(userId: string, sections: string[]) {
       select: {
         id: true,
         messageId: true,
-        fileName: true,
+        originalName: true,
         mimeType: true,
         sizeBytes: true,
         createdAt: true,

@@ -10,6 +10,11 @@ import {
   WorkspaceRole,
 } from "@prisma/client";
 import argon2 from "argon2";
+import { toEncryptedMessageFields } from "../src/lib/message-crypto.js";
+
+function encryptedMessage(content: string) {
+  return toEncryptedMessageFields(content);
+}
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 loadEnv({ path: resolve(__dirname, "../../../.env") });
@@ -58,10 +63,21 @@ async function upsertUser(
     location: string;
   },
 ) {
+  const usernameNormalized = data.username.trim().toLowerCase();
   return prisma.user.upsert({
     where: { email: data.email },
-    update: {},
-    create: { ...data, passwordHash },
+    update: {
+      usernameNormalized,
+      emailVerified: true,
+      emailVerifiedAt: new Date(),
+    },
+    create: {
+      ...data,
+      usernameNormalized,
+      emailVerified: true,
+      emailVerifiedAt: new Date(),
+      passwordHash,
+    },
   });
 }
 
@@ -299,19 +315,19 @@ async function main() {
           {
             channelId: general.id,
             authorId: user.id,
-            content: "Welcome to Orrbit! This is the #general channel.",
+            ...encryptedMessage("Welcome to Orrbit! This is the #general channel."),
             createdAt: new Date(base),
           },
           {
             channelId: general.id,
             authorId: alex.id,
-            content: "Hi everyone, excited to be here.",
+            ...encryptedMessage("Hi everyone, excited to be here."),
             createdAt: new Date(base + 60_000),
           },
           {
             channelId: general.id,
             authorId: user.id,
-            content: "Feel free to create new channels for your teams.",
+            ...encryptedMessage("Feel free to create new channels for your teams."),
             createdAt: new Date(base + 120_000),
           },
         ],
@@ -751,7 +767,7 @@ async function main() {
         conversationId: message.conversationId,
         authorId: message.authorId,
         type: message.type,
-        content: message.content,
+        ...encryptedMessage(message.content),
         createdAt: hoursAgo(message.hoursAgo),
       },
     });

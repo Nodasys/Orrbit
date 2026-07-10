@@ -22,12 +22,18 @@ function toDTO(session: {
   };
 }
 
-export async function listSessions(userId: string): Promise<UserSessionDTO[]> {
+export async function listSessions(
+  userId: string,
+  currentSessionId?: string,
+): Promise<UserSessionDTO[]> {
   const sessions = await prisma.userSession.findMany({
-    where: { userId },
-    orderBy: [{ revokedAt: "asc" }, { lastActiveAt: "desc" }],
+    where: { userId, revokedAt: null },
+    orderBy: { lastActiveAt: "desc" },
   });
-  return sessions.map(toDTO);
+  return sessions.map((session) => ({
+    ...toDTO(session),
+    isCurrent: currentSessionId ? session.id === currentSessionId : false,
+  }));
 }
 
 async function requireSession(userId: string, sessionId: string) {

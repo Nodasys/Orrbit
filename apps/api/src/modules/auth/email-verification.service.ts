@@ -1,0 +1,206 @@
+import { createHash, randomBytes } from "node:crypto";
+import { prisma } from "../../lib/prisma.js";
+import {
+  BadRequestError,
+  ConflictError,
+  NotFoundError,
+  UnauthorizedError,
+} from "../../lib/errors.js";
+import { sendEmail, verificationLink, emailChangeLink } from "../../lib/email.js";
+import { recordSecurityAudit } from "../../lib/security-audit.js";
+import { verifyPassword } from "../../lib/password.js";
+import type { UserDTO } from "@orrbit/shared";
+import { toUserDTO } from "../../lib/mappers.js";
+
+const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
+const EMAIL_CHANGE_TTL_MS = 24 * 60 * 60 * 1000;
+
+function hashToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+function generateToken(): string {
+  return randomBytes(32).toString("base64url");
+}
+
+async function sendVerificationEmail(
+  user: { id: string; email: string; username: string },
+): Promise<void> {
+  const rawToken = generateToken();
+  const tokenHash = hashToken(rawToken);
+  const expiresAt = new Date(Date.now() + VERIFICATION_TTL_MS);
+
+  await prisma.emailVerificationToken.deleteMany({ where: { userId: user.id } });
+  await prisma.emailVerificationToken.create({
+    data: { userId: user.id, tokenHash, expiresAt },
+  });
+
+  const link = verificationLink(rawToken);
+  await sendEmail({
+    to: user.email,
+    subject: "Verify your Orrbit email",
+    text: `Hi ${user.username},\n\nVerify your email address by opening this link:\n${link}\n\nThis link expires in 24 hours.`,
+    html: `<p>Hi ${user.username},</p><p><a href="${link}">Verify your email address</a></p><p>This link expires in 24 hours.</p>`,
+  });
+}
+
+export async function createAndSendVerificationEmail(userId: string): Promise<void> {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user || user.deletedAt) throw new NotFoundError("User not found");
+  if (user.emailVerified) return;
+  await sendVerificationEmail(user);
+}
+
+export async function verifyEmail(
+  rawToken: string,
+  audit?: { ipAddress?: string; userAgent?: string },
+): Promise<UserDTO> {
+  const tokenHash = hashToken(rawToken);
+  const stored = await prisma.emailVerificationToken.findUnique({
+    where: { tokenHash },
+    include: { user: true },
+  });
+
+  if (!stored || stored.expiresAt < new Date()) {
+    throw new BadRequestError("Invalid or expired verification token");
+  }
+
+  const now = new Date();
+  const user = await prisma.$transaction(async (tx) => {
+    await tx.emailVerificationToken.delete({ where: { id: stored.id } });
+    return tx.user.update({
+      where: { id: stored.userId },
+      data: { emailVerified: true, emailVerifiedAt: now },
+    });
+  });
+
+  await recordSecurityAudit({
+    userId: user.id,
+    action: "account.email_verified",
+    ipAddress: audit?.ipAddress,
+    userAgent: audit?.userAgent,
+  });
+
+  return toUserDTO(user);
+}
+
+export async function resendVerificationEmail(
+  email: string,
+  audit?: { ipAddress?: string; userAgent?: string },
+): Promise<void> {
+  const user = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
+  if (!user || user.deletedAt) {
+    // Do not reveal whether the email exists.
+    return;
+  }
+  if (user.emailVerified) return;
+
+  await sendVerificationEmail(user);
+  await recordSecurityAudit({
+    userId: user.id,
+    action: "account.email_verification_resent",
+    ipAddress: audit?.ipAddress,
+    userAgent: audit?.userAgent,
+  });
+}
+
+export async function requestEmailChange(
+  userId: string,
+  newEmail: string,
+  password: string,
+  audit?: { ipAddress?: string; userAgent?: string },
+): Promise<void> {
+  const user = await prisma.user.findFirst({
+    where: { id: userId, deletedAt: null, disabledAt: null },
+  });
+  if (!user) throw new NotFoundError("User not found");
+
+  if (!(await verifyPassword(user.passwordHash, password))) {
+    throw new UnauthorizedError("Password is incorrect");
+  }
+
+  const normalizedEmail = newEmail.toLowerCase();
+  if (normalizedEmail === user.email) {
+    throw new BadRequestError("New email must differ from current email");
+  }
+
+  const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+  if (existing) {
+    throw new ConflictError("An account with this email already exists");
+  }
+
+  const rawToken = generateToken();
+  const tokenHash = hashToken(rawToken);
+  const expiresAt = new Date(Date.now() + EMAIL_CHANGE_TTL_MS);
+
+  await prisma.user.update({
+    where: { id: userId },
+    data: {
+      pendingEmail: normalizedEmail,
+      pendingEmailTokenHash: tokenHash,
+      pendingEmailExpiresAt: expiresAt,
+    },
+  });
+
+  const link = emailChangeLink(rawToken);
+  await sendEmail({
+    to: normalizedEmail,
+    subject: "Confirm your new Orrbit email",
+    text: `Confirm your new email address by opening this link:\n${link}\n\nThis link expires in 24 hours.`,
+    html: `<p><a href="${link}">Confirm your new email address</a></p><p>This link expires in 24 hours.</p>`,
+  });
+
+  await recordSecurityAudit({
+    userId,
+    action: "account.email_change_requested",
+    ipAddress: audit?.ipAddress,
+    userAgent: audit?.userAgent,
+    metadata: { pendingEmail: normalizedEmail },
+  });
+}
+
+export async function confirmEmailChange(
+  rawToken: string,
+  audit?: { ipAddress?: string; userAgent?: string },
+): Promise<UserDTO> {
+  const tokenHash = hashToken(rawToken);
+  const user = await prisma.user.findFirst({
+    where: {
+      pendingEmailTokenHash: tokenHash,
+      pendingEmailExpiresAt: { gt: new Date() },
+      deletedAt: null,
+    },
+  });
+
+  if (!user || !user.pendingEmail) {
+    throw new BadRequestError("Invalid or expired email change token");
+  }
+
+  const pendingEmail = user.pendingEmail;
+  const existing = await prisma.user.findUnique({ where: { email: pendingEmail } });
+  if (existing && existing.id !== user.id) {
+    throw new ConflictError("An account with this email already exists");
+  }
+
+  const updated = await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      email: pendingEmail,
+      emailVerified: true,
+      emailVerifiedAt: new Date(),
+      pendingEmail: null,
+      pendingEmailTokenHash: null,
+      pendingEmailExpiresAt: null,
+    },
+  });
+
+  await recordSecurityAudit({
+    userId: user.id,
+    action: "account.email_changed",
+    ipAddress: audit?.ipAddress,
+    userAgent: audit?.userAgent,
+    metadata: { newEmail: pendingEmail },
+  });
+
+  return toUserDTO(updated);
+}

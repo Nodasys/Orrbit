@@ -8,6 +8,7 @@ import type {
 export interface OrrbitSession {
   user: UserDTO;
   tokens: AuthTokensDTO;
+  sessionId: string;
 }
 
 export interface OrrbitBridgeApi {

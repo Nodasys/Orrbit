@@ -3,9 +3,10 @@ import { dirname, resolve } from "node:path";
 import { config as loadEnv } from "dotenv";
 import { z } from "zod";
 
-// Load the repository-root .env once, at import time.
 const __dirname = dirname(fileURLToPath(import.meta.url));
 loadEnv({ path: resolve(__dirname, "../../../../.env") });
+
+const DEV_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString("base64");
 
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
@@ -25,6 +26,21 @@ const envSchema = z.object({
   STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
   STORAGE_LOCAL_DIR: z.string().default("./storage/uploads"),
   PUBLIC_BASE_URL: z.string().url().default("http://localhost:4000"),
+
+  ENCRYPTION_MASTER_KEY: z
+    .string()
+    .default(DEV_ENCRYPTION_KEY)
+    .refine((value) => Buffer.from(value, "base64").length >= 32, {
+      message: "ENCRYPTION_MASTER_KEY must be base64 encoding at least 32 bytes",
+    }),
+  ENCRYPTION_KEY_VERSION: z.coerce.number().int().positive().default(1),
+  TOTP_ISSUER: z.string().default("Orrbit"),
+  EMAIL_FROM: z.string().default("noreply@orrbit.local"),
+  APP_BASE_URL: z.string().url().default("http://localhost:4000"),
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().positive().optional(),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -37,7 +53,6 @@ if (!parsed.success) {
 
 export const env = parsed.data;
 
-/** Parsed list of allowed CORS origins. */
 export const corsOrigins = env.CORS_ORIGIN.split(",")
   .map((o) => o.trim())
   .filter(Boolean);
@@ -45,3 +60,15 @@ export const corsOrigins = env.CORS_ORIGIN.split(",")
 export const isProd = env.NODE_ENV === "production";
 
 export const publicBaseUrl = env.PUBLIC_BASE_URL.replace(/\/$/, "");
+
+export const smtpConfigured = Boolean(env.SMTP_HOST && env.SMTP_PORT);
+
+if (isProd && !smtpConfigured) {
+  console.error("SMTP_HOST and SMTP_PORT are required in production");
+  process.exit(1);
+}
+
+if (isProd && env.ENCRYPTION_MASTER_KEY === DEV_ENCRYPTION_KEY) {
+  console.error("Set a unique ENCRYPTION_MASTER_KEY in production");
+  process.exit(1);
+}

@@ -14,7 +14,7 @@ export const LIMITS = {
   TEAM_NAME_MAX: 80,
   FOLDER_NAME_MAX: 80,
   DISPLAY_NAME_MAX: 60,
-  PASSWORD_MIN: 8,
+  PASSWORD_MIN: 12,
   PASSWORD_MAX: 128,
 } as const;
 

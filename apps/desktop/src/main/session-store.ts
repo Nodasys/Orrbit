@@ -3,10 +3,10 @@ import { readFile, writeFile, unlink } from "node:fs/promises";
 import { app, safeStorage, type IpcMain } from "electron";
 
 /**
- * Persists the auth session (tokens + user) to disk in the app's userData
- * directory. When the OS supports it, the payload is encrypted with Electron's
- * safeStorage (backed by the OS keychain / credential store). Otherwise it
- * falls back to plaintext JSON (development convenience only).
+ * Persists the auth session (tokens, sessionId, and user) to disk in the app's
+ * userData directory. When the OS supports it, the payload is encrypted with
+ * Electron's safeStorage (backed by the OS keychain / credential store).
+ * Otherwise it falls back to plaintext JSON (development convenience only).
  */
 
 const SESSION_FILE = () => join(app.getPath("userData"), "orrbit-session.bin");

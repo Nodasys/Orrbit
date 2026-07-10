@@ -20,6 +20,7 @@ import {
   toConversationMessageDTO,
   toConversationSummaryDTO,
 } from "../../lib/mappers.js";
+import { toEncryptedMessageFields } from "../../lib/message-crypto.js";
 import { NotFoundError } from "../../lib/errors.js";
 import {
   requireConversationAccess,
@@ -146,14 +147,6 @@ function filterWhere(
                   description: {
                     contains: query.search,
                     mode: "insensitive",
-                  },
-                },
-                {
-                  messages: {
-                    some: {
-                      content: { contains: query.search, mode: "insensitive" },
-                      deletedAt: null,
-                    },
                   },
                 },
               ],
@@ -380,19 +373,22 @@ async function mentionedUsers(
   });
   const claimedRanges: Array<[number, number]> = [];
   const mentioned = new Set<string>();
-  const sorted = members.sort(
-    (a, b) => b.user.displayName.length - a.user.displayName.length,
-  );
+  const sorted = members.sort((a, b) => {
+    const aName = a.user.displayName ?? a.user.id;
+    const bName = b.user.displayName ?? b.user.id;
+    return bName.length - aName.length;
+  });
 
   for (const { user } of sorted) {
+    const mentionName = user.displayName ?? user.id;
     const pattern = new RegExp(
-      `(^|[\\s([{])@${escapeRegExp(user.displayName)}(?=$|[\\s.,!?;:)\\]}])`,
+      `(^|[\\s([{])@${escapeRegExp(mentionName)}(?=$|[\\s.,!?;:)\\]}])`,
       "gu",
     );
     for (const match of content.matchAll(pattern)) {
       const prefixLength = match[1]?.length ?? 0;
       const start = (match.index ?? 0) + prefixLength;
-      const end = start + user.displayName.length + 1;
+      const end = start + mentionName.length + 1;
       if (
         claimedRanges.some(
           ([from, to]) =>
@@ -436,8 +432,8 @@ async function createMessageInTransaction(
     data: {
       conversationId,
       authorId: userId,
-      content: input.content,
       type: input.type,
+      ...toEncryptedMessageFields(input.content),
       mentions: {
         create: mentionIds.map((mentionedUserId) => ({
           conversationId,

@@ -43,6 +43,121 @@
     "hasAccount": "Vous avez déjà un compte ?",
     "signUp": "S’inscrire"
   },
+  "security": {
+    "sectionDescription": "Mot de passe, authentification à deux facteurs, e-mail, nom d’utilisateur et sessions actives.",
+    "alerts": {
+      "label": "Alertes de sécurité",
+      "description": "M’envoyer un e-mail en cas d’activité de connexion suspecte."
+    },
+    "login": {
+      "identifierLabel": "E-mail ou nom d’utilisateur",
+      "identifierPlaceholder": "vous@nodasys.com ou nomutilisateur"
+    },
+    "password": {
+      "title": "Changer le mot de passe",
+      "current": "Mot de passe actuel",
+      "new": "Nouveau mot de passe",
+      "update": "Mettre à jour le mot de passe",
+      "updated": "Mot de passe mis à jour.",
+      "error": "Impossible de mettre à jour le mot de passe."
+    },
+    "passwordStrength": {
+      "label": "Force du mot de passe",
+      "veryWeak": "Très faible",
+      "weak": "Faible",
+      "medium": "Moyen",
+      "strong": "Fort",
+      "excellent": "Excellent",
+      "minLength": "Utilisez au moins {{count}} caractères."
+    },
+    "username": {
+      "label": "Nom d’utilisateur",
+      "placeholder": "votrenom",
+      "checking": "Vérification de la disponibilité…",
+      "available": "Nom d’utilisateur disponible",
+      "unchanged": "C’est votre nom d’utilisateur actuel",
+      "unavailable": "Nom d’utilisateur indisponible",
+      "checkFailed": "Impossible de vérifier le nom d’utilisateur",
+      "suggestions": "Essayez :",
+      "changeTitle": "Nom d’utilisateur",
+      "changeDescription": "Votre identifiant unique sur Orrbit.",
+      "changeSubmit": "Changer le nom d’utilisateur",
+      "changed": "Nom d’utilisateur mis à jour.",
+      "changeError": "Impossible de changer le nom d’utilisateur.",
+      "cooldown": "Vous pourrez changer votre nom d’utilisateur le {{date}}.",
+      "reasons": {
+        "USERNAME_TOO_SHORT": "Nom d’utilisateur trop court",
+        "USERNAME_TOO_LONG": "Nom d’utilisateur trop long",
+        "USERNAME_INVALID_FORMAT": "Format de nom d’utilisateur invalide",
+        "USERNAME_CONSECUTIVE_DOTS": "Le nom d’utilisateur ne peut pas contenir de points consécutifs",
+        "USERNAME_RESERVED": "Nom d’utilisateur réservé",
+        "USERNAME_TAKEN": "Nom d’utilisateur déjà pris"
+      }
+    },
+    "twoFactor": {
+      "title": "Authentification à deux facteurs",
+      "description": "Ajoutez une couche de sécurité avec une application d’authentification.",
+      "loginTitle": "Authentification à deux facteurs",
+      "loginDescription": "Entrez le code à 6 chiffres de votre application d’authentification.",
+      "codeLabel": "Code d’authentification",
+      "codePlaceholder": "000000",
+      "verify": "Vérifier",
+      "backToSignIn": "Retour à la connexion",
+      "statusEnabled": "L’authentification à deux facteurs est activée.",
+      "statusDisabled": "L’authentification à deux facteurs n’est pas activée.",
+      "startSetup": "Configurer l’authentification à deux facteurs",
+      "scanHint": "Scannez ce code QR avec votre application d’authentification, puis entrez le code de vérification.",
+      "qrAlt": "Code QR d’authentification à deux facteurs",
+      "enabled": "Authentification à deux facteurs activée.",
+      "disabled": "Authentification à deux facteurs désactivée.",
+      "disable": "Désactiver l’authentification à deux facteurs",
+      "setupError": "Impossible de démarrer la configuration.",
+      "verifyError": "Code de vérification invalide.",
+      "disableError": "Impossible de désactiver l’authentification à deux facteurs.",
+      "recoveryCodesTitle": "Codes de récupération",
+      "recoveryCodesHint": "Conservez ces codes en lieu sûr. Chaque code ne peut être utilisé qu’une fois si vous perdez l’accès à votre application."
+    },
+    "emailVerification": {
+      "title": "Vérifiez votre e-mail",
+      "description": "Nous avons envoyé un lien de vérification à {{email}}. Consultez votre boîte de réception pour activer votre compte.",
+      "backToSignIn": "Retour à la connexion",
+      "statusLabel": "Vérification de l’e-mail",
+      "verified": "Vérifié",
+      "unverified": "Non vérifié",
+      "resend": "Renvoyer l’e-mail de vérification",
+      "resent": "E-mail de vérification envoyé.",
+      "resendError": "Impossible de renvoyer l’e-mail de vérification."
+    },
+    "email": {
+      "title": "E-mail",
+      "description": "Statut de vérification et changement d’adresse e-mail."
+    },
+    "emailChange": {
+      "title": "Changer l’adresse e-mail",
+      "newEmail": "Nouvelle adresse e-mail",
+      "submit": "Demander le changement",
+      "pending": "Consultez la boîte de réception de votre nouvel e-mail pour confirmer.",
+      "pendingConfirmation": "Confirmation en attente pour {{email}}.",
+      "error": "Impossible de demander le changement d’e-mail."
+    },
+    "sessions": {
+      "title": "Sessions actives",
+      "description": "Appareils et navigateurs connectés à votre compte.",
+      "empty": "Aucune session active.",
+      "current": "Actuelle",
+      "lastActive": "Dernière activité",
+      "unknownDevice": "Appareil inconnu",
+      "untrust": "Retirer la confiance"
+    },
+    "dangerZone": {
+      "title": "Zone dangereuse",
+      "description": "La désactivation ou la suppression du compte est difficilement réversible.",
+      "disableDescription": "Désactiver temporairement votre compte.",
+      "deleteDescription": "Supprimer définitivement votre compte et vos données.",
+      "disableConfirm": "Entrez votre mot de passe pour confirmer. Vous serez déconnecté immédiatement.",
+      "deleteConfirm": "Cette action supprime définitivement votre compte. Entrez votre mot de passe pour confirmer."
+    }
+  },
   "userMenu": {
     "online": "En ligne",
     "away": "Absent",
@@ -172,8 +287,9 @@
     "displayName": "Nom affiché",
     "username": "Nom d’utilisateur",
     "usernamePlaceholder": "nom.utilisateur",
+    "usernameReadOnly": "Modifiez votre nom d’utilisateur dans Paramètres de sécurité.",
     "email": "Adresse e-mail",
-    "emailReadOnly": "Contactez un administrateur pour modifier votre e-mail.",
+    "emailReadOnly": "Modifiez votre e-mail dans Paramètres de sécurité.",
     "avatar": "Image de profil",
     "avatarHint": "PNG, JPG, JPEG ou WEBP. Maximum 2 Mo.",
     "changeAvatar": "Modifier l’image",

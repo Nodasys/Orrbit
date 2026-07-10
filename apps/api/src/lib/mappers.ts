@@ -13,18 +13,21 @@ import type {
   WorkspaceDTO,
 } from "@orrbit/shared";
 
-/** Prisma -> DTO mappers. Keep serialization in one place. */
+import { decryptMessageContent, toEncryptedMessageFields } from "./message-crypto.js";
 
 type UserRow = {
   id: string;
   email: string;
-  displayName: string;
+  displayName: string | null;
   username: string | null;
   avatarUrl: string | null;
   jobTitle: string | null;
   phone: string | null;
   company: string | null;
   location: string | null;
+  emailVerified?: boolean;
+  twoFactorEnabled?: boolean;
+  usernameChangeAvailableAt?: Date | null;
   createdAt: Date;
 };
 
@@ -32,13 +35,16 @@ export function toUserDTO(user: UserRow): UserDTO {
   return {
     id: user.id,
     email: user.email,
-    displayName: user.displayName,
+    displayName: user.displayName ?? user.username ?? user.email,
     username: user.username,
     avatarUrl: user.avatarUrl,
     jobTitle: user.jobTitle,
     phone: user.phone,
     company: user.company,
     location: user.location,
+    emailVerified: user.emailVerified ?? false,
+    twoFactorEnabled: user.twoFactorEnabled ?? false,
+    usernameChangeAvailableAt: user.usernameChangeAvailableAt?.toISOString() ?? null,
     createdAt: user.createdAt.toISOString(),
   };
 }
@@ -95,13 +101,16 @@ type MessageRow = {
   id: string;
   channelId: string;
   parentId: string | null;
-  content: string;
+  encryptedContent: string;
+  contentIv: string;
+  contentAuthTag: string;
+  encryptionKeyVersion: number;
   editedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
   author: {
     id: string;
-    displayName: string;
+    displayName: string | null;
     avatarUrl: string | null;
   };
 };
@@ -111,10 +120,10 @@ export function toMessageDTO(message: MessageRow): MessageDTO {
     id: message.id,
     channelId: message.channelId,
     parentId: message.parentId,
-    content: message.content,
+    content: decryptMessageContent(message),
     author: {
       id: message.author.id,
-      displayName: message.author.displayName,
+      displayName: message.author.displayName ?? message.author.id,
       avatarUrl: message.author.avatarUrl,
     },
     isEdited: message.editedAt !== null,
@@ -126,7 +135,7 @@ export function toMessageDTO(message: MessageRow): MessageDTO {
 type ConversationUserRow = {
   id: string;
   email: string;
-  displayName: string;
+  displayName: string | null;
   avatarUrl: string | null;
   jobTitle: string | null;
   phone: string | null;
@@ -135,7 +144,10 @@ type ConversationUserRow = {
 };
 
 export function toConversationUserDTO(user: ConversationUserRow): ConversationUserDTO {
-  return { ...user };
+  return {
+    ...user,
+    displayName: user.displayName ?? user.email,
+  };
 }
 
 type LabelRow = {
@@ -201,7 +213,10 @@ type ConversationMessageRow = {
   id: string;
   conversationId: string;
   type: ConversationMessageDTO["type"];
-  content: string;
+  encryptedContent: string;
+  contentIv: string;
+  contentAuthTag: string;
+  encryptionKeyVersion: number;
   editedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -222,7 +237,7 @@ export function toConversationMessageDTO(
     id: message.id,
     conversationId: message.conversationId,
     type: message.type,
-    content: message.content,
+    content: decryptMessageContent(message),
     author: toConversationUserDTO(message.author),
     mentions: message.mentions.map((mention) => ({
       ...mention,

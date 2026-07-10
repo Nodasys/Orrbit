@@ -8,6 +8,7 @@ import {
 } from "@orrbit/shared";
 import { prisma } from "../../lib/prisma.js";
 import { toMessageDTO } from "../../lib/mappers.js";
+import { toEncryptedMessageFields } from "../../lib/message-crypto.js";
 import { ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import {
   requireChannelAccess,
@@ -29,7 +30,10 @@ const messageSelect = {
   id: true,
   channelId: true,
   parentId: true,
-  content: true,
+  encryptedContent: true,
+  contentIv: true,
+  contentAuthTag: true,
+  encryptionKeyVersion: true,
   editedAt: true,
   createdAt: true,
   updatedAt: true,
@@ -60,9 +64,6 @@ export async function listMessages(
       channelId,
       deletedAt: null,
       ...(cursorDate ? { createdAt: { lt: cursorDate } } : {}),
-      ...(query.search
-        ? { content: { contains: query.search, mode: "insensitive" } }
-        : {}),
     },
     // id tiebreak keeps ordering deterministic when timestamps collide.
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -90,8 +91,8 @@ export async function createMessage(
     data: {
       channelId,
       authorId: userId,
-      content: input.content,
       parentId: input.parentId ?? null,
+      ...toEncryptedMessageFields(input.content),
     },
     select: messageSelect,
   });
@@ -122,7 +123,7 @@ export async function updateMessage(
 
   const updated = await prisma.message.update({
     where: { id: messageId },
-    data: { content: input.content, editedAt: new Date() },
+    data: { ...toEncryptedMessageFields(input.content), editedAt: new Date() },
     select: messageSelect,
   });
 

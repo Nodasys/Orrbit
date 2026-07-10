@@ -24,18 +24,24 @@ import {
 } from "../modules/workspace-admin/role.service.js";
 
 const suffix = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-const password = "SettingsTest123!";
+const password = "SettingsTest123456!";
 let ownerId = "";
 let memberId = "";
 let workspaceId = "";
 
 before(async () => {
   const passwordHash = await hashPassword(password);
+  const ownerUsername = `owner_${suffix}`.slice(0, 24).toLowerCase();
+  const memberUsername = `member_${suffix}`.slice(0, 24).toLowerCase();
   const [owner, member] = await Promise.all([
     prisma.user.create({
       data: {
         email: `settings-owner-${suffix}@test.orrbit.local`,
         displayName: "Settings Owner",
+        username: ownerUsername,
+        usernameNormalized: ownerUsername,
+        emailVerified: true,
+        emailVerifiedAt: new Date(),
         passwordHash,
       },
     }),
@@ -43,6 +49,10 @@ before(async () => {
       data: {
         email: `settings-member-${suffix}@test.orrbit.local`,
         displayName: "Settings Member",
+        username: memberUsername,
+        usernameNormalized: memberUsername,
+        emailVerified: true,
+        emailVerifiedAt: new Date(),
         passwordHash,
       },
     }),
@@ -76,7 +86,7 @@ after(async () => {
 test("login rotation keeps refresh tokens on one durable session", async () => {
   const owner = await prisma.user.findUniqueOrThrow({ where: { id: ownerId } });
   const result = await login(
-    { email: owner.email, password },
+    { identifier: owner.email, password },
     {
       name: "Integration browser",
       userAgent: "Orrbit settings integration test",
@@ -85,11 +95,12 @@ test("login rotation keeps refresh tokens on one durable session", async () => {
     },
   );
   const first = await prisma.refreshToken.findUniqueOrThrow({
-    where: { tokenHash: hashRefreshToken(result.tokens.refreshToken) },
+    where: { tokenHash: hashRefreshToken(result.tokens!.refreshToken) },
   });
   assert.ok(first.sessionId);
+  assert.ok(result.tokens);
 
-  const rotated = await refresh(result.tokens.refreshToken);
+  const rotated = await refresh(result.tokens!.refreshToken);
   const second = await prisma.refreshToken.findUniqueOrThrow({
     where: { tokenHash: hashRefreshToken(rotated.refreshToken) },
   });

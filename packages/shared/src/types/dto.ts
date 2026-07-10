@@ -21,7 +21,18 @@ export interface UserDTO {
   phone: string | null;
   company: string | null;
   location: string | null;
+  emailVerified: boolean;
+  twoFactorEnabled: boolean;
+  usernameChangeAvailableAt: string | null;
   createdAt: string;
+}
+
+export interface UsernameCheckResult {
+  available: boolean;
+  username: string;
+  normalizedUsername: string;
+  reason?: string;
+  suggestions?: string[];
 }
 
 export interface ProfileDTO extends UserDTO {
@@ -33,6 +44,7 @@ export interface ProfileDTO extends UserDTO {
   websiteUrl: string | null;
   socialLinks: string[];
   recoveryEmail: string | null;
+  pendingEmail: string | null;
   disabledAt: string | null;
   updatedAt: string;
 }
@@ -47,6 +59,7 @@ export interface UserSessionDTO {
   lastActiveAt: string;
   revokedAt: string | null;
   createdAt: string;
+  isCurrent?: boolean;
 }
 
 export interface WorkspaceMemberDTO {
@@ -98,6 +111,7 @@ export interface SettingsCapabilitiesDTO {
     sessions: true;
     notifications: true;
     localJsonExport: true;
+    twoFactorAuthentication: true;
   };
   unavailable: Record<
     string,
@@ -108,11 +122,24 @@ export interface SettingsCapabilitiesDTO {
 export interface AuthTokensDTO {
   accessToken: string;
   refreshToken: string;
+  sessionId: string;
 }
 
 export interface AuthResultDTO {
   user: UserDTO;
-  tokens: AuthTokensDTO;
+  tokens?: AuthTokensDTO;
+  emailVerificationRequired?: boolean;
+  requires2fa?: boolean;
+  challengeToken?: string;
+}
+
+export interface TwoFactorSetupResultDTO {
+  otpauthUrl: string;
+  secret: string;
+}
+
+export interface TwoFactorVerifyResultDTO {
+  recoveryCodes: string[];
 }
 
 export interface WorkspaceDTO {

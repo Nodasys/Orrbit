@@ -43,6 +43,121 @@
     "hasAccount": "Already have an account?",
     "signUp": "Sign up"
   },
+  "security": {
+    "sectionDescription": "Password, two-factor authentication, email, username, and active sessions.",
+    "alerts": {
+      "label": "Security alerts",
+      "description": "Email me about suspicious sign-in activity."
+    },
+    "login": {
+      "identifierLabel": "Email or username",
+      "identifierPlaceholder": "you@nodasys.com or username"
+    },
+    "password": {
+      "title": "Change password",
+      "current": "Current password",
+      "new": "New password",
+      "update": "Update password",
+      "updated": "Password updated.",
+      "error": "Could not update password."
+    },
+    "passwordStrength": {
+      "label": "Password strength",
+      "veryWeak": "Very weak",
+      "weak": "Weak",
+      "medium": "Medium",
+      "strong": "Strong",
+      "excellent": "Excellent",
+      "minLength": "Use at least {{count}} characters."
+    },
+    "username": {
+      "label": "Username",
+      "placeholder": "yourname",
+      "checking": "Checking availability…",
+      "available": "Username is available",
+      "unchanged": "This is your current username",
+      "unavailable": "Username is not available",
+      "checkFailed": "Could not check username",
+      "suggestions": "Try:",
+      "changeTitle": "Username",
+      "changeDescription": "Your unique handle across Orrbit.",
+      "changeSubmit": "Change username",
+      "changed": "Username updated.",
+      "changeError": "Could not change username.",
+      "cooldown": "You can change your username again on {{date}}.",
+      "reasons": {
+        "USERNAME_TOO_SHORT": "Username is too short",
+        "USERNAME_TOO_LONG": "Username is too long",
+        "USERNAME_INVALID_FORMAT": "Invalid username format",
+        "USERNAME_CONSECUTIVE_DOTS": "Username cannot contain consecutive dots",
+        "USERNAME_RESERVED": "Username is reserved",
+        "USERNAME_TAKEN": "Username is already taken"
+      }
+    },
+    "twoFactor": {
+      "title": "Two-factor authentication",
+      "description": "Add an extra layer of security with an authenticator app.",
+      "loginTitle": "Two-factor authentication",
+      "loginDescription": "Enter the 6-digit code from your authenticator app.",
+      "codeLabel": "Authentication code",
+      "codePlaceholder": "000000",
+      "verify": "Verify",
+      "backToSignIn": "Back to sign in",
+      "statusEnabled": "Two-factor authentication is enabled.",
+      "statusDisabled": "Two-factor authentication is not enabled.",
+      "startSetup": "Set up two-factor",
+      "scanHint": "Scan this QR code with your authenticator app, then enter the verification code.",
+      "qrAlt": "Two-factor authentication QR code",
+      "enabled": "Two-factor authentication enabled.",
+      "disabled": "Two-factor authentication disabled.",
+      "disable": "Disable two-factor",
+      "setupError": "Could not start two-factor setup.",
+      "verifyError": "Invalid verification code.",
+      "disableError": "Could not disable two-factor authentication.",
+      "recoveryCodesTitle": "Recovery codes",
+      "recoveryCodesHint": "Save these codes in a safe place. Each code can be used once if you lose access to your authenticator."
+    },
+    "emailVerification": {
+      "title": "Verify your email",
+      "description": "We sent a verification link to {{email}}. Check your inbox to activate your account.",
+      "backToSignIn": "Back to sign in",
+      "statusLabel": "Email verification",
+      "verified": "Verified",
+      "unverified": "Not verified",
+      "resend": "Resend verification email",
+      "resent": "Verification email sent.",
+      "resendError": "Could not resend verification email."
+    },
+    "email": {
+      "title": "Email",
+      "description": "Verification status and email address changes."
+    },
+    "emailChange": {
+      "title": "Change email address",
+      "newEmail": "New email address",
+      "submit": "Request email change",
+      "pending": "Check your new email inbox to confirm the change.",
+      "pendingConfirmation": "Confirmation pending for {{email}}.",
+      "error": "Could not request email change."
+    },
+    "sessions": {
+      "title": "Active sessions",
+      "description": "Devices and browsers signed in to your account.",
+      "empty": "No active sessions.",
+      "current": "Current",
+      "lastActive": "Last active",
+      "unknownDevice": "Unknown device",
+      "untrust": "Untrust"
+    },
+    "dangerZone": {
+      "title": "Danger zone",
+      "description": "Disabling or deleting your account cannot be undone easily.",
+      "disableDescription": "Temporarily deactivate your account.",
+      "deleteDescription": "Permanently remove your account and data.",
+      "disableConfirm": "Enter your password to confirm. You will be signed out immediately.",
+      "deleteConfirm": "This permanently deletes your account. Enter your password to confirm."
+    }
+  },
   "userMenu": {
     "online": "Online",
     "away": "Away",
@@ -172,8 +287,9 @@
     "displayName": "Display name",
     "username": "Username",
     "usernamePlaceholder": "username",
+    "usernameReadOnly": "Change your username in Security settings.",
     "email": "Email address",
-    "emailReadOnly": "Contact an administrator to change your email.",
+    "emailReadOnly": "Change your email in Security settings.",
     "avatar": "Profile picture",
     "avatarHint": "PNG, JPG, JPEG, or WEBP. Maximum 2 MB.",
     "changeAvatar": "Change profile picture",

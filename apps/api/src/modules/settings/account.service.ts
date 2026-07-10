@@ -12,18 +12,22 @@ import {
   UnauthorizedError,
 } from "../../lib/errors.js";
 import { hashPassword, verifyPassword } from "../../lib/password.js";
+import { toUserDTO } from "../../lib/mappers.js";
 import { recordAuditEvent } from "./audit.service.js";
 
 export function toProfileDTO(user: {
   id: string;
   email: string;
-  displayName: string;
+  displayName: string | null;
   username: string | null;
   avatarUrl: string | null;
   jobTitle: string | null;
   phone: string | null;
   company: string | null;
   location: string | null;
+  emailVerified?: boolean;
+  twoFactorEnabled?: boolean;
+  usernameChangeAvailableAt?: Date | null;
   biography: string | null;
   profileBannerUrl: string | null;
   customStatus: string | null;
@@ -32,18 +36,25 @@ export function toProfileDTO(user: {
   websiteUrl: string | null;
   socialLinks: Prisma.JsonValue;
   recoveryEmail: string | null;
+  pendingEmail?: string | null;
   disabledAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }): ProfileDTO {
   return {
-    ...user,
+    ...toUserDTO(user),
+    biography: user.biography,
+    profileBannerUrl: user.profileBannerUrl,
+    customStatus: user.customStatus,
+    timeZone: user.timeZone,
+    websiteUrl: user.websiteUrl,
+    recoveryEmail: user.recoveryEmail,
+    pendingEmail: user.pendingEmail ?? null,
     socialLinks: Array.isArray(user.socialLinks)
       ? user.socialLinks.filter((value): value is string => typeof value === "string")
       : [],
     statusExpiresAt: user.statusExpiresAt?.toISOString() ?? null,
     disabledAt: user.disabledAt?.toISOString() ?? null,
-    createdAt: user.createdAt.toISOString(),
     updatedAt: user.updatedAt.toISOString(),
   };
 }
@@ -65,11 +76,12 @@ export async function updateProfile(
   input: UpdateProfileInput,
 ): Promise<ProfileDTO> {
   await requireActiveUser(userId);
+  const { username: _username, email: _email, ...profileFields } = input;
   try {
     const user = await prisma.user.update({
       where: { id: userId },
       data: {
-        ...input,
+        ...profileFields,
         socialLinks: input.socialLinks,
         statusExpiresAt:
           input.statusExpiresAt === undefined

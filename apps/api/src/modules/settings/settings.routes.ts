@@ -81,9 +81,15 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
     ),
   }));
 
-  app.get("/settings/sessions", async (request) => ({
-    sessions: await sessionService.listSessions(requireUser(request).id),
-  }));
+  app.get("/settings/sessions", async (request) => {
+    const currentSessionId = request.headers["x-session-id"];
+    return {
+      sessions: await sessionService.listSessions(
+        requireUser(request).id,
+        typeof currentSessionId === "string" ? currentSessionId : undefined,
+      ),
+    };
+  });
 
   app.patch("/settings/sessions/:sessionId", async (request) => {
     const { sessionId } = sessionIdParamSchema.parse(request.params);
@@ -171,10 +177,10 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
         sessions: true,
         notifications: true,
         localJsonExport: true,
+        twoFactorAuthentication: true,
       },
       unavailable: Object.fromEntries(
         [
-          "twoFactorAuthentication",
           "passkeys",
           "emailNotifications",
           "mobilePushNotifications",
