@@ -11,6 +11,10 @@ export const WORKSPACE_PERMISSIONS = {
   VIEW_CHANNELS: "view.channels",
   DELETE_MESSAGES: "delete.messages",
   VIEW_AUDIT: "view.audit",
+  USE_GIFS: "use.gifs",
+  UPLOAD_GIFS: "upload.gifs",
+  MANAGE_GIFS: "manage.gifs",
+  MANAGE_GIF_PROVIDER: "manage.gif.provider",
 } as const;
 
 export type WorkspacePermission =
@@ -26,6 +30,7 @@ const ROLE_PERMISSIONS: Record<WorkspaceRoleName, ReadonlySet<WorkspacePermissio
   member: new Set([
     WORKSPACE_PERMISSIONS.SEND_MESSAGES,
     WORKSPACE_PERMISSIONS.VIEW_CHANNELS,
+    WORKSPACE_PERMISSIONS.USE_GIFS,
   ]),
   admin: new Set([
     WORKSPACE_PERMISSIONS.MANAGE_CHANNELS,
@@ -36,6 +41,9 @@ const ROLE_PERMISSIONS: Record<WorkspaceRoleName, ReadonlySet<WorkspacePermissio
     WORKSPACE_PERMISSIONS.VIEW_CHANNELS,
     WORKSPACE_PERMISSIONS.DELETE_MESSAGES,
     WORKSPACE_PERMISSIONS.VIEW_AUDIT,
+    WORKSPACE_PERMISSIONS.USE_GIFS,
+    WORKSPACE_PERMISSIONS.UPLOAD_GIFS,
+    WORKSPACE_PERMISSIONS.MANAGE_GIFS,
   ]),
   owner: new Set(Object.values(WORKSPACE_PERMISSIONS)),
 };

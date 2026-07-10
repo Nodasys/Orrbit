@@ -30,6 +30,11 @@ class SocketManager {
       auth: { token: accessToken },
       transports: ["websocket"],
       autoConnect: true,
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 30000,
+      randomizationFactor: 0.4,
     });
     this.setState("connecting");
     this.socket.on("connect", () => this.setState("connected"));

@@ -58,6 +58,7 @@ export async function createWorkspace(
       slug,
       ownerId: userId,
       members: { create: { userId, role: "owner" } },
+      gifSettings: { create: {} },
       // Every workspace starts with a #general channel the creator belongs to.
       channels: {
         create: {

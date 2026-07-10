@@ -4,6 +4,15 @@ import { Prisma } from "@prisma/client";
 import { AppError } from "../lib/errors.js";
 import { isProd } from "../config/env.js";
 
+function zodFieldErrors(error: ZodError): Record<string, string> {
+  const fields: Record<string, string> = {};
+  for (const issue of error.issues) {
+    const key = issue.path.length > 0 ? issue.path.join(".") : "_root";
+    if (!fields[key]) fields[key] = issue.message;
+  }
+  return fields;
+}
+
 /** Central error handler producing a consistent { error } envelope. */
 export function errorHandler(
   error: FastifyError | Error,
@@ -18,11 +27,16 @@ export function errorHandler(
   }
 
   if (error instanceof ZodError) {
+    const fields = zodFieldErrors(error);
+    if (!isProd) {
+      request.log.warn({ fields, body: request.body }, "Request validation failed");
+    }
     reply.status(400).send({
       error: {
         code: "VALIDATION_ERROR",
         message: "Request validation failed",
-        details: error.flatten(),
+        fields,
+        details: isProd ? undefined : error.flatten(),
       },
     });
     return;
@@ -43,7 +57,6 @@ export function errorHandler(
     }
   }
 
-  // Fastify's own validation errors carry a statusCode.
   const statusCode = (error as FastifyError).statusCode;
   if (typeof statusCode === "number" && statusCode < 500) {
     reply.status(statusCode).send({

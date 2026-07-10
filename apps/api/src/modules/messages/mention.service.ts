@@ -6,6 +6,7 @@ const mentionMessageSelect = {
   id: true,
   channelId: true,
   parentId: true,
+  type: true,
   encryptedContent: true,
   contentIv: true,
   contentAuthTag: true,
@@ -45,6 +46,18 @@ const mentionMessageSelect = {
           status: true,
         },
       },
+    },
+  },
+  gifEmbed: {
+    select: {
+      provider: true,
+      providerGifId: true,
+      internalGifId: true,
+      title: true,
+      originalUrl: true,
+      previewUrl: true,
+      width: true,
+      height: true,
     },
   },
 } as const;

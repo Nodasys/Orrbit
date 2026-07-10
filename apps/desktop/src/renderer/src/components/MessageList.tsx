@@ -70,7 +70,7 @@ export function MessageList({ channelId }: { channelId: string }) {
   }
 
   return (
-    <div ref={scrollRef} className="flex-1 overflow-y-auto px-1 py-5">
+    <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-1 py-5">
       {loadingOlder && (
         <div className="flex justify-center py-2">
           <Spinner className="h-4 w-4" />

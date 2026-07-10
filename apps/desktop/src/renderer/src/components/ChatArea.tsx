@@ -27,11 +27,13 @@ export function ChatArea() {
   }
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col bg-bg-panel">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-bg-panel">
       <ChatHeader channel={channel} />
       <MessageList channelId={channel.id} />
       <TypingIndicator channelId={channel.id} />
-      <MessageComposer channelId={channel.id} channelName={channel.name} />
+      <div className="shrink-0">
+        <MessageComposer channelId={channel.id} channelName={channel.name} />
+      </div>
     </div>
   );
 }

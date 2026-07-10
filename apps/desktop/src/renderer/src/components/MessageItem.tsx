@@ -7,9 +7,11 @@ import { useChatStore } from "../store/chat.js";
 import { useAuthStore } from "../store/auth.js";
 import { useUserProfileStore, profileAnchorFromEvent } from "../store/userProfile.js";
 import { MessageContent } from "./messages/MessageContent.js";
-import { LinkPreviewCard } from "./messages/LinkPreviewCard.js";
+import { GifMessage } from "./messages/GifMessage.js";
+import { MessageLinkPreviews } from "./messages/MessageLinkPreviews.js";
 import { fieldClass, textareaClass } from "../lib/fieldStyles.js";
 import { cn } from "../lib/cn.js";
+import { useSettingsStore } from "../store/settings.js";
 
 interface MessageItemProps {
   message: MessageDTO;
@@ -30,6 +32,10 @@ export function MessageItem({ message, showHeader, isOwn, groupStart }: MessageI
   const getMemberDisplayName = useChatStore((s) => s.getMemberDisplayName);
   const openProfile = useUserProfileStore((s) => s.openProfile);
   const currentUserId = useAuthStore((s) => s.user?.id ?? null);
+  const linkPreviewsEnabled = useSettingsStore(
+    (s) => s.preferenceDocument.textMedia.linkPreviews,
+  );
+  const gifAutoplay = useSettingsStore((s) => s.preferenceDocument.textMedia.gifAutoplay);
   const authorName = getMemberDisplayName(message.author.id, message.author.displayName);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(message.content);
@@ -105,6 +111,13 @@ export function MessageItem({ message, showHeader, isOwn, groupStart }: MessageI
               </Button>
             </div>
           </div>
+        ) : message.type === "gif" && message.gifEmbed ? (
+          <>
+            <GifMessage gif={message.gifEmbed} autoplay={gifAutoplay} />
+            {isOwn && message.deliveryState === "sending" && (
+              <p className="mt-0.5 text-xs text-content-faint">{t("message.sending")}</p>
+            )}
+          </>
         ) : (
           <>
             <p
@@ -140,9 +153,12 @@ export function MessageItem({ message, showHeader, isOwn, groupStart }: MessageI
                 )}
               </div>
             )}
-            {message.linkPreviews?.map((preview) => (
-              <LinkPreviewCard key={preview.id} preview={preview} />
-            ))}
+            <MessageLinkPreviews
+              messageId={message.id}
+              content={message.content}
+              previews={message.linkPreviews}
+              enabled={linkPreviewsEnabled}
+            />
           </>
         )}
       </div>

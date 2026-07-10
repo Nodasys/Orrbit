@@ -13,6 +13,7 @@ export interface OrrbitSession {
 
 export interface OrrbitBridgeApi {
   platform: NodeJS.Platform;
+  openExternalUrl: (url: string) => Promise<{ ok: boolean }>;
   session: {
     get: () => Promise<OrrbitSession | null>;
     set: (data: OrrbitSession) => Promise<void>;

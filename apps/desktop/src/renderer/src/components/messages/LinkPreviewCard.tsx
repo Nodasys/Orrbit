@@ -6,9 +6,10 @@ import { openExternalUrl } from "../../lib/openExternal.js";
 interface LinkPreviewCardProps {
   preview: LinkPreviewDTO;
   className?: string;
+  onHide?: () => void;
 }
 
-export function LinkPreviewCard({ preview, className }: LinkPreviewCardProps) {
+export function LinkPreviewCard({ preview, className, onHide }: LinkPreviewCardProps) {
   const { t } = useTranslation();
 
   if (preview.status !== "ready") return null;
@@ -24,21 +25,19 @@ export function LinkPreviewCard({ preview, className }: LinkPreviewCardProps) {
   }
 
   return (
-    <button
-      type="button"
-      onClick={() => void openExternalUrl(preview.url)}
-      className={cn(
-        "mt-2 flex w-full max-w-md overflow-hidden rounded-md border border-border bg-bg-panel text-left transition-colors hover:bg-bg-hover",
-        className,
-      )}
-      title={t("message.openLink")}
-    >
+    <div className={cn("mt-2 flex max-w-md flex-col gap-1", className)}>
+      <button
+        type="button"
+        onClick={() => void openExternalUrl(preview.url)}
+        className="flex w-full overflow-hidden rounded-md border border-border bg-bg-panel text-left transition-colors hover:bg-bg-hover"
+        title={t("message.openLink")}
+      >
       {preview.imageUrl && (
         <div className="h-20 w-28 shrink-0 overflow-hidden border-r border-border bg-bg-raised">
           <img
             src={preview.imageUrl}
             alt=""
-            className="h-full w-full object-cover"
+            className="h-full max-h-20 w-full max-w-28 object-cover"
             loading="lazy"
             referrerPolicy="no-referrer"
           />
@@ -51,6 +50,16 @@ export function LinkPreviewCard({ preview, className }: LinkPreviewCardProps) {
         )}
         <p className="mt-1 truncate text-[11px] text-content-faint">{domain}</p>
       </div>
-    </button>
+      </button>
+      {onHide && (
+        <button
+          type="button"
+          onClick={onHide}
+          className="self-start text-[11px] text-content-faint hover:text-content"
+        >
+          {t("message.hidePreview")}
+        </button>
+      )}
+    </div>
   );
 }

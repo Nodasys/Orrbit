@@ -16,7 +16,11 @@ import { Icon } from "../components/ui/Icons.js";
 import { CreateWorkspaceModal } from "../components/modals/CreateWorkspaceModal.js";
 import { ContextMenuRoot } from "../components/context-menu/ContextMenu.js";
 import { LayoutOverlays } from "../components/layout/LayoutOverlays.js";
+import { ConnectionBanner } from "../components/layout/ConnectionBanner.js";
+import { GlobalSearchBar } from "../components/search/GlobalSearchBar.js";
+import { ToastHost } from "../components/ui/ToastHost.js";
 import { usePresenceActivity } from "../hooks/usePresenceActivity.js";
+import { useConnectionStore } from "../store/connection.js";
 
 export function AppShell() {
   const loadWorkspaces = useChatStore((s) => s.loadWorkspaces);
@@ -37,9 +41,14 @@ export function AppShell() {
   const hydrateConversationsPanel = useUiStore((s) => s.hydrateConversationsPanel);
   const machine = useSettingsStore((s) => s.machine);
   const hydrateMachine = useSettingsStore((s) => s.hydrateMachine);
+  const hydrateConnection = useConnectionStore((s) => s.hydrate);
   const [createOpen, setCreateOpen] = useState(false);
 
   usePresenceActivity();
+
+  useEffect(() => {
+    return hydrateConnection();
+  }, [hydrateConnection]);
 
   useEffect(() => {
     void hydrateMachine();
@@ -111,7 +120,11 @@ export function AppShell() {
       <WorkspaceRail />
       <NavigationSidebar />
       {conversationsEnabled && <ConversationList />}
-      <div className="relative flex min-w-0 flex-1 flex-col">
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="app-no-drag flex shrink-0 items-center gap-3 border-b border-border bg-bg-panel px-3 py-2">
+          <GlobalSearchBar />
+        </div>
+        <ConnectionBanner />
         {collapsed && conversationsEnabled && activeSelection?.kind !== "channel" && (
           <div className="absolute left-0 top-2 z-20">
             <CollapsiblePanelToggle
@@ -137,6 +150,7 @@ export function AppShell() {
       )}
       <ContextMenuRoot />
       <LayoutOverlays />
+      <ToastHost />
     </div>
   );
 }

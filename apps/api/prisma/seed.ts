@@ -70,6 +70,7 @@ async function upsertUser(
       usernameNormalized,
       emailVerified: true,
       emailVerifiedAt: new Date(),
+      passwordHash,
     },
     create: {
       ...data,

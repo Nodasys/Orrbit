@@ -72,6 +72,8 @@ interface ChatState {
     },
   ) => void;
   retryMessage: (channelId: string, clientTempId: string) => void;
+  sendGifMessage: (channelId: string, gif: import("@orrbit/shared").GifItemDTO) => Promise<void>;
+  syncMissedMessages: (channelId: string) => Promise<void>;
   editMessage: (messageId: string, content: string) => Promise<void>;
   deleteMessage: (messageId: string) => Promise<void>;
   createChannel: (input: CreateChannelInput) => Promise<ChannelDTO | null>;
@@ -233,7 +235,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const rejoinRooms = () => {
       const { activeWorkspaceId, activeChannelId } = get();
       if (activeWorkspaceId) socketManager.joinWorkspace(activeWorkspaceId);
-      if (activeChannelId) socketManager.joinChannel(activeChannelId);
+      if (activeChannelId) {
+        socketManager.joinChannel(activeChannelId);
+        void get().syncMissedMessages(activeChannelId);
+      }
     };
 
     socket.on("connect", rejoinRooms);
@@ -489,6 +494,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   sendMessage(channelId, input) {
+    if (!navigator.onLine || socketManager.connectionState !== "connected") return;
     const user = useAuthStore.getState().user;
     if (!user) return;
 
@@ -498,6 +504,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       clientTempId: tempId,
       channelId,
       parentId: null,
+      type: "text",
       content: input.content,
       author: {
         id: user.id,
@@ -572,6 +579,100 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }));
 
     get().sendMessage(channelId, { content: message.content });
+  },
+
+  async sendGifMessage(channelId, gif) {
+    if (!navigator.onLine || socketManager.connectionState !== "connected") return;
+    const clientTempId = `gif-${Date.now()}`;
+    const user = useAuthStore.getState().user;
+    const optimistic: import("@orrbit/shared").MessageDTO = {
+      id: clientTempId,
+      channelId,
+      parentId: null,
+      type: "gif",
+      content: gif.title ?? "GIF",
+      author: {
+        id: user?.id ?? "me",
+        displayName: user?.displayName ?? "You",
+        avatarUrl: user?.avatarUrl ?? null,
+      },
+      isEdited: false,
+      mentions: [],
+      channelReferences: [],
+      gifEmbed: gif,
+      deliveryState: "sending",
+      clientTempId,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    set((state) => ({
+      messagesByChannel: {
+        ...state.messagesByChannel,
+        [channelId]: [...(state.messagesByChannel[channelId] ?? []), normalizeMessageForStore(optimistic)],
+      },
+    }));
+    try {
+      const result = await api.sendGifMessage(channelId, {
+        provider: gif.provider as "internal" | "giphy" | "custom",
+        providerGifId: gif.provider === "internal" ? undefined : gif.providerGifId,
+        internalGifId: gif.internalGifId ?? (gif.provider === "internal" ? gif.providerGifId : undefined),
+        title: gif.title,
+        originalUrl: gif.originalUrl,
+        previewUrl: gif.previewUrl,
+        width: gif.width,
+        height: gif.height,
+      });
+      const persisted = result.message;
+      set((state) => {
+        const existing = state.messagesByChannel[channelId] ?? [];
+        const withoutTemp = existing.filter((item) => item.clientTempId !== clientTempId);
+        if (withoutTemp.some((item) => item.id === persisted.id)) {
+          return {
+            messagesByChannel: { ...state.messagesByChannel, [channelId]: withoutTemp },
+          };
+        }
+        return {
+          messagesByChannel: {
+            ...state.messagesByChannel,
+            [channelId]: [...withoutTemp, normalizeMessageForStore(persisted)],
+          },
+        };
+      });
+    } catch {
+      set((state) => ({
+        messagesByChannel: {
+          ...state.messagesByChannel,
+          [channelId]: (state.messagesByChannel[channelId] ?? []).map((item) =>
+            item.clientTempId === clientTempId ? { ...item, deliveryState: "failed" } : item,
+          ),
+        },
+      }));
+    }
+  },
+
+  async syncMissedMessages(channelId) {
+    const existing = get().messagesByChannel[channelId] ?? [];
+    const last = existing[existing.length - 1];
+    if (!last) return;
+    try {
+      const page = await api.listMessages(channelId, { after: last.id, limit: 50 });
+      if (page.messages.length === 0) return;
+      set((state) => {
+        const current = state.messagesByChannel[channelId] ?? [];
+        const seen = new Set(current.map((item) => item.id));
+        const merged = [
+          ...current,
+          ...page.messages
+            .map((item) => normalizeMessageForStore(item))
+            .filter((item) => !seen.has(item.id)),
+        ];
+        return {
+          messagesByChannel: { ...state.messagesByChannel, [channelId]: merged },
+        };
+      });
+    } catch {
+      /* ignore sync failures */
+    }
   },
 
   async editMessage(messageId, content) {

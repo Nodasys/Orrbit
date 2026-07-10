@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import {
   channelIdParamSchema,
+  createGifMessageSchema,
   createMessageSchema,
   listMessagesQuerySchema,
   messageIdParamSchema,
@@ -27,6 +28,14 @@ export async function messageRoutes(app: FastifyInstance): Promise<void> {
     const { channelId } = channelIdParamSchema.parse(request.params);
     const input = createMessageSchema.parse(request.body);
     const message = await messageService.createMessage(id, channelId, input);
+    return reply.status(201).send({ message });
+  });
+
+  app.post("/channels/:channelId/messages/gif", async (request, reply) => {
+    const { id } = requireUser(request);
+    const { channelId } = channelIdParamSchema.parse(request.params);
+    const input = createGifMessageSchema.parse(request.body);
+    const message = await messageService.createGifMessage(id, channelId, input);
     return reply.status(201).send({ message });
   });
 

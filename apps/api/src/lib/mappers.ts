@@ -109,6 +109,7 @@ type MessageRow = {
   id: string;
   channelId: string;
   parentId: string | null;
+  type?: "text" | "gif" | "system";
   encryptedContent: string;
   contentIv: string;
   contentAuthTag: string;
@@ -148,6 +149,16 @@ type MessageRow = {
       status: "pending" | "ready" | "failed" | "unsupported";
     };
   }>;
+  gifEmbed?: {
+    provider: string;
+    providerGifId: string | null;
+    internalGifId?: string | null;
+    title: string | null;
+    originalUrl: string;
+    previewUrl: string;
+    width: number | null;
+    height: number | null;
+  } | null;
 };
 
 export function toMessageDTO(
@@ -162,6 +173,7 @@ export function toMessageDTO(
     id: message.id,
     channelId: message.channelId,
     parentId: message.parentId,
+    type: message.type ?? "text",
     content: decryptMessageContent(message),
     author: {
       id: message.author.id,
@@ -200,6 +212,18 @@ export function toMessageDTO(
           faviconUrl: entry.linkPreview.faviconUrl,
           status: entry.linkPreview.status,
         })) ?? [],
+    gifEmbed: message.gifEmbed
+      ? {
+          provider: message.gifEmbed.provider,
+          providerGifId: message.gifEmbed.providerGifId,
+          internalGifId: message.gifEmbed.internalGifId ?? null,
+          title: message.gifEmbed.title,
+          originalUrl: message.gifEmbed.originalUrl,
+          previewUrl: message.gifEmbed.previewUrl,
+          width: message.gifEmbed.width,
+          height: message.gifEmbed.height,
+        }
+      : null,
     createdAt: message.createdAt.toISOString(),
     updatedAt: message.updatedAt.toISOString(),
   };

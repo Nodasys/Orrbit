@@ -21,6 +21,10 @@ const filters: Array<{ value: ConversationFilter; labelKey: string; icon: IconNa
   { value: "unassigned", labelKey: "navigation.unassigned", icon: "user" },
 ];
 
+function matchesQuery(value: string, query: string): boolean {
+  return value.toLowerCase().includes(query.toLowerCase());
+}
+
 export function NavigationSidebar() {
   const { t } = useTranslation();
   const workspaces = useChatStore((state) => state.workspaces);
@@ -33,8 +37,7 @@ export function NavigationSidebar() {
   const setFilters = useConversationStore((state) => state.setFilters);
   const filtersState = useConversationStore((state) => state.filters);
   const conversations = useConversationStore((state) => state.conversations);
-  const setSearch = useConversationStore((state) => state.setSearch);
-  const search = useConversationStore((state) => state.search);
+  const [navQuery, setNavQuery] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const createChannelOpen = useUiStore((state) => state.createChannelOpen);
   const setCreateChannelOpen = useUiStore((state) => state.setCreateChannelOpen);
@@ -42,6 +45,7 @@ export function NavigationSidebar() {
   const workspace = workspaces.find((item) => item.id === workspaceId);
   const conversationsEnabled = workspace?.conversationsEnabled ?? true;
   const foldersEnabled = workspace?.foldersEnabled ?? true;
+  const normalizedQuery = navQuery.trim();
 
   const folders = useMemo(
     () =>
@@ -54,6 +58,21 @@ export function NavigationSidebar() {
       ).sort((a, b) => a.sortOrder - b.sortOrder),
     [conversations],
   );
+
+  const filteredChannels = useMemo(() => {
+    if (!normalizedQuery) return channels;
+    return channels.filter((channel) => matchesQuery(channel.name, normalizedQuery) || matchesQuery(channel.topic ?? "", normalizedQuery));
+  }, [channels, normalizedQuery]);
+
+  const filteredFolders = useMemo(() => {
+    if (!normalizedQuery) return folders;
+    return folders.filter((folder) => matchesQuery(folder.name, normalizedQuery));
+  }, [folders, normalizedQuery]);
+
+  const filteredFilters = useMemo(() => {
+    if (!normalizedQuery) return filters;
+    return filters.filter((item) => matchesQuery(t(item.labelKey), normalizedQuery));
+  }, [normalizedQuery, t]);
 
   const chooseFilter = async (filter: ConversationFilter, folderId?: string) => {
     await setFilters({ filter, folderId });
@@ -76,19 +95,27 @@ export function NavigationSidebar() {
         </div>
       </div>
 
-      {conversationsEnabled && (
-        <div className="px-2 pb-1 pt-2">
-          <label className="relative block">
-            <Icon name="search" size={13} className="absolute left-2 top-1/2 -translate-y-1/2 text-content-faint" />
-            <input
-              value={search}
-              onChange={(event) => void setSearch(event.target.value)}
-              placeholder={t("navigation.searchPlaceholder")}
-              className={cn(fieldClass, "h-7 bg-bg pl-7 pr-2 text-xs outline-none")}
-            />
-          </label>
-        </div>
-      )}
+      <div className="px-2 pb-1 pt-2">
+        <label className="relative block">
+          <Icon name="search" size={13} className="absolute left-2 top-1/2 -translate-y-1/2 text-content-faint" />
+          <input
+            value={navQuery}
+            onChange={(event) => setNavQuery(event.target.value)}
+            placeholder={t("navigation.searchPlaceholder")}
+            className={cn(fieldClass, "app-no-drag h-7 bg-bg pl-7 pr-7 text-xs outline-none")}
+          />
+          {navQuery && (
+            <button
+              type="button"
+              aria-label={t("search.clear")}
+              onClick={() => setNavQuery("")}
+              className="app-no-drag absolute right-2 top-1/2 -translate-y-1/2 text-xs text-content-faint hover:text-content"
+            >
+              ×
+            </button>
+          )}
+        </label>
+      </div>
 
       <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         {conversationsEnabled && (
@@ -100,24 +127,26 @@ export function NavigationSidebar() {
               onClick={() => void chooseFilter("mine")}
             />
 
-            <NavSection title={t("navigation.conversations")}>
-              {filters.map((item) => (
-                <NavButton
-                  key={item.value}
-                  icon={item.icon}
-                  label={t(item.labelKey)}
-                  active={filtersState.filter === item.value && !filtersState.folderId}
-                  onClick={() => void chooseFilter(item.value)}
-                />
-              ))}
-            </NavSection>
+            {filteredFilters.length > 0 && (
+              <NavSection title={t("navigation.conversations")}>
+                {filteredFilters.map((item) => (
+                  <NavButton
+                    key={item.value}
+                    icon={item.icon}
+                    label={t(item.labelKey)}
+                    active={filtersState.filter === item.value && !filtersState.folderId}
+                    onClick={() => void chooseFilter(item.value)}
+                  />
+                ))}
+              </NavSection>
+            )}
           </>
         )}
 
         {conversationsEnabled && foldersEnabled && (
           <NavSection title={t("navigation.folders")}>
-            {folders.length ? (
-              folders.map((folder) => (
+            {filteredFolders.length ? (
+              filteredFolders.map((folder) => (
                 <NavButton
                   key={folder.id}
                   icon="folder"
@@ -127,6 +156,8 @@ export function NavigationSidebar() {
                   onClick={() => void chooseFilter("all", folder.id)}
                 />
               ))
+            ) : normalizedQuery ? (
+              <p className="px-2 py-1 text-[11px] text-content-faint">{t("search.noResults")}</p>
             ) : (
               <p className="px-2 py-1 text-[11px] text-content-faint">{t("navigation.noFolders")}</p>
             )}
@@ -147,8 +178,8 @@ export function NavigationSidebar() {
         >
           {loadingChannels ? (
             <div className="flex justify-center py-3"><Spinner className="h-4 w-4" /></div>
-          ) : channels.length ? (
-            channels.map((channel) => (
+          ) : filteredChannels.length ? (
+            filteredChannels.map((channel) => (
               <NavButton
                 key={channel.id}
                 icon={channel.type === "private" ? "lock" : "hash"}
@@ -159,7 +190,9 @@ export function NavigationSidebar() {
               />
             ))
           ) : (
-            <p className="px-2 py-1 text-[11px] text-content-faint">{t("navigation.noChannels")}</p>
+            <p className="px-2 py-1 text-[11px] text-content-faint">
+              {normalizedQuery ? t("search.noResults") : t("navigation.noChannels")}
+            </p>
           )}
         </NavSection>
       </nav>

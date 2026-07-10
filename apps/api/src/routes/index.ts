@@ -11,6 +11,8 @@ import { workspaceAdminRoutes } from "../modules/workspace-admin/workspace-admin
 import { presenceRoutes } from "../modules/presence/presence.routes.js";
 import { attachmentRoutes } from "../modules/attachments/attachment.routes.js";
 import { linkRoutes } from "../modules/links/link-preview.routes.js";
+import { searchRoutes } from "../modules/search/search.routes.js";
+import { gifRoutes } from "../modules/gifs/gif.routes.js";
 
 /** Register all HTTP routes under the /api prefix. */
 export async function registerRoutes(app: FastifyInstance): Promise<void> {
@@ -30,6 +32,8 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       await api.register(presenceRoutes);
       await api.register(attachmentRoutes);
       await api.register(linkRoutes);
+      await api.register(searchRoutes);
+      await api.register(gifRoutes);
     },
     { prefix: "/api" },
   );

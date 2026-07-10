@@ -5,10 +5,21 @@ export const EXTERNAL_LINK_CHANNELS = {
   OPEN: "orrbit:open-external-url",
 } as const;
 
+const BLOCKED_PROTOCOLS = new Set([
+  "javascript:",
+  "file:",
+  "data:",
+  "blob:",
+  "vbscript:",
+  "about:",
+]);
+
 function isSafeExternalUrl(url: string): boolean {
   try {
     const parsed = new URL(url);
-    return parsed.protocol === "http:" || parsed.protocol === "https:";
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+    if (BLOCKED_PROTOCOLS.has(parsed.protocol)) return false;
+    return true;
   } catch {
     return false;
   }

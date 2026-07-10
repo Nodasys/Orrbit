@@ -9,7 +9,7 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test src/tests/conversation.integration.test.ts src/tests/settings.integration.test.ts",
+    "test": "node --import tsx --test src/tests/conversation.integration.test.ts src/tests/settings.integration.test.ts src/tests/gif.unit.test.ts",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "dotenv -e ../../.env -- prisma migrate dev",
     "prisma:deploy": "dotenv -e ../../.env -- prisma migrate deploy",

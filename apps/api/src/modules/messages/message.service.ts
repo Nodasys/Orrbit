@@ -1,4 +1,5 @@
 import {
+  WORKSPACE_PERMISSIONS,
   roleAtLeast,
   type CreateMessageInput,
   type ListMessagesQuery,
@@ -13,6 +14,7 @@ import { ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import {
   requireChannelAccess,
   requireWorkspaceMembership,
+  requireWorkspacePermission,
   requireWorkspaceUsers,
 } from "../../lib/permissions.js";
 import {
@@ -26,6 +28,14 @@ import {
   mentionMessageSelect,
 } from "./mention.service.js";
 import { attachLinkPreviewsToMessage } from "../links/link-preview.service.js";
+import { indexMessageLinks } from "../links/message-link.service.js";
+import type { CreateGifMessageInput } from "@orrbit/shared";
+import {
+  assertInternalGifExists,
+  recordInternalGifUse,
+} from "../gifs/gif-library.service.js";
+import { recordRecentGif } from "../gifs/gif-recent.service.js";
+import { resolveGifContext } from "../gifs/providers/resolve.js";
 
 const authorSelect = {
   id: true,
@@ -67,6 +77,7 @@ export async function listMessages(
   const access = await requireChannelAccess(userId, channelId);
 
   let cursorDate: Date | undefined;
+  let afterDate: Date | undefined;
   if (query.before) {
     const cursorMessage = await prisma.message.findFirst({
       where: { id: query.before, channelId },
@@ -76,6 +87,15 @@ export async function listMessages(
       cursorDate = cursorMessage.createdAt;
     }
   }
+  if (query.after) {
+    const afterMessage = await prisma.message.findFirst({
+      where: { id: query.after, channelId },
+      select: { createdAt: true },
+    });
+    if (afterMessage) {
+      afterDate = afterMessage.createdAt;
+    }
+  }
 
   const [rows, accessibleChannelIds, memberDisplayNames] = await Promise.all([
     prisma.message.findMany({
@@ -83,8 +103,11 @@ export async function listMessages(
         channelId,
         deletedAt: null,
         ...(cursorDate ? { createdAt: { lt: cursorDate } } : {}),
+        ...(afterDate ? { createdAt: { gt: afterDate } } : {}),
       },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      orderBy: afterDate
+        ? [{ createdAt: "asc" }, { id: "asc" }]
+        : [{ createdAt: "desc" }, { id: "desc" }],
       take: query.limit + 1,
       select: mentionMessageSelect,
     }),
@@ -96,12 +119,74 @@ export async function listMessages(
   const page = hasMore ? rows.slice(0, query.limit) : rows;
   const nextCursor = hasMore ? (page[page.length - 1]?.id ?? null) : null;
 
-  const messages = page
-    .reverse()
-    .map((row) =>
-      toMessageDTO(row, { accessibleChannelIds, memberDisplayNames }),
-    );
+  const messages = afterDate
+    ? page.map((row) => toMessageDTO(row, { accessibleChannelIds, memberDisplayNames }))
+    : page
+        .reverse()
+        .map((row) => toMessageDTO(row, { accessibleChannelIds, memberDisplayNames }));
   return { messages, hasMore, nextCursor };
+}
+
+export async function createGifMessage(
+  userId: string,
+  channelId: string,
+  input: CreateGifMessageInput,
+): Promise<MessageDTO> {
+  const access = await requireChannelAccess(userId, channelId);
+  await requireWorkspacePermission(userId, access.workspaceId, WORKSPACE_PERMISSIONS.USE_GIFS);
+  const context = await resolveGifContext(access.workspaceId);
+  if (!context.gifsEnabled || context.configuredMode === "disabled") {
+    throw new ForbiddenError("GIFs are disabled in this workspace");
+  }
+
+  if (input.provider === "internal" && input.internalGifId) {
+    await assertInternalGifExists(access.workspaceId, input.internalGifId);
+  }
+
+  const message = await prisma.$transaction(async (tx) => {
+    const created = await tx.message.create({
+      data: {
+        channelId,
+        authorId: userId,
+        parentId: input.parentId ?? null,
+        type: "gif",
+        ...toEncryptedMessageFields(input.title ?? "GIF"),
+        gifEmbed: {
+          create: {
+            type: "gif",
+            provider: input.provider,
+            providerGifId: input.providerGifId ?? null,
+            internalGifId: input.internalGifId ?? null,
+            title: input.title ?? null,
+            originalUrl: input.originalUrl,
+            previewUrl: input.previewUrl,
+            width: input.width ?? null,
+            height: input.height ?? null,
+          },
+        },
+      },
+      select: mentionMessageSelect,
+    });
+    return created;
+  });
+
+  if (input.provider === "internal" && input.internalGifId) {
+    await recordInternalGifUse(access.workspaceId, input.internalGifId);
+  }
+  await recordRecentGif(userId, access.workspaceId, {
+    provider: input.provider,
+    providerGifId: input.providerGifId ?? null,
+    internalGifId: input.internalGifId ?? null,
+  });
+
+  const [accessibleChannelIds, memberDisplayNames] = await Promise.all([
+    getAccessibleChannelIds(userId, access.workspaceId),
+    getMemberDisplayNames(access.workspaceId),
+  ]);
+
+  const dto = toMessageDTO(message, { accessibleChannelIds, memberDisplayNames });
+  emitMessageNew(channelId, dto);
+  return dto;
 }
 
 export async function createMessage(
@@ -121,6 +206,7 @@ export async function createMessage(
       data: {
         channelId,
         authorId: userId,
+        type: "text",
         parentId: input.parentId ?? null,
         ...toEncryptedMessageFields(input.content),
         mentions:
@@ -156,6 +242,12 @@ export async function createMessage(
 
   const dto = toMessageDTO(message, { accessibleChannelIds, memberDisplayNames });
   emitMessageNew(channelId, dto);
+  void indexMessageLinks({
+    messageId: message.id,
+    workspaceId: access.workspaceId,
+    channelId,
+    content: input.content,
+  }).catch(() => undefined);
   void attachLinkPreviewsToMessage(
     message.id,
     channelId,

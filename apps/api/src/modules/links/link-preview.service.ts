@@ -218,13 +218,39 @@ async function cachePreview(dto: LinkPreviewDTO, normalizedUrl: string): Promise
   );
 }
 
+function buildFailedPreview(urlStr: string, reason?: string): LinkPreviewDTO {
+  let domain: string | null = null;
+  try {
+    domain = new URL(urlStr).hostname.replace(/^www\./i, "");
+  } catch {
+    domain = null;
+  }
+  return {
+    id: `failed-${Buffer.from(urlStr).toString("base64url").slice(0, 24)}`,
+    url: urlStr,
+    domain,
+    title: null,
+    description: reason ?? null,
+    imageUrl: null,
+    faviconUrl: null,
+    status: "failed",
+  };
+}
+
 export async function getOrFetchLinkPreview(
   userId: string,
   urlStr: string,
 ): Promise<LinkPreviewDTO> {
   await enforceRateLimit(rateLimitKey("link-preview", userId), 30, 60);
 
-  const url = await assertSafeUrl(urlStr);
+  let url: URL;
+  try {
+    url = await assertSafeUrl(urlStr);
+  } catch (error) {
+    const reason = error instanceof BadRequestError ? error.message : "URL not allowed";
+    return buildFailedPreview(urlStr, reason);
+  }
+
   const normalizedUrl = normalizeUrl(url);
   const cacheKey = `linkpreview:${normalizedUrl}`;
 

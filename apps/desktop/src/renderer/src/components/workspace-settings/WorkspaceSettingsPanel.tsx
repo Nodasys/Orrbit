@@ -16,6 +16,7 @@ import { api } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
 import { fieldClass, selectFieldClass, textareaClass } from "../../lib/fieldStyles.js";
 import { AuditLogSection } from "./AuditLogSection.js";
+import { GifsSettingsSection } from "./GifsSettingsSection.js";
 import { useChatStore } from "../../store/chat.js";
 import { useAuthStore } from "../../store/auth.js";
 import {
@@ -31,6 +32,7 @@ import { ConfirmDialog } from "../modals/ContextModals.js";
 const SECTIONS: Array<{ id: WorkspaceSettingsSection; labelKey: string }> = [
   { id: "overview", labelKey: "workspaceSettings.overview" },
   { id: "features", labelKey: "workspaceSettings.features" },
+  { id: "gifs", labelKey: "gif.settings.title" },
   { id: "members", labelKey: "workspaceSettings.members" },
   { id: "invitations", labelKey: "workspaceSettings.invitations" },
   { id: "roles", labelKey: "workspaceSettings.rolesPermissions" },
@@ -717,6 +719,8 @@ function SectionContent({ section }: { section: WorkspaceSettingsSection }) {
       return <OverviewSection />;
     case "features":
       return <FeaturesSection />;
+    case "gifs":
+      return <GifsSettingsSection />;
     case "members":
       return <MembersSection />;
     case "invitations":

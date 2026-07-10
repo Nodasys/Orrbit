@@ -15,6 +15,8 @@ export const updateMessageSchema = z.object({
 export const listMessagesQuerySchema = z.object({
   // Cursor pagination: fetch messages created before this message id.
   before: z.string().uuid().optional(),
+  // Fetch messages created after this message id (for sync after reconnect).
+  after: z.string().uuid().optional(),
   limit: z.coerce
     .number()
     .int()

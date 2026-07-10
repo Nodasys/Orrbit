@@ -3,9 +3,8 @@ import type {
   MessageChannelReferenceDTO,
   MessageMentionDTO,
 } from "@orrbit/shared";
-import { splitTextWithUrls } from "@orrbit/shared";
+import { LinkifiedText } from "./LinkifiedText.js";
 import { cn } from "../../lib/cn.js";
-import { openExternalUrl } from "../../lib/openExternal.js";
 import { useChatStore } from "../../store/chat.js";
 import { useUiStore } from "../../store/ui.js";
 import { useUserProfileStore, profileAnchorFromEvent } from "../../store/userProfile.js";
@@ -95,21 +94,7 @@ function buildSegments(
 }
 
 function renderTextWithLinks(text: string, keyPrefix: string) {
-  return splitTextWithUrls(text).map((part, index) => {
-    if (part.type === "url") {
-      return (
-        <button
-          key={`${keyPrefix}-url-${index}`}
-          type="button"
-          onClick={() => void openExternalUrl(part.value)}
-          className="break-all text-brand hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand"
-        >
-          {part.value}
-        </button>
-      );
-    }
-    return <span key={`${keyPrefix}-text-${index}`}>{part.value}</span>;
-  });
+  return <LinkifiedText text={text} keyPrefix={keyPrefix} />;
 }
 
 export function MessageContent({

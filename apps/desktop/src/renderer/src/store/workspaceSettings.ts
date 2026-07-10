@@ -3,6 +3,7 @@ import { create } from "zustand";
 export type WorkspaceSettingsSection =
   | "overview"
   | "features"
+  | "gifs"
   | "members"
   | "invitations"
   | "roles"

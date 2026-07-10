@@ -13,6 +13,8 @@ import type { MachineSettings } from "./bridge-types.js";
  */
 const api = {
   platform: process.platform,
+  openExternalUrl: (url: string): Promise<{ ok: boolean }> =>
+    ipcRenderer.invoke(EXTERNAL_LINK_CHANNELS.OPEN, url),
   session: {
     get: () => ipcRenderer.invoke(SESSION_CHANNELS.GET),
     set: (data: unknown) => ipcRenderer.invoke(SESSION_CHANNELS.SET, data),

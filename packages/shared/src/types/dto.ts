@@ -246,17 +246,32 @@ export interface MessageChannelReferenceDTO {
 }
 
 export type MessageDeliveryState = "sending" | "sent" | "failed";
+export type MessageContentType = "text" | "gif" | "system";
+
+export interface GifEmbedDTO {
+  provider: string;
+  providerGifId: string | null;
+  internalGifId?: string | null;
+  title: string | null;
+  originalUrl: string;
+  previewUrl: string;
+  width: number | null;
+  height: number | null;
+  attribution?: GifAttributionDTO | null;
+}
 
 export interface MessageDTO {
   id: string;
   channelId: string;
   parentId: string | null;
+  type: MessageContentType;
   content: string;
   author: MessageAuthorDTO;
   isEdited: boolean;
   mentions: MessageMentionDTO[];
   channelReferences: MessageChannelReferenceDTO[];
   linkPreviews?: LinkPreviewDTO[];
+  gifEmbed?: GifEmbedDTO | null;
   deliveryState?: MessageDeliveryState;
   clientTempId?: string;
   createdAt: string;
@@ -431,10 +446,125 @@ export interface ConversationLabelsUpdateDTO {
   updatedAt: string;
 }
 
+export type WorkspaceSearchResultType =
+  | "message"
+  | "channel"
+  | "conversation"
+  | "member"
+  | "link"
+  | "file";
+
+export interface WorkspaceSearchHitDTO {
+  id: string;
+  type: WorkspaceSearchResultType;
+  title: string;
+  subtitle: string | null;
+  excerpt: string | null;
+  channelId: string | null;
+  channelName: string | null;
+  conversationId: string | null;
+  messageId: string | null;
+  url: string | null;
+  authorName: string | null;
+  createdAt: string | null;
+}
+
+export interface WorkspaceSearchResultDTO {
+  hits: WorkspaceSearchHitDTO[];
+  nextCursor: string | null;
+}
+
+export type GifProviderMode = "disabled" | "internal" | "giphy" | "custom";
+
+export type GifSafeSearchLevel = "strict" | "workplace" | "moderate";
+
+export interface GifAttributionDTO {
+  label: string;
+  url?: string;
+}
+
+export interface GifItemDTO {
+  provider: GifProviderMode | "internal" | "giphy" | "custom";
+  providerGifId: string;
+  internalGifId?: string | null;
+  title: string | null;
+  originalUrl: string;
+  previewUrl: string;
+  width: number | null;
+  height: number | null;
+  attribution?: GifAttributionDTO | null;
+}
+
+export interface GifSearchResultDTO {
+  gifs: GifItemDTO[];
+  nextCursor: string | null;
+  source: GifProviderMode;
+  gifsEnabled: boolean;
+  uploadsEnabled: boolean;
+  externalConfigured: boolean;
+  externalOperational: boolean;
+  message: string | null;
+}
+
+export interface WorkspaceGifSettingsDTO {
+  gifsEnabled: boolean;
+  provider: GifProviderMode;
+  safeSearchLevel: GifSafeSearchLevel;
+  uploadsEnabled: boolean;
+  requireApproval: boolean;
+  searchLimitPerMinute: number;
+  hourlyRequestCap: number;
+  dailyRequestCap: number;
+  internalStorageLimitBytes: number;
+  storageUsedBytes: number;
+  externalApiKeyConfigured: boolean;
+  externalApiKeyHint: string | null;
+}
+
+export interface WorkspaceGifDTO {
+  id: string;
+  title: string | null;
+  tags: string[];
+  mimeType: string;
+  sizeBytes: number;
+  width: number | null;
+  height: number | null;
+  useCount: number;
+  isApproved: boolean;
+  createdAt: string;
+  uploadedById: string;
+  previewUrl: string;
+  originalUrl: string;
+}
+
+export interface WorkspaceGifPageDTO {
+  items: WorkspaceGifDTO[];
+  nextCursor: string | null;
+}
+
+export interface GifFavoriteDTO {
+  id: string;
+  provider: string;
+  providerGifId: string | null;
+  internalGifId: string | null;
+  gif: GifItemDTO;
+  createdAt: string;
+}
+
+export interface GifRecentDTO {
+  id: string;
+  provider: string;
+  providerGifId: string | null;
+  internalGifId: string | null;
+  gif: GifItemDTO;
+  usedAt: string;
+}
+
 export interface ApiErrorDTO {
   error: {
     code: string;
     message: string;
+    fields?: Record<string, string>;
     details?: unknown;
   };
 }

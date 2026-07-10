@@ -6,6 +6,15 @@ import { registerMachineSettingsHandlers } from "./machine-settings.js";
 import { registerExternalLinkHandlers } from "./external-link.js";
 import { PRESENCE_IDLE_CHANNELS } from "./presence-idle.js";
 
+function isSafeNavigationUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 const isDev = !app.isPackaged;
 
 function resolveLogoPath(): string | undefined {
@@ -17,9 +26,34 @@ function resolveLogoPath(): string | undefined {
   return candidates.find((path) => existsSync(path));
 }
 
-function createWindow(): void {
+function resolveAppIcon(): Electron.NativeImage | undefined {
   const logoPath = resolveLogoPath();
-  const icon = logoPath ? nativeImage.createFromPath(logoPath) : undefined;
+  if (!logoPath) return undefined;
+  const icon = nativeImage.createFromPath(logoPath);
+  return icon.isEmpty() ? undefined : icon;
+}
+
+function applyWindowIcon(win: BrowserWindow, icon: Electron.NativeImage | undefined): void {
+  if (!icon || win.isDestroyed()) return;
+  win.setIcon(icon);
+}
+
+function bindDevToolsIcon(win: BrowserWindow, icon: Electron.NativeImage | undefined): void {
+  if (!icon) return;
+
+  const apply = () => {
+    const devToolsContents = win.webContents.devToolsWebContents;
+    if (!devToolsContents) return;
+    const devToolsWindow = BrowserWindow.fromWebContents(devToolsContents);
+    if (devToolsWindow) applyWindowIcon(devToolsWindow, icon);
+  };
+
+  win.webContents.on("devtools-opened", apply);
+  if (win.webContents.isDevToolsOpened()) apply();
+}
+
+function createWindow(): void {
+  const icon = resolveAppIcon();
 
   const win = new BrowserWindow({
     width: 1280,
@@ -42,9 +76,15 @@ function createWindow(): void {
 
   win.once("ready-to-show", () => win.show());
 
-  // Open external links in the user's browser, never inside the app.
+  win.webContents.on("will-navigate", (event, url) => {
+    if (url !== win.webContents.getURL()) {
+      event.preventDefault();
+      if (isSafeNavigationUrl(url)) void shell.openExternal(url);
+    }
+  });
+
   win.webContents.setWindowOpenHandler(({ url }) => {
-    void shell.openExternal(url);
+    if (isSafeNavigationUrl(url)) void shell.openExternal(url);
     return { action: "deny" };
   });
 
@@ -52,12 +92,23 @@ function createWindow(): void {
   if (isDev && devServerUrl) {
     void win.loadURL(devServerUrl);
     win.webContents.openDevTools({ mode: "detach" });
+    bindDevToolsIcon(win, icon);
   } else {
     void win.loadFile(join(__dirname, "../renderer/index.html"));
   }
 }
 
 app.whenReady().then(() => {
+  const icon = resolveAppIcon();
+  if (icon) {
+    app.on("browser-window-created", (_event, window) => {
+      applyWindowIcon(window, icon);
+    });
+    if (process.platform === "darwin") {
+      app.dock?.setIcon(icon);
+    }
+  }
+
   registerSessionHandlers(ipcMain);
   registerMachineSettingsHandlers(ipcMain);
   registerExternalLinkHandlers(ipcMain);

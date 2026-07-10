@@ -122,7 +122,11 @@ export class ApiClient {
     }
     const code = body?.error?.code ?? "HTTP_ERROR";
     const message = body?.error?.message ?? res.statusText ?? "Request failed";
-    return new ApiError(res.status, code, message, body?.error?.details);
+    const details =
+      body?.error?.fields !== undefined
+        ? { fields: body.error.fields, details: body.error.details }
+        : body?.error?.details;
+    return new ApiError(res.status, code, message, details);
   }
 
   private async doFetch(path: string, init: RequestInit): Promise<Response> {
@@ -908,6 +912,148 @@ export class ApiClient {
     return this.request<{ capabilities: Record<string, unknown> }>(
       `/workspaces/${workspaceId}/capabilities`,
     ).then((data) => data.capabilities);
+  }
+
+  fetchLinkPreview(url: string): Promise<import("@orrbit/shared").LinkPreviewDTO> {
+    return this.request("/links/preview", {
+      method: "POST",
+      body: JSON.stringify({ url }),
+    });
+  }
+
+  searchWorkspace(
+    workspaceId: string,
+    query: import("@orrbit/shared").WorkspaceSearchQuery,
+  ): Promise<import("@orrbit/shared").WorkspaceSearchResultDTO> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined && value !== null && value !== "") {
+        params.set(key, String(value));
+      }
+    }
+    const suffix = params.size ? `?${params.toString()}` : "";
+    return this.request(`/workspaces/${workspaceId}/search${suffix}`);
+  }
+
+  searchGifs(
+    workspaceId: string,
+    query: { q?: string; cursor?: string; limit?: number } = {},
+  ): Promise<import("@orrbit/shared").GifSearchResultDTO> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined) params.set(key, String(value));
+    }
+    const suffix = params.size ? `?${params.toString()}` : "";
+    return this.request(`/workspaces/${workspaceId}/gifs/search${suffix}`);
+  }
+
+  trendingGifs(
+    workspaceId: string,
+    query: { cursor?: string; limit?: number } = {},
+  ): Promise<import("@orrbit/shared").GifSearchResultDTO> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined) params.set(key, String(value));
+    }
+    const suffix = params.size ? `?${params.toString()}` : "";
+    return this.request(`/workspaces/${workspaceId}/gifs/trending${suffix}`);
+  }
+
+  getWorkspaceGifSettings(
+    workspaceId: string,
+  ): Promise<{ settings: import("@orrbit/shared").WorkspaceGifSettingsDTO }> {
+    return this.request(`/workspaces/${workspaceId}/gif-settings`);
+  }
+
+  updateWorkspaceGifSettings(
+    workspaceId: string,
+    input: import("@orrbit/shared").UpdateWorkspaceGifSettingsInput,
+  ): Promise<{ settings: import("@orrbit/shared").WorkspaceGifSettingsDTO }> {
+    return this.request(`/workspaces/${workspaceId}/gif-settings`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  }
+
+  testWorkspaceGifProvider(
+    workspaceId: string,
+  ): Promise<{ ok: boolean; message: string }> {
+    return this.request(`/workspaces/${workspaceId}/gif-settings/test`, { method: "POST" });
+  }
+
+  removeWorkspaceGifProviderKey(
+    workspaceId: string,
+  ): Promise<{ settings: import("@orrbit/shared").WorkspaceGifSettingsDTO }> {
+    return this.request(`/workspaces/${workspaceId}/gif-settings/provider-key`, {
+      method: "DELETE",
+    });
+  }
+
+  listWorkspaceGifs(
+    workspaceId: string,
+    query: { q?: string; cursor?: string; limit?: number } = {},
+  ): Promise<import("@orrbit/shared").WorkspaceGifPageDTO> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined) params.set(key, String(value));
+    }
+    const suffix = params.size ? `?${params.toString()}` : "";
+    return this.request(`/workspaces/${workspaceId}/gifs${suffix}`);
+  }
+
+  uploadWorkspaceGif(
+    workspaceId: string,
+    file: File,
+  ): Promise<{ item: import("@orrbit/shared").WorkspaceGifDTO }> {
+    const formData = new FormData();
+    formData.append("file", file);
+    return this.uploadRequest(`/workspaces/${workspaceId}/gifs`, formData);
+  }
+
+  listGifFavorites(workspaceId: string): Promise<{ favorites: import("@orrbit/shared").GifFavoriteDTO[] }> {
+    return this.request(`/workspaces/${workspaceId}/gifs/favorites`);
+  }
+
+  addGifFavorite(
+    workspaceId: string,
+    input: import("@orrbit/shared").GifFavoriteInput,
+  ): Promise<{ favorite: import("@orrbit/shared").GifFavoriteDTO }> {
+    return this.request(`/workspaces/${workspaceId}/gifs/favorites`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  listRecentGifs(workspaceId: string): Promise<{ recent: import("@orrbit/shared").GifRecentDTO[] }> {
+    return this.request(`/workspaces/${workspaceId}/gifs/recent`);
+  }
+
+  async fetchAuthenticatedBlobUrl(url: string): Promise<string> {
+    const apiPath = url.startsWith(config.apiBase)
+      ? url.slice(config.apiBase.length)
+      : url.startsWith(`${config.apiUrl}/api`)
+        ? url.slice(`${config.apiUrl}/api`.length)
+        : null;
+    if (!apiPath) return url;
+
+    let res = await this.doFetch(apiPath, { method: "GET" });
+    if (res.status === 401 && this.refreshToken) {
+      const refreshed = await this.refreshAccessToken();
+      if (refreshed) res = await this.doFetch(apiPath, { method: "GET" });
+    }
+    if (!res.ok) throw await this.parseError(res);
+    const blob = await res.blob();
+    return URL.createObjectURL(blob);
+  }
+
+  sendGifMessage(
+    channelId: string,
+    input: import("@orrbit/shared").CreateGifMessageInput,
+  ): Promise<{ message: import("@orrbit/shared").MessageDTO }> {
+    return this.request(`/channels/${channelId}/messages/gif`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
   }
 }
 
