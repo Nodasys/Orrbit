@@ -1,0 +1,132 @@
+import type { MessageDTO } from "@orrbit/shared";
+import { prisma } from "../../lib/prisma.js";
+import { requireWorkspaceMembership } from "../../lib/permissions.js";
+
+const mentionMessageSelect = {
+  id: true,
+  channelId: true,
+  parentId: true,
+  encryptedContent: true,
+  contentIv: true,
+  contentAuthTag: true,
+  encryptionKeyVersion: true,
+  editedAt: true,
+  createdAt: true,
+  updatedAt: true,
+  author: {
+    select: { id: true, displayName: true, avatarUrl: true },
+  },
+  mentions: {
+    select: {
+      mentionedUser: {
+        select: { id: true, displayName: true, username: true },
+      },
+    },
+  },
+  channelReferences: {
+    select: {
+      channel: {
+        select: { id: true, name: true, type: true, deletedAt: true },
+      },
+    },
+  },
+  linkPreviews: {
+    orderBy: { sortOrder: "asc" },
+    select: {
+      linkPreview: {
+        select: {
+          id: true,
+          url: true,
+          domain: true,
+          title: true,
+          description: true,
+          imageUrl: true,
+          faviconUrl: true,
+          status: true,
+        },
+      },
+    },
+  },
+} as const;
+
+export async function listMentionsForUser(
+  userId: string,
+  workspaceId: string,
+  limit = 50,
+): Promise<MessageDTO[]> {
+  await requireWorkspaceMembership(userId, workspaceId);
+
+  const accessibleChannelIds = await getAccessibleChannelIds(userId, workspaceId);
+  const memberDisplayNames = await getMemberDisplayNames(workspaceId);
+
+  const rows = await prisma.messageMention.findMany({
+    where: {
+      mentionedUserId: userId,
+      workspaceId,
+      message: { deletedAt: null },
+    },
+    orderBy: { createdAt: "desc" },
+    take: limit,
+    select: {
+      message: { select: mentionMessageSelect },
+    },
+  });
+
+  const { toMessageDTO } = await import("../../lib/mappers.js");
+  return rows.map((row) =>
+    toMessageDTO(row.message, {
+      accessibleChannelIds,
+      memberDisplayNames,
+    }),
+  );
+}
+
+async function getAccessibleChannelIds(
+  userId: string,
+  workspaceId: string,
+): Promise<Set<string>> {
+  const membership = await requireWorkspaceMembership(userId, workspaceId);
+  const isAdmin = membership.role === "admin" || membership.role === "owner";
+
+  const channels = await prisma.channel.findMany({
+    where: { workspaceId, deletedAt: null },
+    select: {
+      id: true,
+      type: true,
+      members: { where: { userId }, select: { id: true } },
+    },
+  });
+
+  const accessible = new Set<string>();
+  for (const channel of channels) {
+    if (channel.type === "public" || isAdmin || channel.members.length > 0) {
+      accessible.add(channel.id);
+    }
+  }
+  return accessible;
+}
+
+async function getMemberDisplayNames(
+  workspaceId: string,
+): Promise<Map<string, string>> {
+  const members = await prisma.workspaceMember.findMany({
+    where: { workspaceId },
+    select: {
+      workspaceDisplayName: true,
+      user: { select: { id: true, displayName: true, username: true } },
+    },
+  });
+  const map = new Map<string, string>();
+  for (const member of members) {
+    map.set(
+      member.user.id,
+      member.workspaceDisplayName ??
+        member.user.displayName ??
+        member.user.username ??
+        member.user.id,
+    );
+  }
+  return map;
+}
+
+export { getAccessibleChannelIds, getMemberDisplayNames, mentionMessageSelect };

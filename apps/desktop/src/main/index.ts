@@ -1,8 +1,10 @@
 import { join } from "node:path";
 import { existsSync } from "node:fs";
-import { app, BrowserWindow, ipcMain, nativeImage, shell } from "electron";
+import { app, BrowserWindow, ipcMain, nativeImage, powerMonitor, shell } from "electron";
 import { registerSessionHandlers } from "./session-store.js";
 import { registerMachineSettingsHandlers } from "./machine-settings.js";
+import { registerExternalLinkHandlers } from "./external-link.js";
+import { PRESENCE_IDLE_CHANNELS } from "./presence-idle.js";
 
 const isDev = !app.isPackaged;
 
@@ -58,6 +60,10 @@ function createWindow(): void {
 app.whenReady().then(() => {
   registerSessionHandlers(ipcMain);
   registerMachineSettingsHandlers(ipcMain);
+  registerExternalLinkHandlers(ipcMain);
+  ipcMain.handle(PRESENCE_IDLE_CHANNELS.GET_SYSTEM_IDLE_TIME, () =>
+    powerMonitor.getSystemIdleTime(),
+  );
   createWindow();
 
   app.on("activate", () => {

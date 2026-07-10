@@ -337,7 +337,15 @@ export const useConversationStore = create<ConversationState>((set, get) => {
     },
 
     async setFilters(filters) {
-      set((state) => ({ filters: { ...state.filters, ...filters } }));
+      set((state) => {
+        const next = { ...state.filters, ...filters };
+        for (const key of Object.keys(filters) as Array<keyof ConversationFilters>) {
+          if (filters[key] === undefined) {
+            delete next[key];
+          }
+        }
+        return { filters: next };
+      });
       await get().refreshList();
     },
 

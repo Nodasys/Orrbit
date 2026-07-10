@@ -7,6 +7,7 @@ import { Icon } from "../ui/Icons.js";
 import { CreateWorkspaceModal } from "../modals/CreateWorkspaceModal.js";
 import { openContextMenu } from "../context-menu/ContextMenu.js";
 import { buildWorkspaceContextMenu } from "../../lib/contextMenus.js";
+import { useWorkspaceSettingsStore } from "../../store/workspaceSettings.js";
 
 export function WorkspaceRail() {
   const workspaces = useChatStore((state) => state.workspaces);
@@ -40,15 +41,28 @@ export function WorkspaceRail() {
                 if (workspace.id !== activeWorkspaceId) return;
                 openContextMenu(event, buildWorkspaceContextMenu());
               }}
+              onDoubleClick={() => {
+                if (workspace.id === activeWorkspaceId) {
+                  useWorkspaceSettingsStore.getState().openWorkspaceSettings("overview");
+                }
+              }}
               className={cn(
                 "app-no-drag relative flex h-8 w-8 shrink-0 items-center justify-center rounded-md border text-[10px] font-bold tracking-wide text-white transition-colors",
                 active
                   ? "border-brand shadow-[0_0_0_1px_rgba(91,124,250,.18)]"
                   : "border-border hover:border-content-faint",
               )}
-              style={{ backgroundColor: colorFromString(workspace.name) }}
+              style={workspace.iconUrl ? undefined : { backgroundColor: colorFromString(workspace.name) }}
             >
-              {initials(workspace.name)}
+              {workspace.iconUrl ? (
+                <img
+                  src={workspace.iconUrl}
+                  alt=""
+                  className="h-full w-full rounded-md object-cover"
+                />
+              ) : (
+                initials(workspace.name)
+              )}
               {active && <span className="absolute -left-[11px] h-4 w-0.5 rounded-r bg-brand" />}
             </button>
           );

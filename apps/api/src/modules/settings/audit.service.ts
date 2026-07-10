@@ -39,6 +39,11 @@ export async function listAuditEvents(input: {
     cursor: input.cursor ? { id: input.cursor } : undefined,
     skip: input.cursor ? 1 : 0,
     take: input.limit + 1,
+    include: {
+      actor: {
+        select: { displayName: true, username: true, avatarUrl: true },
+      },
+    },
   });
   const hasMore = rows.length > input.limit;
   const page = rows.slice(0, input.limit);
@@ -46,6 +51,9 @@ export async function listAuditEvents(input: {
     events: page.map((row) => ({
       id: row.id,
       actorId: row.actorId,
+      actorDisplayName:
+        row.actor?.displayName ?? row.actor?.username ?? null,
+      actorAvatarUrl: row.actor?.avatarUrl ?? null,
       workspaceId: row.workspaceId,
       action: row.action,
       targetType: row.targetType,

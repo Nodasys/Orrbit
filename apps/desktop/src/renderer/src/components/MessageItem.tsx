@@ -1,26 +1,42 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { MessageDTO } from "@orrbit/shared";
 import { Avatar } from "./ui/Avatar.js";
 import { Button } from "./ui/Button.js";
 import { useChatStore } from "../store/chat.js";
+import { useAuthStore } from "../store/auth.js";
+import { useUserProfileStore, profileAnchorFromEvent } from "../store/userProfile.js";
+import { MessageContent } from "./messages/MessageContent.js";
+import { LinkPreviewCard } from "./messages/LinkPreviewCard.js";
+import { fieldClass, textareaClass } from "../lib/fieldStyles.js";
+import { cn } from "../lib/cn.js";
 
 interface MessageItemProps {
   message: MessageDTO;
   showHeader: boolean;
   isOwn: boolean;
+  groupStart: boolean;
 }
 
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-export function MessageItem({ message, showHeader, isOwn }: MessageItemProps) {
+export function MessageItem({ message, showHeader, isOwn, groupStart }: MessageItemProps) {
+  const { t } = useTranslation();
   const editMessage = useChatStore((s) => s.editMessage);
   const deleteMessage = useChatStore((s) => s.deleteMessage);
+  const retryMessage = useChatStore((s) => s.retryMessage);
   const getMemberDisplayName = useChatStore((s) => s.getMemberDisplayName);
+  const openProfile = useUserProfileStore((s) => s.openProfile);
+  const currentUserId = useAuthStore((s) => s.user?.id ?? null);
   const authorName = getMemberDisplayName(message.author.id, message.author.displayName);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(message.content);
+
+  const openAuthorProfile = (event: React.MouseEvent) => {
+    openProfile(message.author.id, profileAnchorFromEvent(event));
+  };
 
   const submitEdit = async () => {
     const trimmed = draft.trim();
@@ -31,12 +47,20 @@ export function MessageItem({ message, showHeader, isOwn }: MessageItemProps) {
   };
 
   return (
-    <div className="group relative flex gap-3 px-4 py-0.5 hover:bg-bg-raised/60">
+    <div
+      className={cn(
+        "group relative flex gap-3 px-3 hover:bg-bg-raised/60",
+        groupStart ? "mt-4 pt-0.5 first:mt-0" : "mt-1 py-0.5",
+        !groupStart && "py-0.5",
+      )}
+    >
       <div className="w-9 shrink-0">
         {showHeader ? (
-          <Avatar name={authorName} avatarUrl={message.author.avatarUrl} size={36} />
+          <button type="button" onClick={openAuthorProfile} className="rounded-full">
+            <Avatar name={authorName} avatarUrl={message.author.avatarUrl} size={36} />
+          </button>
         ) : (
-          <span className="hidden text-[10px] leading-6 text-content-faint group-hover:block">
+          <span className="hidden pt-1 text-[10px] leading-5 text-content-faint group-hover:block">
             {formatTime(message.createdAt)}
           </span>
         )}
@@ -44,10 +68,14 @@ export function MessageItem({ message, showHeader, isOwn }: MessageItemProps) {
 
       <div className="min-w-0 flex-1">
         {showHeader && (
-          <div className="flex items-baseline gap-2">
-            <span className="text-sm font-semibold text-content">
+          <div className="mb-0.5 flex items-baseline gap-2">
+            <button
+              type="button"
+              onClick={openAuthorProfile}
+              className="text-sm font-semibold text-content hover:underline"
+            >
               {authorName}
-            </span>
+            </button>
             <span className="text-xs text-content-faint">{formatTime(message.createdAt)}</span>
           </div>
         )}
@@ -59,7 +87,7 @@ export function MessageItem({ message, showHeader, isOwn }: MessageItemProps) {
               onChange={(e) => setDraft(e.target.value)}
               rows={2}
               autoFocus
-              className="w-full resize-none rounded-md border border-border bg-bg-raised px-3 py-2 text-sm text-content focus:border-brand focus:outline-none"
+              className={textareaClass}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
@@ -78,12 +106,44 @@ export function MessageItem({ message, showHeader, isOwn }: MessageItemProps) {
             </div>
           </div>
         ) : (
-          <p className="whitespace-pre-wrap break-words text-sm text-content-muted">
-            {message.content}
-            {message.isEdited && (
-              <span className="ml-1 text-xs text-content-faint">(edited)</span>
+          <>
+            <p
+              className={cn(
+                "whitespace-pre-wrap break-words text-sm leading-relaxed text-content-muted",
+                message.deliveryState === "failed" && "opacity-70",
+              )}
+            >
+              <MessageContent
+                content={message.content}
+                mentions={message.mentions}
+                channelReferences={message.channelReferences}
+                currentUserId={currentUserId}
+              />
+              {message.isEdited && (
+                <span className="ml-1 text-xs text-content-faint">(edited)</span>
+              )}
+            </p>
+            {isOwn && message.deliveryState === "sending" && (
+              <p className="mt-0.5 text-xs text-content-faint">{t("message.sending")}</p>
             )}
-          </p>
+            {isOwn && message.deliveryState === "failed" && (
+              <div className="mt-1 flex items-center gap-2">
+                <span className="text-xs text-danger">{t("message.failedToSend")}</span>
+                {message.clientTempId && (
+                  <button
+                    type="button"
+                    onClick={() => retryMessage(message.channelId, message.clientTempId!)}
+                    className="text-xs font-medium text-brand hover:underline"
+                  >
+                    {t("message.retry")}
+                  </button>
+                )}
+              </div>
+            )}
+            {message.linkPreviews?.map((preview) => (
+              <LinkPreviewCard key={preview.id} preview={preview} />
+            ))}
+          </>
         )}
       </div>
 

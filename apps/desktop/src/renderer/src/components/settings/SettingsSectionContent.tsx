@@ -26,10 +26,6 @@ import {
   ReportProblemSection,
 } from "./sections/DataSupportSections.js";
 import {
-  ConnectedAppsSection,
-  IntegrationsSection,
-  MembersSection,
-  RolesSection,
   WorkspacesSection,
 } from "./sections/WorkspaceSections.js";
 
@@ -72,14 +68,6 @@ export function renderSettingsSection(sectionId: string): ReactNode {
       return <AdvancedSection />;
     case "workspace.workspaces":
       return <WorkspacesSection />;
-    case "workspace.members":
-      return <MembersSection />;
-    case "workspace.roles":
-      return <RolesSection />;
-    case "workspace.integrations":
-      return <IntegrationsSection />;
-    case "workspace.connectedApps":
-      return <ConnectedAppsSection />;
     case "data.storage":
       return <DataStorageSection />;
     case "data.activity":

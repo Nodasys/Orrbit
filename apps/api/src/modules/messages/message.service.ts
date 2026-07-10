@@ -13,12 +13,19 @@ import { ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import {
   requireChannelAccess,
   requireWorkspaceMembership,
+  requireWorkspaceUsers,
 } from "../../lib/permissions.js";
 import {
   emitMessageDeleted,
   emitMessageNew,
   emitMessageUpdated,
 } from "../../websocket/emitter.js";
+import {
+  getAccessibleChannelIds,
+  getMemberDisplayNames,
+  mentionMessageSelect,
+} from "./mention.service.js";
+import { attachLinkPreviewsToMessage } from "../links/link-preview.service.js";
 
 const authorSelect = {
   id: true,
@@ -26,28 +33,39 @@ const authorSelect = {
   avatarUrl: true,
 } as const;
 
-const messageSelect = {
-  id: true,
-  channelId: true,
-  parentId: true,
-  encryptedContent: true,
-  contentIv: true,
-  contentAuthTag: true,
-  encryptionKeyVersion: true,
-  editedAt: true,
-  createdAt: true,
-  updatedAt: true,
-  author: { select: authorSelect },
-} as const;
+async function validateChannelReferences(
+  userId: string,
+  workspaceId: string,
+  channelIds: string[],
+): Promise<void> {
+  const uniqueIds = [...new Set(channelIds)];
+  if (uniqueIds.length === 0) return;
+
+  const count = await prisma.channel.count({
+    where: {
+      id: { in: uniqueIds },
+      workspaceId,
+      deletedAt: null,
+    },
+  });
+  if (count !== uniqueIds.length) {
+    throw new NotFoundError(
+      "One or more referenced channels do not belong to this workspace",
+    );
+  }
+
+  for (const channelId of uniqueIds) {
+    await requireChannelAccess(userId, channelId);
+  }
+}
 
 export async function listMessages(
   userId: string,
   channelId: string,
   query: ListMessagesQuery,
 ): Promise<MessagePageDTO> {
-  await requireChannelAccess(userId, channelId);
+  const access = await requireChannelAccess(userId, channelId);
 
-  // Resolve the cursor: fetch messages created strictly before it.
   let cursorDate: Date | undefined;
   if (query.before) {
     const cursorMessage = await prisma.message.findFirst({
@@ -59,24 +77,30 @@ export async function listMessages(
     }
   }
 
-  const rows = await prisma.message.findMany({
-    where: {
-      channelId,
-      deletedAt: null,
-      ...(cursorDate ? { createdAt: { lt: cursorDate } } : {}),
-    },
-    // id tiebreak keeps ordering deterministic when timestamps collide.
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    take: query.limit + 1, // fetch one extra to detect more pages
-    select: messageSelect,
-  });
+  const [rows, accessibleChannelIds, memberDisplayNames] = await Promise.all([
+    prisma.message.findMany({
+      where: {
+        channelId,
+        deletedAt: null,
+        ...(cursorDate ? { createdAt: { lt: cursorDate } } : {}),
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: query.limit + 1,
+      select: mentionMessageSelect,
+    }),
+    getAccessibleChannelIds(userId, access.workspaceId),
+    getMemberDisplayNames(access.workspaceId),
+  ]);
 
   const hasMore = rows.length > query.limit;
   const page = hasMore ? rows.slice(0, query.limit) : rows;
   const nextCursor = hasMore ? (page[page.length - 1]?.id ?? null) : null;
 
-  // Return oldest -> newest for natural chat rendering.
-  const messages = page.reverse().map(toMessageDTO);
+  const messages = page
+    .reverse()
+    .map((row) =>
+      toMessageDTO(row, { accessibleChannelIds, memberDisplayNames }),
+    );
   return { messages, hasMore, nextCursor };
 }
 
@@ -85,20 +109,60 @@ export async function createMessage(
   channelId: string,
   input: CreateMessageInput,
 ): Promise<MessageDTO> {
-  await requireChannelAccess(userId, channelId);
+  const access = await requireChannelAccess(userId, channelId);
+  const mentionedUserIds = [...new Set(input.mentionedUserIds ?? [])];
+  const mentionedChannelIds = [...new Set(input.mentionedChannelIds ?? [])];
 
-  const message = await prisma.message.create({
-    data: {
-      channelId,
-      authorId: userId,
-      parentId: input.parentId ?? null,
-      ...toEncryptedMessageFields(input.content),
-    },
-    select: messageSelect,
+  await requireWorkspaceUsers(access.workspaceId, mentionedUserIds);
+  await validateChannelReferences(userId, access.workspaceId, mentionedChannelIds);
+
+  const message = await prisma.$transaction(async (tx) => {
+    const created = await tx.message.create({
+      data: {
+        channelId,
+        authorId: userId,
+        parentId: input.parentId ?? null,
+        ...toEncryptedMessageFields(input.content),
+        mentions:
+          mentionedUserIds.length > 0
+            ? {
+                create: mentionedUserIds.map((mentionedUserId) => ({
+                  mentionedUserId,
+                  mentionedByUserId: userId,
+                  workspaceId: access.workspaceId,
+                  channelId,
+                })),
+              }
+            : undefined,
+        channelReferences:
+          mentionedChannelIds.length > 0
+            ? {
+                create: mentionedChannelIds.map((referencedChannelId) => ({
+                  channelId: referencedChannelId,
+                  workspaceId: access.workspaceId,
+                })),
+              }
+            : undefined,
+      },
+      select: mentionMessageSelect,
+    });
+    return created;
   });
 
-  const dto = toMessageDTO(message);
+  const [accessibleChannelIds, memberDisplayNames] = await Promise.all([
+    getAccessibleChannelIds(userId, access.workspaceId),
+    getMemberDisplayNames(access.workspaceId),
+  ]);
+
+  const dto = toMessageDTO(message, { accessibleChannelIds, memberDisplayNames });
   emitMessageNew(channelId, dto);
+  void attachLinkPreviewsToMessage(
+    message.id,
+    channelId,
+    access.workspaceId,
+    userId,
+    input.content,
+  ).catch(() => undefined);
   return dto;
 }
 
@@ -115,8 +179,7 @@ export async function updateMessage(
     throw new NotFoundError("Message not found");
   }
 
-  // Confirm channel access, then enforce author-only editing.
-  await requireChannelAccess(userId, existing.channelId);
+  const access = await requireChannelAccess(userId, existing.channelId);
   if (existing.authorId !== userId) {
     throw new ForbiddenError("You can only edit your own messages");
   }
@@ -124,10 +187,15 @@ export async function updateMessage(
   const updated = await prisma.message.update({
     where: { id: messageId },
     data: { ...toEncryptedMessageFields(input.content), editedAt: new Date() },
-    select: messageSelect,
+    select: mentionMessageSelect,
   });
 
-  const dto = toMessageDTO(updated);
+  const [accessibleChannelIds, memberDisplayNames] = await Promise.all([
+    getAccessibleChannelIds(userId, access.workspaceId),
+    getMemberDisplayNames(access.workspaceId),
+  ]);
+
+  const dto = toMessageDTO(updated, { accessibleChannelIds, memberDisplayNames });
   emitMessageUpdated(existing.channelId, dto);
   return dto;
 }
@@ -143,7 +211,6 @@ export async function deleteMessage(userId: string, messageId: string): Promise<
 
   const access = await requireChannelAccess(userId, existing.channelId);
 
-  // Authors can delete their own messages; workspace admins/owners can moderate.
   const isAuthor = existing.authorId === userId;
   if (!isAuthor) {
     const membership = await requireWorkspaceMembership(userId, access.workspaceId);

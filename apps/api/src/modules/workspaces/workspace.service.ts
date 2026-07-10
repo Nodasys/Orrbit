@@ -3,11 +3,13 @@ import type {
   UpdateWorkspaceInput,
   WorkspaceDTO,
 } from "@orrbit/shared";
+import { WORKSPACE_PERMISSIONS } from "@orrbit/shared";
 import { prisma } from "../../lib/prisma.js";
 import { toWorkspaceDTO } from "../../lib/mappers.js";
 import { ConflictError } from "../../lib/errors.js";
 import {
   requireWorkspaceMembership,
+  requireWorkspacePermission,
   requireWorkspaceRole,
 } from "../../lib/permissions.js";
 import { recordAuditEvent } from "../settings/audit.service.js";
@@ -95,7 +97,11 @@ export async function updateWorkspace(
   workspaceId: string,
   input: UpdateWorkspaceInput,
 ): Promise<WorkspaceDTO> {
-  const membership = await requireWorkspaceRole(userId, workspaceId, "admin");
+  const membership = await requireWorkspacePermission(
+    userId,
+    workspaceId,
+    WORKSPACE_PERMISSIONS.MANAGE_WORKSPACE,
+  );
 
   try {
     const workspace = await prisma.workspace.update({
@@ -103,6 +109,7 @@ export async function updateWorkspace(
       data: {
         name: input.name,
         description: input.description,
+        visibility: input.visibility,
       },
     });
     await recordAuditEvent({
@@ -120,6 +127,35 @@ export async function updateWorkspace(
     }
     throw err;
   }
+}
+
+export async function updateWorkspaceFeatures(
+  userId: string,
+  workspaceId: string,
+  input: { conversationsEnabled?: boolean; foldersEnabled?: boolean },
+): Promise<WorkspaceDTO> {
+  const membership = await requireWorkspacePermission(
+    userId,
+    workspaceId,
+    WORKSPACE_PERMISSIONS.MANAGE_WORKSPACE,
+  );
+
+  const workspace = await prisma.workspace.update({
+    where: { id: workspaceId },
+    data: {
+      conversationsEnabled: input.conversationsEnabled,
+      foldersEnabled: input.foldersEnabled,
+    },
+  });
+  await recordAuditEvent({
+    actorId: userId,
+    workspaceId,
+    action: "workspace.features_updated",
+    targetType: "workspace",
+    targetId: workspaceId,
+    metadata: { ...input },
+  });
+  return toWorkspaceDTO(workspace, membership.role);
 }
 
 export async function deleteWorkspace(

@@ -28,7 +28,6 @@ export function MessageList({ channelId }: { channelId: string }) {
   const bottomRef = useRef<HTMLDivElement>(null);
   const lastCountRef = useRef(0);
 
-  // Auto-scroll to the bottom when new messages arrive at the end.
   useLayoutEffect(() => {
     const count = messages?.length ?? 0;
     if (count > lastCountRef.current) {
@@ -37,7 +36,6 @@ export function MessageList({ channelId }: { channelId: string }) {
     lastCountRef.current = count;
   }, [messages]);
 
-  // Load older messages when scrolled near the top.
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
@@ -45,7 +43,6 @@ export function MessageList({ channelId }: { channelId: string }) {
       if (el.scrollTop < 60 && hasMore && !loadingOlder) {
         const prevHeight = el.scrollHeight;
         void loadOlder(channelId).then(() => {
-          // Preserve scroll position after prepending older messages.
           requestAnimationFrame(() => {
             el.scrollTop = el.scrollHeight - prevHeight;
           });
@@ -73,20 +70,24 @@ export function MessageList({ channelId }: { channelId: string }) {
   }
 
   return (
-    <div ref={scrollRef} className="flex-1 overflow-y-auto py-4">
+    <div ref={scrollRef} className="flex-1 overflow-y-auto px-1 py-5">
       {loadingOlder && (
         <div className="flex justify-center py-2">
           <Spinner className="h-4 w-4" />
         </div>
       )}
-      {messages?.map((message, idx) => (
-        <MessageItem
-          key={message.id}
-          message={message}
-          showHeader={shouldShowHeader(message, messages[idx - 1])}
-          isOwn={message.author.id === currentUserId}
-        />
-      ))}
+      {messages?.map((message, idx) => {
+        const groupStart = shouldShowHeader(message, messages[idx - 1]);
+        return (
+          <MessageItem
+            key={message.id}
+            message={message}
+            showHeader={groupStart}
+            isOwn={message.author.id === currentUserId}
+            groupStart={groupStart}
+          />
+        );
+      })}
       <div ref={bottomRef} />
     </div>
   );

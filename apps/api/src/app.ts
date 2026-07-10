@@ -10,6 +10,7 @@ import { corsOrigins, env, isProd } from "./config/env.js";
 import { errorHandler } from "./middlewares/error-handler.js";
 import { registerRoutes } from "./routes/index.js";
 import { AVATAR_MAX_BYTES } from "./modules/settings/avatar.service.js";
+import { WORKSPACE_ICON_MAX_BYTES } from "./modules/workspaces/workspace-icon.service.js";
 
 const apiRoot = dirname(fileURLToPath(import.meta.url));
 
@@ -33,13 +34,17 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   const storageRoot = resolve(apiRoot, "..", env.STORAGE_LOCAL_DIR);
   const avatarDir = join(storageRoot, "avatars");
+  const workspaceIconDir = join(storageRoot, "workspace-icons");
   if (!existsSync(avatarDir)) {
     mkdirSync(avatarDir, { recursive: true });
+  }
+  if (!existsSync(workspaceIconDir)) {
+    mkdirSync(workspaceIconDir, { recursive: true });
   }
 
   await app.register(multipart, {
     limits: {
-      fileSize: AVATAR_MAX_BYTES,
+      fileSize: Math.max(AVATAR_MAX_BYTES, WORKSPACE_ICON_MAX_BYTES),
       files: 1,
     },
   });

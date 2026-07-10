@@ -144,7 +144,7 @@ async function main() {
     }),
     prisma.user.update({
       where: { id: alex.id },
-      data: { presenceStatus: "idle", presenceStatusUpdatedAt: new Date() },
+      data: { presenceStatus: "away", presenceStatusUpdatedAt: new Date() },
     }),
     prisma.user.update({
       where: { id: maya.id },

@@ -3,8 +3,9 @@ import { LIMITS } from "../constants/limits.js";
 
 export const createMessageSchema = z.object({
   content: z.string().trim().min(1).max(LIMITS.MESSAGE_MAX_LENGTH),
-  // Reserved for future threading support.
   parentId: z.string().uuid().nullable().optional(),
+  mentionedUserIds: z.array(z.string().uuid()).max(50).optional(),
+  mentionedChannelIds: z.array(z.string().uuid()).max(20).optional(),
 });
 
 export const updateMessageSchema = z.object({

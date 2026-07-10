@@ -7,6 +7,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
+import { fieldClass, selectFieldClass } from "../../lib/fieldStyles.js";
 import { Button } from "../ui/Button.js";
 import { Icon } from "../ui/Icons.js";
 
@@ -142,7 +143,7 @@ export function SelectRow({
         value={value}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
-        className="h-9 w-full rounded-md border border-border bg-bg px-2 text-sm text-content focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:opacity-50"
+        className={cn(selectFieldClass, "h-9 px-2 disabled:opacity-50")}
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -221,8 +222,6 @@ export function TextFieldRow({
   onBlur?: () => void;
 }) {
   const id = useId();
-  const fieldClass =
-    "w-full rounded-md border border-border bg-bg px-3 py-2 text-sm text-content placeholder:text-content-faint focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:opacity-50";
 
   return (
     <SettingsRow label={label} description={description} htmlFor={id}>
@@ -235,7 +234,7 @@ export function TextFieldRow({
           placeholder={placeholder}
           onChange={(event) => onChange(event.target.value)}
           onBlur={onBlur}
-          className={cn(fieldClass, "resize-y min-h-[4.5rem]")}
+          className={cn(fieldClass, "resize-y min-h-[4.5rem] disabled:opacity-50")}
         />
       ) : (
         <input
@@ -246,7 +245,7 @@ export function TextFieldRow({
           placeholder={placeholder}
           onChange={(event) => onChange(event.target.value)}
           onBlur={onBlur}
-          className={cn(fieldClass, "h-9")}
+          className={cn(fieldClass, "h-9 disabled:opacity-50")}
         />
       )}
     </SettingsRow>

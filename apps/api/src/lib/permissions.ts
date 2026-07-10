@@ -1,4 +1,8 @@
-import { roleAtLeast, type WorkspaceRoleName } from "@orrbit/shared";
+import {
+  hasWorkspacePermission as sharedHasWorkspacePermission,
+  roleAtLeast,
+  type WorkspaceRoleName,
+} from "@orrbit/shared";
 import { prisma } from "./prisma.js";
 import { ForbiddenError, NotFoundError } from "./errors.js";
 
@@ -44,7 +48,7 @@ export async function requireWorkspaceRole(
   return membership;
 }
 
-/** Allow workspace admins/owners or members granted a custom permission. */
+/** Allow workspace role defaults or members granted a custom permission. */
 export async function requireWorkspacePermission(
   userId: string,
   workspaceId: string,
@@ -62,13 +66,12 @@ export async function requireWorkspacePermission(
     throw new NotFoundError("Workspace not found");
   }
   const context = { workspaceId, userId, role: membership.role };
-  if (roleAtLeast(membership.role, "admin")) return context;
-  const permissions = membership.customRole?.permissions;
   if (
-    permissions &&
-    typeof permissions === "object" &&
-    !Array.isArray(permissions) &&
-    permissions[permission] === true
+    sharedHasWorkspacePermission(
+      membership.role,
+      membership.customRole?.permissions,
+      permission,
+    )
   ) {
     return context;
   }

@@ -101,7 +101,7 @@
     backdrop-filter: none;
   }
 
-  :root.focus-visible-strong :focus-visible {
+  :root.focus-visible-strong :focus-visible:not(.orrbit-field):not(.orrbit-composer-input):not(.composer-send-btn) {
     outline: 2px solid rgb(var(--color-brand));
     outline-offset: 2px;
   }

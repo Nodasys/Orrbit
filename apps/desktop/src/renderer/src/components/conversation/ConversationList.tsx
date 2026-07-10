@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ConversationFilter } from "@orrbit/shared";
 import { useConversationStore } from "../../store/conversations.js";
@@ -9,6 +9,10 @@ import { Icon } from "../ui/Icons.js";
 import { Spinner } from "../ui/Spinner.js";
 import { CollapsiblePanelToggle } from "../layout/CollapsiblePanelToggle.js";
 import { ConversationListItem } from "./ConversationListItem.js";
+import {
+  ConversationFilterPanel,
+  countActiveConversationFilters,
+} from "./ConversationFilterPanel.js";
 
 const tabs: Array<{ value: ConversationFilter; labelKey: string }> = [
   { value: "mine", labelKey: "conversations.tabMine" },
@@ -37,6 +41,10 @@ export function ConversationList() {
   const machine = useSettingsStore((state) => state.machine);
   const reducedMotion = machine?.reducedMotion ?? false;
   const [query, setQuery] = useState(search);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const filterButtonRef = useRef<HTMLButtonElement>(null);
+  const activeFilterCount = countActiveConversationFilters(filters);
+  const hasAdvancedFilters = activeFilterCount > 0;
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -64,17 +72,33 @@ export function ConversationList() {
           <h1 className="text-xs font-semibold text-content">{t("conversations.title")}</h1>
           <p className="text-[10px] text-content-faint">{t("conversations.inView", { count: conversations.length })}</p>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="relative flex items-center gap-1">
           <CollapsiblePanelToggle
             collapsed={collapsed}
             onToggle={() => void toggleConversationsPanel()}
           />
           <button
+            ref={filterButtonRef}
+            type="button"
             title={t("conversations.filters")}
-            className="rounded-md border border-border p-1.5 text-content-faint hover:bg-bg-hover hover:text-content"
+            onClick={() => setFilterOpen((open) => !open)}
+            className={cn(
+              "relative rounded-md border border-border p-1.5 text-content-faint hover:bg-bg-hover hover:text-content",
+              filterOpen && "border-brand text-content",
+            )}
           >
             <Icon name="filter" size={13} />
+            {activeFilterCount > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-brand px-0.5 text-[9px] font-semibold text-white">
+                {activeFilterCount}
+              </span>
+            )}
           </button>
+          <ConversationFilterPanel
+            open={filterOpen}
+            onClose={() => setFilterOpen(false)}
+            anchorRef={filterButtonRef}
+          />
         </div>
       </header>
 
@@ -125,7 +149,11 @@ export function ConversationList() {
           </div>
           <p className="text-xs font-medium text-content">{t("conversations.emptyTitle")}</p>
           <p className="mt-1 text-[11px] leading-4 text-content-faint">
-            {query ? t("conversations.emptySearch") : t("conversations.emptyDefault")}
+            {query
+              ? t("conversations.emptySearch")
+              : hasAdvancedFilters
+                ? t("conversations.emptyFilters")
+                : t("conversations.emptyDefault")}
           </p>
         </div>
       ) : (

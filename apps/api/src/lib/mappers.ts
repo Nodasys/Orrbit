@@ -54,6 +54,10 @@ type WorkspaceRow = {
   name: string;
   slug: string;
   description: string | null;
+  iconUrl: string | null;
+  visibility: "private" | "internal";
+  conversationsEnabled?: boolean;
+  foldersEnabled?: boolean;
   ownerId: string;
   createdAt: Date;
   updatedAt: Date;
@@ -68,6 +72,10 @@ export function toWorkspaceDTO(
     name: workspace.name,
     slug: workspace.slug,
     description: workspace.description,
+    iconUrl: workspace.iconUrl,
+    visibility: workspace.visibility,
+    conversationsEnabled: workspace.conversationsEnabled ?? true,
+    foldersEnabled: workspace.foldersEnabled ?? true,
     ownerId: workspace.ownerId,
     role,
     createdAt: workspace.createdAt.toISOString(),
@@ -113,9 +121,43 @@ type MessageRow = {
     displayName: string | null;
     avatarUrl: string | null;
   };
+  mentions?: Array<{
+    mentionedUser: {
+      id: string;
+      displayName: string | null;
+      username: string | null;
+    };
+  }>;
+  channelReferences?: Array<{
+    channel: {
+      id: string;
+      name: string;
+      type: "public" | "private";
+      deletedAt: Date | null;
+    };
+  }>;
+  linkPreviews?: Array<{
+    linkPreview: {
+      id: string;
+      url: string;
+      domain: string | null;
+      title: string | null;
+      description: string | null;
+      imageUrl: string | null;
+      faviconUrl: string | null;
+      status: "pending" | "ready" | "failed" | "unsupported";
+    };
+  }>;
 };
 
-export function toMessageDTO(message: MessageRow): MessageDTO {
+export function toMessageDTO(
+  message: MessageRow,
+  options?: {
+    accessibleChannelIds?: Set<string>;
+    memberDisplayNames?: Map<string, string>;
+  },
+): MessageDTO {
+  const accessibleChannelIds = options?.accessibleChannelIds;
   return {
     id: message.id,
     channelId: message.channelId,
@@ -127,6 +169,37 @@ export function toMessageDTO(message: MessageRow): MessageDTO {
       avatarUrl: message.author.avatarUrl,
     },
     isEdited: message.editedAt !== null,
+    mentions:
+      message.mentions?.map((mention) => ({
+        userId: mention.mentionedUser.id,
+        displayName:
+          options?.memberDisplayNames?.get(mention.mentionedUser.id) ??
+          mention.mentionedUser.displayName ??
+          mention.mentionedUser.username ??
+          mention.mentionedUser.id,
+      })) ?? [],
+    channelReferences:
+      message.channelReferences?.map((reference) => ({
+        channelId: reference.channel.id,
+        name: reference.channel.name,
+        accessible:
+          reference.channel.deletedAt === null &&
+          (reference.channel.type === "public" ||
+            accessibleChannelIds?.has(reference.channel.id) === true),
+      })) ?? [],
+    linkPreviews:
+      message.linkPreviews
+        ?.filter((entry) => entry.linkPreview.status === "ready")
+        .map((entry) => ({
+          id: entry.linkPreview.id,
+          url: entry.linkPreview.url,
+          domain: entry.linkPreview.domain,
+          title: entry.linkPreview.title,
+          description: entry.linkPreview.description,
+          imageUrl: entry.linkPreview.imageUrl,
+          faviconUrl: entry.linkPreview.faviconUrl,
+          status: entry.linkPreview.status,
+        })) ?? [],
     createdAt: message.createdAt.toISOString(),
     updatedAt: message.updatedAt.toISOString(),
   };

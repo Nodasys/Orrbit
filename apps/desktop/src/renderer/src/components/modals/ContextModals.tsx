@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "../ui/Modal.js";
 import { Input } from "../ui/Input.js";
+import { selectFieldClass } from "../../lib/fieldStyles.js";
+import { cn } from "../../lib/cn.js";
 import { Button } from "../ui/Button.js";
 
 export function ConfirmDialog({
@@ -209,7 +211,7 @@ export function ChannelSettingsModal({
           <select
             value={type}
             onChange={(event) => setType(event.target.value as "public" | "private")}
-            className="mt-1 h-8 w-full rounded-md border border-border bg-bg-raised px-2 text-xs text-content outline-none focus:border-brand"
+            className={cn(selectFieldClass, "mt-1 h-8 w-full px-2 text-xs")}
           >
             <option value="public">{t("modals.createChannel.publicLabel")}</option>
             <option value="private">{t("modals.createChannel.privateLabel")}</option>

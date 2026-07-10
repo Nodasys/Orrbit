@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
+import { fieldClass, selectFieldClass } from "../../lib/fieldStyles.js";
 import { Icon } from "../ui/Icons.js";
 import { FlagIcon } from "./FlagIcon.js";
 
@@ -38,9 +39,8 @@ export function LanguageSelect({
           aria-label={t("settings.language")}
           onChange={(event) => onChange(event.target.value as "en" | "fr")}
           className={cn(
-            "h-9 w-full appearance-none rounded-md border border-border bg-bg py-0 pl-10 pr-8 text-sm text-content",
-            "focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand",
-            disabled && "cursor-not-allowed opacity-60",
+            selectFieldClass,
+            "h-9 bg-bg py-0 pl-10 pr-8 disabled:cursor-not-allowed disabled:opacity-60",
           )}
         >
           {LANGUAGES.map((language) => (

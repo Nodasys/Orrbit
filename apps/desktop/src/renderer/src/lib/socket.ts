@@ -4,7 +4,7 @@ import {
   type AssignConversationInput,
   type ConversationMessageType,
   type ConversationStatus,
-  type UserPresenceStatus,
+  type ManualPresenceStatus,
 } from "@orrbit/shared";
 import { config } from "./config.js";
 
@@ -70,8 +70,33 @@ class SocketManager {
     this.socket?.emit(SOCKET_EVENTS.CHANNEL_LEAVE, { channelId });
   }
 
-  sendMessage(channelId: string, content: string): void {
-    this.socket?.emit(SOCKET_EVENTS.MESSAGE_SEND, { channelId, content });
+  sendMessage(
+    channelId: string,
+    input: {
+      content: string;
+      mentionedUserIds?: string[];
+      mentionedChannelIds?: string[];
+    },
+    ack?: (response: { ok: boolean; message?: unknown; error?: string }) => void,
+  ): void {
+    if (!this.socket) {
+      ack?.({ ok: false, error: "disconnected" });
+      return;
+    }
+    const timeout = setTimeout(() => ack?.({ ok: false, error: "timeout" }), 15_000);
+    this.socket.emit(
+      SOCKET_EVENTS.MESSAGE_SEND,
+      {
+        channelId,
+        content: input.content,
+        mentionedUserIds: input.mentionedUserIds,
+        mentionedChannelIds: input.mentionedChannelIds,
+      },
+      (response: { ok: boolean; message?: unknown; error?: string }) => {
+        clearTimeout(timeout);
+        ack?.(response);
+      },
+    );
   }
 
   typingStart(channelId: string): void {
@@ -129,8 +154,12 @@ class SocketManager {
     });
   }
 
-  updatePresence(status: UserPresenceStatus): void {
-    this.socket?.emit(SOCKET_EVENTS.PRESENCE_UPDATE, { status });
+  updatePresence(status: ManualPresenceStatus): void {
+    this.socket?.emit(SOCKET_EVENTS.PRESENCE_MANUAL_UPDATE, { status });
+  }
+
+  updateActivityState(activityState: "active" | "idle"): void {
+    this.socket?.emit(SOCKET_EVENTS.PRESENCE_ACTIVITY_UPDATE, { activityState });
   }
 }
 

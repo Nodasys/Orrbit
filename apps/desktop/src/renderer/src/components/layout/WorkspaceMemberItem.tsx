@@ -4,6 +4,7 @@ import { resolveWorkspaceMemberName } from "@orrbit/shared";
 import { Avatar } from "../ui/Avatar.js";
 import { cn } from "../../lib/cn.js";
 import { presenceLabelKey } from "../presence/PresenceDot.js";
+import { useUserProfileStore, profileAnchorFromEvent } from "../../store/userProfile.js";
 
 interface WorkspaceMemberItemProps {
   member: WorkspaceMemberDTO;
@@ -17,13 +18,16 @@ export function WorkspaceMemberItem({
   onContextMenu,
 }: WorkspaceMemberItemProps) {
   const { t } = useTranslation();
+  const openProfile = useUserProfileStore((s) => s.openProfile);
   const name = resolveWorkspaceMemberName(member);
 
   return (
-    <div
+    <button
+      type="button"
+      onClick={(event) => openProfile(member.user.id, profileAnchorFromEvent(event))}
       onContextMenu={onContextMenu}
       className={cn(
-        "flex items-center gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-bg-hover",
+        "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-bg-hover",
         className,
       )}
     >
@@ -48,6 +52,6 @@ export function WorkspaceMemberItem({
           {t(presenceLabelKey(member.presenceStatus))}
         </p>
       </div>
-    </div>
+    </button>
   );
 }

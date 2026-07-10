@@ -3,6 +3,8 @@ import { SESSION_CHANNELS } from "../main/session-store.js";
 import {
   MACHINE_CHANNELS,
 } from "../main/machine-settings.js";
+import { PRESENCE_IDLE_CHANNELS } from "../main/presence-idle.js";
+import { EXTERNAL_LINK_CHANNELS } from "../main/external-link.js";
 import type { MachineSettings } from "./bridge-types.js";
 
 /**
@@ -25,6 +27,14 @@ const api = {
   app: {
     metadata: () => ipcRenderer.invoke(MACHINE_CHANNELS.METADATA),
     clearCache: () => ipcRenderer.invoke(MACHINE_CHANNELS.CLEAR_CACHE),
+  },
+  presence: {
+    getSystemIdleTime: (): Promise<number> =>
+      ipcRenderer.invoke(PRESENCE_IDLE_CHANNELS.GET_SYSTEM_IDLE_TIME),
+  },
+  shell: {
+    openExternalUrl: (url: string): Promise<{ ok: boolean }> =>
+      ipcRenderer.invoke(EXTERNAL_LINK_CHANNELS.OPEN, url),
   },
 };
 

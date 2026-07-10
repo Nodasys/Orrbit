@@ -23,6 +23,8 @@ export const messageSendPayloadSchema = z.object({
   channelId: z.string().uuid(),
   content: z.string().trim().min(1).max(LIMITS.MESSAGE_MAX_LENGTH),
   parentId: z.string().uuid().nullable().optional(),
+  mentionedUserIds: z.array(z.string().uuid()).max(50).optional(),
+  mentionedChannelIds: z.array(z.string().uuid()).max(20).optional(),
 });
 
 export const typingPayloadSchema = z.object({
@@ -31,6 +33,12 @@ export const typingPayloadSchema = z.object({
 
 export const presenceUpdatePayloadSchema = z.object({
   status: z.enum(USER_PRESENCE_STATUSES),
+});
+
+export const presenceManualUpdatePayloadSchema = presenceUpdatePayloadSchema;
+
+export const presenceActivityUpdatePayloadSchema = z.object({
+  activityState: z.enum(["active", "idle"] as const),
 });
 
 export const conversationRoomPayloadSchema = z.object({
@@ -66,6 +74,8 @@ export type ChannelJoinPayload = z.infer<typeof channelJoinPayloadSchema>;
 export type MessageSendPayload = z.infer<typeof messageSendPayloadSchema>;
 export type TypingPayload = z.infer<typeof typingPayloadSchema>;
 export type PresenceUpdatePayload = z.infer<typeof presenceUpdatePayloadSchema>;
+export type PresenceManualUpdatePayload = z.infer<typeof presenceManualUpdatePayloadSchema>;
+export type PresenceActivityUpdatePayload = z.infer<typeof presenceActivityUpdatePayloadSchema>;
 export type ConversationRoomPayload = z.infer<
   typeof conversationRoomPayloadSchema
 >;

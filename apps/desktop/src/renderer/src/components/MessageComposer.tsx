@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { LIMITS } from "@orrbit/shared";
 import { useChatStore } from "../store/chat.js";
 import { socketManager } from "../lib/socket.js";
+import { composerShellClass, composerSendButtonClass } from "../lib/fieldStyles.js";
+import { MentionComposer, type MentionComposerHandle } from "./messages/MentionComposer.js";
 
 export function MessageComposer({
   channelId,
@@ -10,17 +13,18 @@ export function MessageComposer({
   channelId: string;
   channelName: string;
 }) {
+  const { t } = useTranslation();
   const sendMessage = useChatStore((s) => s.sendMessage);
+  const members = useChatStore((s) => s.workspaceMembers);
+  const channels = useChatStore((s) => s.channels);
   const [value, setValue] = useState("");
   const typingRef = useRef(false);
   const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const composerRef = useRef<MentionComposerHandle>(null);
 
-  // Reset the composer when switching channels.
   useEffect(() => {
     setValue("");
     stopTyping();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channelId]);
 
   const startTyping = () => {
@@ -43,42 +47,45 @@ export function MessageComposer({
     }
   };
 
-  const submit = () => {
-    const trimmed = value.trim();
+  const submit = (payload: {
+    content: string;
+    mentionedUserIds: string[];
+    mentionedChannelIds: string[];
+  }) => {
+    const trimmed = payload.content.trim();
     if (!trimmed) return;
-    sendMessage(channelId, trimmed.slice(0, LIMITS.MESSAGE_MAX_LENGTH));
+    sendMessage(channelId, {
+      content: trimmed.slice(0, LIMITS.MESSAGE_MAX_LENGTH),
+      mentionedUserIds: payload.mentionedUserIds,
+      mentionedChannelIds: payload.mentionedChannelIds,
+    });
     setValue("");
     stopTyping();
-    textareaRef.current?.focus();
   };
 
   return (
-    <div className="px-4 pb-4 pt-1">
-      <div className="flex items-end gap-2 rounded-lg border border-border bg-bg-raised px-3 py-2 focus-within:border-brand">
-        <textarea
-          ref={textareaRef}
+    <div className="px-4 pb-4 pt-2">
+      <div className={composerShellClass}>
+        <MentionComposer
+          ref={composerRef}
           value={value}
-          onChange={(e) => {
-            setValue(e.target.value);
-            if (e.target.value) startTyping();
+          onChange={(next) => {
+            setValue(next);
+            if (next) startTyping();
             else stopTyping();
           }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              submit();
-            }
-          }}
-          rows={1}
-          placeholder={`Message #${channelName}`}
-          className="max-h-40 flex-1 resize-none bg-transparent text-sm text-content placeholder:text-content-faint focus:outline-none"
+          onSubmit={submit}
+          placeholder={t("composer.messagePlaceholder", { channel: channelName })}
+          members={members}
+          channels={channels}
         />
         <button
-          onClick={submit}
+          type="button"
+          onClick={() => composerRef.current?.submit()}
           disabled={!value.trim()}
-          className="rounded-md bg-brand px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-brand-hover disabled:opacity-40"
+          className={composerSendButtonClass}
         >
-          Send
+          {t("composer.send")}
         </button>
       </div>
     </div>

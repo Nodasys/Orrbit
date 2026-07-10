@@ -4,18 +4,19 @@ import type {
   UpdateWorkspaceMemberInput,
   WorkspaceMemberDTO,
 } from "@orrbit/shared";
-import { resolveDisplayPresence } from "@orrbit/shared";
+import { computeEffectivePresence, normalizeManualPresence } from "@orrbit/shared";
 import { prisma } from "../../lib/prisma.js";
 import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
 } from "../../lib/errors.js";
+import { WORKSPACE_PERMISSIONS } from "@orrbit/shared";
+import { toUserDTO } from "../../lib/mappers.js";
 import {
   requireWorkspaceMembership,
   requireWorkspacePermission,
 } from "../../lib/permissions.js";
-import { toUserDTO } from "../../lib/mappers.js";
 import { recordAuditEvent } from "../settings/audit.service.js";
 import * as redisPresence from "../../websocket/presence.js";
 
@@ -32,19 +33,21 @@ async function toMemberDTO(member: {
   };
 }): Promise<WorkspaceMemberDTO> {
   const isConnected = await redisPresence.isConnected(member.user.id);
-  const selectedStatus =
-    member.user.presenceStatus === "idle" ||
-    member.user.presenceStatus === "do_not_disturb" ||
-    member.user.presenceStatus === "invisible"
-      ? member.user.presenceStatus
-      : "online";
+  const manualStatus = normalizeManualPresence(member.user.presenceStatus);
+  const activityState = isConnected
+    ? await redisPresence.getActivityState(member.user.id)
+    : "disconnected";
   return {
     id: member.id,
     role: member.role,
     customRoleId: member.customRoleId,
     user: toUserDTO(member.user),
     workspaceDisplayName: member.workspaceDisplayName,
-    presenceStatus: resolveDisplayPresence(selectedStatus, isConnected),
+    presenceStatus: computeEffectivePresence({
+      manualStatus,
+      activityState,
+      isConnected,
+    }),
     isConnected,
     lastSeenAt: member.user.lastSeenAt?.toISOString() ?? null,
     createdAt: member.createdAt.toISOString(),
@@ -103,7 +106,11 @@ export async function addMember(
   workspaceId: string,
   input: AddWorkspaceMemberInput,
 ): Promise<WorkspaceMemberDTO> {
-  await requireWorkspacePermission(actorId, workspaceId, "members.manage");
+  await requireWorkspacePermission(
+    actorId,
+    workspaceId,
+    WORKSPACE_PERMISSIONS.MANAGE_MEMBERS,
+  );
   if (input.role === "owner") {
     throw new ForbiddenError("Workspace ownership must be transferred explicitly");
   }
@@ -146,7 +153,11 @@ export async function updateMember(
   memberId: string,
   input: UpdateWorkspaceMemberInput,
 ): Promise<WorkspaceMemberDTO> {
-  await requireWorkspacePermission(actorId, workspaceId, "members.manage");
+  await requireWorkspacePermission(
+    actorId,
+    workspaceId,
+    WORKSPACE_PERMISSIONS.MANAGE_MEMBERS,
+  );
   const target = await prisma.workspaceMember.findFirst({
     where: { id: memberId, workspaceId },
   });
@@ -176,7 +187,11 @@ export async function removeMember(
   workspaceId: string,
   memberId: string,
 ): Promise<void> {
-  await requireWorkspacePermission(actorId, workspaceId, "members.manage");
+  await requireWorkspacePermission(
+    actorId,
+    workspaceId,
+    WORKSPACE_PERMISSIONS.MANAGE_MEMBERS,
+  );
   const target = await prisma.workspaceMember.findFirst({
     where: { id: memberId, workspaceId },
   });

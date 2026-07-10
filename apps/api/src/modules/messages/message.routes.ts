@@ -5,9 +5,11 @@ import {
   listMessagesQuerySchema,
   messageIdParamSchema,
   updateMessageSchema,
+  workspaceIdParamSchema,
 } from "@orrbit/shared";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import * as messageService from "./message.service.js";
+import { listMentionsForUser } from "./mention.service.js";
 
 export async function messageRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", authenticate);
@@ -41,5 +43,12 @@ export async function messageRoutes(app: FastifyInstance): Promise<void> {
     const { messageId } = messageIdParamSchema.parse(request.params);
     await messageService.deleteMessage(id, messageId);
     return reply.status(204).send();
+  });
+
+  app.get("/workspaces/:workspaceId/mentions", async (request, reply) => {
+    const { id } = requireUser(request);
+    const { workspaceId } = workspaceIdParamSchema.parse(request.params);
+    const messages = await listMentionsForUser(id, workspaceId);
+    return reply.send({ messages });
   });
 }

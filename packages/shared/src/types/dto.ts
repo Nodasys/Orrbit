@@ -1,6 +1,11 @@
 import type { WorkspaceRoleName } from "../constants/roles.js";
 import type { ChannelType, PresenceStatus } from "../constants/limits.js";
-import type { DisplayPresenceStatus, UserPresenceStatus } from "../constants/presence.js";
+import type {
+  ActivityState,
+  DisplayPresenceStatus,
+  ManualPresenceStatus,
+  UserPresenceStatus,
+} from "../constants/presence.js";
 import type {
   ConversationKind,
   ConversationMessageType,
@@ -77,10 +82,15 @@ export interface WorkspaceMemberDTO {
 }
 
 export interface UserPresenceDTO {
-  status: UserPresenceStatus;
-  displayStatus: DisplayPresenceStatus;
+  manualStatus: ManualPresenceStatus;
+  effectiveStatus: DisplayPresenceStatus;
+  activityState: ActivityState;
   isConnected: boolean;
   updatedAt: string | null;
+  /** @deprecated Use manualStatus */
+  status?: UserPresenceStatus;
+  /** @deprecated Use effectiveStatus */
+  displayStatus?: DisplayPresenceStatus;
 }
 
 export interface WorkspaceRoleDefinitionDTO {
@@ -98,12 +108,27 @@ export interface WorkspaceRoleDefinitionDTO {
 export interface AuditEventDTO {
   id: string;
   actorId: string | null;
+  actorDisplayName: string | null;
+  actorAvatarUrl: string | null;
   workspaceId: string | null;
   action: string;
   targetType: string | null;
   targetId: string | null;
   metadata: Record<string, unknown>;
   createdAt: string;
+}
+
+export type LinkPreviewStatus = "pending" | "ready" | "failed" | "unsupported";
+
+export interface LinkPreviewDTO {
+  id: string;
+  url: string;
+  domain: string | null;
+  title: string | null;
+  description: string | null;
+  imageUrl: string | null;
+  faviconUrl: string | null;
+  status: LinkPreviewStatus;
 }
 
 export interface DataExportJobDTO {
@@ -159,10 +184,38 @@ export interface WorkspaceDTO {
   name: string;
   slug: string;
   description: string | null;
+  iconUrl: string | null;
+  visibility: "private" | "internal";
+  conversationsEnabled: boolean;
+  foldersEnabled: boolean;
   ownerId: string;
   role: WorkspaceRoleName;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface WorkspaceInviteDTO {
+  id: string;
+  workspaceId: string;
+  code: string;
+  createdBy: {
+    id: string;
+    displayName: string;
+  };
+  expiresAt: string | null;
+  maxUses: number | null;
+  usesCount: number;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
+export interface InvitePreviewDTO {
+  workspaceName: string;
+  workspaceIconUrl: string | null;
+  memberCount: number;
+  expired: boolean;
+  revoked: boolean;
+  maxUsesReached: boolean;
 }
 
 export interface ChannelDTO {
@@ -181,6 +234,19 @@ export interface MessageAuthorDTO {
   avatarUrl: string | null;
 }
 
+export interface MessageMentionDTO {
+  userId: string;
+  displayName: string;
+}
+
+export interface MessageChannelReferenceDTO {
+  channelId: string;
+  name: string;
+  accessible: boolean;
+}
+
+export type MessageDeliveryState = "sending" | "sent" | "failed";
+
 export interface MessageDTO {
   id: string;
   channelId: string;
@@ -188,6 +254,11 @@ export interface MessageDTO {
   content: string;
   author: MessageAuthorDTO;
   isEdited: boolean;
+  mentions: MessageMentionDTO[];
+  channelReferences: MessageChannelReferenceDTO[];
+  linkPreviews?: LinkPreviewDTO[];
+  deliveryState?: MessageDeliveryState;
+  clientTempId?: string;
   createdAt: string;
   updatedAt: string;
 }

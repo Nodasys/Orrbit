@@ -27,6 +27,12 @@ export interface OrrbitBridgeApi {
     metadata: () => Promise<AppMetadata>;
     clearCache: () => Promise<void>;
   };
+  presence: {
+    getSystemIdleTime: () => Promise<number>;
+  };
+  shell: {
+    openExternalUrl: (url: string) => Promise<{ ok: boolean }>;
+  };
 }
 
 declare global {

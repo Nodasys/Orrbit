@@ -16,6 +16,7 @@ import { Icon } from "../components/ui/Icons.js";
 import { CreateWorkspaceModal } from "../components/modals/CreateWorkspaceModal.js";
 import { ContextMenuRoot } from "../components/context-menu/ContextMenu.js";
 import { LayoutOverlays } from "../components/layout/LayoutOverlays.js";
+import { usePresenceActivity } from "../hooks/usePresenceActivity.js";
 
 export function AppShell() {
   const loadWorkspaces = useChatStore((s) => s.loadWorkspaces);
@@ -32,10 +33,13 @@ export function AppShell() {
   const selectUiChannel = useUiStore((s) => s.selectChannel);
   const collapsed = useUiStore((s) => s.conversationsPanelCollapsed);
   const toggleConversationsPanel = useUiStore((s) => s.toggleConversationsPanel);
+  const clearSelection = useUiStore((s) => s.clearSelection);
   const hydrateConversationsPanel = useUiStore((s) => s.hydrateConversationsPanel);
   const machine = useSettingsStore((s) => s.machine);
   const hydrateMachine = useSettingsStore((s) => s.hydrateMachine);
   const [createOpen, setCreateOpen] = useState(false);
+
+  usePresenceActivity();
 
   useEffect(() => {
     void hydrateMachine();
@@ -62,6 +66,21 @@ export function AppShell() {
   useEffect(() => {
     if (activeChannelId && !activeSelection) selectUiChannel(activeChannelId);
   }, [activeChannelId, activeSelection, selectUiChannel]);
+
+  const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId);
+  const conversationsEnabled = activeWorkspace?.conversationsEnabled ?? true;
+
+  useEffect(() => {
+    if (!conversationsEnabled && activeSelection?.kind === "conversation") {
+      const firstChannel = useChatStore.getState().channels[0];
+      if (firstChannel) {
+        void useChatStore.getState().selectChannel(firstChannel.id);
+        selectUiChannel(firstChannel.id);
+      } else {
+        clearSelection();
+      }
+    }
+  }, [conversationsEnabled, activeSelection, selectUiChannel, clearSelection]);
 
   if (loadingWorkspaces && workspaces.length === 0) {
     return <CenteredSpinner label="Loading your workspaces..." />;
@@ -91,9 +110,9 @@ export function AppShell() {
     <div className="relative flex h-full min-w-[860px] w-full overflow-hidden bg-bg">
       <WorkspaceRail />
       <NavigationSidebar />
-      <ConversationList />
+      {conversationsEnabled && <ConversationList />}
       <div className="relative flex min-w-0 flex-1 flex-col">
-        {collapsed && (
+        {collapsed && conversationsEnabled && activeSelection?.kind !== "channel" && (
           <div className="absolute left-0 top-2 z-20">
             <CollapsiblePanelToggle
               collapsed={collapsed}

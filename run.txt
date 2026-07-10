@@ -2,6 +2,7 @@
 cp .env.example .env        # optional (compose has sane defaults)
 npm run up                  # docker compose up --build  (Ctrl+C to stop)
 #   or detached:  npm run up:detached      logs: npm run logs
+# After API code changes:    docker compose build api && docker compose up -d api
 
 # --- Desktop app (Electron GUI, must run on the host) ---
 npm install

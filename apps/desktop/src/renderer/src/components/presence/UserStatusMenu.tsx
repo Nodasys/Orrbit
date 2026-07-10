@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { UserPresenceStatus } from "@orrbit/shared";
+import type { DisplayPresenceStatus, ManualPresenceStatus } from "@orrbit/shared";
 import { api } from "../../lib/api.js";
 import { useAuthStore } from "../../store/auth.js";
 import { useChatStore } from "../../store/chat.js";
@@ -12,13 +12,6 @@ import { openContextMenu } from "../context-menu/ContextMenu.js";
 import { buildPersonalContextMenu } from "../../lib/contextMenus.js";
 import { useWorkspaceProfileName } from "../layout/LayoutOverlays.js";
 
-const statusToDisplay = {
-  online: "online",
-  idle: "away",
-  do_not_disturb: "do_not_disturb",
-  invisible: "offline",
-} as const;
-
 export function UserStatusMenu() {
   const { t } = useTranslation();
   const user = useAuthStore((s) => s.user);
@@ -26,20 +19,27 @@ export function UserStatusMenu() {
   const menuOpen = useUiStore((s) => s.userMenuOpen);
   const setMenuOpen = useUiStore((s) => s.setUserMenuOpen);
   const displayName = useWorkspaceProfileName();
-  const [status, setStatus] = useState<UserPresenceStatus>("online");
+  const liveEffectiveStatus = useChatStore((s) =>
+    user ? s.presence[user.id] : undefined,
+  );
+  const [manualStatus, setManualStatus] = useState<ManualPresenceStatus | null>(null);
   const [statusMenuOpen, setStatusMenuOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     let active = true;
-    void api.getUserPresence().then((presence) => {
-      if (!active || !user) return;
-      setStatus(presence.status);
-      useChatStore.setState((state) => ({
-        presence: { ...state.presence, [user.id]: presence.displayStatus },
-      }));
-      setLoading(false);
-    }).catch(() => setLoading(false));
+    void api
+      .getUserPresence()
+      .then((presence) => {
+        if (!active || !user) return;
+        setManualStatus(presence.manualStatus);
+        useChatStore.setState((state) => ({
+          presence: { ...state.presence, [user.id]: presence.effectiveStatus },
+        }));
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
     return () => {
       active = false;
     };
@@ -47,21 +47,33 @@ export function UserStatusMenu() {
 
   if (!user) return null;
 
-  const displayStatus = statusToDisplay[status];
+  const displayStatus: DisplayPresenceStatus = liveEffectiveStatus ?? "offline";
 
-  const changeStatus = async (next: UserPresenceStatus) => {
-    setStatus(next);
+  const changeStatus = async (next: ManualPresenceStatus) => {
+    if (saving || loading || !manualStatus) return;
+    setSaving(true);
     setStatusMenuOpen(false);
     try {
       const presence = await api.updateUserPresence(next);
+      setManualStatus(presence.manualStatus);
       useChatStore.setState((state) => ({
-        presence: { ...state.presence, [user.id]: presence.displayStatus },
+        presence: { ...state.presence, [user.id]: presence.effectiveStatus },
       }));
     } catch {
       const current = await api.getUserPresence();
-      setStatus(current.status);
+      setManualStatus(current.manualStatus);
+      useChatStore.setState((state) => ({
+        presence: { ...state.presence, [user.id]: current.effectiveStatus },
+      }));
+    } finally {
+      setSaving(false);
     }
   };
+
+  const statusLabel =
+    manualStatus === "invisible"
+      ? t("presence.invisible")
+      : t(presenceLabelKey(displayStatus));
 
   return (
     <div className="relative border-t border-border bg-bg-panel px-2 py-2">
@@ -75,18 +87,19 @@ export function UserStatusMenu() {
             aria-haspopup="menu"
           >
             <span className="flex items-center gap-2">
-              <PresenceDot status={displayStatus} size={8} />
+              <PresenceDot status={displayStatus} size={8} title={statusLabel} />
               {t("presence.setStatus")}
             </span>
             <span className="text-[10px] text-content-faint">
-              {status === "invisible"
-                ? t("presence.invisible")
-                : t(presenceLabelKey(displayStatus))}
+              {loading ? "…" : statusLabel}
             </span>
           </button>
-          {statusMenuOpen && (
+          {statusMenuOpen && manualStatus && (
             <div className="mt-1 border-t border-border pt-1">
-              <StatusSelector value={status} onChange={(next) => void changeStatus(next)} />
+              <StatusSelector
+                value={manualStatus}
+                onChange={(next) => void changeStatus(next)}
+              />
             </div>
           )}
           <div className="my-1 border-t border-border" />
@@ -124,14 +137,15 @@ export function UserStatusMenu() {
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-medium text-content">{displayName}</div>
           <div className="flex items-center gap-1.5 truncate text-xs text-content-faint">
-            {!loading && <PresenceDot status={displayStatus} size={7} borderClassName="border-bg-panel" />}
-            <span>
-              {loading
-                ? "…"
-                : status === "invisible"
-                  ? t("presence.invisible")
-                  : t(presenceLabelKey(displayStatus))}
-            </span>
+            {!loading && (
+              <PresenceDot
+                status={displayStatus}
+                size={7}
+                borderClassName="border-bg-panel"
+                title={statusLabel}
+              />
+            )}
+            <span>{loading ? "…" : statusLabel}</span>
           </div>
         </div>
       </button>

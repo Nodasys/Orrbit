@@ -1,17 +1,23 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { PresenceStatus } from "@orrbit/shared";
+import type { DisplayPresenceStatus, ManualPresenceStatus, PresenceStatus } from "@orrbit/shared";
 import { useAuthStore } from "../store/auth.js";
 import { socketManager } from "../lib/socket.js";
 import { Avatar } from "./ui/Avatar.js";
 import { cn } from "../lib/cn.js";
 import { useUiStore } from "../store/ui.js";
 
-const statuses: { value: PresenceStatus; labelKey: string }[] = [
-  { value: "online", labelKey: "userMenu.online" },
-  { value: "away", labelKey: "userMenu.away" },
-  { value: "offline", labelKey: "userMenu.invisible" },
+const statuses: { value: PresenceStatus; manual: ManualPresenceStatus; labelKey: string }[] = [
+  { value: "online", manual: "online", labelKey: "userMenu.online" },
+  { value: "away", manual: "away", labelKey: "userMenu.away" },
+  { value: "offline", manual: "invisible", labelKey: "userMenu.invisible" },
 ];
+
+const displayStatus: Record<PresenceStatus, DisplayPresenceStatus> = {
+  online: "online",
+  away: "away",
+  offline: "offline",
+};
 
 export function UserStatusBar() {
   const { t } = useTranslation();
@@ -22,9 +28,9 @@ export function UserStatusBar() {
 
   if (!user) return null;
 
-  const changeStatus = (next: PresenceStatus) => {
+  const changeStatus = (next: PresenceStatus, manual: ManualPresenceStatus) => {
     setStatus(next);
-    socketManager.updatePresence(next);
+    socketManager.updatePresence(manual);
     setMenuOpen(false);
   };
 
@@ -35,7 +41,7 @@ export function UserStatusBar() {
           {statuses.map((s) => (
             <button
               key={s.value}
-              onClick={() => changeStatus(s.value)}
+              onClick={() => changeStatus(s.value, s.manual)}
               className={cn(
                 "flex w-full items-center gap-2 rounded px-2 py-1.5 text-sm text-content-muted hover:bg-bg-hover hover:text-content",
                 status === s.value && "text-content",
@@ -75,7 +81,12 @@ export function UserStatusBar() {
         onClick={() => setMenuOpen((v) => !v)}
         className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-bg-hover"
       >
-        <Avatar name={user.displayName} avatarUrl={user.avatarUrl} size={32} status={status} />
+        <Avatar
+          name={user.displayName}
+          avatarUrl={user.avatarUrl}
+          size={32}
+          status={displayStatus[status]}
+        />
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-medium text-content">{user.displayName}</div>
           <div className="truncate text-xs capitalize text-content-faint">{status}</div>

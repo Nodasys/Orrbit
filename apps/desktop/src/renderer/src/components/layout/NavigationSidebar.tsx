@@ -5,6 +5,7 @@ import { useChatStore } from "../../store/chat.js";
 import { useConversationStore } from "../../store/conversations.js";
 import { useUiStore } from "../../store/ui.js";
 import { cn } from "../../lib/cn.js";
+import { fieldClass } from "../../lib/fieldStyles.js";
 import { Icon, type IconName } from "../ui/Icons.js";
 import { Spinner } from "../ui/Spinner.js";
 import { UserStatusMenu } from "../presence/UserStatusMenu.js";
@@ -39,6 +40,9 @@ export function NavigationSidebar() {
   const setCreateChannelOpen = useUiStore((state) => state.setCreateChannelOpen);
 
   const workspace = workspaces.find((item) => item.id === workspaceId);
+  const conversationsEnabled = workspace?.conversationsEnabled ?? true;
+  const foldersEnabled = workspace?.foldersEnabled ?? true;
+
   const folders = useMemo(
     () =>
       Array.from(
@@ -72,54 +76,62 @@ export function NavigationSidebar() {
         </div>
       </div>
 
-      <div className="px-2 pb-1 pt-2">
-        <label className="relative block">
-          <Icon name="search" size={13} className="absolute left-2 top-1/2 -translate-y-1/2 text-content-faint" />
-          <input
-            value={search}
-            onChange={(event) => void setSearch(event.target.value)}
-            placeholder={t("navigation.searchPlaceholder")}
-            className="h-7 w-full rounded-md border border-border bg-bg pl-7 pr-2 text-xs text-content outline-none placeholder:text-content-faint focus:border-brand"
-          />
-        </label>
-      </div>
+      {conversationsEnabled && (
+        <div className="px-2 pb-1 pt-2">
+          <label className="relative block">
+            <Icon name="search" size={13} className="absolute left-2 top-1/2 -translate-y-1/2 text-content-faint" />
+            <input
+              value={search}
+              onChange={(event) => void setSearch(event.target.value)}
+              placeholder={t("navigation.searchPlaceholder")}
+              className={cn(fieldClass, "h-7 bg-bg pl-7 pr-2 text-xs outline-none")}
+            />
+          </label>
+        </div>
+      )}
 
       <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-        <NavButton
-          icon="inbox"
-          label={t("navigation.myInbox")}
-          active={filtersState.filter === "mine"}
-          onClick={() => void chooseFilter("mine")}
-        />
-
-        <NavSection title={t("navigation.conversations")}>
-          {filters.map((item) => (
+        {conversationsEnabled && (
+          <>
             <NavButton
-              key={item.value}
-              icon={item.icon}
-              label={t(item.labelKey)}
-              active={filtersState.filter === item.value && !filtersState.folderId}
-              onClick={() => void chooseFilter(item.value)}
+              icon="inbox"
+              label={t("navigation.myInbox")}
+              active={filtersState.filter === "mine"}
+              onClick={() => void chooseFilter("mine")}
             />
-          ))}
-        </NavSection>
 
-        <NavSection title={t("navigation.folders")}>
-          {folders.length ? (
-            folders.map((folder) => (
-              <NavButton
-                key={folder.id}
-                icon="folder"
-                label={folder.name}
-                count={folder.conversationCount}
-                active={filtersState.folderId === folder.id}
-                onClick={() => void chooseFilter("all", folder.id)}
-              />
-            ))
-          ) : (
-            <p className="px-2 py-1 text-[11px] text-content-faint">{t("navigation.noFolders")}</p>
-          )}
-        </NavSection>
+            <NavSection title={t("navigation.conversations")}>
+              {filters.map((item) => (
+                <NavButton
+                  key={item.value}
+                  icon={item.icon}
+                  label={t(item.labelKey)}
+                  active={filtersState.filter === item.value && !filtersState.folderId}
+                  onClick={() => void chooseFilter(item.value)}
+                />
+              ))}
+            </NavSection>
+          </>
+        )}
+
+        {conversationsEnabled && foldersEnabled && (
+          <NavSection title={t("navigation.folders")}>
+            {folders.length ? (
+              folders.map((folder) => (
+                <NavButton
+                  key={folder.id}
+                  icon="folder"
+                  label={folder.name}
+                  count={folder.conversationCount}
+                  active={filtersState.folderId === folder.id}
+                  onClick={() => void chooseFilter("all", folder.id)}
+                />
+              ))
+            ) : (
+              <p className="px-2 py-1 text-[11px] text-content-faint">{t("navigation.noFolders")}</p>
+            )}
+          </NavSection>
+        )}
 
         <NavSection
           title={t("navigation.channels")}

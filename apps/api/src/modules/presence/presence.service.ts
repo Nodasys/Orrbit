@@ -1,55 +1,82 @@
 import type {
+  ActivityState,
   DisplayPresenceStatus,
+  ManualPresenceStatus,
   UserPresenceDTO,
-  UserPresenceStatus,
 } from "@orrbit/shared";
-import { resolveDisplayPresence } from "@orrbit/shared";
+import {
+  computeEffectivePresence,
+  normalizeManualPresence,
+} from "@orrbit/shared";
 import { prisma } from "../../lib/prisma.js";
 import * as redisPresence from "../../websocket/presence.js";
 import { emitPresenceUpdated } from "../../websocket/emitter.js";
 
-function toUserPresenceStatus(value: string): UserPresenceStatus {
-  if (
-    value === "online" ||
-    value === "idle" ||
-    value === "do_not_disturb" ||
-    value === "invisible"
-  ) {
-    return value;
-  }
-  return "online";
+function toPresenceDTO(input: {
+  manualStatus: ManualPresenceStatus;
+  activityState: ActivityState;
+  isConnected: boolean;
+  updatedAt: Date | null;
+}): UserPresenceDTO {
+  const effectiveStatus = computeEffectivePresence({
+    manualStatus: input.manualStatus,
+    activityState: input.activityState,
+    isConnected: input.isConnected,
+  });
+  return {
+    manualStatus: input.manualStatus,
+    effectiveStatus,
+    activityState: input.isConnected ? input.activityState : "disconnected",
+    isConnected: input.isConnected,
+    updatedAt: input.updatedAt?.toISOString() ?? null,
+    status: input.manualStatus,
+    displayStatus: effectiveStatus,
+  };
 }
 
-export async function getUserPresence(userId: string): Promise<UserPresenceDTO> {
+async function emitUserPresence(userId: string, dto: UserPresenceDTO): Promise<void> {
+  if (dto.isConnected) {
+    await redisPresence.setDisplayStatus(userId, dto.effectiveStatus);
+    await redisPresence.setActivityState(userId, dto.activityState);
+  }
+  const workspaceIds = await getWorkspaceIdsForUser(userId);
+  emitPresenceUpdated({
+    userId,
+    presenceStatus: dto.effectiveStatus,
+    isConnected: dto.isConnected,
+    lastSeenAt: null,
+    workspaceIds,
+  });
+}
+
+async function buildPresence(userId: string): Promise<UserPresenceDTO> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: {
       presenceStatus: true,
       presenceStatusUpdatedAt: true,
-      lastSeenAt: true,
     },
   });
-  if (!user) {
-    return {
-      status: "online",
-      displayStatus: "offline",
-      isConnected: false,
-      updatedAt: null,
-    };
-  }
   const isConnected = await redisPresence.isConnected(userId);
-  const status = toUserPresenceStatus(user.presenceStatus);
-  return {
-    status,
-    displayStatus: resolveDisplayPresence(status, isConnected),
+  const manualStatus = normalizeManualPresence(user?.presenceStatus ?? "online");
+  const activityState = isConnected
+    ? await redisPresence.getActivityState(userId)
+    : "disconnected";
+  return toPresenceDTO({
+    manualStatus,
+    activityState,
     isConnected,
-    updatedAt: user.presenceStatusUpdatedAt?.toISOString() ?? null,
-  };
+    updatedAt: user?.presenceStatusUpdatedAt ?? null,
+  });
+}
+
+export async function getUserPresence(userId: string): Promise<UserPresenceDTO> {
+  return buildPresence(userId);
 }
 
 export async function updateUserPresence(
   userId: string,
-  status: UserPresenceStatus,
+  status: ManualPresenceStatus,
 ): Promise<UserPresenceDTO> {
   const updated = await prisma.user.update({
     where: { id: userId },
@@ -63,25 +90,36 @@ export async function updateUserPresence(
     },
   });
   const isConnected = await redisPresence.isConnected(userId);
-  const selectedStatus = toUserPresenceStatus(updated.presenceStatus);
-  const displayStatus = resolveDisplayPresence(selectedStatus, isConnected);
-  if (isConnected) {
-    await redisPresence.setDisplayStatus(userId, displayStatus);
-  }
-  const workspaceIds = await getWorkspaceIdsForUser(userId);
-  emitPresenceUpdated({
-    userId,
-    presenceStatus: displayStatus,
+  const manualStatus = normalizeManualPresence(updated.presenceStatus);
+  const activityState = isConnected
+    ? await redisPresence.getActivityState(userId)
+    : "disconnected";
+  const dto = toPresenceDTO({
+    manualStatus,
+    activityState,
     isConnected,
-    lastSeenAt: null,
-    workspaceIds,
+    updatedAt: updated.presenceStatusUpdatedAt,
   });
-  return {
-    status: selectedStatus,
-    displayStatus,
-    isConnected,
-    updatedAt: updated.presenceStatusUpdatedAt?.toISOString() ?? null,
-  };
+  await emitUserPresence(userId, dto);
+  return dto;
+}
+
+export async function updateActivityState(
+  userId: string,
+  activityState: ActivityState,
+): Promise<UserPresenceDTO | null> {
+  const isConnected = await redisPresence.isConnected(userId);
+  if (!isConnected) return null;
+
+  const current = await redisPresence.getActivityState(userId);
+  if (current === activityState) {
+    return buildPresence(userId);
+  }
+
+  await redisPresence.setActivityState(userId, activityState);
+  const dto = await buildPresence(userId);
+  await emitUserPresence(userId, dto);
+  return dto;
 }
 
 export async function getMemberPresence(
@@ -94,9 +132,16 @@ export async function getMemberPresence(
   lastSeenAt: string | null;
 }> {
   const isConnected = await redisPresence.isConnected(userId);
-  const status = toUserPresenceStatus(selectedStatus);
+  const manualStatus = normalizeManualPresence(selectedStatus);
+  const activityState = isConnected
+    ? await redisPresence.getActivityState(userId)
+    : "disconnected";
   return {
-    presenceStatus: resolveDisplayPresence(status, isConnected),
+    presenceStatus: computeEffectivePresence({
+      manualStatus,
+      activityState,
+      isConnected,
+    }),
     isConnected,
     lastSeenAt: lastSeenAt?.toISOString() ?? null,
   };
@@ -110,14 +155,10 @@ export async function markUserLastSeen(userId: string): Promise<void> {
 }
 
 export async function loadPresenceOnConnect(userId: string): Promise<DisplayPresenceStatus> {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { presenceStatus: true },
-  });
-  const status = toUserPresenceStatus(user?.presenceStatus ?? "online");
-  const displayStatus = resolveDisplayPresence(status, true);
-  await redisPresence.setDisplayStatus(userId, displayStatus);
-  return displayStatus;
+  await redisPresence.setActivityState(userId, "active");
+  const dto = await buildPresence(userId);
+  await redisPresence.setDisplayStatus(userId, dto.effectiveStatus);
+  return dto.effectiveStatus;
 }
 
 export async function getWorkspaceIdsForUser(userId: string): Promise<string[]> {

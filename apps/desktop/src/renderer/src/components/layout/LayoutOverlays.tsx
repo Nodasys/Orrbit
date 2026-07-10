@@ -4,11 +4,12 @@ import { resolveWorkspaceMemberName } from "@orrbit/shared";
 import { useChatStore } from "../../store/chat.js";
 import { useAuthStore } from "../../store/auth.js";
 import { registerModalRequestHandler, type ModalRequest } from "../../lib/contextMenus.js";
+import { WorkspaceSettingsPanel } from "../workspace-settings/WorkspaceSettingsPanel.js";
+import { UserProfilePopover } from "../profile/UserProfilePopover.js";
 import {
   ChannelSettingsModal,
   ConfirmDialog,
   EditWorkspaceProfileModal,
-  WorkspaceSettingsModal,
 } from "../modals/ContextModals.js";
 
 export function LayoutOverlays() {
@@ -18,9 +19,8 @@ export function LayoutOverlays() {
   const channels = useChatStore((state) => state.channels);
   const myWorkspaceMember = useChatStore((state) => state.myWorkspaceMember);
   const user = useAuthStore((state) => state.user);
-  const updateWorkspaceDetails = useChatStore((state) => state.updateWorkspaceDetails);
-  const deleteWorkspaceById = useChatStore((state) => state.deleteWorkspaceById);
   const updateChannelDetails = useChatStore((state) => state.updateChannelDetails);
+  const deleteWorkspaceById = useChatStore((state) => state.deleteWorkspaceById);
   const deleteChannelById = useChatStore((state) => state.deleteChannelById);
   const updateMyWorkspaceProfile = useChatStore((state) => state.updateMyWorkspaceProfile);
   const removeWorkspaceMember = useChatStore((state) => state.removeWorkspaceMember);
@@ -43,16 +43,8 @@ export function LayoutOverlays() {
 
   return (
     <>
-      <WorkspaceSettingsModal
-        open={modal?.type === "workspace-settings"}
-        initialName={workspace?.name ?? ""}
-        initialDescription={workspace?.description ?? ""}
-        onClose={closeModal}
-        onSave={async (input) => {
-          if (!workspace) return false;
-          return updateWorkspaceDetails(workspace.id, input);
-        }}
-      />
+      <WorkspaceSettingsPanel />
+      <UserProfilePopover />
 
       <ChannelSettingsModal
         open={modal?.type === "channel-settings"}

@@ -13,6 +13,7 @@ interface PresenceDotProps {
   size?: number;
   className?: string;
   borderClassName?: string;
+  title?: string;
 }
 
 export function PresenceDot({
@@ -20,10 +21,13 @@ export function PresenceDot({
   size = 8,
   className,
   borderClassName = "border-bg-panel",
+  title,
 }: PresenceDotProps) {
   return (
     <span
-      aria-hidden="true"
+      role="img"
+      aria-label={title}
+      title={title}
       className={cn(
         "inline-block shrink-0 rounded-full border-2",
         statusColor[status],

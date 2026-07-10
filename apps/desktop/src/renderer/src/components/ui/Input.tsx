@@ -1,5 +1,6 @@
 import { forwardRef, type InputHTMLAttributes } from "react";
 import { cn } from "../../lib/cn.js";
+import { fieldClass, fieldErrorClass } from "../../lib/fieldStyles.js";
 
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
@@ -20,12 +21,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       <input
         id={id}
         ref={ref}
-        className={cn(
-          "h-10 rounded-md border border-border bg-bg-raised px-3 text-sm text-content",
-          "placeholder:text-content-faint focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand",
-          error && "border-danger focus:border-danger focus:ring-danger",
-          className,
-        )}
+        className={cn(fieldClass, error && fieldErrorClass, className)}
         {...props}
       />
       {error && <span className="text-xs text-danger">{error}</span>}

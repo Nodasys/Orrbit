@@ -39,15 +39,18 @@ import type {
   UpdateSessionInput,
   UpdateConversationInput,
   UserPresenceDTO,
-  UserPresenceStatus,
+  ManualPresenceStatus,
   UpdateConversationPriorityInput,
   UpdateConversationStatusInput,
   UpdateChannelInput,
   UpdateWorkspaceInput,
+  UpdateWorkspaceFeaturesInput,
   UserDTO,
   UsernameCheckResult,
   UserSessionDTO,
   WorkspaceDTO,
+  WorkspaceInviteDTO,
+  CreateWorkspaceInviteInput,
 } from "@orrbit/shared";
 import { config } from "./config.js";
 
@@ -319,7 +322,7 @@ export class ApiClient {
     return data.presence;
   }
 
-  async updateUserPresence(status: UserPresenceStatus): Promise<UserPresenceDTO> {
+  async updateUserPresence(status: ManualPresenceStatus): Promise<UserPresenceDTO> {
     const data = await this.request<{ presence: UserPresenceDTO }>("/users/me/presence", {
       method: "PATCH",
       body: JSON.stringify({ status }),
@@ -542,8 +545,65 @@ export class ApiClient {
     return data.workspace;
   }
 
+  async updateWorkspaceFeatures(
+    workspaceId: string,
+    input: UpdateWorkspaceFeaturesInput,
+  ): Promise<WorkspaceDTO> {
+    const data = await this.request<{ workspace: WorkspaceDTO }>(
+      `/workspaces/${workspaceId}/features`,
+      { method: "PATCH", body: JSON.stringify(input) },
+    );
+    return data.workspace;
+  }
+
   deleteWorkspace(workspaceId: string): Promise<void> {
     return this.request<void>(`/workspaces/${workspaceId}`, { method: "DELETE" });
+  }
+
+  async uploadWorkspaceIcon(workspaceId: string, file: File): Promise<WorkspaceDTO> {
+    const formData = new FormData();
+    formData.append("icon", file);
+    const data = await this.uploadRequest<{ workspace: WorkspaceDTO }>(
+      `/workspaces/${workspaceId}/icon`,
+      formData,
+    );
+    return data.workspace;
+  }
+
+  async removeWorkspaceIcon(workspaceId: string): Promise<WorkspaceDTO> {
+    const data = await this.request<{ workspace: WorkspaceDTO }>(
+      `/workspaces/${workspaceId}/icon`,
+      { method: "DELETE" },
+    );
+    return data.workspace;
+  }
+
+  listWorkspaceInvites(workspaceId: string): Promise<WorkspaceInviteDTO[]> {
+    return this.request<{ invites: WorkspaceInviteDTO[] }>(
+      `/workspaces/${workspaceId}/invites`,
+    ).then((data) => data.invites);
+  }
+
+  createWorkspaceInvite(
+    workspaceId: string,
+    input: CreateWorkspaceInviteInput,
+  ): Promise<WorkspaceInviteDTO> {
+    return this.request<{ invite: WorkspaceInviteDTO }>(
+      `/workspaces/${workspaceId}/invites`,
+      { method: "POST", body: JSON.stringify(input) },
+    ).then((data) => data.invite);
+  }
+
+  revokeWorkspaceInvite(workspaceId: string, inviteId: string): Promise<void> {
+    return this.request<void>(`/workspaces/${workspaceId}/invites/${inviteId}`, {
+      method: "DELETE",
+    });
+  }
+
+  listMyMentions(workspaceId: string): Promise<MessageDTO[]> {
+    return this.request<{ messages: MessageDTO[] }>(
+      `/workspaces/${workspaceId}/mentions`,
+    ).then((data) => data.messages);
   }
 
   async updateChannel(channelId: string, input: UpdateChannelInput): Promise<ChannelDTO> {

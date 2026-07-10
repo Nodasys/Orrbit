@@ -49,6 +49,10 @@ interface ChatState {
     workspaceId: string,
     input: import("@orrbit/shared").UpdateWorkspaceInput,
   ) => Promise<boolean>;
+  updateWorkspaceFeatures: (
+    workspaceId: string,
+    input: import("@orrbit/shared").UpdateWorkspaceFeaturesInput,
+  ) => Promise<boolean>;
   deleteWorkspaceById: (workspaceId: string) => Promise<boolean>;
   updateChannelDetails: (
     channelId: string,
@@ -59,7 +63,15 @@ interface ChatState {
   removeWorkspaceMember: (memberId: string) => Promise<boolean>;
   getMemberDisplayName: (userId: string, fallback: string) => string;
   loadOlderMessages: (channelId: string) => Promise<void>;
-  sendMessage: (channelId: string, content: string) => void;
+  sendMessage: (
+    channelId: string,
+    input: {
+      content: string;
+      mentionedUserIds?: string[];
+      mentionedChannelIds?: string[];
+    },
+  ) => void;
+  retryMessage: (channelId: string, clientTempId: string) => void;
   editMessage: (messageId: string, content: string) => Promise<void>;
   deleteMessage: (messageId: string) => Promise<void>;
   createChannel: (input: CreateChannelInput) => Promise<ChannelDTO | null>;
@@ -87,6 +99,15 @@ const initialState = {
   error: null as string | null,
 };
 
+function normalizeMessageForStore(message: MessageDTO): MessageDTO {
+  return {
+    ...message,
+    mentions: message.mentions ?? [],
+    channelReferences: message.channelReferences ?? [],
+    linkPreviews: message.linkPreviews ?? [],
+  };
+}
+
 export const useChatStore = create<ChatState>((set, get) => ({
   ...initialState,
 
@@ -94,27 +115,58 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const socket = socketManager.instance;
     if (!socket) return () => undefined;
 
-    const onNew = (message: MessageDTO) => {
+    const normalizeMessage = (message: MessageDTO): MessageDTO => ({
+      ...message,
+      mentions: message.mentions ?? [],
+      channelReferences: message.channelReferences ?? [],
+      linkPreviews: message.linkPreviews ?? [],
+    });
+
+    const upsertMessage = (message: MessageDTO) => {
+      const normalized = normalizeMessage(message);
       set((state) => {
-        const existing = state.messagesByChannel[message.channelId] ?? [];
-        if (existing.some((m) => m.id === message.id)) return state;
+        const existing = state.messagesByChannel[normalized.channelId] ?? [];
+        if (existing.some((item) => item.id === normalized.id)) {
+          return {
+            messagesByChannel: {
+              ...state.messagesByChannel,
+              [normalized.channelId]: existing.map((item) =>
+                item.id === normalized.id ? normalized : item,
+              ),
+            },
+          };
+        }
+
+        const withoutPendingDuplicate = existing.filter((item) => {
+          if (!item.clientTempId || item.deliveryState !== "sending") return true;
+          if (item.author.id !== normalized.author.id) return true;
+          return item.content !== normalized.content;
+        });
+
         return {
           messagesByChannel: {
             ...state.messagesByChannel,
-            [message.channelId]: [...existing, message],
+            [normalized.channelId]: [...withoutPendingDuplicate, normalized],
           },
         };
       });
     };
 
+    const onNew = (message: MessageDTO) => {
+      upsertMessage({ ...message, deliveryState: undefined });
+    };
+
     const onUpdated = (message: MessageDTO) => {
+      const normalized = normalizeMessage(message);
       set((state) => {
-        const existing = state.messagesByChannel[message.channelId];
+        const existing = state.messagesByChannel[normalized.channelId];
         if (!existing) return state;
         return {
           messagesByChannel: {
             ...state.messagesByChannel,
-            [message.channelId]: existing.map((m) => (m.id === message.id ? message : m)),
+            [normalized.channelId]: existing.map((m) =>
+              m.id === normalized.id ? normalized : m,
+            ),
           },
         };
       });
@@ -178,6 +230,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
       onPresence(payload);
     };
 
+    const rejoinRooms = () => {
+      const { activeWorkspaceId, activeChannelId } = get();
+      if (activeWorkspaceId) socketManager.joinWorkspace(activeWorkspaceId);
+      if (activeChannelId) socketManager.joinChannel(activeChannelId);
+    };
+
+    socket.on("connect", rejoinRooms);
     socket.on(SOCKET_EVENTS.MESSAGE_NEW, onNew);
     socket.on(SOCKET_EVENTS.MESSAGE_UPDATED, onUpdated);
     socket.on(SOCKET_EVENTS.MESSAGE_DELETED, onDeleted);
@@ -186,6 +245,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     socket.on(SOCKET_EVENTS.WORKSPACE_MEMBER_PRESENCE_UPDATED, onWorkspaceMemberPresence);
 
     return () => {
+      socket.off("connect", rejoinRooms);
       socket.off(SOCKET_EVENTS.MESSAGE_NEW, onNew);
       socket.off(SOCKET_EVENTS.MESSAGE_UPDATED, onUpdated);
       socket.off(SOCKET_EVENTS.MESSAGE_DELETED, onDeleted);
@@ -287,6 +347,22 @@ export const useChatStore = create<ChatState>((set, get) => ({
   async updateWorkspaceDetails(workspaceId, input) {
     try {
       const workspace = await api.updateWorkspace(workspaceId, input);
+      set((state) => ({
+        workspaces: state.workspaces.map((item) =>
+          item.id === workspaceId ? { ...item, ...workspace } : item,
+        ),
+        error: null,
+      }));
+      return true;
+    } catch (err) {
+      set({ error: toMessage(err) });
+      return false;
+    }
+  },
+
+  async updateWorkspaceFeatures(workspaceId, input) {
+    try {
+      const workspace = await api.updateWorkspaceFeatures(workspaceId, input);
       set((state) => ({
         workspaces: state.workspaces.map((item) =>
           item.id === workspaceId ? { ...item, ...workspace } : item,
@@ -412,10 +488,90 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
   },
 
-  sendMessage(channelId, content) {
-    // Realtime path: the server persists and broadcasts message:new to everyone
-    // in the channel room (including us), where onNew appends it.
-    socketManager.sendMessage(channelId, content);
+  sendMessage(channelId, input) {
+    const user = useAuthStore.getState().user;
+    if (!user) return;
+
+    const tempId = `temp-${crypto.randomUUID()}`;
+    const optimistic: MessageDTO = {
+      id: tempId,
+      clientTempId: tempId,
+      channelId,
+      parentId: null,
+      content: input.content,
+      author: {
+        id: user.id,
+        displayName: user.displayName ?? user.email,
+        avatarUrl: user.avatarUrl ?? null,
+      },
+      isEdited: false,
+      mentions: [],
+      channelReferences: [],
+      linkPreviews: [],
+      deliveryState: "sending",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    set((state) => {
+      const existing = state.messagesByChannel[channelId] ?? [];
+      return {
+        messagesByChannel: {
+          ...state.messagesByChannel,
+          [channelId]: [...existing, optimistic],
+        },
+      };
+    });
+
+    socketManager.sendMessage(channelId, input, (response) => {
+      if (response?.ok && response.message) {
+        const persisted = response.message as MessageDTO;
+        set((state) => {
+          const existing = state.messagesByChannel[channelId] ?? [];
+          const withoutTemp = existing.filter((item) => item.clientTempId !== tempId);
+          const withoutDuplicate = withoutTemp.filter((item) => item.id !== persisted.id);
+          return {
+            messagesByChannel: {
+              ...state.messagesByChannel,
+              [channelId]: [
+                ...withoutDuplicate,
+                { ...normalizeMessageForStore(persisted), deliveryState: "sent" as const },
+              ],
+            },
+          };
+        });
+        return;
+      }
+
+      set((state) => ({
+        messagesByChannel: {
+          ...state.messagesByChannel,
+          [channelId]: (state.messagesByChannel[channelId] ?? []).map((item) =>
+            item.clientTempId === tempId
+              ? { ...item, deliveryState: "failed" as const }
+              : item,
+          ),
+        },
+      }));
+    });
+  },
+
+  retryMessage(channelId, clientTempId) {
+    const message = (get().messagesByChannel[channelId] ?? []).find(
+      (item) => item.clientTempId === clientTempId,
+    );
+    if (!message || message.deliveryState !== "failed") return;
+
+    set((state) => ({
+      messagesByChannel: {
+        ...state.messagesByChannel,
+        [channelId]: (state.messagesByChannel[channelId] ?? []).filter(
+          (item) => item.clientTempId !== clientTempId,
+        ),
+      },
+    }));
+
+    get().sendMessage(channelId, { content: message.content });
   },
 
   async editMessage(messageId, content) {

@@ -5,9 +5,9 @@ import type { ContextMenuEntry } from "../store/contextMenu.js";
 import { useAuthStore } from "../store/auth.js";
 import { useChatStore } from "../store/chat.js";
 import { useUiStore } from "../store/ui.js";
+import { useWorkspaceSettingsStore } from "../store/workspaceSettings.js";
 
 type ModalRequest =
-  | { type: "workspace-settings" }
   | { type: "channel-settings"; channelId: string }
   | { type: "workspace-profile" }
   | { type: "confirm-delete-workspace" }
@@ -44,17 +44,15 @@ function isOwner(): boolean {
 }
 
 export function buildWorkspaceContextMenu(): ContextMenuEntry[] {
-  return [
+  const openWorkspaceSettings = useWorkspaceSettingsStore.getState().openWorkspaceSettings;
+  const canManage = canManageWorkspace();
+  const owner = isOwner();
+
+  const entries: ContextMenuEntry[] = [
     {
       type: "action",
-      label: t("contextMenus.editWorkspace"),
-      disabled: !canManageWorkspace(),
-      onClick: () => openModal({ type: "workspace-settings" }),
-    },
-    {
-      type: "action",
-      label: t("contextMenus.workspaceSettings"),
-      onClick: () => useUiStore.getState().openSettings("workspace.general"),
+      label: t("workspaceSettings.openWorkspaceSettings"),
+      onClick: () => openWorkspaceSettings("overview"),
     },
     {
       type: "action",
@@ -65,34 +63,52 @@ export function buildWorkspaceContextMenu(): ContextMenuEntry[] {
     {
       type: "action",
       label: t("contextMenus.inviteMembers"),
-      disabled: true,
-      onClick: () => undefined,
+      disabled: !canManage,
+      onClick: () => openWorkspaceSettings("invitations"),
     },
     {
       type: "action",
       label: t("contextMenus.manageMembers"),
-      disabled: !canManageWorkspace(),
-      onClick: () => useUiStore.getState().openSettings("workspace.members"),
-    },
-    { type: "separator" },
-    {
-      type: "action",
-      label: t("contextMenus.leaveWorkspace"),
-      disabled: isOwner(),
-      onClick: () => undefined,
+      disabled: !canManage,
+      onClick: () => openWorkspaceSettings("members"),
     },
     {
       type: "action",
-      label: t("contextMenus.deleteWorkspace"),
-      danger: true,
-      disabled: !isOwner(),
-      onClick: () => openModal({ type: "confirm-delete-workspace" }),
+      label: t("contextMenus.rolesPermissions"),
+      disabled: !canManage,
+      onClick: () => openWorkspaceSettings("roles"),
     },
   ];
+
+  if (!owner) {
+    entries.push(
+      { type: "separator" },
+      {
+        type: "action",
+        label: t("contextMenus.leaveWorkspace"),
+        onClick: () => openWorkspaceSettings("danger"),
+      },
+    );
+  }
+
+  if (owner) {
+    entries.push(
+      { type: "separator" },
+      {
+        type: "action",
+        label: t("contextMenus.deleteWorkspace"),
+        danger: true,
+        onClick: () => openModal({ type: "confirm-delete-workspace" }),
+      },
+    );
+  }
+
+  return entries;
 }
 
 export function buildChannelContextMenu(channel: ChannelDTO): ContextMenuEntry[] {
   const canManage = canManageWorkspace();
+  const openWorkspaceSettings = useWorkspaceSettingsStore.getState().openWorkspaceSettings;
 
   return [
     {
@@ -103,30 +119,35 @@ export function buildChannelContextMenu(channel: ChannelDTO): ContextMenuEntry[]
     },
     {
       type: "action",
+      label: t("workspaceSettings.copyChannelReference"),
+      onClick: () => void navigator.clipboard.writeText(`#${channel.name}`),
+    },
+    {
+      type: "action",
       label: t("contextMenus.copyChannelId"),
       onClick: () => void navigator.clipboard.writeText(channel.id),
     },
-    { type: "separator" },
-    {
-      type: "action",
-      label: t("contextMenus.muteChannel"),
-      disabled: true,
-      onClick: () => undefined,
-    },
-    {
-      type: "action",
-      label: t("contextMenus.markAsRead"),
-      disabled: true,
-      onClick: () => undefined,
-    },
-    { type: "separator" },
-    {
-      type: "action",
-      label: t("contextMenus.deleteChannel"),
-      danger: true,
-      disabled: !canManage || channel.name === "general",
-      onClick: () => openModal({ type: "confirm-delete-channel", channelId: channel.id }),
-    },
+    ...(canManage
+      ? ([
+          { type: "separator" as const },
+          {
+            type: "action" as const,
+            label: t("contextMenus.manageChannels"),
+            onClick: () => openWorkspaceSettings("channels"),
+          },
+        ] satisfies ContextMenuEntry[])
+      : []),
+    ...(canManage && channel.name !== "general"
+      ? ([
+          { type: "separator" as const },
+          {
+            type: "action" as const,
+            label: t("contextMenus.deleteChannel"),
+            danger: true,
+            onClick: () => openModal({ type: "confirm-delete-channel", channelId: channel.id }),
+          },
+        ] satisfies ContextMenuEntry[])
+      : []),
   ];
 }
 

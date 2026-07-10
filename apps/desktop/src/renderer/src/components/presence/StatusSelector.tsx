@@ -1,25 +1,28 @@
 import { useTranslation } from "react-i18next";
-import type { UserPresenceStatus } from "@orrbit/shared";
+import type { ManualPresenceStatus } from "@orrbit/shared";
 import { cn } from "../../lib/cn.js";
 import { PresenceDot } from "./PresenceDot.js";
 
-const selectableStatuses: { value: UserPresenceStatus; labelKey: string; dot: keyof typeof statusToDisplay }[] = [
-  { value: "online", labelKey: "presence.online", dot: "online" },
-  { value: "idle", labelKey: "presence.away", dot: "away" },
-  { value: "do_not_disturb", labelKey: "presence.do_not_disturb", dot: "do_not_disturb" },
-  { value: "invisible", labelKey: "presence.invisible", dot: "offline" },
+const selectableStatuses: {
+  value: ManualPresenceStatus;
+  labelKey: string;
+}[] = [
+  { value: "online", labelKey: "presence.online" },
+  { value: "away", labelKey: "presence.away" },
+  { value: "do_not_disturb", labelKey: "presence.do_not_disturb" },
+  { value: "invisible", labelKey: "presence.invisible" },
 ];
 
-const statusToDisplay = {
+const manualToDisplay = {
   online: "online",
-  idle: "away",
+  away: "away",
   do_not_disturb: "do_not_disturb",
   invisible: "offline",
 } as const;
 
 interface StatusSelectorProps {
-  value: UserPresenceStatus;
-  onChange: (status: UserPresenceStatus) => void;
+  value: ManualPresenceStatus;
+  onChange: (status: ManualPresenceStatus) => void;
   className?: string;
 }
 
@@ -40,7 +43,11 @@ export function StatusSelector({ value, onChange, className }: StatusSelectorPro
             value === item.value && "text-content",
           )}
         >
-          <PresenceDot status={statusToDisplay[item.dot]} size={8} borderClassName="border-bg-panel" />
+          <PresenceDot
+            status={manualToDisplay[item.value]}
+            size={8}
+            borderClassName="border-bg-panel"
+          />
           {t(item.labelKey)}
         </button>
       ))}

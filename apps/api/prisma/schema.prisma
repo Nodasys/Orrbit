@@ -17,6 +17,18 @@ enum WorkspaceRole {
   member
 }
 
+enum WorkspaceVisibility {
+  private
+  internal
+}
+
+enum LinkPreviewStatus {
+  pending
+  ready
+  failed
+  unsupported
+}
+
 enum ChannelType {
   public
   private
@@ -66,7 +78,7 @@ enum ExportStatus {
 
 enum UserPresenceStatus {
   online
-  idle
+  away
   do_not_disturb
   invisible
 }
@@ -134,6 +146,9 @@ model User {
   conversationMessages     ConversationMessage[]
   conversationParticipants ConversationParticipant[]
   conversationMentions     ConversationMention[]
+  messageMentions          MessageMention[]          @relation("MentionedUser")
+  messageMentionsBy        MessageMention[]          @relation("MentionedByUser")
+  workspaceInvitesCreated  WorkspaceInvite[]
   teamMemberships          TeamMember[]
 
   @@index([email])
@@ -256,14 +271,18 @@ model UserPreference {
 // ---------------------------------------------------------------------------
 
 model Workspace {
-  id          String    @id @default(uuid()) @db.Uuid
+  id          String               @id @default(uuid()) @db.Uuid
   name        String
-  slug        String    @unique
+  slug        String               @unique
   description String?
-  ownerId     String    @db.Uuid
-  owner       User      @relation("WorkspaceOwner", fields: [ownerId], references: [id])
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  iconUrl     String?
+  visibility  WorkspaceVisibility  @default(private)
+  conversationsEnabled Boolean      @default(true)
+  foldersEnabled       Boolean      @default(true)
+  ownerId     String               @db.Uuid
+  owner       User                 @relation("WorkspaceOwner", fields: [ownerId], references: [id])
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
   deletedAt   DateTime?
 
   members       WorkspaceMember[]
@@ -274,9 +293,13 @@ model Workspace {
   labels        Label[]
   folders       Folder[]
   auditEvents   AuditEvent[]
+  invites       WorkspaceInvite[]
+  messageMentions MessageMention[]
+  messageChannelReferences MessageChannelReference[]
 
   @@index([ownerId])
   @@index([slug])
+  @@index([visibility])
 }
 
 model WorkspaceMember {
@@ -371,6 +394,7 @@ model Channel {
   members       ChannelMember[]
   messages      Message[]
   conversations Conversation[]
+  messageReferences MessageChannelReference[]
 
   @@unique([workspaceId, name])
   @@index([workspaceId])
@@ -583,12 +607,67 @@ model Message {
   updatedAt            DateTime  @updatedAt
   deletedAt            DateTime?
 
-  reactions   MessageReaction[]
-  attachments Attachment[]
+  reactions          MessageReaction[]
+  attachments        Attachment[]
+  mentions           MessageMention[]
+  channelReferences  MessageChannelReference[]
+  linkPreviews       MessageLinkPreview[]
 
   @@index([channelId, createdAt])
   @@index([parentId])
   @@index([authorId])
+}
+
+model MessageMention {
+  id                String    @id @default(uuid()) @db.Uuid
+  messageId         String    @db.Uuid
+  message           Message   @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  mentionedUserId   String    @db.Uuid
+  mentionedUser     User      @relation("MentionedUser", fields: [mentionedUserId], references: [id], onDelete: Cascade)
+  mentionedByUserId String    @db.Uuid
+  mentionedByUser   User      @relation("MentionedByUser", fields: [mentionedByUserId], references: [id], onDelete: Cascade)
+  workspaceId       String    @db.Uuid
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  channelId         String    @db.Uuid
+  readAt            DateTime?
+  createdAt         DateTime  @default(now())
+
+  @@unique([messageId, mentionedUserId])
+  @@index([mentionedUserId, createdAt])
+  @@index([workspaceId, mentionedUserId, createdAt])
+  @@index([messageId])
+}
+
+model MessageChannelReference {
+  id          String    @id @default(uuid()) @db.Uuid
+  messageId   String    @db.Uuid
+  message     Message   @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  channelId   String    @db.Uuid
+  channel     Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  workspaceId String    @db.Uuid
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+
+  @@unique([messageId, channelId])
+  @@index([messageId])
+  @@index([channelId])
+}
+
+model WorkspaceInvite {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  code        String    @unique
+  createdById String    @db.Uuid
+  createdBy   User      @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  expiresAt   DateTime?
+  maxUses     Int?
+  usesCount   Int       @default(0)
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([code])
 }
 
 model MessageReaction {
@@ -642,4 +721,41 @@ model NotificationPreference {
   preferences Json     @default("{}")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Link previews (metadata only; fetched server-side with SSRF protections)
+// ---------------------------------------------------------------------------
+
+model LinkPreview {
+  id            String            @id @default(uuid()) @db.Uuid
+  url           String
+  normalizedUrl String            @unique
+  domain        String?
+  title         String?
+  description   String?           @db.Text
+  imageUrl      String?
+  faviconUrl    String?
+  status        LinkPreviewStatus @default(pending)
+  fetchedAt     DateTime?
+  expiresAt     DateTime?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  messages MessageLinkPreview[]
+
+  @@index([expiresAt])
+}
+
+model MessageLinkPreview {
+  id            String      @id @default(uuid()) @db.Uuid
+  messageId     String      @db.Uuid
+  message       Message     @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  linkPreviewId String      @db.Uuid
+  linkPreview   LinkPreview @relation(fields: [linkPreviewId], references: [id], onDelete: Cascade)
+  sortOrder     Int         @default(0)
+  createdAt     DateTime    @default(now())
+
+  @@unique([messageId, linkPreviewId])
+  @@index([messageId])
 }

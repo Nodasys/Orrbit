@@ -10,6 +10,8 @@ import {
   conversationRoomPayloadSchema,
   conversationStatusUpdatePayloadSchema,
   messageSendPayloadSchema,
+  presenceActivityUpdatePayloadSchema,
+  presenceManualUpdatePayloadSchema,
   presenceUpdatePayloadSchema,
   typingPayloadSchema,
   workspaceJoinPayloadSchema,
@@ -260,6 +262,8 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
       const message = await messageService.createMessage(userId, payload.channelId, {
         content: payload.content,
         parentId: payload.parentId ?? null,
+        mentionedUserIds: payload.mentionedUserIds,
+        mentionedChannelIds: payload.mentionedChannelIds,
       });
       // Broadcast happens inside the service; ack returns the created message.
       ack?.({ ok: true, message });
@@ -297,11 +301,32 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
     }
   });
 
-  // --- Explicit presence status changes (online/away) ---
+  // --- Manual presence preference (persisted) ---
+  const handleManualPresence = async (raw: unknown) => {
+    const { status } = presenceManualUpdatePayloadSchema.parse(raw);
+    await presenceService.updateUserPresence(userId, status);
+  };
+
+  socket.on(SOCKET_EVENTS.PRESENCE_MANUAL_UPDATE, async (raw) => {
+    try {
+      await handleManualPresence(raw);
+    } catch {
+      /* ignore malformed presence events */
+    }
+  });
+
   socket.on(SOCKET_EVENTS.PRESENCE_UPDATE, async (raw) => {
     try {
-      const { status } = presenceUpdatePayloadSchema.parse(raw);
-      await presenceService.updateUserPresence(userId, status);
+      await handleManualPresence(raw);
+    } catch {
+      /* ignore malformed presence events */
+    }
+  });
+
+  socket.on(SOCKET_EVENTS.PRESENCE_ACTIVITY_UPDATE, async (raw) => {
+    try {
+      const { activityState } = presenceActivityUpdatePayloadSchema.parse(raw);
+      await presenceService.updateActivityState(userId, activityState);
     } catch {
       /* ignore malformed presence events */
     }

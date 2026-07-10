@@ -1,0 +1,64 @@
+import { Component, type ErrorInfo, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+
+interface ErrorBoundaryProps {
+  children: ReactNode;
+  onRetry?: () => void;
+}
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+}
+
+export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  override state: ErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): ErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  override componentDidCatch(error: Error, info: ErrorInfo): void {
+    if (import.meta.env.DEV) {
+      console.error("[Orrbit] UI error boundary caught:", error, info.componentStack);
+    }
+  }
+
+  private retry = (): void => {
+    this.setState({ hasError: false });
+    this.props.onRetry?.();
+  };
+
+  override render(): ReactNode {
+    if (this.state.hasError) {
+      return <ErrorFallback onRetry={this.retry} />;
+    }
+    return this.props.children;
+  }
+}
+
+function ErrorFallback({ onRetry }: { onRetry: () => void }) {
+  const { t } = useTranslation();
+
+  return (
+    <div className="flex h-full w-full flex-col items-center justify-center gap-4 bg-bg px-6 text-center">
+      <div className="text-lg font-semibold text-content">{t("errors.boundaryTitle")}</div>
+      <p className="max-w-md text-sm text-content-muted">{t("errors.boundaryMessage")}</p>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={onRetry}
+          className="rounded-md bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"
+        >
+          {t("errors.retry")}
+        </button>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="rounded-md border border-border px-4 py-2 text-sm text-content-muted hover:bg-bg-hover hover:text-content"
+        >
+          {t("errors.reload")}
+        </button>
+      </div>
+    </div>
+  );
+}

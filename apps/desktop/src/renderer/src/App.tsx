@@ -8,6 +8,7 @@ import { AuthView } from "./views/AuthView.js";
 import { AppShell } from "./views/AppShell.js";
 import { SettingsPage } from "./views/SettingsPage.js";
 import { CenteredSpinner } from "./components/ui/Spinner.js";
+import { ErrorBoundary } from "./components/ErrorBoundary.js";
 import { useTranslation } from "react-i18next";
 
 export function App() {
@@ -54,9 +55,9 @@ export function App() {
 function AuthenticatedApp() {
   const activeView = useUiStore((s) => s.activeView);
 
-  if (activeView === "settings") {
-    return <SettingsPage />;
-  }
-
-  return <AppShell />;
+  return (
+    <ErrorBoundary>
+      {activeView === "settings" ? <SettingsPage /> : <AppShell />}
+    </ErrorBoundary>
+  );
 }

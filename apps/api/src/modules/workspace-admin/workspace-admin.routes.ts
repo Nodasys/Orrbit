@@ -142,8 +142,7 @@ export async function workspaceAdminRoutes(app: FastifyInstance): Promise<void> 
         auditHistory: { available: true },
         existingUserInvites: { available: true },
         invitationLinks: {
-          available: false,
-          reason: "Email delivery and signed invitation links are not configured",
+          available: true,
         },
         integrations: {
           available: false,

@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { ConversationAssignmentDTO, TeamDTO } from "@orrbit/shared";
+import { selectFieldClass } from "../../lib/fieldStyles.js";
+import { cn } from "../../lib/cn.js";
 import { Icon } from "./Icons.js";
 
 interface AssignmentSelectProps {
@@ -42,7 +44,10 @@ export function AssignmentSelect({
           else if (kind === "team") onChange?.({ assignedTeamId: id, assignedUserId: null });
           else onChange?.({ assignedUserId: null, assignedTeamId: null });
         }}
-        className="h-8 w-full appearance-none rounded-md border border-border bg-bg-raised pl-8 pr-7 text-xs text-content outline-none transition-colors hover:border-content-faint focus:border-brand disabled:cursor-default disabled:opacity-70"
+        className={cn(
+          selectFieldClass,
+          "h-8 bg-bg-raised pl-8 pr-7 text-xs transition-colors hover:border-content-faint disabled:cursor-default disabled:opacity-70",
+        )}
       >
         <option value="unassigned">{t("assignment.unassigned")}</option>
         {teams.length > 0 && (
