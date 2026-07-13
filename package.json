@@ -12,7 +12,7 @@
     "dev:api": "npm run dev --workspace @orrbit/api",
     "dev:desktop": "npm run dev:local",
     "dev:local": "npm run dev --workspace @orrbit/desktop -- --mode development",
-    "dev:rpi": "npm run dev --workspace @orrbit/desktop -- --mode raspberry",
+    "dev:rpi": "npx dotenv-cli -e .env.raspberry -e .env.raspberry.local -- npm run dev --workspace @orrbit/desktop -- --mode raspberry",
     "dev:updater": "npm run dev --workspace @orrbit/update-worker",
     "update:build": "npx tsx scripts/update/build-package.ts",
     "update:hash": "npx tsx scripts/update/hash-package.ts",

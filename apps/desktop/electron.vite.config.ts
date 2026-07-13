@@ -1,43 +1,58 @@
 import { resolve } from "node:path";
-import { defineConfig } from "electron-vite";
+import { defineConfig, loadEnv } from "electron-vite";
 import react from "@vitejs/plugin-react";
 
-export default defineConfig({
-  envDir: resolve(__dirname, "../.."),
-  envPrefix: ["VITE_"],
-  main: {
-    build: {
-      outDir: "out/main",
-      rollupOptions: {
-        input: { index: resolve(__dirname, "src/main/index.ts") },
+export default defineConfig(({ mode }) => {
+  const repoRoot = resolve(__dirname, "../..");
+  const env = loadEnv(mode, repoRoot, "VITE_");
+
+  const apiUrl = env.VITE_API_URL ?? "http://localhost:4000";
+  const socketUrl = env.VITE_SOCKET_URL ?? apiUrl;
+  const backend = env.VITE_ORRBIT_BACKEND ?? "local";
+
+  return {
+    envDir: repoRoot,
+    envPrefix: ["VITE_"],
+    main: {
+      build: {
+        outDir: "out/main",
+        rollupOptions: {
+          input: { index: resolve(__dirname, "src/main/index.ts") },
+        },
       },
     },
-  },
-  preload: {
-    build: {
-      outDir: "out/preload",
-      rollupOptions: {
-        input: { index: resolve(__dirname, "src/preload/index.ts") },
+    preload: {
+      build: {
+        outDir: "out/preload",
+        rollupOptions: {
+          input: { index: resolve(__dirname, "src/preload/index.ts") },
+        },
       },
     },
-  },
-  renderer: {
-    root: resolve(__dirname, "src/renderer"),
-    publicDir: resolve(__dirname, "public"),
-    build: {
-      outDir: "out/renderer",
-      rollupOptions: {
-        input: { index: resolve(__dirname, "src/renderer/index.html") },
+    renderer: {
+      root: resolve(__dirname, "src/renderer"),
+      publicDir: resolve(__dirname, "public"),
+      define: {
+        "import.meta.env.VITE_API_URL": JSON.stringify(apiUrl),
+        "import.meta.env.VITE_SOCKET_URL": JSON.stringify(socketUrl),
+        "import.meta.env.VITE_ORRBIT_BACKEND": JSON.stringify(backend),
       },
-    },
-    resolve: {
-      alias: {
-        "@renderer": resolve(__dirname, "src/renderer/src"),
+      build: {
+        outDir: "out/renderer",
+        rollupOptions: {
+          input: { index: resolve(__dirname, "src/renderer/index.html") },
+        },
       },
+      resolve: {
+        alias: {
+          "@renderer": resolve(__dirname, "src/renderer/src"),
+        },
+      },
+      server: {
+        port: 5173,
+        strictPort: true,
+      },
+      plugins: [react()],
     },
-    server: {
-      port: 5173,
-    },
-    plugins: [react()],
-  },
+  };
 });
