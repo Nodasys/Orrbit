@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for Orrbit update restart requests
+
+[Path]
+PathChanged=%h/orrbit/data/update/state/restart-requested.json
+Unit=orrbit-update-restart.service
+
+[Install]
+WantedBy=multi-user.target

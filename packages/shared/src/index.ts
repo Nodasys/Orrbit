@@ -25,5 +25,8 @@ export * from "./utils/audit.js";
 export * from "./schemas/reaction.js";
 export * from "./utils/emoji.js";
 export * from "./utils/urls.js";
+export * from "./utils/semver.js";
+export * from "./schemas/update.js";
 
 export * from "./types/dto.js";
+export * from "./types/update-dto.js";

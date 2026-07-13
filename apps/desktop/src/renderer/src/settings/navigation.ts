@@ -20,6 +20,7 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
   { id: "application.voiceVideo", category: "application", labelKey: "settings.nav.voiceVideo", keywords: ["microphone", "camera", "speaker"] },
   { id: "application.textMedia", category: "application", labelKey: "settings.nav.textMedia", keywords: ["markdown", "preview", "emoji"] },
   { id: "application.advanced", category: "application", labelKey: "settings.nav.advanced", keywords: ["developer", "debug", "cache"] },
+  { id: "application.updates", category: "application", labelKey: "settings.nav.updates", keywords: ["update", "version", "release", "upgrade"] },
   { id: "workspace.workspaces", category: "workspace", labelKey: "settings.nav.workspaces", keywords: ["switch", "leave", "create"] },
   { id: "data.storage", category: "data", labelKey: "settings.nav.dataStorage", keywords: ["cache", "download", "storage"] },
   { id: "data.activity", category: "data", labelKey: "settings.nav.activityHistory", keywords: ["audit", "login", "security"] },

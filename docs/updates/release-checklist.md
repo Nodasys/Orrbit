@@ -1,0 +1,51 @@
+# Orrbit release checklist
+
+Use this checklist before publishing a release to any update channel.
+
+## Version and code
+
+- [ ] Bump root `VERSION` file
+- [ ] Update `packages/shared` / app changelogs if applicable
+- [ ] Run database migrations (`npm run prisma:migrate`)
+- [ ] Run full test suite
+
+## Package
+
+- [ ] Update `updates/sample/` (or release directory) with target version files
+- [ ] Update `install-plan.json` with reviewed allowlisted operations only
+- [ ] Build package: `npm run update:build -- <version>`
+- [ ] Compute checksum: `npm run update:hash -- <version>`
+- [ ] Sign package (production): `npm run update:sign -- <version> --key /secure/path/release.key`
+- [ ] Verify package size matches manifest `packageSizeBytes`
+
+## Manifest
+
+- [ ] Set correct `channel`, `version`, `buildNumber`, `publishedAt`
+- [ ] Set `minimumSupportedVersion`
+- [ ] Include `supportedArchitectures` (`arm64` for Raspberry Pi)
+- [ ] Set `downloadUrl` to published package URL
+- [ ] Paste `sha256` and `packageSizeBytes`
+- [ ] Write user-facing `releaseNotes`
+- [ ] Mark irreversible migrations with `reversible: false`
+- [ ] Attach `signature` when signing is enabled
+
+## Validation
+
+- [ ] Test install from previous version on a clean Pi-like environment
+- [ ] Test rollback by forcing health-check failure
+- [ ] Test interruption recovery (kill worker mid-download)
+- [ ] Verify update history records success and failure cases
+- [ ] Confirm non-admin users cannot access update settings
+
+## Publish
+
+- [ ] Upload package to object storage or update CDN
+- [ ] Publish manifest to the configured manifest URL
+- [ ] Verify production `Check for updates` from an installed instance
+- [ ] Monitor update worker logs under `data/update/logs/update.log`
+
+## Post-release
+
+- [ ] Archive signing keys securely
+- [ ] Document any manual steps for administrators
+- [ ] Retain previous release packages per retention policy

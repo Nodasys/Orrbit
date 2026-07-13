@@ -45,6 +45,11 @@ import type {
   UpdateChannelInput,
   UpdateWorkspaceInput,
   UpdateWorkspaceFeaturesInput,
+  UpdateAvailabilityDTO,
+  UpdateConfigDTO,
+  UpdateHistoryEntryDTO,
+  UpdateProgressDTO,
+  InstalledVersionDTO,
   UserDTO,
   UsernameCheckResult,
   UserSessionDTO,
@@ -1084,6 +1089,61 @@ export class ApiClient {
       method: "POST",
       body: JSON.stringify(input),
     });
+  }
+
+  getSystemVersion(): Promise<{ version: InstalledVersionDTO }> {
+    return this.request("/system/version");
+  }
+
+  getUpdateAccess(): Promise<{ allowed: boolean; serviceAvailable: boolean }> {
+    return this.request("/updates/access");
+  }
+
+  getUpdateConfig(): Promise<{ config: UpdateConfigDTO }> {
+    return this.request("/updates/config");
+  }
+
+  updateReleaseChannel(
+    channel: UpdateConfigDTO["channel"],
+  ): Promise<{ config: UpdateConfigDTO }> {
+    return this.request("/updates/config/channel", {
+      method: "PATCH",
+      body: JSON.stringify({ channel }),
+    });
+  }
+
+  getUpdateAvailability(): Promise<UpdateAvailabilityDTO> {
+    return this.request("/updates/availability");
+  }
+
+  checkForUpdates(force = false): Promise<UpdateAvailabilityDTO> {
+    const suffix = force ? "?force=true" : "";
+    return this.request(`/updates/check${suffix}`, { method: "POST" });
+  }
+
+  getUpdateOperation(): Promise<{ operation: UpdateProgressDTO }> {
+    return this.request("/updates/operation");
+  }
+
+  installUpdate(
+    targetVersion: string,
+    channel?: UpdateConfigDTO["channel"],
+  ): Promise<{ operation: UpdateProgressDTO }> {
+    return this.request("/updates/install", {
+      method: "POST",
+      body: JSON.stringify({ targetVersion, channel }),
+    });
+  }
+
+  cancelUpdate(operationId: string): Promise<{ operation: UpdateProgressDTO }> {
+    return this.request("/updates/cancel", {
+      method: "POST",
+      body: JSON.stringify({ operationId }),
+    });
+  }
+
+  getUpdateHistory(): Promise<{ history: UpdateHistoryEntryDTO[] }> {
+    return this.request("/updates/history");
   }
 }
 

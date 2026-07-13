@@ -62,11 +62,46 @@ services:
       SEED_USER_EMAIL: ${SEED_USER_EMAIL:-demo@nodasys.com}
       SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-Password123!}
       SEED_USER_NAME: ${SEED_USER_NAME:-Demo User}
+      ENCRYPTION_MASTER_KEY: ${ENCRYPTION_MASTER_KEY:-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=}
+      ENCRYPTION_KEY_VERSION: ${ENCRYPTION_KEY_VERSION:-1}
+      UPDATER_BASE_URL: ${UPDATER_BASE_URL:-http://update-worker:4001}
+      UPDATER_INTERNAL_TOKEN: ${UPDATER_INTERNAL_TOKEN:-dev_updater_internal_token_change_me}
+      ORRBIT_UPDATE_ADMIN_USER_IDS: ${ORRBIT_UPDATE_ADMIN_USER_IDS:-}
 
     volumes:
       - orrbit-api-uploads:/app/apps/api/storage/uploads
+
+  update-worker:
+    build:
+      context: .
+      dockerfile: apps/update-worker/Dockerfile
+    container_name: orrbit-update-worker
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+    # No host port: API reaches this service at http://update-worker:4001 on the
+    # compose network. Exposing 127.0.0.1:4001 conflicts with `npm run dev:updater`.
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      UPDATE_DATA_DIR: /data/update
+      UPDATE_MANIFEST_PATH: updates/sample/manifest.json
+      UPDATE_MANIFEST_URL: ${UPDATE_MANIFEST_URL:-http://host.docker.internal:4099/manifest.json}
+      UPDATE_MANIFEST_SOURCE: ${UPDATE_MANIFEST_SOURCE:-local}
+      UPDATE_CHANNEL: ${UPDATE_CHANNEL:-stable}
+      UPDATER_PORT: 4001
+      UPDATER_INTERNAL_TOKEN: ${UPDATER_INTERNAL_TOKEN:-dev_updater_internal_token_change_me}
+      UPDATE_API_HEALTH_URL: http://api:4000
+      UPDATE_MAX_PACKAGE_BYTES: ${UPDATE_MAX_PACKAGE_BYTES:-536870912}
+    volumes:
+      - orrbit-update-data:/data/update
+      - ./VERSION:/app/VERSION
+      - ./updates:/app/updates
+      - ./docker-compose.yml:/app/docker-compose.yml:ro
+      - ./.env:/app/.env:ro
 
 volumes:
   orrbit-postgres-data:
   orrbit-redis-data:
   orrbit-api-uploads:
+  orrbit-update-data:

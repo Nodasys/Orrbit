@@ -44,6 +44,20 @@ const envSchema = z.object({
 
   GIPHY_API_KEY: z.string().optional(),
   GIF_DEFAULT_PROVIDER: z.enum(["internal", "giphy", "disabled"]).default("internal"),
+
+  UPDATER_BASE_URL: z.string().url().default("http://127.0.0.1:4001"),
+  UPDATER_INTERNAL_TOKEN: z
+    .string()
+    .default("dev_updater_internal_token_change_me"),
+  ORRBIT_UPDATE_ADMIN_USER_IDS: z
+    .string()
+    .default("")
+    .transform((value) =>
+      value
+        .split(",")
+        .map((entry) => entry.trim())
+        .filter(Boolean),
+    ),
 });
 
 const parsed = envSchema.safeParse(process.env);

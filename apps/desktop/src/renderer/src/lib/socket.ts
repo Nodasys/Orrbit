@@ -5,6 +5,7 @@ import {
   type ConversationMessageType,
   type ConversationStatus,
   type ManualPresenceStatus,
+  type UpdateProgressDTO,
 } from "@orrbit/shared";
 import { config } from "./config.js";
 
@@ -221,6 +222,14 @@ class SocketManager {
       { channelId, messageId, emoji },
       ack,
     );
+  }
+
+  onUpdateProgress(listener: (progress: UpdateProgressDTO) => void): () => void {
+    const handler = (progress: UpdateProgressDTO) => listener(progress);
+    this.socket?.on(SOCKET_EVENTS.UPDATE_PROGRESS, handler);
+    return () => {
+      this.socket?.off(SOCKET_EVENTS.UPDATE_PROGRESS, handler);
+    };
   }
 }
 

@@ -153,6 +153,7 @@ model User {
   preference               UserPreference?
   auditEvents              AuditEvent[]              @relation("AuditActor")
   securityAuditLogs        SecurityAuditLog[]
+  updateHistoryEntries     UpdateHistoryEntry[]
   exportJobs               DataExportJob[]
   uploadedAttachments      Attachment[]
   notificationPref         NotificationPreference?
@@ -938,4 +939,53 @@ model WorkspaceGif {
   @@index([workspaceId, createdAt])
   @@index([workspaceId, useCount])
   @@index([workspaceId, deletedAt])
+}
+
+// ---------------------------------------------------------------------------
+// System updates
+// ---------------------------------------------------------------------------
+
+enum UpdateHistoryStatus {
+  completed
+  failed
+  rollback_completed
+  rollback_failed
+  cancelled
+}
+
+model UpdateHistoryEntry {
+  id                  String              @id @default(uuid()) @db.Uuid
+  previousVersion     String
+  targetVersion       String
+  channel             String
+  status              UpdateHistoryStatus
+  initiatedByUserId   String?             @db.Uuid
+  initiatedByUser     User?               @relation(fields: [initiatedByUserId], references: [id], onDelete: SetNull)
+  backupId            String?
+  failureStage        String?
+  rollbackStatus      String              @default("none")
+  diagnosticReference String?
+  releaseNotes        String?             @db.Text
+  startedAt           DateTime
+  completedAt         DateTime?
+  createdAt           DateTime            @default(now())
+
+  @@index([startedAt])
+  @@index([status, startedAt])
+  @@index([initiatedByUserId, startedAt])
+}
+
+model UpdateSettings {
+  id                       String   @id @default("default")
+  enabled                  Boolean  @default(true)
+  automaticChecksEnabled   Boolean  @default(true)
+  checkIntervalHours       Int      @default(24)
+  channel                  String   @default("stable")
+  manifestSource           String   @default("local")
+  automaticRollbackEnabled Boolean  @default(true)
+  downloadTimeoutSeconds   Int      @default(900)
+  validationTimeoutSeconds Int      @default(300)
+  lastCheckedAt            DateTime?
+  lastAvailableVersion     String?
+  updatedAt                DateTime @updatedAt
 }

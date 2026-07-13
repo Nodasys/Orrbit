@@ -647,6 +647,7 @@
       "voiceVideo": "Voix et vidéo",
       "textMedia": "Texte et médias",
       "advanced": "Avancé",
+      "updates": "Mises à jour de l’application",
       "workspaces": "Espaces de travail",
       "members": "Membres",
       "rolesPermissions": "Rôles et permissions",
@@ -698,6 +699,66 @@
     "avatarErrors": {
       "uploadFailed": "Impossible de téléverser l’image de profil.",
       "removeFailed": "Impossible de supprimer l’image de profil."
+    }
+  },
+  "updates": {
+    "title": "Mises à jour de l’application",
+    "description": "Recherchez des mises à jour, consultez les notes de version et installez-les en toute sécurité.",
+    "unavailable": "Les mises à jour ne sont pas disponibles sur cette instance.",
+    "currentVersion": "Version actuelle",
+    "channel": "Canal de diffusion",
+    "latestVersion": "Dernière version disponible",
+    "notCheckedYet": "Pas encore vérifié",
+    "lastChecked": "Dernière vérification",
+    "packageSize": "Taille de la mise à jour",
+    "releaseNotes": "Notes de version",
+    "progressTitle": "Progression de la mise à jour",
+    "working": "En cours…",
+    "completed": "Mise à jour terminée avec succès.",
+    "failed": "La mise à jour a échoué. Orrbit a été restauré à la version précédente lorsque c’était possible.",
+    "rollbackCompleted": "La mise à jour a échoué. Orrbit a été restauré à la version précédente.",
+    "historyTitle": "Historique des mises à jour",
+    "historyEmpty": "Aucun historique de mise à jour.",
+    "channels": {
+      "stable": "Stable",
+      "beta": "Bêta",
+      "development": "Développement"
+    },
+    "actions": {
+      "check": "Rechercher des mises à jour",
+      "install": "Installer la mise à jour",
+      "cancel": "Annuler le téléchargement",
+      "history": "Voir l’historique"
+    },
+    "steps": {
+      "preparing": "Préparation de la mise à jour",
+      "creating_backup": "Création d’une sauvegarde",
+      "downloading": "Téléchargement de la mise à jour",
+      "verifying": "Vérification de la mise à jour",
+      "installing": "Installation de la mise à jour",
+      "restarting": "Orrbit redémarre. Cela peut prendre quelques instants.",
+      "validating": "Vérification du bon fonctionnement",
+      "completed": "Mise à jour terminée"
+    },
+    "status": {
+      "completed": "Terminée",
+      "failed": "Échouée",
+      "rollback_completed": "Restaurée",
+      "rollback_failed": "Récupération échouée",
+      "cancelled": "Annulée"
+    },
+    "confirm": {
+      "title": "Installer la mise à jour ?",
+      "description": "Vous allez passer de {{current}} à {{target}} ({{size}}). Une sauvegarde sera créée automatiquement avant l’installation. Orrbit peut redémarrer pendant ce processus.",
+      "install": "Installer la mise à jour"
+    },
+    "errors": {
+      "loadFailed": "Impossible de charger les paramètres de mise à jour.",
+      "checkFailed": "Impossible de rechercher des mises à jour.",
+      "installFailed": "Impossible de démarrer la mise à jour.",
+      "cancelFailed": "Impossible d’annuler la mise à jour.",
+      "configFailed": "Impossible d’enregistrer les paramètres de mise à jour.",
+      "forbidden": "Seuls les administrateurs peuvent gérer les mises à jour."
     }
   },
   "modals": {

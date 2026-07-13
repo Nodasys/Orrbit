@@ -52,6 +52,9 @@ export const SOCKET_EVENTS = {
 
   // lifecycle
   ERROR: "orrbit:error",
+
+  // system updates
+  UPDATE_PROGRESS: "system:update:progress",
 } as const;
 
 export type SocketEventName =

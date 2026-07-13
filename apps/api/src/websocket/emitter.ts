@@ -9,6 +9,7 @@ import type {
   MessageDTO,
   ReactionUpdatedDTO,
   ThreadSummaryUpdateDTO,
+  UpdateProgressDTO,
 } from "@orrbit/shared";
 
 /**
@@ -109,6 +110,10 @@ export function emitConversationLabelsUpdated(
   io
     ?.to(conversationRoom(update.conversationId))
     .emit(SOCKET_EVENTS.CONVERSATION_LABELS_UPDATED, update);
+}
+
+export function emitUpdateProgress(userId: string, progress: UpdateProgressDTO): void {
+  io?.to(userRoom(userId)).emit(SOCKET_EVENTS.UPDATE_PROGRESS, progress);
 }
 
 export function emitPresenceUpdated(payload: {

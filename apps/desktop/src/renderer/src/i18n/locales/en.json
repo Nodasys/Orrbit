@@ -647,6 +647,7 @@
       "voiceVideo": "Voice and video",
       "textMedia": "Text and media",
       "advanced": "Advanced",
+      "updates": "Application updates",
       "workspaces": "Workspaces",
       "members": "Members",
       "rolesPermissions": "Roles and permissions",
@@ -698,6 +699,66 @@
     "avatarErrors": {
       "uploadFailed": "Could not upload profile picture.",
       "removeFailed": "Could not remove profile picture."
+    }
+  },
+  "updates": {
+    "title": "Application updates",
+    "description": "Check for updates, review release notes, and install new versions safely.",
+    "unavailable": "Application updates are not available on this instance.",
+    "currentVersion": "Current version",
+    "channel": "Release channel",
+    "latestVersion": "Latest available version",
+    "notCheckedYet": "Not checked yet",
+    "lastChecked": "Last checked",
+    "packageSize": "Update size",
+    "releaseNotes": "Release notes",
+    "progressTitle": "Update progress",
+    "working": "Working…",
+    "completed": "Update completed successfully.",
+    "failed": "Update failed. Orrbit was restored to the previous version when possible.",
+    "rollbackCompleted": "Update failed. Orrbit was restored to the previous version.",
+    "historyTitle": "Update history",
+    "historyEmpty": "No update history yet.",
+    "channels": {
+      "stable": "Stable",
+      "beta": "Beta",
+      "development": "Development"
+    },
+    "actions": {
+      "check": "Check for updates",
+      "install": "Install update",
+      "cancel": "Cancel download",
+      "history": "View update history"
+    },
+    "steps": {
+      "preparing": "Preparing update",
+      "creating_backup": "Creating backup",
+      "downloading": "Downloading update",
+      "verifying": "Verifying update",
+      "installing": "Installing update",
+      "restarting": "Orrbit is restarting. This may take a few moments.",
+      "validating": "Checking that everything works",
+      "completed": "Update completed"
+    },
+    "status": {
+      "completed": "Completed",
+      "failed": "Failed",
+      "rollback_completed": "Restored",
+      "rollback_failed": "Recovery failed",
+      "cancelled": "Cancelled"
+    },
+    "confirm": {
+      "title": "Install update?",
+      "description": "You are about to update from {{current}} to {{target}} ({{size}}). A backup will be created automatically before installation. Orrbit may restart during this process.",
+      "install": "Install update"
+    },
+    "errors": {
+      "loadFailed": "Could not load update settings.",
+      "checkFailed": "Could not check for updates.",
+      "installFailed": "Could not start the update.",
+      "cancelFailed": "Could not cancel the update.",
+      "configFailed": "Could not save update settings.",
+      "forbidden": "Only administrators can manage application updates."
     }
   },
   "modals": {

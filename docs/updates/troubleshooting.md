@@ -1,0 +1,42 @@
+# Update troubleshooting
+
+## Settings shows "Application updates are not available"
+
+- Ensure the update worker is running: `npm run dev:updater` or `docker compose up update-worker`
+- Verify `UPDATER_BASE_URL` and `UPDATER_INTERNAL_TOKEN` match between API and worker
+- Check worker logs at `data/update/logs/update.log`
+
+## Check for updates fails
+
+- Validate manifest JSON against the schema in `packages/shared/src/schemas/update.ts`
+- Confirm manifest `channel` matches the selected release channel
+- For HTTP source, ensure the mock or remote server is reachable
+- Verify `supportedArchitectures` includes the host architecture (`arm64` on Pi)
+
+## Install fails at verification
+
+- Re-run `npm run update:hash -- <version>` and update the manifest
+- Ensure the downloaded file size matches `packageSizeBytes`
+- If using signatures, confirm `updates/keys/release.pub` matches the signing key
+
+## Install fails at health validation
+
+- Confirm API is running and reachable at `UPDATE_API_HEALTH_URL`
+- Run `deploy/pi/health-check.sh` on the host
+- Review Docker Compose service status: `docker compose ps`
+
+## Rollback occurred
+
+- Check update history in settings for the failure stage
+- Inspect worker logs using the diagnostic reference ID
+- Restore manually if needed: `deploy/pi/restore.sh <backup-id>`
+
+## Interrupted update after reboot
+
+The worker runs recovery on startup. If automatic rollback is enabled, it attempts to restore the pre-update backup. If recovery fails, status remains `failed` and manual intervention is required.
+
+## Permission errors on Raspberry Pi
+
+- Run deployment scripts as the dedicated `orrbit` user, not root
+- Ensure `data/update` directories are owned by the orrbit user
+- Systemd restart units require installation via `deploy/pi/deploy.sh`

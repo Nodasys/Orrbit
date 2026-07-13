@@ -13,6 +13,8 @@ import { attachmentRoutes } from "../modules/attachments/attachment.routes.js";
 import { linkRoutes } from "../modules/links/link-preview.routes.js";
 import { searchRoutes } from "../modules/search/search.routes.js";
 import { gifRoutes } from "../modules/gifs/gif.routes.js";
+import { systemRoutes } from "../modules/system/system.routes.js";
+import { updatesRoutes } from "../modules/updates/updates.routes.js";
 
 /** Register all HTTP routes under the /api prefix. */
 export async function registerRoutes(app: FastifyInstance): Promise<void> {
@@ -34,6 +36,8 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       await api.register(linkRoutes);
       await api.register(searchRoutes);
       await api.register(gifRoutes);
+      await api.register(systemRoutes);
+      await api.register(updatesRoutes);
     },
     { prefix: "/api" },
   );

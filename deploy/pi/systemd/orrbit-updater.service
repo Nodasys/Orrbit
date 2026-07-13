@@ -1,0 +1,16 @@
+[Unit]
+Description=Orrbit update worker
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=%i
+WorkingDirectory=%h/orrbit
+EnvironmentFile=%h/orrbit/.env
+ExecStart=/usr/bin/npm run dev:updater
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

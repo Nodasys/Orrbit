@@ -5,6 +5,7 @@ import {
   filterSettingsNav,
   findSettingsNavItem,
 } from "../settings/navigation.js";
+import { api } from "../lib/api.js";
 import { useAuthStore } from "../store/auth.js";
 import { useSettingsStore } from "../store/settings.js";
 import { useUiStore } from "../store/ui.js";
@@ -28,8 +29,21 @@ export function SettingsPage() {
   const error = useSettingsStore((s) => s.error);
 
   const [query, setQuery] = useState("");
-  const filteredNav = useMemo(() => filterSettingsNav(query), [query]);
+  const [updatesAllowed, setUpdatesAllowed] = useState(false);
+  const filteredNav = useMemo(() => {
+    const items = filterSettingsNav(query);
+    return items.filter((item) => item.id !== "application.updates" || updatesAllowed);
+  }, [query, updatesAllowed]);
   const activeItem = findSettingsNavItem(settingsSection);
+
+  useEffect(() => {
+    void api
+      .getUpdateAccess()
+      .then((access) => {
+        setUpdatesAllowed(access.allowed && access.serviceAvailable);
+      })
+      .catch(() => setUpdatesAllowed(false));
+  }, []);
 
   useEffect(() => {
     void hydrateMachine();

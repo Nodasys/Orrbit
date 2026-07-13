@@ -1,0 +1,21 @@
+{
+  "product": "orrbit",
+  "channel": "stable",
+  "version": "0.1.1",
+  "buildNumber": 2,
+  "publishedAt": "2026-07-13T08:00:00.000Z",
+  "minimumSupportedVersion": "0.1.0",
+  "supportedArchitectures": [
+    "amd64",
+    "arm64"
+  ],
+  "downloadUrl": "http://127.0.0.1:4099/packages/orrbit-0.1.1.tar.gz",
+  "packageSizeBytes": 688,
+  "sha256": "f19151a08a93e44910bc0421cdf91d9250ca26e003bc05ed77ad2aaa43b1c87e",
+  "releaseNotes": "Sample Orrbit 0.1.1 update for local development.",
+  "mandatory": false,
+  "restartRequired": true,
+  "fullSystemRestartRequired": false,
+  "migrations": [],
+  "minimumFreeStorageBytes": 104857600
+}

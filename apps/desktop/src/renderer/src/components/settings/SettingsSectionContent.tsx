@@ -17,6 +17,7 @@ import {
   TextMediaSection,
   VoiceVideoSection,
 } from "./sections/ApplicationSections.js";
+import { ApplicationUpdatesSection } from "./sections/ApplicationUpdatesSection.js";
 import {
   AboutSection,
   ActivityHistorySection,
@@ -66,6 +67,8 @@ export function renderSettingsSection(sectionId: string): ReactNode {
       return <TextMediaSection />;
     case "application.advanced":
       return <AdvancedSection />;
+    case "application.updates":
+      return <ApplicationUpdatesSection />;
     case "workspace.workspaces":
       return <WorkspacesSection />;
     case "data.storage":
