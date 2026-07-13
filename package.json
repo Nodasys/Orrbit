@@ -10,7 +10,9 @@
   "scripts": {
     "build:shared": "npm run build --workspace @orrbit/shared",
     "dev:api": "npm run dev --workspace @orrbit/api",
-    "dev:desktop": "npm run dev --workspace @orrbit/desktop",
+    "dev:desktop": "npm run dev:local",
+    "dev:local": "npm run dev --workspace @orrbit/desktop -- --mode development",
+    "dev:rpi": "npm run dev --workspace @orrbit/desktop -- --mode raspberry",
     "dev:updater": "npm run dev --workspace @orrbit/update-worker",
     "update:build": "npx tsx scripts/update/build-package.ts",
     "update:hash": "npx tsx scripts/update/hash-package.ts",
@@ -27,9 +29,21 @@
     "logs": "docker compose logs -f api",
     "db:up": "docker compose up -d postgres redis",
     "db:down": "docker compose down",
-    "setup": "npm install && npm run build:shared && npm run prisma:generate --workspace @orrbit/api"
+    "setup": "npm install && npm run build:shared && npm run prisma:generate --workspace @orrbit/api",
+    "rpi:ssh-key": "powershell -ExecutionPolicy Bypass -File deploy/raspberry/scripts/install-ssh-key.ps1",
+    "rpi:audit": "\"C:/Program Files/Git/bin/bash.exe\" deploy/raspberry/scripts/remote-rpi.sh audit-rpi.sh",
+    "rpi:bootstrap": "\"C:/Program Files/Git/bin/bash.exe\" deploy/raspberry/scripts/remote-rpi.sh bootstrap-rpi.sh",
+    "rpi:deploy": "\"C:/Program Files/Git/bin/bash.exe\" deploy/raspberry/scripts/deploy-rpi.sh",
+    "rpi:update": "\"C:/Program Files/Git/bin/bash.exe\" deploy/raspberry/scripts/update-rpi.sh",
+    "rpi:status": "\"C:/Program Files/Git/bin/bash.exe\" deploy/raspberry/scripts/status-rpi.sh",
+    "rpi:logs": "\"C:/Program Files/Git/bin/bash.exe\" deploy/raspberry/scripts/logs-rpi.sh",
+    "rpi:restart": "\"C:/Program Files/Git/bin/bash.exe\" deploy/raspberry/scripts/restart-rpi.sh",
+    "rpi:stop": "\"C:/Program Files/Git/bin/bash.exe\" deploy/raspberry/scripts/stop-rpi.sh",
+    "rpi:backup": "\"C:/Program Files/Git/bin/bash.exe\" deploy/raspberry/scripts/remote-rpi.sh backup-rpi.sh",
+    "rpi:healthcheck": "\"C:/Program Files/Git/bin/bash.exe\" deploy/raspberry/scripts/healthcheck-rpi.sh"
   },
   "devDependencies": {
+    "dotenv-cli": "^7.4.4",
     "typescript": "^5.6.3"
   },
   "engines": {

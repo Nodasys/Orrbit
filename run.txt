@@ -7,7 +7,15 @@ npm run up                  # docker compose up --build  (Ctrl+C to stop)
 # --- Desktop app (Electron GUI, must run on the host) ---
 npm install
 npm run build:shared
-npm run dev:desktop
+npm run dev:desktop         # default localhost backend
+#   Local PC backend:  npm run dev:local
+#   Raspberry Pi:      npm run dev:rpi   (see docs/raspberry-pi-deployment.md)
+
+# --- Raspberry Pi LAN deployment (optional) ---
+# 1. npm run rpi:ssh-key     (enter SSH password once)
+# 2. npm run rpi:bootstrap
+# 3. npm run rpi:deploy
+# 4. npm run rpi:healthcheck
 
 # Login: demo@nodasys.com / Password123!
 # Seed includes 5 users, 3 teams, 7 labels, 6 folders, 7 conversations

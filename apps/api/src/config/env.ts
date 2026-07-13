@@ -44,7 +44,6 @@ const envSchema = z.object({
 
   GIPHY_API_KEY: z.string().optional(),
   GIF_DEFAULT_PROVIDER: z.enum(["internal", "giphy", "disabled"]).default("internal"),
-
   UPDATER_BASE_URL: z.string().url().default("http://127.0.0.1:4001"),
   UPDATER_INTERNAL_TOKEN: z
     .string()
@@ -58,6 +57,11 @@ const envSchema = z.object({
         .map((entry) => entry.trim())
         .filter(Boolean),
     ),
+  ORRBIT_SELF_HOSTED: z
+    .string()
+    .optional()
+    .default("false")
+    .transform((value) => value === "true" || value === "1"),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -80,8 +84,8 @@ export const publicBaseUrl = env.PUBLIC_BASE_URL.replace(/\/$/, "");
 
 export const smtpConfigured = Boolean(env.SMTP_HOST && env.SMTP_PORT);
 
-if (isProd && !smtpConfigured) {
-  console.error("SMTP_HOST and SMTP_PORT are required in production");
+if (isProd && !smtpConfigured && !env.ORRBIT_SELF_HOSTED) {
+  console.error("SMTP_HOST and SMTP_PORT are required in production (or set ORRBIT_SELF_HOSTED=true for LAN)");
   process.exit(1);
 }
 

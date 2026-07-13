@@ -7,16 +7,39 @@ out/
 build/
 *.tsbuildinfo
 
-# Env
+# Environment (never commit real secrets)
 .env
 .env.local
+.env.raspberry.local
 .env.*.local
+!.env.example
+!.env.local.example
+!.env.raspberry.example
+!.env.development
+!.env.raspberry
+deploy/**/.env
+deploy/**/config/.env
+
+# Keys
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+id_ed25519_orrbit
+deploy/raspberry/keys/
 
 # Prisma
 apps/api/prisma/*.db
 
-# Storage (local uploads)
+# Storage and deployment data
 storage/
+data/
+backups/
+uploads/
+logs/
+deploy/raspberry/data/
 
 # Logs
 *.log

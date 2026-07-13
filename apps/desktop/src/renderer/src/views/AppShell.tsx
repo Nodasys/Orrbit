@@ -19,6 +19,7 @@ import { CreateWorkspaceModal } from "../components/modals/CreateWorkspaceModal.
 import { ContextMenuRoot } from "../components/context-menu/ContextMenu.js";
 import { LayoutOverlays } from "../components/layout/LayoutOverlays.js";
 import { ConnectionBanner } from "../components/layout/ConnectionBanner.js";
+import { BackendIndicator } from "../components/layout/BackendIndicator.js";
 import { GlobalSearchBar } from "../components/search/GlobalSearchBar.js";
 import { ToastHost } from "../components/ui/ToastHost.js";
 import { usePresenceActivity } from "../hooks/usePresenceActivity.js";
@@ -154,6 +155,7 @@ export function AppShell() {
       <ContextMenuRoot />
       <LayoutOverlays />
       <ToastHost />
+      <BackendIndicator />
     </div>
   );
 }

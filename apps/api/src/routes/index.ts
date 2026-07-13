@@ -15,10 +15,11 @@ import { searchRoutes } from "../modules/search/search.routes.js";
 import { gifRoutes } from "../modules/gifs/gif.routes.js";
 import { systemRoutes } from "../modules/system/system.routes.js";
 import { updatesRoutes } from "../modules/updates/updates.routes.js";
+import { registerHealthRoutes } from "./health.routes.js";
 
 /** Register all HTTP routes under the /api prefix. */
 export async function registerRoutes(app: FastifyInstance): Promise<void> {
-  app.get("/health", async () => ({ status: "ok" }));
+  await registerHealthRoutes(app);
 
   await app.register(
     async (api) => {

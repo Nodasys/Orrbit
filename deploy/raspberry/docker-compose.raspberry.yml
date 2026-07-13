@@ -1,0 +1,110 @@
+# Orrbit LAN deployment for Raspberry Pi (or any ARM/AMD64 Docker host).
+# Run from the Pi with ORRBIT_HOME set (default /home/laxyny/orrbit).
+# Does not replace the root docker-compose.yml used for local PC development.
+
+name: orrbit-rpi
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: orrbit-rpi-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-orrbit}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-orrbit}
+    volumes:
+      - ${ORRBIT_DATA_DIR:?ORRBIT_DATA_DIR is required}/postgres:/var/lib/postgresql/data
+    networks:
+      - orrbit-internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-orrbit} -d ${POSTGRES_DB:-orrbit}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  redis:
+    image: redis:7-alpine
+    container_name: orrbit-rpi-redis
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --requirepass
+      - ${REDIS_PASSWORD}
+    volumes:
+      - ${ORRBIT_DATA_DIR}/redis:/data
+    networks:
+      - orrbit-internal
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  api:
+    build:
+      context: ../../
+      dockerfile: apps/api/Dockerfile
+    image: orrbit-rpi-api:latest
+    container_name: orrbit-rpi-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "${API_PUBLISH_PORT:-4000}:4000"
+    env_file:
+      - ${ORRBIT_CONFIG_DIR:?ORRBIT_CONFIG_DIR is required}/.env
+    environment:
+      NODE_ENV: production
+      API_HOST: 0.0.0.0
+      API_PORT: 4000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-orrbit}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-orrbit}?schema=public
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      STORAGE_DRIVER: local
+      STORAGE_LOCAL_DIR: ./storage/uploads
+      ORRBIT_SELF_HOSTED: "true"
+    volumes:
+      - ${ORRBIT_DATA_DIR}/uploads:/app/apps/api/storage/uploads
+    networks:
+      - orrbit-internal
+    command:
+      - sh
+      - -c
+      - npx prisma migrate deploy && npx tsx src/server.ts
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"fetch('http://127.0.0.1:4000/health').then(r=>r.json()).then(j=>process.exit(j.status==='ok'?0:1)).catch(()=>process.exit(1))\"",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  orrbit-internal:
+    driver: bridge

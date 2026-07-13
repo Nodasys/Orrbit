@@ -3,6 +3,8 @@ import { defineConfig } from "electron-vite";
 import react from "@vitejs/plugin-react";
 
 export default defineConfig({
+  envDir: resolve(__dirname, "../.."),
+  envPrefix: ["VITE_"],
   main: {
     build: {
       outDir: "out/main",
