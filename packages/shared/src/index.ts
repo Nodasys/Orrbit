@@ -1,9 +1,12 @@
 export * from "./constants/roles.js";
 export * from "./constants/permissions.js";
+export * from "./constants/instance-permissions.js";
+export * from "./constants/instance-roles.js";
 export * from "./constants/events.js";
 export * from "./constants/limits.js";
 export * from "./constants/presence.js";
 export * from "./constants/usernames.js";
+export * from "./constants/compatibility.js";
 export * from "./constants/conversations.js";
 export * from "./constants/notifications.js";
 
@@ -28,5 +31,13 @@ export * from "./utils/urls.js";
 export * from "./utils/semver.js";
 export * from "./schemas/update.js";
 
+export * from "./schemas/installation.js";
+export * from "./schemas/instance-admin.js";
+export * from "./utils/instance-authorization.js";
+export * from "./utils/username.js";
+
+export * from "./types/instance-bootstrap-dto.js";
 export * from "./types/dto.js";
 export * from "./types/update-dto.js";
+export * from "./types/installation-dto.js";
+export * from "./types/instance-admin-dto.js";

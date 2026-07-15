@@ -1,19 +1,25 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useAuthStore } from "./store/auth.js";
 import { useChatStore } from "./store/chat.js";
 import { useConversationStore } from "./store/conversations.js";
 import { useUiStore } from "./store/ui.js";
 import { useSettingsStore } from "./store/settings.js";
-import { AuthView } from "./views/AuthView.js";
+import { useStartupStore } from "./store/startup.js";
 import { AppShell } from "./views/AppShell.js";
 import { SettingsPage } from "./views/SettingsPage.js";
+import { SetupWizardView } from "./views/SetupWizardView.js";
 import { CenteredSpinner } from "./components/ui/Spinner.js";
 import { ErrorBoundary } from "./components/ErrorBoundary.js";
-import { useTranslation } from "react-i18next";
+import { WelcomeView } from "./views/startup/WelcomeView.js";
+import { ConnectView } from "./views/startup/ConnectView.js";
+import { LoginView } from "./views/startup/LoginView.js";
+import { UnconfiguredInstanceView } from "./views/startup/UnconfiguredInstanceView.js";
+import { ConnectionErrorView } from "./views/startup/ConnectionErrorView.js";
+import { WaitingForInstanceView } from "./views/startup/WaitingForInstanceView.js";
 
 export function App() {
   const status = useAuthStore((s) => s.status);
-  const bootstrap = useAuthStore((s) => s.bootstrap);
   const resetChat = useChatStore((s) => s.reset);
   const resetConversations = useConversationStore((s) => s.reset);
   const resetUi = useUiStore((s) => s.reset);
@@ -21,17 +27,24 @@ export function App() {
   const hydrateAccount = useSettingsStore((s) => s.hydrateAccount);
   const resetAccount = useSettingsStore((s) => s.resetAccount);
   const { t } = useTranslation();
+  const { route, initialize, completeSetup } = useStartupStore();
+  const [bootstrapped, setBootstrapped] = useState(false);
 
   useEffect(() => {
     void hydrateMachine();
-    void bootstrap();
-  }, [bootstrap, hydrateMachine]);
+    void initialize().finally(() => setBootstrapped(true));
+  }, [hydrateMachine, initialize]);
+
+  useEffect(() => {
+    if (status === "authenticated") {
+      useStartupStore.setState({ route: "app", phase: "authenticated", explicitRoute: null });
+    }
+  }, [status]);
 
   useEffect(() => {
     if (status === "authenticated") void hydrateAccount();
   }, [status, hydrateAccount]);
 
-  // Clear chat state whenever the user signs out.
   useEffect(() => {
     if (status === "unauthenticated") {
       resetChat();
@@ -41,7 +54,7 @@ export function App() {
     }
   }, [status, resetChat, resetConversations, resetUi, resetAccount]);
 
-  if (status === "loading") {
+  if (!bootstrapped || route === "loading") {
     return (
       <div className="h-full w-full bg-bg">
         <CenteredSpinner label={t("common.starting")} />
@@ -49,7 +62,38 @@ export function App() {
     );
   }
 
-  return status === "authenticated" ? <AuthenticatedApp /> : <AuthView />;
+  if (route === "app" && status === "authenticated") {
+    return <AuthenticatedApp />;
+  }
+
+  if (route === "setup") {
+    return (
+      <div className="h-full min-h-0 w-full overflow-hidden">
+        <SetupWizardView
+          onComplete={() => {
+            void completeSetup();
+          }}
+        />
+      </div>
+    );
+  }
+
+  switch (route) {
+    case "connect":
+      return <ConnectView />;
+    case "login":
+      return <LoginView />;
+    case "unconfigured":
+      return <UnconfiguredInstanceView />;
+    case "unreachable":
+    case "error":
+      return <ConnectionErrorView />;
+    case "waiting":
+      return <WaitingForInstanceView />;
+    case "welcome":
+    default:
+      return <WelcomeView />;
+  }
 }
 
 function AuthenticatedApp() {

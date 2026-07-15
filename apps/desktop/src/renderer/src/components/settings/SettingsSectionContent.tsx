@@ -29,6 +29,7 @@ import {
 import {
   WorkspacesSection,
 } from "./sections/WorkspaceSections.js";
+import { InstanceMembersRolesSection } from "./sections/InstanceMembersRolesSection.js";
 
 function UnknownSection({ sectionId }: { sectionId: string }) {
   const item = findSettingsNavItem(sectionId);
@@ -71,6 +72,8 @@ export function renderSettingsSection(sectionId: string): ReactNode {
       return <ApplicationUpdatesSection />;
     case "workspace.workspaces":
       return <WorkspacesSection />;
+    case "instance.membersRoles":
+      return <InstanceMembersRolesSection />;
     case "data.storage":
       return <DataStorageSection />;
     case "data.activity":

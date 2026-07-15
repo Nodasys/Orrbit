@@ -1,51 +1,29 @@
 import { z } from "zod";
-import {
-  RESERVED_USERNAMES,
-  USERNAME_MAX_LENGTH,
-  USERNAME_MIN_LENGTH,
-  USERNAME_PATTERN,
-} from "../constants/usernames.js";
 import { LIMITS } from "../constants/limits.js";
+import { USERNAME_MAX_LENGTH, USERNAME_MIN_LENGTH } from "../constants/usernames.js";
+import {
+  normalizeUsernameForLookup,
+  validateUsernameFormat,
+} from "../utils/username.js";
 
-export function normalizeUsername(raw: string): string {
-  return raw.trim().toLowerCase();
-}
+export { normalizeUsernameForLookup, validateUsernameFormat } from "../utils/username.js";
 
-export function validateUsernameFormat(username: string): {
-  valid: boolean;
-  reason?: string;
-  normalizedUsername?: string;
-} {
-  const normalized = normalizeUsername(username);
-
-  if (normalized.length < USERNAME_MIN_LENGTH) {
-    return { valid: false, reason: "USERNAME_TOO_SHORT", normalizedUsername: normalized };
-  }
-  if (normalized.length > USERNAME_MAX_LENGTH) {
-    return { valid: false, reason: "USERNAME_TOO_LONG", normalizedUsername: normalized };
-  }
-  if (!USERNAME_PATTERN.test(normalized)) {
-    return { valid: false, reason: "USERNAME_INVALID_FORMAT", normalizedUsername: normalized };
-  }
-  if (normalized.includes("..")) {
-    return { valid: false, reason: "USERNAME_CONSECUTIVE_DOTS", normalizedUsername: normalized };
-  }
-  if (RESERVED_USERNAMES.has(normalized)) {
-    return { valid: false, reason: "USERNAME_RESERVED", normalizedUsername: normalized };
-  }
-
-  return { valid: true, normalizedUsername: normalized };
-}
+/** @deprecated Use normalizeUsernameForLookup for login lookups only. */
+export const normalizeUsername = normalizeUsernameForLookup;
 
 export const usernameSchema = z
   .string()
-  .trim()
   .min(USERNAME_MIN_LENGTH)
   .max(USERNAME_MAX_LENGTH)
-  .transform(normalizeUsername)
-  .refine((value) => USERNAME_PATTERN.test(value), "Invalid username format")
-  .refine((value) => !value.includes(".."), "Username cannot contain consecutive dots")
-  .refine((value) => !RESERVED_USERNAMES.has(value), "Username is reserved");
+  .superRefine((value, ctx) => {
+    const validation = validateUsernameFormat(value);
+    if (!validation.valid) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: validation.reason ?? "INVALID_USERNAME",
+      });
+    }
+  });
 
 export const registerSchema = z.object({
   username: usernameSchema,
@@ -62,7 +40,7 @@ export const loginSchema = z.object({
 });
 
 export const usernameCheckQuerySchema = z.object({
-  username: z.string().trim().min(1).max(USERNAME_MAX_LENGTH),
+  username: z.string().min(1).max(USERNAME_MAX_LENGTH),
 });
 
 export const login2faSchema = z.object({

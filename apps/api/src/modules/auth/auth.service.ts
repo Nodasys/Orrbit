@@ -7,7 +7,7 @@ import type {
   RegisterInput,
   UserDTO,
 } from "@orrbit/shared";
-import { normalizeUsername, validateUsernameFormat } from "@orrbit/shared";
+import { normalizeUsernameForLookup, validateUsernameFormat } from "@orrbit/shared";
 import { prisma } from "../../lib/prisma.js";
 import { hashPassword, verifyPassword } from "../../lib/password.js";
 import {
@@ -26,6 +26,9 @@ import { enforceRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
 import { recordSecurityAudit } from "../../lib/security-audit.js";
 import * as emailVerification from "./email-verification.service.js";
 import * as twoFactor from "./two-factor.service.js";
+import { isPrismaUniqueViolation, mapPrismaUniqueViolation } from "../../lib/prisma-errors.js";
+import { assignBuiltinRole } from "../instance-admin/instance-roles.seed.js";
+import { BUILTIN_INSTANCE_ROLE_KEYS } from "@orrbit/shared";
 
 export interface SessionMetadata {
   name: string;
@@ -50,7 +53,7 @@ async function findUserByIdentifier(identifier: string) {
     return prisma.user.findUnique({ where: { email: trimmed.toLowerCase() } });
   }
   return prisma.user.findUnique({
-    where: { usernameNormalized: normalizeUsername(trimmed) },
+    where: { usernameNormalized: normalizeUsernameForLookup(trimmed) },
   });
 }
 
@@ -122,7 +125,23 @@ async function issueTokens(
     data: { lastActiveAt: new Date(), expiresAt },
   });
 
+  if (metadata) {
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date() },
+    });
+  }
+
   return { accessToken, refreshToken, sessionId };
+}
+
+/** Issue auth tokens for the installation wizard after the initial administrator is created. */
+export async function issueBootstrapTokens(
+  userId: string,
+  metadata?: SessionMetadata,
+): Promise<AuthTokensDTO> {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+  return issueTokens(user, metadata);
 }
 
 export async function register(
@@ -136,35 +155,59 @@ export async function register(
   );
 
   const validation = validateUsernameFormat(input.username);
-  if (!validation.valid || !validation.normalizedUsername) {
-    throw new ConflictError("Invalid username");
+  if (!validation.valid || !validation.canonicalUsername) {
+    throw new ConflictError("Invalid username", {
+      field: "username",
+      code: validation.reason ?? "INVALID_USERNAME",
+    });
   }
+
+  const canonicalUsername = validation.canonicalUsername;
 
   const [emailTaken, usernameTaken] = await Promise.all([
     prisma.user.findUnique({ where: { email: input.email.toLowerCase() } }),
-    prisma.user.findUnique({
-      where: { usernameNormalized: validation.normalizedUsername },
+    prisma.user.findFirst({
+      where: {
+        OR: [{ username: canonicalUsername }, { usernameNormalized: canonicalUsername }],
+      },
     }),
   ]);
 
   if (emailTaken) {
-    throw new ConflictError("An account with this email already exists");
+    throw new ConflictError("This email address is already in use.", {
+      field: "email",
+      code: "EMAIL_ALREADY_USED",
+    });
   }
   if (usernameTaken) {
-    throw new ConflictError("Username is already taken");
+    throw new ConflictError("This username is already in use.", {
+      field: "username",
+      code: "USERNAME_ALREADY_USED",
+    });
   }
 
   const passwordHash = await hashPassword(input.password);
-  const user = await prisma.user.create({
-    data: {
-      email: input.email.toLowerCase(),
-      username: input.username,
-      usernameNormalized: validation.normalizedUsername,
-      displayName: input.username,
-      passwordHash,
-      emailVerified: false,
-    },
-  });
+  let user;
+  try {
+    user = await prisma.user.create({
+      data: {
+        email: input.email.toLowerCase(),
+        username: canonicalUsername,
+        usernameNormalized: canonicalUsername,
+        displayName: canonicalUsername,
+        passwordHash,
+        emailVerified: false,
+      },
+    });
+  } catch (error) {
+    if (isPrismaUniqueViolation(error)) {
+      const mapped = mapPrismaUniqueViolation(error);
+      if (mapped) throw new ConflictError(mapped.message, { field: mapped.field, code: mapped.code });
+    }
+    throw error;
+  }
+
+  await assignBuiltinRole(user.id, BUILTIN_INSTANCE_ROLE_KEYS.MEMBER);
 
   await emailVerification.createAndSendVerificationEmail(user.id);
 

@@ -30,10 +30,15 @@ export function SettingsPage() {
 
   const [query, setQuery] = useState("");
   const [updatesAllowed, setUpdatesAllowed] = useState(false);
+  const [instanceAdminAllowed, setInstanceAdminAllowed] = useState(false);
   const filteredNav = useMemo(() => {
     const items = filterSettingsNav(query);
-    return items.filter((item) => item.id !== "application.updates" || updatesAllowed);
-  }, [query, updatesAllowed]);
+    return items.filter((item) => {
+      if (item.id === "application.updates") return updatesAllowed;
+      if (item.id === "instance.membersRoles") return instanceAdminAllowed;
+      return true;
+    });
+  }, [query, updatesAllowed, instanceAdminAllowed]);
   const activeItem = findSettingsNavItem(settingsSection);
 
   useEffect(() => {
@@ -43,6 +48,17 @@ export function SettingsPage() {
         setUpdatesAllowed(access.allowed && access.serviceAvailable);
       })
       .catch(() => setUpdatesAllowed(false));
+    void api
+      .getInstancePermissions()
+      .then(({ permissions }) => {
+        const allowed =
+          permissions.isInstanceOwner ||
+          permissions.permissions.some((permission) =>
+            ["view.users", "view.roles", "manage.user_roles"].includes(permission),
+          );
+        setInstanceAdminAllowed(allowed);
+      })
+      .catch(() => setInstanceAdminAllowed(false));
   }, []);
 
   useEffect(() => {

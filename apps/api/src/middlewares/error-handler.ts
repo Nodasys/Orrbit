@@ -3,6 +3,7 @@ import { ZodError } from "zod";
 import { Prisma } from "@prisma/client";
 import { AppError } from "../lib/errors.js";
 import { isProd } from "../config/env.js";
+import { mapPrismaUniqueViolation } from "../lib/prisma-errors.js";
 
 function zodFieldErrors(error: ZodError): Record<string, string> {
   const fields: Record<string, string> = {};
@@ -20,8 +21,17 @@ export function errorHandler(
   reply: FastifyReply,
 ): void {
   if (error instanceof AppError) {
+    const details =
+      error.details && typeof error.details === "object"
+        ? (error.details as Record<string, unknown>)
+        : undefined;
     reply.status(error.statusCode).send({
-      error: { code: error.code, message: error.message, details: error.details },
+      error: {
+        code: typeof details?.code === "string" ? details.code : error.code,
+        message: error.message,
+        field: typeof details?.field === "string" ? details.field : undefined,
+        details: error.details,
+      },
     });
     return;
   }
@@ -44,6 +54,17 @@ export function errorHandler(
 
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
     if (error.code === "P2002") {
+      const mapped = mapPrismaUniqueViolation(error);
+      if (mapped) {
+        reply.status(409).send({
+          error: {
+            code: mapped.code,
+            message: mapped.message,
+            field: mapped.field,
+          },
+        });
+        return;
+      }
       reply.status(409).send({
         error: { code: "CONFLICT", message: "A record with these values already exists" },
       });

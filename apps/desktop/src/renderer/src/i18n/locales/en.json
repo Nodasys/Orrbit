@@ -79,11 +79,13 @@
     "username": {
       "label": "Username",
       "placeholder": "yourname",
-      "checking": "Checking availability…",
-      "available": "Username is available",
+      "checking": "Checking username…",
+      "available": "Username is available.",
       "unchanged": "This is your current username",
-      "unavailable": "Username is not available",
+      "unavailable": "This username is already in use.",
       "checkFailed": "Could not check username",
+      "checkFailedRetry": "Unable to check this username right now. It will be checked again when you continue.",
+      "lengthHint": "Username must contain between 3 and 20 characters.",
       "suggestions": "Try:",
       "changeTitle": "Username",
       "changeDescription": "Your unique handle across Orrbit.",
@@ -92,12 +94,14 @@
       "changeError": "Could not change username.",
       "cooldown": "You can change your username again on {{date}}.",
       "reasons": {
-        "USERNAME_TOO_SHORT": "Username is too short",
-        "USERNAME_TOO_LONG": "Username is too long",
-        "USERNAME_INVALID_FORMAT": "Invalid username format",
-        "USERNAME_CONSECUTIVE_DOTS": "Username cannot contain consecutive dots",
+        "USERNAME_TOO_SHORT": "Username must contain between 3 and 20 characters.",
+        "USERNAME_TOO_LONG": "Username must contain between 3 and 20 characters.",
+        "USERNAME_INVALID_FORMAT": "Usernames can only contain lowercase letters, numbers, and single underscores.",
+        "INVALID_USERNAME": "Usernames can only contain lowercase letters, numbers, and single underscores.",
+        "USERNAME_CONSECUTIVE_DOTS": "Usernames can only contain lowercase letters, numbers, and single underscores.",
         "USERNAME_RESERVED": "Username is reserved",
-        "USERNAME_TAKEN": "Username is already taken"
+        "USERNAME_ALREADY_USED": "This username is already in use.",
+        "USERNAME_TAKEN": "This username is already in use."
       }
     },
     "twoFactor": {
@@ -630,6 +634,7 @@
       "account": "Account",
       "application": "Application",
       "workspace": "Workspace",
+      "instance": "Instance",
       "data": "Data",
       "support": "Support"
     },
@@ -649,8 +654,7 @@
       "advanced": "Advanced",
       "updates": "Application updates",
       "workspaces": "Workspaces",
-      "members": "Members",
-      "rolesPermissions": "Roles and permissions",
+      "membersRoles": "Members and roles",
       "integrations": "Integrations",
       "connectedApps": "Connected apps",
       "dataStorage": "Data and storage",
@@ -796,5 +800,242 @@
     "label": "Conversation assignment",
     "teams": "Teams",
     "people": "People"
+  },
+  "setup": {
+    "title": "Orrbit setup",
+    "loading": "Preparing setup…",
+    "stepCounter": "Step {{current}} of {{total}}",
+    "welcome": {
+      "heading": "Welcome to Orrbit",
+      "description": "Set up your personal instance in a few minutes. You can adjust everything later in settings.",
+      "footnote": "About 5 minutes · You can pause and come back anytime",
+      "steps": {
+        "account": {
+          "title": "Your account",
+          "description": "Create the first account on this instance."
+        },
+        "instance": {
+          "title": "Your instance",
+          "description": "Name your Orrbit and choose a language."
+        },
+        "preferences": {
+          "title": "Preferences",
+          "description": "Storage, network, startup, and backups."
+        }
+      }
+    },
+    "language": {
+      "heading": "Choose your language",
+      "description": "This language will be used throughout Orrbit. You can change it later in settings."
+    },
+    "admin": {
+      "heading": "Create your account",
+      "description": "This will be the first account on your Orrbit instance. You can create roles and manage permissions later.",
+      "username": "Username",
+      "usernameHint": "This is your unique identifier on Orrbit.",
+      "displayName": "Display name",
+      "displayNameHint": "This is the name other people will see. It does not need to be unique.",
+      "email": "Email address",
+      "password": "Password",
+      "passwordConfirm": "Confirm password",
+      "passwordMismatch": "Passwords do not match."
+    },
+    "instance": {
+      "heading": "Name your Orrbit",
+      "name": "Instance name",
+      "description": "Short description (optional)",
+      "organization": "Organization (optional)",
+      "timeZone": "Time zone",
+      "dateFormat": "Date format",
+      "timeFormat": "Time format"
+    },
+    "storage": {
+      "heading": "Storage location",
+      "description": "Choose where Orrbit will store its files and backups.",
+      "spaceAvailable": "{{amount}} available",
+      "checkingSpace": "Checking available space…",
+      "notWritable": "Orrbit cannot write to this location.",
+      "test": "Test storage",
+      "ready": "Storage is ready",
+      "notEnoughSpace": "Not enough available space",
+      "unavailable": "The selected drive is no longer available"
+    },
+    "network": {
+      "heading": "Network access",
+      "localOnly": "Use Orrbit on this device",
+      "localOnlyHint": "Recommended for personal use on this computer or Raspberry Pi.",
+      "lanAccess": "Allow other devices on my local network to access Orrbit",
+      "lanAccessHint": "Use Orrbit from another computer, phone, or tablet on the same network.",
+      "advanced": "Advanced settings",
+      "hostname": "Hostname",
+      "port": "Port",
+      "accessAddress": "Access address: {{url}}",
+      "test": "Test connection"
+    },
+    "startup": {
+      "heading": "Automatic startup",
+      "autoStart": "Automatically start Orrbit when this device starts",
+      "autoOpen": "Open Orrbit after the device starts",
+      "fullscreen": "Open Orrbit in fullscreen",
+      "keepRunning": "Automatically restart Orrbit if it stops unexpectedly"
+    },
+    "backup": {
+      "heading": "Automatic backups",
+      "description": "Backups protect your Orrbit data if something goes wrong.",
+      "automatic": "Enable automatic backups",
+      "frequency": "Backup frequency",
+      "daily": "Daily",
+      "weekly": "Weekly",
+      "manual": "Manual only",
+      "time": "Backup time",
+      "retention": "Keep backups",
+      "retention7": "Last 7 backups",
+      "retention14": "Last 14 backups",
+      "retention30": "Last 30 backups",
+      "test": "Create a test backup"
+    },
+    "review": {
+      "heading": "Review your settings",
+      "language": "Language: {{value}}",
+      "account": "Account: {{value}}",
+      "administrator": "Account: {{value}}",
+      "instance": "Instance: {{value}}",
+      "storage": "Storage: {{value}}",
+      "network": "Network: {{value}}",
+      "backups": "Backups: {{value}}"
+    },
+    "applying": {
+      "heading": "Setting up Orrbit",
+      "working": "Please wait while Orrbit applies your configuration…"
+    },
+    "success": {
+      "heading": "Orrbit is ready",
+      "description": "{{name}} is configured and ready to use.",
+      "nextBackup": "Next backup: {{date}}",
+      "checklistAdmin": "Your account is ready",
+      "checklistStorage": "Storage configured",
+      "checklistNetwork": "Network configured",
+      "checklistStartup": "Automatic startup configured",
+      "checklistBackup": "Backups configured",
+      "checklistHealth": "Orrbit checked successfully"
+    },
+    "actions": {
+      "start": "Get started",
+      "continue": "Continue",
+      "back": "Back",
+      "apply": "Apply configuration",
+      "retry": "Try again",
+      "openOrrbit": "Open Orrbit"
+    },
+    "errors": {
+      "generic": "Something went wrong. Please try again.",
+      "validationFailed": "Orrbit could not complete the final check. No configuration has been lost."
+    }
+  },
+  "startup": {
+    "welcome": {
+      "title": "Welcome to Orrbit",
+      "description": "Connect to your Orrbit instance or set up a new one."
+    },
+    "connect": {
+      "title": "Connect to Orrbit",
+      "description": "Find an Orrbit instance on your network or enter its address.",
+      "addressLabel": "Instance address",
+      "addressPlaceholder": "192.168.1.10:4000 or orrbit.local",
+      "discovered": "Discovered nearby",
+      "configured": "Configured",
+      "notConfigured": "Not configured yet"
+    },
+    "login": {
+      "title": "Welcome back",
+      "description": "Sign in to continue to {{instance}}.",
+      "identifierLabel": "Username or email",
+      "identifierPlaceholder": "yourname or you@example.com",
+      "passwordLabel": "Password",
+      "showPassword": "Show password"
+    },
+    "unconfigured": {
+      "title": "Set up Orrbit",
+      "description": "This Orrbit instance is new and needs to be configured."
+    },
+    "waiting": {
+      "title": "Waiting for Orrbit",
+      "description": "Waiting for Orrbit to start…",
+      "working": "Checking connection…"
+    },
+    "errors": {
+      "unreachableTitle": "Connection problem",
+      "unreachableDescription": "Orrbit could not reach this instance.",
+      "invalidTitle": "Not an Orrbit instance",
+      "incompatibleTitle": "Incompatible version"
+    },
+    "actions": {
+      "signIn": "Sign in",
+      "startSetup": "Start setup",
+      "findInstance": "Find an Orrbit instance",
+      "enterAddress": "Enter address manually",
+      "connect": "Connect",
+      "retryConnection": "Retry connection",
+      "useAnotherInstance": "Use another instance",
+      "back": "Back"
+    }
+  },
+  "instancePermissions": {
+    "sectionDescription": "Manage who can access this Orrbit instance and what they can do.",
+    "noAccess": "You do not have permission to manage instance members or roles.",
+    "tabs": {
+      "members": "Members",
+      "roles": "Roles"
+    },
+    "searchMembers": "Search members",
+    "searchPlaceholder": "Search by username, display name, or email",
+    "noMembers": "No members found.",
+    "ownerBadge": "Owner",
+    "noRole": "No role assigned",
+    "disabled": "Disabled",
+    "disableMember": "Disable",
+    "selectRole": "Select a role to edit permissions.",
+    "ownerRoleLocked": "The Owner role grants all permissions and cannot be edited.",
+    "groups": {
+      "general": "General",
+      "members": "Members",
+      "roles": "Roles",
+      "infrastructure": "Infrastructure",
+      "content": "Content",
+      "audit": "Audit",
+      "ownership": "Ownership"
+    },
+    "items": {
+      "viewInstance": "View instance",
+      "manageInstance": "Manage instance",
+      "manageGeneralSettings": "Manage general settings",
+      "manageAdvancedSettings": "Manage advanced settings",
+      "manageNetworkSettings": "Manage network settings",
+      "manageStorageSettings": "Manage storage settings",
+      "manageBackups": "Manage backups",
+      "manageUpdates": "Manage updates",
+      "viewDiagnostics": "View diagnostics",
+      "generateDiagnostics": "Generate diagnostics",
+      "viewUsers": "View members",
+      "inviteUsers": "Invite members",
+      "createUsers": "Create members",
+      "manageUsers": "Manage members",
+      "disableUsers": "Disable members",
+      "deleteUsers": "Delete members",
+      "manageUserRoles": "Manage member roles",
+      "viewRoles": "View roles",
+      "createRoles": "Create roles",
+      "manageRoles": "Manage roles",
+      "deleteRoles": "Delete roles",
+      "assignRoles": "Assign roles",
+      "viewContent": "View content",
+      "createContent": "Create content",
+      "editOwnContent": "Edit own content",
+      "editAllContent": "Edit all content",
+      "deleteOwnContent": "Delete own content",
+      "deleteAllContent": "Delete all content",
+      "viewAuditLog": "View audit log",
+      "transferOwnership": "Transfer ownership"
+    }
   }
 }

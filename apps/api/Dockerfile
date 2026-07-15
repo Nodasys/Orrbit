@@ -16,6 +16,7 @@ COPY apps/api/package.json ./apps/api/
 RUN npm install
 
 # Copy sources needed to run the API.
+COPY VERSION ./VERSION
 COPY packages/shared ./packages/shared
 COPY apps/api ./apps/api
 

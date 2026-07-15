@@ -22,6 +22,7 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
   { id: "application.advanced", category: "application", labelKey: "settings.nav.advanced", keywords: ["developer", "debug", "cache"] },
   { id: "application.updates", category: "application", labelKey: "settings.nav.updates", keywords: ["update", "version", "release", "upgrade"] },
   { id: "workspace.workspaces", category: "workspace", labelKey: "settings.nav.workspaces", keywords: ["switch", "leave", "create"] },
+  { id: "instance.membersRoles", category: "instance", labelKey: "settings.nav.membersRoles", keywords: ["members", "roles", "permissions", "owner", "admin"] },
   { id: "data.storage", category: "data", labelKey: "settings.nav.dataStorage", keywords: ["cache", "download", "storage"] },
   { id: "data.activity", category: "data", labelKey: "settings.nav.activityHistory", keywords: ["audit", "login", "security"] },
   { id: "data.export", category: "data", labelKey: "settings.nav.exportData", keywords: ["download", "json", "backup"] },
@@ -34,6 +35,7 @@ export const SETTINGS_CATEGORIES = [
   { id: "account", labelKey: "settings.categories.account" },
   { id: "application", labelKey: "settings.categories.application" },
   { id: "workspace", labelKey: "settings.categories.workspace" },
+  { id: "instance", labelKey: "settings.categories.instance" },
   { id: "data", labelKey: "settings.categories.data" },
   { id: "support", labelKey: "settings.categories.support" },
 ] as const;

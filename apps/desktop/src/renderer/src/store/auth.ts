@@ -31,6 +31,7 @@ interface AuthState {
   emailVerificationPending: EmailVerificationPending | null;
   login2faChallenge: Login2faChallenge | null;
   bootstrap: () => Promise<void>;
+  tryRestoreSession: () => Promise<"authenticated" | "unauthenticated" | "unreachable">;
   login: (input: LoginInput) => Promise<boolean>;
   login2fa: (input: Omit<Login2faInput, "challengeToken">) => Promise<boolean>;
   register: (input: RegisterInput) => Promise<boolean>;
@@ -92,6 +93,54 @@ export const useAuthStore = create<AuthState>((set, get) => {
     submitting: false,
     emailVerificationPending: null,
     login2faChallenge: null,
+
+    async tryRestoreSession() {
+      const session = await window.orrbit.session.get();
+      if (!session) {
+        set({ status: "unauthenticated" });
+        return "unauthenticated";
+      }
+      activateSession(session);
+      set({ sessionId: session.sessionId ?? session.tokens.sessionId ?? null, status: "loading" });
+
+      if (!session.tokens.sessionId && !session.sessionId && session.tokens.refreshToken) {
+        try {
+          const refreshed = await api.refreshSession();
+          if (!refreshed) {
+            await window.orrbit.session.clear();
+            socketManager.disconnect();
+            set({ status: "unauthenticated", user: null, sessionId: null });
+            return "unauthenticated";
+          }
+        } catch (err) {
+          if (isNetworkError(err)) return "unreachable";
+          await window.orrbit.session.clear();
+          socketManager.disconnect();
+          set({ status: "unauthenticated", user: null, sessionId: null });
+          return "unauthenticated";
+        }
+      }
+
+      try {
+        const user = await api.me();
+        set({ status: "authenticated", user });
+        const tokens = api.getTokens() ?? session.tokens;
+        if (tokens.sessionId) {
+          await persistSession(user, tokens);
+          set({ sessionId: tokens.sessionId });
+        }
+        return "authenticated";
+      } catch (err) {
+        if (isNetworkError(err)) {
+          set({ status: "loading", user: session.user });
+          return "unreachable";
+        }
+        await window.orrbit.session.clear();
+        socketManager.disconnect();
+        set({ status: "unauthenticated", user: null, sessionId: null });
+        return "unauthenticated";
+      }
+    },
 
     async bootstrap() {
       const session = await window.orrbit.session.get();
@@ -262,6 +311,12 @@ export const useAuthStore = create<AuthState>((set, get) => {
     },
   };
 });
+
+function isNetworkError(err: unknown): boolean {
+  if (err instanceof TypeError) return true;
+  if (err instanceof ApiError && (err.status >= 500 || err.status === 0)) return true;
+  return false;
+}
 
 function toMessage(err: unknown): string {
   if (err instanceof ApiError) return err.message;

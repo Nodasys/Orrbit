@@ -15,14 +15,22 @@ import { searchRoutes } from "../modules/search/search.routes.js";
 import { gifRoutes } from "../modules/gifs/gif.routes.js";
 import { systemRoutes } from "../modules/system/system.routes.js";
 import { updatesRoutes } from "../modules/updates/updates.routes.js";
+import { instanceAdminRoutes } from "../modules/instance-admin/instance-admin.routes.js";
+import { instanceRoutes } from "../modules/instance/instance.routes.js";
 import { registerHealthRoutes } from "./health.routes.js";
+import { installationRoutes } from "../modules/installation/installation.routes.js";
+import { installationSetupGuard } from "../middlewares/installation-guard.js";
 
 /** Register all HTTP routes under the /api prefix. */
 export async function registerRoutes(app: FastifyInstance): Promise<void> {
   await registerHealthRoutes(app);
 
+  app.addHook("onRequest", installationSetupGuard);
+
   await app.register(
     async (api) => {
+      await api.register(instanceRoutes);
+      await api.register(installationRoutes);
       await api.register(authRoutes);
       await api.register(workspaceRoutes);
       await api.register(channelRoutes);
@@ -39,6 +47,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       await api.register(gifRoutes);
       await api.register(systemRoutes);
       await api.register(updatesRoutes);
+      await api.register(instanceAdminRoutes);
     },
     { prefix: "/api" },
   );

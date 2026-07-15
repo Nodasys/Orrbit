@@ -63,3 +63,17 @@ export interface AppMetadata {
   isPackaged: boolean;
   userDataPath: string;
 }
+
+export interface SavedInstanceConnection {
+  id: string;
+  baseUrl: string;
+  apiBaseUrl: string;
+  instanceName: string | null;
+  isLocal: boolean;
+  lastConnectedAt: string | null;
+}
+
+export interface InstanceConnectionSettings {
+  activeInstanceId: string | null;
+  instances: SavedInstanceConnection[];
+}

@@ -6,6 +6,8 @@ export async function enforceRateLimit(
   limit: number,
   windowSeconds: number,
 ): Promise<void> {
+  if (process.env.NODE_ENV === "test" || process.env.ORRBIT_DISABLE_RATE_LIMIT === "1") return;
+
   const count = await redis.incr(key);
   if (count === 1) {
     await redis.expire(key, windowSeconds);

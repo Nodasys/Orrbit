@@ -1,6 +1,8 @@
 import { prisma } from "./prisma.js";
 import { ForbiddenError } from "./errors.js";
 import { env } from "../config/env.js";
+import { hasPermission, loadInstanceAuthSubject } from "./instance-authorization.js";
+import { INSTANCE_PERMISSIONS } from "@orrbit/shared";
 
 export async function requireUpdateAdministrator(userId: string): Promise<void> {
   if (await isUpdateAdministrator(userId)) return;
@@ -9,10 +11,6 @@ export async function requireUpdateAdministrator(userId: string): Promise<void> 
 
 export async function isUpdateAdministrator(userId: string): Promise<boolean> {
   if (env.ORRBIT_UPDATE_ADMIN_USER_IDS.includes(userId)) return true;
-
-  const ownedWorkspace = await prisma.workspace.findFirst({
-    where: { ownerId: userId, deletedAt: null },
-    select: { id: true },
-  });
-  return Boolean(ownedWorkspace);
+  const subject = await loadInstanceAuthSubject(userId);
+  return hasPermission(subject, INSTANCE_PERMISSIONS.MANAGE_UPDATES);
 }

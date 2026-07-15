@@ -79,11 +79,13 @@
     "username": {
       "label": "Nom d’utilisateur",
       "placeholder": "votrenom",
-      "checking": "Vérification de la disponibilité…",
-      "available": "Nom d’utilisateur disponible",
+      "checking": "Vérification du nom d'utilisateur…",
+      "available": "Nom d'utilisateur disponible.",
       "unchanged": "C’est votre nom d’utilisateur actuel",
-      "unavailable": "Nom d’utilisateur indisponible",
+      "unavailable": "Ce nom d'utilisateur est déjà utilisé.",
       "checkFailed": "Impossible de vérifier le nom d’utilisateur",
+      "checkFailedRetry": "Impossible de vérifier ce nom d'utilisateur pour le moment. Il sera revérifié lorsque vous continuerez.",
+      "lengthHint": "Le nom d'utilisateur doit contenir entre 3 et 20 caractères.",
       "suggestions": "Essayez :",
       "changeTitle": "Nom d’utilisateur",
       "changeDescription": "Votre identifiant unique sur Orrbit.",
@@ -92,12 +94,14 @@
       "changeError": "Impossible de changer le nom d’utilisateur.",
       "cooldown": "Vous pourrez changer votre nom d’utilisateur le {{date}}.",
       "reasons": {
-        "USERNAME_TOO_SHORT": "Nom d’utilisateur trop court",
-        "USERNAME_TOO_LONG": "Nom d’utilisateur trop long",
-        "USERNAME_INVALID_FORMAT": "Format de nom d’utilisateur invalide",
-        "USERNAME_CONSECUTIVE_DOTS": "Le nom d’utilisateur ne peut pas contenir de points consécutifs",
+        "USERNAME_TOO_SHORT": "Le nom d'utilisateur doit contenir entre 3 et 20 caractères.",
+        "USERNAME_TOO_LONG": "Le nom d'utilisateur doit contenir entre 3 et 20 caractères.",
+        "USERNAME_INVALID_FORMAT": "Les noms d'utilisateur ne peuvent contenir que des lettres minuscules, des chiffres et des underscores simples.",
+        "INVALID_USERNAME": "Les noms d'utilisateur ne peuvent contenir que des lettres minuscules, des chiffres et des underscores simples.",
+        "USERNAME_CONSECUTIVE_DOTS": "Les noms d'utilisateur ne peuvent contenir que des lettres minuscules, des chiffres et des underscores simples.",
         "USERNAME_RESERVED": "Nom d’utilisateur réservé",
-        "USERNAME_TAKEN": "Nom d’utilisateur déjà pris"
+        "USERNAME_ALREADY_USED": "Ce nom d'utilisateur est déjà utilisé.",
+        "USERNAME_TAKEN": "Ce nom d'utilisateur est déjà utilisé."
       }
     },
     "twoFactor": {
@@ -630,6 +634,7 @@
       "account": "Compte",
       "application": "Application",
       "workspace": "Espace de travail",
+      "instance": "Instance",
       "data": "Données",
       "support": "Assistance"
     },
@@ -649,8 +654,7 @@
       "advanced": "Avancé",
       "updates": "Mises à jour de l’application",
       "workspaces": "Espaces de travail",
-      "members": "Membres",
-      "rolesPermissions": "Rôles et permissions",
+      "membersRoles": "Membres et rôles",
       "integrations": "Intégrations",
       "connectedApps": "Applications connectées",
       "dataStorage": "Données et stockage",
@@ -796,5 +800,183 @@
     "label": "Assignation de la conversation",
     "teams": "Équipes",
     "people": "Personnes"
+  },
+  "setup": {
+    "title": "Configuration d’Orrbit",
+    "loading": "Préparation de la configuration…",
+    "stepCounter": "Étape {{current}} sur {{total}}",
+    "welcome": {
+      "heading": "Bienvenue sur Orrbit",
+      "description": "Configurez votre instance en quelques minutes. Vous pourrez tout modifier plus tard dans les paramètres.",
+      "footnote": "Environ 5 minutes · Vous pouvez reprendre à tout moment",
+      "steps": {
+        "account": {
+          "title": "Votre compte",
+          "description": "Créez le premier compte sur cette instance."
+        },
+        "instance": {
+          "title": "Votre instance",
+          "description": "Nommez votre Orrbit et choisissez une langue."
+        },
+        "preferences": {
+          "title": "Préférences",
+          "description": "Stockage, réseau, démarrage et sauvegardes."
+        }
+      }
+    },
+    "language": {
+      "heading": "Choisissez votre langue",
+      "description": "Cette langue sera utilisée dans Orrbit. Vous pourrez la modifier plus tard dans les paramètres."
+    },
+    "admin": {
+      "heading": "Créez votre compte",
+      "description": "Ce sera le premier compte sur votre instance Orrbit. Vous pourrez créer des rôles et gérer les permissions plus tard.",
+      "username": "Nom d'utilisateur",
+      "usernameHint": "C'est votre identifiant unique sur Orrbit.",
+      "displayName": "Nom affiché",
+      "displayNameHint": "C'est le nom que les autres verront. Il n'a pas besoin d'être unique.",
+      "email": "Adresse e-mail",
+      "password": "Mot de passe",
+      "passwordConfirm": "Confirmer le mot de passe",
+      "passwordMismatch": "Les mots de passe ne correspondent pas."
+    },
+    "instance": {
+      "heading": "Nommez votre Orrbit",
+      "name": "Nom de l’instance",
+      "description": "Description courte (optionnel)",
+      "organization": "Organisation (optionnel)",
+      "timeZone": "Fuseau horaire",
+      "dateFormat": "Format de date",
+      "timeFormat": "Format de l’heure"
+    },
+    "storage": {
+      "heading": "Emplacement de stockage",
+      "description": "Choisissez où Orrbit stockera ses fichiers et sauvegardes.",
+      "spaceAvailable": "{{amount}} disponibles",
+      "checkingSpace": "Vérification de l’espace disponible…",
+      "notWritable": "Orrbit ne peut pas écrire à cet emplacement.",
+      "test": "Tester le stockage",
+      "ready": "Le stockage est prêt",
+      "notEnoughSpace": "Espace disponible insuffisant",
+      "unavailable": "Le lecteur sélectionné n’est plus disponible"
+    },
+    "network": {
+      "heading": "Accès réseau",
+      "localOnly": "Utiliser Orrbit sur cet appareil",
+      "localOnlyHint": "Recommandé pour une utilisation personnelle sur cet ordinateur ou Raspberry Pi.",
+      "lanAccess": "Autoriser d’autres appareils sur mon réseau local",
+      "lanAccessHint": "Utilisez Orrbit depuis un autre ordinateur, téléphone ou tablette sur le même réseau.",
+      "advanced": "Paramètres avancés",
+      "hostname": "Nom d’hôte",
+      "port": "Port",
+      "accessAddress": "Adresse d’accès : {{url}}",
+      "test": "Tester la connexion"
+    },
+    "startup": {
+      "heading": "Démarrage automatique",
+      "autoStart": "Démarrer Orrbit automatiquement au démarrage de l’appareil",
+      "autoOpen": "Ouvrir Orrbit après le démarrage de l’appareil",
+      "fullscreen": "Ouvrir Orrbit en plein écran",
+      "keepRunning": "Redémarrer Orrbit automatiquement s’il s’arrête de façon inattendue"
+    },
+    "backup": {
+      "heading": "Sauvegardes automatiques",
+      "description": "Les sauvegardes protègent vos données Orrbit en cas de problème.",
+      "automatic": "Activer les sauvegardes automatiques",
+      "frequency": "Fréquence",
+      "daily": "Quotidienne",
+      "weekly": "Hebdomadaire",
+      "manual": "Manuelle uniquement",
+      "time": "Heure de sauvegarde",
+      "retention": "Conserver les sauvegardes",
+      "retention7": "7 dernières sauvegardes",
+      "retention14": "14 dernières sauvegardes",
+      "retention30": "30 dernières sauvegardes",
+      "test": "Créer une sauvegarde de test"
+    },
+    "review": {
+      "heading": "Vérifiez vos paramètres",
+      "language": "Langue : {{value}}",
+      "administrator": "Compte : {{value}}",
+      "instance": "Instance : {{value}}",
+      "storage": "Stockage : {{value}}",
+      "network": "Réseau : {{value}}",
+      "backups": "Sauvegardes : {{value}}"
+    },
+    "applying": {
+      "heading": "Configuration d’Orrbit",
+      "working": "Veuillez patienter pendant l’application de votre configuration…"
+    },
+    "success": {
+      "heading": "Orrbit est prêt",
+      "description": "{{name}} est configuré et prêt à l’emploi.",
+      "nextBackup": "Prochaine sauvegarde : {{date}}",
+      "checklistAdmin": "Votre compte est prêt",
+      "checklistStorage": "Stockage configuré",
+      "checklistNetwork": "Réseau configuré",
+      "checklistStartup": "Démarrage automatique configuré",
+      "checklistBackup": "Sauvegardes configurées",
+      "checklistHealth": "Orrbit vérifié avec succès"
+    },
+    "actions": {
+      "start": "Commencer",
+      "continue": "Continuer",
+      "back": "Retour",
+      "apply": "Appliquer la configuration",
+      "retry": "Réessayer",
+      "openOrrbit": "Ouvrir Orrbit"
+    },
+    "errors": {
+      "generic": "Une erreur s’est produite. Veuillez réessayer.",
+      "validationFailed": "Orrbit n’a pas pu terminer la vérification finale. Aucune configuration n’a été perdue."
+    }
+  },
+  "startup": {
+    "welcome": {
+      "title": "Bienvenue sur Orrbit",
+      "description": "Connectez-vous à votre instance Orrbit ou configurez-en une nouvelle."
+    },
+    "connect": {
+      "title": "Se connecter à Orrbit",
+      "description": "Trouvez une instance Orrbit sur votre réseau ou saisissez son adresse.",
+      "addressLabel": "Adresse de l’instance",
+      "addressPlaceholder": "192.168.1.10:4000 ou orrbit.local",
+      "discovered": "Instances détectées",
+      "configured": "Configurée",
+      "notConfigured": "Pas encore configurée"
+    },
+    "login": {
+      "title": "Bon retour",
+      "description": "Connectez-vous pour continuer vers {{instance}}.",
+      "identifierLabel": "Nom d’utilisateur ou e-mail",
+      "identifierPlaceholder": "votrenom ou vous@exemple.com",
+      "passwordLabel": "Mot de passe",
+      "showPassword": "Afficher le mot de passe"
+    },
+    "unconfigured": {
+      "title": "Configurer Orrbit",
+      "description": "Cette instance Orrbit est nouvelle et doit être configurée."
+    },
+    "waiting": {
+      "title": "En attente d’Orrbit",
+      "description": "En attente du démarrage d’Orrbit…",
+      "working": "Vérification de la connexion…"
+    },
+    "errors": {
+      "unreachableTitle": "Problème de connexion",
+      "unreachableDescription": "Orrbit n’a pas pu joindre cette instance.",
+      "invalidTitle": "Ce n’est pas une instance Orrbit",
+      "incompatibleTitle": "Version incompatible"
+    },
+    "actions": {
+      "signIn": "Se connecter",
+      "startSetup": "Démarrer la configuration",
+      "findInstance": "Trouver une instance Orrbit",
+      "enterAddress": "Saisir une adresse manuellement",
+      "connect": "Se connecter",
+      "retryConnection": "Réessayer la connexion",
+      "useAnotherInstance": "Utiliser une autre instance",
+      "back": "Retour"
+    }
   }
 }

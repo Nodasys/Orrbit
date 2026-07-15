@@ -70,6 +70,7 @@ services:
 
     volumes:
       - orrbit-api-uploads:/app/apps/api/storage/uploads
+      - ./VERSION:/app/VERSION
 
   update-worker:
     build:

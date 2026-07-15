@@ -1,10 +1,13 @@
 import { env } from "./config/env.js";
 import { buildApp } from "./app.js";
+import { bootstrapInstanceAuthorization } from "./modules/instance-admin/instance-roles.seed.js";
 import { initSocketServer } from "./websocket/index.js";
 import { disconnectPrisma } from "./lib/prisma.js";
 import { disconnectRedis } from "./lib/redis.js";
 
 async function main() {
+  await bootstrapInstanceAuthorization();
+
   const app = await buildApp();
 
   // Ensure the underlying HTTP server exists before attaching Socket.IO.

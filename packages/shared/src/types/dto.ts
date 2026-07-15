@@ -34,10 +34,11 @@ export interface UserDTO {
 }
 
 export interface UsernameCheckResult {
+  valid: boolean;
   available: boolean;
   username: string;
   normalizedUsername: string;
-  reason?: string;
+  reason?: string | null;
   suggestions?: string[];
 }
 
@@ -621,6 +622,7 @@ export interface ApiErrorDTO {
   error: {
     code: string;
     message: string;
+    field?: string;
     fields?: Record<string, string>;
     details?: unknown;
   };

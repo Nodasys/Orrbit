@@ -1,11 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { UsernameCheckResult } from "@orrbit/shared";
+import { validateUsernameFormat } from "@orrbit/shared";
 import { api } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
 import { Input } from "../ui/Input.js";
 
-type CheckState = "idle" | "checking" | "available" | "unavailable" | "invalid" | "unchanged";
+type UsernameAvailabilityState =
+  | "idle"
+  | "invalid"
+  | "waiting"
+  | "checking"
+  | "available"
+  | "unavailable"
+  | "error";
 
 interface UsernameFieldProps {
   id?: string;
@@ -13,12 +21,14 @@ interface UsernameFieldProps {
   value: string;
   onChange: (value: string) => void;
   onAvailabilityChange?: (available: boolean) => void;
+  onStateChange?: (state: UsernameAvailabilityState) => void;
   placeholder?: string;
   autoFocus?: boolean;
   required?: boolean;
   disabled?: boolean;
   debounceMs?: number;
   excludeUsername?: string;
+  serverError?: string | null;
 }
 
 export function UsernameField({
@@ -27,94 +37,151 @@ export function UsernameField({
   value,
   onChange,
   onAvailabilityChange,
+  onStateChange,
   placeholder,
   autoFocus,
   required,
   disabled,
   debounceMs = 300,
   excludeUsername,
+  serverError = null,
 }: UsernameFieldProps) {
   const { t } = useTranslation();
-  const [checkState, setCheckState] = useState<CheckState>("idle");
+  const [state, setState] = useState<UsernameAvailabilityState>("idle");
   const [result, setResult] = useState<UsernameCheckResult | null>(null);
   const requestId = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    onStateChange?.(state);
+  }, [state, onStateChange]);
 
   useEffect(() => {
     if (disabled) {
-      setCheckState("idle");
+      abortRef.current?.abort();
+      setState("idle");
+      setResult(null);
       onAvailabilityChange?.(false);
       return;
     }
 
     const trimmed = value.trim();
     if (!trimmed) {
-      setCheckState("idle");
+      abortRef.current?.abort();
+      setState("idle");
       setResult(null);
       onAvailabilityChange?.(false);
       return;
     }
 
-    if (excludeUsername && trimmed.toLowerCase() === excludeUsername.toLowerCase()) {
-      setCheckState("unchanged");
+    if (excludeUsername && trimmed === excludeUsername) {
+      abortRef.current?.abort();
+      setState("idle");
       setResult(null);
       onAvailabilityChange?.(false);
       return;
     }
 
-    setCheckState("checking");
+    const localValidation = validateUsernameFormat(trimmed);
+    if (!localValidation.valid) {
+      abortRef.current?.abort();
+      setState("invalid");
+      setResult({
+        valid: false,
+        available: false,
+        username: trimmed,
+        normalizedUsername: trimmed,
+        reason: localValidation.reason ?? "INVALID_USERNAME",
+      });
+      onAvailabilityChange?.(false);
+      return;
+    }
+
+    setState("waiting");
+    onAvailabilityChange?.(false);
     const currentRequest = ++requestId.current;
     const timer = window.setTimeout(() => {
+      if (currentRequest !== requestId.current) return;
+
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+      setState("checking");
+
       void api
-        .usernameCheck(trimmed)
+        .usernameCheck(trimmed, controller.signal)
         .then((check) => {
-          if (currentRequest !== requestId.current) return;
+          if (currentRequest !== requestId.current || controller.signal.aborted) return;
           setResult(check);
-          const available = check.available;
-          setCheckState(available ? "available" : "unavailable");
-          onAvailabilityChange?.(available);
+          if (!check.valid) {
+            setState("invalid");
+            onAvailabilityChange?.(false);
+            return;
+          }
+          if (check.available) {
+            setState("available");
+            onAvailabilityChange?.(true);
+            return;
+          }
+          setState("unavailable");
+          onAvailabilityChange?.(false);
         })
-        .catch(() => {
-          if (currentRequest !== requestId.current) return;
-          setCheckState("invalid");
+        .catch((error: unknown) => {
+          if (currentRequest !== requestId.current || controller.signal.aborted) return;
+          if (error instanceof DOMException && error.name === "AbortError") return;
+          setState("error");
           setResult(null);
           onAvailabilityChange?.(false);
         });
     }, debounceMs);
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      abortRef.current?.abort();
+    };
   }, [value, debounceMs, excludeUsername, onAvailabilityChange, disabled]);
 
   const statusMessage = (() => {
-    switch (checkState) {
+    if (serverError) return serverError;
+
+    switch (state) {
       case "checking":
+      case "waiting":
         return t("security.username.checking");
       case "available":
         return t("security.username.available");
-      case "unchanged":
-        return t("security.username.unchanged");
       case "unavailable":
-        return result?.reason
-          ? t(`security.username.reasons.${result.reason}`, {
-              defaultValue: t("security.username.unavailable"),
-            })
+        return result?.reason === "USERNAME_ALREADY_USED"
+          ? t("security.username.reasons.USERNAME_ALREADY_USED")
           : t("security.username.unavailable");
       case "invalid":
-        return t("security.username.checkFailed");
+        if (result?.reason === "USERNAME_TOO_SHORT" || result?.reason === "USERNAME_TOO_LONG") {
+          return t("security.username.lengthHint");
+        }
+        return t("security.username.reasons.INVALID_USERNAME");
+      case "error":
+        return t("security.username.checkFailedRetry");
       default:
         return null;
     }
   })();
 
-  const statusColor =
-    checkState === "available"
-      ? "text-success"
-      : checkState === "unchanged"
-        ? "text-content-muted"
-        : checkState === "checking"
-        ? "text-content-muted"
-        : checkState === "idle"
-          ? ""
-          : "text-danger";
+  const statusColor = (() => {
+    if (serverError) return "text-danger";
+    switch (state) {
+      case "available":
+        return "text-success";
+      case "checking":
+      case "waiting":
+        return "text-content-muted";
+      case "error":
+        return "text-warning";
+      case "idle":
+        return "";
+      default:
+        return "text-danger";
+    }
+  })();
 
   return (
     <div className="flex flex-col gap-2">
@@ -135,7 +202,7 @@ export function UsernameField({
           {statusMessage}
         </p>
       )}
-      {result?.suggestions && result.suggestions.length > 0 && checkState === "unavailable" && (
+      {!serverError && result?.suggestions && result.suggestions.length > 0 && state === "unavailable" && (
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs text-content-muted">{t("security.username.suggestions")}</span>
           {result.suggestions.map((suggestion) => (

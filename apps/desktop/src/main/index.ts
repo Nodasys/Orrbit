@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { app, BrowserWindow, ipcMain, nativeImage, powerMonitor, shell } from "electron";
 import { registerSessionHandlers } from "./session-store.js";
 import { registerMachineSettingsHandlers } from "./machine-settings.js";
+import { registerInstanceConnectionHandlers } from "./instance-connection.js";
 import { registerExternalLinkHandlers } from "./external-link.js";
 import { PRESENCE_IDLE_CHANNELS } from "./presence-idle.js";
 
@@ -111,6 +112,7 @@ app.whenReady().then(() => {
 
   registerSessionHandlers(ipcMain);
   registerMachineSettingsHandlers(ipcMain);
+  registerInstanceConnectionHandlers(ipcMain);
   registerExternalLinkHandlers(ipcMain);
   ipcMain.handle(PRESENCE_IDLE_CHANNELS.GET_SYSTEM_IDLE_TIME, () =>
     powerMonitor.getSystemIdleTime(),
