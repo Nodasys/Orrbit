@@ -594,7 +594,7 @@
     "email": "Email address",
     "emailReadOnly": "Change your email in Security settings.",
     "avatar": "Profile picture",
-    "avatarHint": "PNG, JPG, JPEG, or WEBP. Maximum 2 MB.",
+    "avatarHint": "JPG, PNG, or WebP up to {{maxMb}} MB. You can crop before saving.",
     "changeAvatar": "Change profile picture",
     "removeAvatar": "Remove picture",
     "uploadingAvatar": "Uploading…",
@@ -602,6 +602,32 @@
     "avatarTooLarge": "Image must be at most {{maxMb}} MB.",
     "saveProfile": "Save profile",
     "loadError": "Profile could not be loaded. Check your connection and try again."
+  },
+  "imageEditor": {
+    "title": "Edit image",
+    "description": "Move and resize the image to choose how it will appear.",
+    "preview": "Preview",
+    "previewPending": "Adjust the crop to preview",
+    "zoom": "Zoom",
+    "rotateLeft": "Rotate left",
+    "rotateRight": "Rotate right",
+    "reset": "Reset",
+    "saveImage": "Save image",
+    "processing": "Processing image…",
+    "uploading": "Uploading…",
+    "uploadSuccess": "Image updated.",
+    "removeSuccess": "Image removed.",
+    "workspaceIconHint": "JPG, PNG, or WebP up to {{maxMb}} MB. Square crop recommended.",
+    "errors": {
+      "invalidType": "Choose a JPG, PNG, or WebP image.",
+      "tooLarge": "This image is too large. Maximum {{maxMb}} MB.",
+      "tooSmall": "Choose an image of at least {{minWidth}} × {{minHeight}} pixels.",
+      "tooBigDimensions": "This image is too large to edit safely.",
+      "corrupted": "The image could not be opened.",
+      "animatedNotSupported": "Animated images are not supported. Choose a still image.",
+      "processingFailed": "The image could not be processed.",
+      "uploadFailed": "The image could not be uploaded. Try again."
+    }
   },
   "settings": {
     "title": "Settings",

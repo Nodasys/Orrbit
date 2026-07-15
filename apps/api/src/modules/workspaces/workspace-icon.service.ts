@@ -1,25 +1,30 @@
-import { createWriteStream, existsSync, mkdirSync, readdirSync, unlinkSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { pipeline } from "node:stream/promises";
 import type { MultipartFile } from "@fastify/multipart";
 import type { WorkspaceDTO } from "@orrbit/shared";
-import { WORKSPACE_PERMISSIONS } from "@orrbit/shared";
+import { IMAGE_PROCESSED_MAX_BYTES, WORKSPACE_PERMISSIONS } from "@orrbit/shared";
 import { env, publicBaseUrl } from "../../config/env.js";
 import { BadRequestError } from "../../lib/errors.js";
+import {
+  readMultipartBuffer,
+  validateUploadedImageBuffer,
+} from "../../lib/image-upload.js";
 import { prisma } from "../../lib/prisma.js";
 import { toWorkspaceDTO } from "../../lib/mappers.js";
 import { requireWorkspacePermission } from "../../lib/permissions.js";
 import { recordAuditEvent } from "../settings/audit.service.js";
 
-export const WORKSPACE_ICON_MAX_BYTES = 2 * 1024 * 1024;
+export const WORKSPACE_ICON_MAX_BYTES = IMAGE_PROCESSED_MAX_BYTES;
 
-const ALLOWED_MIME_TYPES = new Map<string, string>([
-  ["image/png", ".png"],
-  ["image/jpeg", ".jpg"],
-  ["image/jpg", ".jpg"],
-  ["image/webp", ".webp"],
-]);
+const ICON_RULES = {
+  maxBytes: WORKSPACE_ICON_MAX_BYTES,
+  minWidth: 128,
+  minHeight: 128,
+  maxWidth: 2048,
+  maxHeight: 2048,
+};
 
 const iconDir = join(
   resolve(dirname(fileURLToPath(import.meta.url)), "../../../", env.STORAGE_LOCAL_DIR),
@@ -32,18 +37,14 @@ function ensureIconDir(): void {
   }
 }
 
-function iconFilename(workspaceId: string, extension: string): string {
-  return `${workspaceId}${extension}`;
+function buildIconUrl(filename: string, version: string): string {
+  return `${publicBaseUrl}/uploads/workspace-icons/${filename}?v=${version}`;
 }
 
-function buildIconUrl(filename: string): string {
-  return `${publicBaseUrl}/uploads/workspace-icons/${filename}`;
-}
-
-function deleteExistingIcons(workspaceId: string): void {
+function deleteIconsExcept(workspaceId: string, keepFilename: string): void {
   if (!existsSync(iconDir)) return;
   for (const name of readdirSync(iconDir)) {
-    if (name.startsWith(workspaceId)) {
+    if (name.startsWith(workspaceId) && name !== keepFilename) {
       unlinkSync(join(iconDir, name));
     }
   }
@@ -60,27 +61,38 @@ export async function uploadWorkspaceIcon(
     WORKSPACE_PERMISSIONS.MANAGE_WORKSPACE,
   );
 
-  const mimeType = file.mimetype;
-  const extension = ALLOWED_MIME_TYPES.get(mimeType);
-  if (!extension) {
-    throw new BadRequestError("Unsupported image type");
+  if (file.file.truncated) {
+    throw new BadRequestError(
+      `Icon must be at most ${WORKSPACE_ICON_MAX_BYTES / (1024 * 1024)} MB`,
+    );
   }
 
+  const buffer = await readMultipartBuffer(file);
+  const validated = validateUploadedImageBuffer(buffer, file.mimetype, ICON_RULES);
+
   ensureIconDir();
-  deleteExistingIcons(workspaceId);
-
-  const filename = iconFilename(workspaceId, extension);
+  const version = Date.now().toString();
+  const filename = `${workspaceId}-${randomUUID()}${validated.extension}`;
   const destination = join(iconDir, filename);
-  await pipeline(file.file, createWriteStream(destination));
+  writeFileSync(destination, buffer);
 
-  const iconUrl = buildIconUrl(filename);
+  const iconUrl = buildIconUrl(filename, version);
+  let workspace;
+  try {
+    workspace = await prisma.workspace.update({
+      where: { id: workspaceId },
+      data: { iconUrl },
+    });
+  } catch (error) {
+    if (existsSync(destination)) unlinkSync(destination);
+    throw error;
+  }
+
+  deleteIconsExcept(workspaceId, filename);
+
   const membership = await prisma.workspaceMember.findUniqueOrThrow({
     where: { workspaceId_userId: { workspaceId, userId } },
     select: { role: true },
-  });
-  const workspace = await prisma.workspace.update({
-    where: { id: workspaceId },
-    data: { iconUrl },
   });
 
   await recordAuditEvent({
@@ -89,6 +101,12 @@ export async function uploadWorkspaceIcon(
     action: "workspace.icon_changed",
     targetType: "workspace",
     targetId: workspaceId,
+    metadata: {
+      width: validated.width,
+      height: validated.height,
+      format: validated.extension.replace(".", ""),
+      sizeBytes: validated.sizeBytes,
+    },
   });
 
   return toWorkspaceDTO(workspace, membership.role);
@@ -104,7 +122,7 @@ export async function removeWorkspaceIcon(
     WORKSPACE_PERMISSIONS.MANAGE_WORKSPACE,
   );
 
-  deleteExistingIcons(workspaceId);
+  deleteIconsExcept(workspaceId, "");
   const membership = await prisma.workspaceMember.findUniqueOrThrow({
     where: { workspaceId_userId: { workspaceId, userId } },
     select: { role: true },

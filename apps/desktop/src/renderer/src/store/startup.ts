@@ -313,10 +313,14 @@ export const useStartupStore = create<StartupState>((set, get) => ({
     set({ probing: true, errorMessage: null });
     const candidates = localDiscoveryCandidates(config.defaultApiUrl);
     const discovered: DiscoveredInstance[] = [];
+    const seenInstanceIds = new Set<string>();
 
     for (const candidate of candidates) {
       const probe = await probeInstance(candidate.apiBaseUrl, 4_000);
       if (!probe.ok) continue;
+      if (seenInstanceIds.has(probe.bootstrap.instanceId)) continue;
+      seenInstanceIds.add(probe.bootstrap.instanceId);
+
       discovered.push({
         baseUrl: candidate.baseUrl,
         apiBaseUrl: candidate.apiBaseUrl,

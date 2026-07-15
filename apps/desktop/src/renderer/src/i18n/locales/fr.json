@@ -594,7 +594,7 @@
     "email": "Adresse e-mail",
     "emailReadOnly": "Modifiez votre e-mail dans Paramètres de sécurité.",
     "avatar": "Image de profil",
-    "avatarHint": "PNG, JPG, JPEG ou WEBP. Maximum 2 Mo.",
+    "avatarHint": "JPG, PNG ou WebP jusqu'à {{maxMb}} Mo. Vous pourrez recadrer avant l'enregistrement.",
     "changeAvatar": "Modifier l’image",
     "removeAvatar": "Supprimer l’image",
     "uploadingAvatar": "Téléversement…",
@@ -602,6 +602,32 @@
     "avatarTooLarge": "L’image ne doit pas dépasser {{maxMb}} Mo.",
     "saveProfile": "Enregistrer le profil",
     "loadError": "Impossible de charger le profil. Vérifiez votre connexion et réessayez."
+  },
+  "imageEditor": {
+    "title": "Modifier l’image",
+    "description": "Déplacez et zoomez l’image pour choisir son cadrage.",
+    "preview": "Aperçu",
+    "previewPending": "Ajustez le cadrage pour prévisualiser",
+    "zoom": "Zoom",
+    "rotateLeft": "Pivoter à gauche",
+    "rotateRight": "Pivoter à droite",
+    "reset": "Réinitialiser",
+    "saveImage": "Enregistrer l’image",
+    "processing": "Traitement de l’image…",
+    "uploading": "Téléversement…",
+    "uploadSuccess": "Image mise à jour.",
+    "removeSuccess": "Image supprimée.",
+    "workspaceIconHint": "JPG, PNG ou WebP jusqu'à {{maxMb}} Mo. Recadrage carré recommandé.",
+    "errors": {
+      "invalidType": "Choisissez une image JPG, PNG ou WebP.",
+      "tooLarge": "Cette image est trop volumineuse. Maximum {{maxMb}} Mo.",
+      "tooSmall": "Choisissez une image d’au moins {{minWidth}} × {{minHeight}} pixels.",
+      "tooBigDimensions": "Cette image est trop grande pour être modifiée en toute sécurité.",
+      "corrupted": "Impossible d’ouvrir l’image.",
+      "animatedNotSupported": "Les images animées ne sont pas prises en charge. Choisissez une image fixe.",
+      "processingFailed": "Impossible de traiter l’image.",
+      "uploadFailed": "Impossible de téléverser l’image. Réessayez."
+    }
   },
   "settings": {
     "title": "Paramètres",

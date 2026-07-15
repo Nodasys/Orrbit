@@ -8,6 +8,7 @@ export * from "./constants/presence.js";
 export * from "./constants/usernames.js";
 export * from "./constants/compatibility.js";
 export * from "./constants/conversations.js";
+export * from "./constants/image.js";
 export * from "./constants/notifications.js";
 
 export * from "./schemas/auth.js";
@@ -35,6 +36,8 @@ export * from "./schemas/installation.js";
 export * from "./schemas/instance-admin.js";
 export * from "./utils/instance-authorization.js";
 export * from "./utils/username.js";
+export * from "./utils/image-validation.js";
+export * from "./utils/image-crop-math.js";
 
 export * from "./types/instance-bootstrap-dto.js";
 export * from "./types/dto.js";

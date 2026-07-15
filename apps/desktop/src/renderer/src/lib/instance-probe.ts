@@ -3,6 +3,7 @@ import {
   ORRBIT_API_COMPATIBILITY_VERSION,
   ORRBIT_PRODUCT_ID,
 } from "@orrbit/shared";
+import { config } from "./config.js";
 
 export type InstanceProbeErrorCode =
   | "network"
@@ -135,7 +136,12 @@ export function localDiscoveryCandidates(defaultApiUrl: string): ParsedInstanceA
   add(defaultApiUrl);
   add("http://localhost:4000");
   add("http://127.0.0.1:4000");
-  add("http://orrbit.local:4000");
+
+  // Raspberry / LAN installs may advertise this hostname; skip it in plain local dev
+  // to avoid pointless DNS failures when the host is not configured.
+  if (config.backend !== "local") {
+    add("http://orrbit.local:4000");
+  }
 
   return [...candidates].map((apiBaseUrl) => ({
     baseUrl: apiBaseUrl.replace(/\/api$/, ""),

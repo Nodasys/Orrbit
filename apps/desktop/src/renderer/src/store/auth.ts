@@ -319,7 +319,12 @@ function isNetworkError(err: unknown): boolean {
 }
 
 function toMessage(err: unknown): string {
-  if (err instanceof ApiError) return err.message;
+  if (err instanceof ApiError) {
+    if (err.status === 403 && err.message.toLowerCase().includes("installation")) {
+      return "This instance has not been set up yet. Start the setup wizard first.";
+    }
+    return err.message;
+  }
   if (err instanceof Error) return err.message;
   return "Something went wrong";
 }

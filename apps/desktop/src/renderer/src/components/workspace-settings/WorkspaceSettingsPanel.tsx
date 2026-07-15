@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import {
   ROLE_PERMISSION_LIST,
   WORKSPACE_PERMISSIONS,
+  WORKSPACE_ICON_IMAGE_PRESET,
+  IMAGE_SOURCE_MAX_BYTES,
   roleAtLeast,
   type ChannelDTO,
   type CreateChannelInput,
@@ -27,6 +29,7 @@ import { Avatar } from "../ui/Avatar.js";
 import { Button } from "../ui/Button.js";
 import { Input } from "../ui/Input.js";
 import { Spinner } from "../ui/Spinner.js";
+import { ImageUploadField } from "../image-editor/ImageUploadField.js";
 import { ConfirmDialog } from "../modals/ContextModals.js";
 
 const SECTIONS: Array<{ id: WorkspaceSettingsSection; labelKey: string }> = [
@@ -228,27 +231,31 @@ function OverviewSection() {
     if (!ok) setError(t("common.error"));
   };
 
-  const uploadIcon = async (file: File) => {
+  const uploadIcon = async (file: File): Promise<boolean> => {
     setUploading(true);
     setError(null);
     try {
       await api.uploadWorkspaceIcon(workspace.id, file);
       await loadWorkspaces();
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : t("common.error"));
+      return false;
     } finally {
       setUploading(false);
     }
   };
 
-  const removeIcon = async () => {
+  const removeIcon = async (): Promise<boolean> => {
     setUploading(true);
     setError(null);
     try {
       await api.removeWorkspaceIcon(workspace.id);
       await loadWorkspaces();
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : t("common.error"));
+      return false;
     } finally {
       setUploading(false);
     }
@@ -261,30 +268,22 @@ function OverviewSection() {
         <p className="mt-1 text-sm text-content-muted">{t("workspaceSettings.overviewDescription")}</p>
       </div>
       {error && <p className="text-sm text-danger">{error}</p>}
-      <div className="flex items-center gap-4 rounded-lg border border-border bg-bg-panel p-4">
-        <Avatar name={workspace.name} avatarUrl={workspace.iconUrl} size={56} />
-        <div className="flex flex-wrap gap-2">
-          <label className="cursor-pointer">
-            <span className="inline-flex h-8 items-center rounded-md border border-border px-3 text-sm text-content hover:bg-bg-hover">
-              {uploading ? t("common.loading") : t("workspaceSettings.changeIcon")}
-            </span>
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              className="hidden"
-              disabled={uploading}
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) void uploadIcon(file);
-              }}
-            />
-          </label>
-          {workspace.iconUrl && (
-            <Button size="sm" variant="ghost" disabled={uploading} onClick={() => void removeIcon()}>
-              {t("workspaceSettings.removeIcon")}
-            </Button>
-          )}
-        </div>
+      <div className="rounded-lg border border-border bg-bg-panel p-4">
+        <ImageUploadField
+          preset={WORKSPACE_ICON_IMAGE_PRESET}
+          previewLabel={workspace.name}
+          currentImageUrl={workspace.iconUrl}
+          uploading={uploading}
+          error={error}
+          onUpload={uploadIcon}
+          onRemove={removeIcon}
+          changeLabel={t("workspaceSettings.changeIcon")}
+          removeLabel={t("workspaceSettings.removeIcon")}
+          hint={t("imageEditor.workspaceIconHint", {
+            maxMb: Math.round(IMAGE_SOURCE_MAX_BYTES / (1024 * 1024)),
+          })}
+          preview={<Avatar name={workspace.name} avatarUrl={workspace.iconUrl} size={56} />}
+        />
       </div>
       <Input id="ws-name" label={t("contextMenus.workspaceName")} value={name} onChange={(e) => setName(e.target.value)} />
       <div className="flex flex-col gap-1.5">
