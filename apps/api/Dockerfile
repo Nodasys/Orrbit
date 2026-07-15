@@ -13,7 +13,11 @@ WORKDIR /app
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/shared/package.json ./packages/shared/
 COPY apps/api/package.json ./apps/api/
-RUN npm install
+# Skip lifecycle scripts during install to avoid flaky esbuild ETXTBSY under BuildKit,
+# then rebuild native/scripted deps sequentially.
+RUN npm install --ignore-scripts \
+  && npm rebuild esbuild --foreground-scripts \
+  && npm rebuild argon2 --foreground-scripts
 
 # Copy sources needed to run the API.
 COPY VERSION ./VERSION

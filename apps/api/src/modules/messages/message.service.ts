@@ -8,6 +8,10 @@ import {
   type UpdateMessageInput,
 } from "@orrbit/shared";
 import type { Prisma } from "@prisma/client";
+import {
+  getIdempotentMessageId,
+  rememberIdempotentMessageId,
+} from "../../lib/message-idempotency.js";
 import { prisma } from "../../lib/prisma.js";
 import { toMessageDTO } from "../../lib/mappers.js";
 import { toEncryptedMessageFields } from "../../lib/message-crypto.js";
@@ -411,6 +415,20 @@ export async function createMessage(
   input: CreateMessageInput,
 ): Promise<MessageDTO> {
   const access = await requireChannelAccess(userId, channelId);
+
+  if (input.clientMessageId) {
+    const existingId = await getIdempotentMessageId(userId, channelId, input.clientMessageId);
+    if (existingId) {
+      const existing = await prisma.message.findFirst({
+        where: { id: existingId, channelId, authorId: userId, deletedAt: null },
+        select: mentionMessageSelect,
+      });
+      if (existing) {
+        return finalizeMessageDto(userId, access.workspaceId, existing);
+      }
+    }
+  }
+
   const mentionedUserIds = [...new Set(input.mentionedUserIds ?? [])];
   const mentionedChannelIds = [...new Set(input.mentionedChannelIds ?? [])];
 
@@ -492,6 +510,9 @@ export async function createMessage(
     userId,
     input.content,
   ).catch(() => undefined);
+  if (input.clientMessageId) {
+    await rememberIdempotentMessageId(userId, channelId, input.clientMessageId, message.id);
+  }
   return dto;
 }
 

@@ -9,45 +9,106 @@ import {
 } from "@orrbit/shared";
 import { config } from "./config.js";
 
+type SocketBinder = (socket: Socket, generation: number) => () => void;
+
 /**
- * Wraps the Socket.IO client. Connects with the current access token and
- * exposes small helpers for the events the app cares about.
+ * Wraps the Socket.IO client. Connection retries are owned by the centralized
+ * connection manager — not Socket.IO's built-in reconnection loop.
  */
 class SocketManager {
   private socket: Socket | null = null;
+  private generation = 0;
   private state: SocketState = "disconnected";
   private stateListeners = new Set<(state: SocketState) => void>();
+  private connectListeners = new Set<() => void>();
+  private disconnectListeners = new Set<(reason: string) => void>();
+  private errorListeners = new Set<(message: string) => void>();
+  private binders = new Map<string, { binder: SocketBinder; cleanup: (() => void) | null }>();
 
   private setState(state: SocketState): void {
     this.state = state;
     for (const listener of this.stateListeners) listener(state);
   }
 
+  get currentGeneration(): number {
+    return this.generation;
+  }
+
   connect(accessToken: string): Socket {
+    this.generation += 1;
+
+    for (const entry of this.binders.values()) {
+      entry.cleanup?.();
+      entry.cleanup = null;
+    }
+
     if (this.socket) {
+      this.socket.removeAllListeners();
       this.socket.disconnect();
     }
+
     this.socket = io(config.socketUrl, {
       auth: { token: accessToken },
       transports: ["websocket"],
       autoConnect: true,
-      reconnection: true,
-      reconnectionAttempts: Infinity,
-      reconnectionDelay: 1000,
-      reconnectionDelayMax: 30000,
-      randomizationFactor: 0.4,
+      reconnection: false,
     });
+
     this.setState("connecting");
-    this.socket.on("connect", () => this.setState("connected"));
-    this.socket.on("disconnect", () => this.setState("disconnected"));
-    this.socket.on("connect_error", () => this.setState("error"));
+
+    this.socket.on("connect", () => {
+      this.setState("connected");
+      for (const listener of this.connectListeners) listener();
+    });
+
+    this.socket.on("disconnect", (reason) => {
+      this.setState("disconnected");
+      for (const listener of this.disconnectListeners) listener(reason);
+    });
+
+    this.socket.on("connect_error", (error) => {
+      this.setState("error");
+      for (const listener of this.errorListeners) listener(error.message);
+    });
+
+    this.mountBinders();
     return this.socket;
   }
 
   disconnect(): void {
+    for (const entry of this.binders.values()) {
+      entry.cleanup?.();
+      entry.cleanup = null;
+    }
+    this.socket?.removeAllListeners();
     this.socket?.disconnect();
     this.socket = null;
     this.setState("disconnected");
+  }
+
+  bindSocket(key: string, binder: SocketBinder): () => void {
+    const existing = this.binders.get(key);
+    existing?.cleanup?.();
+
+    const entry = { binder, cleanup: null as (() => void) | null };
+    this.binders.set(key, entry);
+
+    if (this.socket) {
+      entry.cleanup = binder(this.socket, this.generation);
+    }
+
+    return () => {
+      entry.cleanup?.();
+      this.binders.delete(key);
+    };
+  }
+
+  private mountBinders(): void {
+    if (!this.socket) return;
+    for (const entry of this.binders.values()) {
+      entry.cleanup?.();
+      entry.cleanup = entry.binder(this.socket, this.generation);
+    }
   }
 
   get instance(): Socket | null {
@@ -62,6 +123,22 @@ class SocketManager {
     this.stateListeners.add(listener);
     listener(this.state);
     return () => this.stateListeners.delete(listener);
+  }
+
+  onTransportConnected(listener: () => void): () => void {
+    this.connectListeners.add(listener);
+    if (this.state === "connected") listener();
+    return () => this.connectListeners.delete(listener);
+  }
+
+  onTransportDisconnected(listener: (reason: string) => void): () => void {
+    this.disconnectListeners.add(listener);
+    return () => this.disconnectListeners.delete(listener);
+  }
+
+  onTransportError(listener: (message: string) => void): () => void {
+    this.errorListeners.add(listener);
+    return () => this.errorListeners.delete(listener);
   }
 
   joinWorkspace(workspaceId: string): void {
@@ -83,6 +160,7 @@ class SocketManager {
       mentionedUserIds?: string[];
       mentionedChannelIds?: string[];
       replyToMessageId?: string | null;
+      clientMessageId?: string;
     },
     ack?: (response: { ok: boolean; message?: unknown; error?: string }) => void,
   ): void {
@@ -90,7 +168,7 @@ class SocketManager {
       ack?.({ ok: false, error: "disconnected" });
       return;
     }
-    const timeout = setTimeout(() => ack?.({ ok: false, error: "timeout" }), 15_000);
+    const timeout = window.setTimeout(() => ack?.({ ok: false, error: "timeout" }), 15_000);
     this.socket.emit(
       SOCKET_EVENTS.MESSAGE_SEND,
       {
@@ -99,9 +177,10 @@ class SocketManager {
         mentionedUserIds: input.mentionedUserIds,
         mentionedChannelIds: input.mentionedChannelIds,
         replyToMessageId: input.replyToMessageId ?? null,
+        clientMessageId: input.clientMessageId,
       },
       (response: { ok: boolean; message?: unknown; error?: string }) => {
-        clearTimeout(timeout);
+        window.clearTimeout(timeout);
         ack?.(response);
       },
     );
@@ -185,6 +264,7 @@ class SocketManager {
       content: string;
       mentionedUserIds?: string[];
       mentionedChannelIds?: string[];
+      clientMessageId?: string;
     },
     ack?: (response: { ok: boolean; message?: unknown; error?: string }) => void,
   ): void {
@@ -192,12 +272,12 @@ class SocketManager {
       ack?.({ ok: false, error: "disconnected" });
       return;
     }
-    const timeout = setTimeout(() => ack?.({ ok: false, error: "timeout" }), 15_000);
+    const timeout = window.setTimeout(() => ack?.({ ok: false, error: "timeout" }), 15_000);
     this.socket.emit(
       SOCKET_EVENTS.THREAD_REPLY_SEND,
       { channelId, threadRootMessageId, ...input },
       (response: { ok: boolean; message?: unknown; error?: string }) => {
-        clearTimeout(timeout);
+        window.clearTimeout(timeout);
         ack?.(response);
       },
     );

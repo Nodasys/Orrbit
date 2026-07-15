@@ -22,6 +22,7 @@ interface ThreadState {
   ) => void;
   upsertThreadReply: (threadRootMessageId: string, message: MessageDTO) => void;
   applyThreadSummary: (update: ThreadSummaryUpdateDTO) => void;
+  restoreSubscriptions: () => void;
   updateMessageReactions: (
     messageId: string,
     reactions: MessageDTO["reactions"],
@@ -65,6 +66,11 @@ export const useThreadStore = create<ThreadState>((set, get) => ({
     const active = get().activeThreadId;
     if (active) socketManager.leaveThread(active);
     set({ activeThreadId: null, rootMessage: null, error: null });
+  },
+
+  restoreSubscriptions() {
+    const active = get().activeThreadId;
+    if (active) socketManager.joinThread(active);
   },
 
   async loadThreadReplies(threadRootMessageId) {

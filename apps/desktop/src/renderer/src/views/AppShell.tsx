@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import { useAuthStore } from "../store/auth.js";
 import { useChatStore } from "../store/chat.js";
 import { useConversationStore } from "../store/conversations.js";
 import { useSettingsStore } from "../store/settings.js";
 import { useUiStore } from "../store/ui.js";
+import { connectionManager } from "../lib/connection-manager.js";
 import { WorkspaceRail } from "../components/layout/WorkspaceRail.js";
 import { NavigationSidebar } from "../components/layout/NavigationSidebar.js";
 import { ConversationList } from "../components/conversation/ConversationList.js";
@@ -45,6 +47,10 @@ export function AppShell() {
   const machine = useSettingsStore((s) => s.machine);
   const hydrateMachine = useSettingsStore((s) => s.hydrateMachine);
   const hydrateConnection = useConnectionStore((s) => s.hydrate);
+  const sessionValid = useConnectionStore((s) => s.sessionValid);
+  const connectionPhase = useConnectionStore((s) => s.phase);
+  const lastError = useConnectionStore((s) => s.lastError);
+  const logout = useAuthStore((s) => s.logout);
   const [createOpen, setCreateOpen] = useState(false);
 
   usePresenceActivity();
@@ -52,6 +58,25 @@ export function AppShell() {
   useEffect(() => {
     return hydrateConnection();
   }, [hydrateConnection]);
+
+  useEffect(() => {
+    const stopManager = connectionManager.start();
+    const unregisterRecovery = connectionManager.registerRecoveryHook(async () => {
+      await useChatStore.getState().restoreSubscriptions();
+      await useConversationStore.getState().restoreSubscriptions();
+      useThreadStore.getState().restoreSubscriptions();
+    });
+    return () => {
+      unregisterRecovery();
+      stopManager();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!sessionValid && connectionPhase === "failed" && lastError === "Session expired") {
+      void logout();
+    }
+  }, [sessionValid, connectionPhase, lastError, logout]);
 
   useEffect(() => {
     void hydrateMachine();

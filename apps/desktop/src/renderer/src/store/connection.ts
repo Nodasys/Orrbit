@@ -1,83 +1,43 @@
 import { create } from "zustand";
-import { socketManager, type SocketState } from "../lib/socket.js";
+import {
+  connectionManager,
+  type ConnectionPhase,
+  type ConnectionSnapshot,
+} from "../lib/connection-manager.js";
 
-export type ConnectionStatus = "connected" | "reconnecting" | "offline" | "degraded";
-
-interface ConnectionState {
-  status: ConnectionStatus;
-  retryAttempt: number;
+interface ConnectionState extends ConnectionSnapshot {
   hydrate: () => () => void;
-  retryNow: () => void;
-  setApiReachable: (reachable: boolean) => void;
+  retryNow: () => Promise<void>;
 }
 
-let apiReachable = true;
+export type ConnectionStatus = ConnectionPhase;
 
-function computeStatus(online: boolean, socketState: SocketState, retryAttempt: number): ConnectionStatus {
-  if (!online || !apiReachable) return "offline";
-  if (socketState === "connected") return "connected";
-  if (socketState === "connecting" || socketState === "error") {
-    return retryAttempt > 0 ? "reconnecting" : "degraded";
-  }
-  return "degraded";
-}
-
-export const useConnectionStore = create<ConnectionState>((set, get) => ({
-  status: computeStatus(navigator.onLine, socketManager.connectionState, 0),
-  retryAttempt: 0,
+export const useConnectionStore = create<ConnectionState>((set) => ({
+  phase: "initializing",
+  apiReachable: true,
+  socketConnected: false,
+  sessionValid: true,
+  retryCount: 0,
+  attemptId: 0,
+  lastConnectedAt: null,
+  lastDisconnectReason: null,
+  lastError: null,
+  lastSyncAt: null,
+  manualRecoveryInFlight: false,
+  nextRetryMs: null,
 
   hydrate() {
-    const update = (socketState = socketManager.connectionState) => {
-      set({
-        status: computeStatus(navigator.onLine, socketState, get().retryAttempt),
-      });
-    };
-
-    const onOnline = () => {
-      set({ retryAttempt: 0 });
-      update();
-    };
-    const onOffline = () => update();
-
-    window.addEventListener("online", onOnline);
-    window.addEventListener("offline", onOffline);
-    const unsubscribeSocket = socketManager.onConnectionState((socketState) => {
-      set((state) => ({
-        retryAttempt:
-          socketState === "connected"
-            ? 0
-            : socketState === "connecting" || socketState === "error"
-              ? state.retryAttempt + 1
-              : state.retryAttempt,
-        status: computeStatus(
-          navigator.onLine,
-          socketState,
-          socketState === "connected"
-            ? 0
-            : socketState === "connecting" || socketState === "error"
-              ? state.retryAttempt + 1
-              : state.retryAttempt,
-        ),
-      }));
+    return connectionManager.subscribe((snapshot) => {
+      set(snapshot);
     });
-
-    update();
-    return () => {
-      window.removeEventListener("online", onOnline);
-      window.removeEventListener("offline", onOffline);
-      unsubscribeSocket();
-    };
   },
 
-  retryNow() {
-    const socket = socketManager.instance;
-    if (socket && !socket.connected) socket.connect();
-  },
-
-  setApiReachable(reachable) {
-    apiReachable = reachable;
-    set({
-      status: computeStatus(navigator.onLine, socketManager.connectionState, get().retryAttempt),
-    });
+  async retryNow() {
+    await connectionManager.recoverNow();
   },
 }));
+
+/** @deprecated Use useConnectionStore phase directly. */
+export function useLegacyConnectionStatus(): ConnectionPhase {
+  return useConnectionStore((state) => state.phase);
+}

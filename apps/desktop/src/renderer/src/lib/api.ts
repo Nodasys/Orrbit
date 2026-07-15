@@ -206,18 +206,30 @@ export class ApiClient {
   }
 
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
-    let res = await this.doFetch(path, init);
+    try {
+      let res = await this.doFetch(path, init);
 
-    if (res.status === 401 && this.refreshToken) {
-      const refreshed = await this.refreshAccessToken();
-      if (refreshed) {
-        res = await this.doFetch(path, init);
+      if (res.status === 401 && this.refreshToken) {
+        const refreshed = await this.refreshAccessToken();
+        if (refreshed) {
+          res = await this.doFetch(path, init);
+        }
       }
-    }
 
-    if (!res.ok) throw await this.parseError(res);
-    if (res.status === 204) return undefined as T;
-    return (await res.json()) as T;
+      if (!res.ok) throw await this.parseError(res);
+      void import("./connection-manager.js").then(({ connectionManager }) => {
+        connectionManager.notifyApiSuccess();
+      });
+      if (res.status === 204) return undefined as T;
+      return (await res.json()) as T;
+    } catch (error) {
+      if (error instanceof TypeError || (error instanceof ApiError && error.status >= 500)) {
+        void import("./connection-manager.js").then(({ connectionManager }) => {
+          connectionManager.notifyApiNetworkFailure();
+        });
+      }
+      throw error;
+    }
   }
 
   // ----------------------------- Auth ------------------------------------
@@ -814,6 +826,7 @@ export class ApiClient {
   listMessages(channelId: string, query: Partial<ListMessagesQuery> = {}): Promise<MessagePageDTO> {
     const params = new URLSearchParams();
     if (query.before) params.set("before", query.before);
+    if (query.after) params.set("after", query.after);
     if (query.limit) params.set("limit", String(query.limit));
     if (query.search) params.set("search", query.search);
     const qs = params.toString();

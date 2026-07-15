@@ -26,6 +26,7 @@ export const messageSendPayloadSchema = z.object({
   replyToMessageId: z.string().uuid().nullable().optional(),
   mentionedUserIds: z.array(z.string().uuid()).max(50).optional(),
   mentionedChannelIds: z.array(z.string().uuid()).max(20).optional(),
+  clientMessageId: z.string().trim().min(8).max(128).optional(),
 }).refine(
   (data) => !(data.parentId && data.replyToMessageId),
   { message: "A message cannot be both a thread reply and an inline reply" },

@@ -8,7 +8,7 @@ import type {
   UserDTO,
 } from "@orrbit/shared";
 import { api, ApiError } from "../lib/api.js";
-import { socketManager } from "../lib/socket.js";
+import { connectionManager } from "../lib/connection-manager.js";
 import type { OrrbitSession } from "../types.js";
 
 type AuthStatus = "loading" | "authenticated" | "unauthenticated";
@@ -56,7 +56,7 @@ async function persistSession(
 /** Apply an authenticated session: wire API tokens and connect the socket. */
 function activateSession(session: OrrbitSession): void {
   api.setTokens(session.tokens);
-  socketManager.connect(session.tokens.accessToken);
+  void connectionManager.handleAuthenticated(session.tokens.accessToken);
 }
 
 function applyAuthResult(result: AuthResultDTO): AuthTokensDTO | null {
@@ -69,12 +69,12 @@ export const useAuthStore = create<AuthState>((set, get) => {
   api.onTokensChanged((tokens) => {
     const user = get().user;
     if (tokens && user) {
-      socketManager.connect(tokens.accessToken);
+      void connectionManager.handleAuthenticated(tokens.accessToken);
       set({ sessionId: tokens.sessionId });
       void persistSession(user, tokens);
     } else if (!tokens) {
       void window.orrbit.session.clear();
-      socketManager.disconnect();
+      connectionManager.handleLoggedOut();
       set({
         status: "unauthenticated",
         user: null,
@@ -108,14 +108,14 @@ export const useAuthStore = create<AuthState>((set, get) => {
           const refreshed = await api.refreshSession();
           if (!refreshed) {
             await window.orrbit.session.clear();
-            socketManager.disconnect();
+            connectionManager.handleLoggedOut();
             set({ status: "unauthenticated", user: null, sessionId: null });
             return "unauthenticated";
           }
         } catch (err) {
           if (isNetworkError(err)) return "unreachable";
           await window.orrbit.session.clear();
-          socketManager.disconnect();
+          connectionManager.handleLoggedOut();
           set({ status: "unauthenticated", user: null, sessionId: null });
           return "unauthenticated";
         }
@@ -136,7 +136,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
           return "unreachable";
         }
         await window.orrbit.session.clear();
-        socketManager.disconnect();
+        connectionManager.handleLoggedOut();
         set({ status: "unauthenticated", user: null, sessionId: null });
         return "unauthenticated";
       }
@@ -155,7 +155,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
         const refreshed = await api.refreshSession();
         if (!refreshed) {
           await window.orrbit.session.clear();
-          socketManager.disconnect();
+          connectionManager.handleLoggedOut();
           set({ status: "unauthenticated", user: null, sessionId: null });
           return;
         }
@@ -171,7 +171,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
         }
       } catch {
         await window.orrbit.session.clear();
-        socketManager.disconnect();
+        connectionManager.handleLoggedOut();
         set({
           status: "unauthenticated",
           user: null,
@@ -197,7 +197,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
           return false;
         }
         api.setTokens(tokens);
-        socketManager.connect(tokens.accessToken);
+        void connectionManager.handleAuthenticated(tokens.accessToken);
         await persistSession(result.user, tokens);
         set({
           status: "authenticated",
@@ -230,7 +230,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
           return false;
         }
         api.setTokens(tokens);
-        socketManager.connect(tokens.accessToken);
+        void connectionManager.handleAuthenticated(tokens.accessToken);
         await persistSession(result.user, tokens);
         set({
           status: "authenticated",
@@ -263,7 +263,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
           return false;
         }
         api.setTokens(tokens);
-        socketManager.connect(tokens.accessToken);
+        void connectionManager.handleAuthenticated(tokens.accessToken);
         await persistSession(result.user, tokens);
         set({
           status: "authenticated",
@@ -281,7 +281,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
     async logout() {
       await api.logout();
       api.setTokens(null);
-      socketManager.disconnect();
+      connectionManager.handleLoggedOut();
       await window.orrbit.session.clear();
       set({
         status: "unauthenticated",

@@ -4,6 +4,7 @@ import type { GifItemDTO, WorkspaceGifSettingsDTO } from "@orrbit/shared";
 import { LIMITS } from "@orrbit/shared";
 import { api } from "../lib/api.js";
 import { useChatStore } from "../store/chat.js";
+import { canSendMessages } from "../lib/connection-send-policy.js";
 import { useConnectionStore } from "../store/connection.js";
 import { useMessageUiStore } from "../store/messageUi.js";
 import { useThreadStore } from "../store/thread.js";
@@ -37,7 +38,11 @@ export function MessageComposer({
   const activeWorkspaceId = useChatStore((s) => s.activeWorkspaceId);
   const members = useChatStore((s) => s.workspaceMembers);
   const channels = useChatStore((s) => s.channels);
-  const connectionStatus = useConnectionStore((s) => s.status);
+  const connectionPhase = useConnectionStore((s) => s.phase);
+  const apiReachable = useConnectionStore((s) => s.apiReachable);
+  const canSend = canSendMessages(connectionPhase, apiReachable);
+  const composerBlocked = !canSend || disabled;
+  const showWaitingHint = !canSend && connectionPhase !== "initializing";
   const [value, setValue] = useState("");
   const [gifOpen, setGifOpen] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -46,7 +51,6 @@ export function MessageComposer({
   const typingRef = useRef(false);
   const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const composerRef = useRef<MentionComposerHandle>(null);
-  const offline = connectionStatus === "offline" || socketManager.connectionState !== "connected";
   const gifsEnabled = gifSettings?.gifsEnabled !== false && gifSettings?.provider !== "disabled";
   const activeReply = !threadRootMessageId && replyTarget?.channelId === channelId ? replyTarget : null;
 
@@ -98,7 +102,7 @@ export function MessageComposer({
     mentionedChannelIds: string[];
   }) => {
     const trimmed = payload.content.trim();
-    if (!trimmed || offline || disabled) return;
+    if (!trimmed || composerBlocked) return;
     if (threadRootMessageId) {
       sendThreadReply(channelId, threadRootMessageId, {
         content: trimmed.slice(0, LIMITS.MESSAGE_MAX_LENGTH),
@@ -119,7 +123,7 @@ export function MessageComposer({
   };
 
   const onGifSelect = (gif: GifItemDTO) => {
-    if (offline || disabled) return;
+    if (composerBlocked) return;
     void sendGifMessage(channelId, gif, threadRootMessageId ?? null);
   };
 
@@ -144,14 +148,18 @@ export function MessageComposer({
           </button>
         </div>
       )}
-      {offline && (
-        <p className="mb-2 text-xs text-content-faint">{t("connection.offlineComposer")}</p>
+      {showWaitingHint && (
+        <p className="mb-2 text-xs text-content-faint">
+          {connectionPhase === "offline"
+            ? t("connection.offlineComposer")
+            : t("connection.waitingComposer")}
+        </p>
       )}
       <div className={composerShellClass}>
         <div className="relative shrink-0">
           <button
             type="button"
-            disabled={offline || disabled}
+            disabled={composerBlocked}
             onClick={() => setEmojiOpen((open) => !open)}
             className="app-no-drag rounded-md px-2 py-1 text-xs text-content-muted hover:bg-bg-hover hover:text-content disabled:opacity-40"
           >
@@ -170,7 +178,7 @@ export function MessageComposer({
         </div>
         <button
           type="button"
-          disabled={offline || disabled || !gifsEnabled}
+          disabled={composerBlocked || !gifsEnabled}
           onClick={() => setGifOpen(true)}
           className={cn(
             "app-no-drag shrink-0 rounded-md px-2 py-1 text-xs text-content-muted hover:bg-bg-hover hover:text-content disabled:opacity-40",
@@ -195,12 +203,12 @@ export function MessageComposer({
           }
           members={members}
           channels={channels}
-          disabled={disabled || offline}
+          disabled={composerBlocked}
         />
         <button
           type="button"
           onClick={() => composerRef.current?.submit()}
-          disabled={!value.trim() || offline || disabled}
+          disabled={!value.trim() || composerBlocked}
           className={composerSendButtonClass}
         >
           {t("composer.send")}

@@ -404,12 +404,17 @@
     }
   },
   "connection": {
-    "reconnecting": "Reconnexion en cours…",
-    "offline": "Vous êtes hors connexion",
-    "degraded": "Connexion instable",
+    "reconnecting": "Orrbit a perdu la connexion. Reconnexion en cours…",
+    "offline": "Vous semblez hors connexion. Orrbit se reconnectera automatiquement.",
+    "degraded": "Connexion temps réel indisponible. Les messages peuvent encore partir via le réseau.",
+    "synchronizing": "Connexion rétablie. Synchronisation des messages…",
+    "authenticating": "Restauration de votre session…",
+    "failed": "Orrbit n'a pas pu se reconnecter.",
     "retryNow": "Réessayer maintenant",
+    "retrying": "Nouvelle tentative…",
     "restored": "Connexion rétablie",
-    "offlineComposer": "Les messages seront disponibles après la reconnexion"
+    "offlineComposer": "Vous êtes hors connexion. Votre brouillon est conservé jusqu'au retour de la connexion.",
+    "waitingComposer": "En attente de connexion. Votre brouillon est conservé."
   },
   "search": {
     "placeholder": "Rechercher dans le workspace",

@@ -21,7 +21,15 @@ export function MessageReactions({
   const [pickerOpen, setPickerOpen] = useState(false);
 
   return (
-    <div className={cn("relative mt-1 flex flex-wrap items-center gap-1", className)}>
+    <div
+      className={cn(
+        "relative flex flex-wrap items-center gap-1",
+        reactions.length > 0 || pickerOpen
+          ? "mt-1 flex"
+          : "mt-0 hidden group-hover:mt-1 group-hover:flex",
+        className,
+      )}
+    >
       {reactions.map((reaction) => (
         <button
           key={reaction.emojiUnified}
@@ -39,11 +47,17 @@ export function MessageReactions({
           <span>{reaction.count}</span>
         </button>
       ))}
-      <div className="relative">
+      <div
+        className={cn(
+          "relative",
+          pickerOpen ? "flex" : "hidden group-hover:flex",
+        )}
+      >
         <button
           type="button"
           onClick={() => setPickerOpen((open) => !open)}
           className="rounded-full border border-border px-2 py-0.5 text-xs text-content-faint hover:bg-bg-hover hover:text-content"
+          aria-label={t("message.addReaction")}
         >
           {t("message.addReaction")}
         </button>

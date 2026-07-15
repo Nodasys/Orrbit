@@ -61,6 +61,7 @@ interface ConversationState {
   error: string | null;
 
   attachRealtime: () => () => void;
+  restoreSubscriptions: () => Promise<void>;
   setWorkspace: (workspaceId: string | null) => Promise<void>;
   setFilters: (filters: Partial<ConversationFilters>) => Promise<void>;
   setSearch: (search: string) => Promise<void>;
@@ -122,7 +123,6 @@ const initialState = {
   error: null as string | null,
 };
 
-let detachRealtime: (() => void) | null = null;
 let listRequestVersion = 0;
 
 export const useConversationStore = create<ConversationState>((set, get) => {
@@ -189,119 +189,128 @@ export const useConversationStore = create<ConversationState>((set, get) => {
     ...initialState,
 
     attachRealtime() {
-      detachRealtime?.();
-      const socket = socketManager.instance;
-      if (!socket) {
-        detachRealtime = null;
-        return () => undefined;
-      }
+      return socketManager.bindSocket("conversations", (socket, generation) => {
+        const isActive = () => generation === socketManager.currentGeneration;
 
-      const onMessage = (message: ConversationMessageDTO) => {
-        set((state) => {
-          if (state.selectedConversationId !== message.conversationId) {
+        const reconcileWorkflowUpdate = (
+          conversationId: string,
+          updatedAt: string,
+          patch: Partial<ConversationSummaryDTO>,
+        ) => {
+          if (!isActive()) return;
+          set((state) => ({
+            conversations: updateConversationSummary(
+              state.conversations,
+              conversationId,
+              patch,
+              updatedAt,
+            ),
+            selectedConversation:
+              state.selectedConversation?.id === conversationId &&
+              state.selectedConversation.updatedAt <= updatedAt
+                ? { ...state.selectedConversation, ...patch, updatedAt }
+                : state.selectedConversation,
+          }));
+        };
+
+        const onMessage = (message: ConversationMessageDTO) => {
+          if (!isActive()) return;
+          set((state) => {
+            if (state.selectedConversationId !== message.conversationId) {
+              return {
+                conversations: updateConversationSummary(
+                  state.conversations,
+                  message.conversationId,
+                  { lastMessage: message, lastActivityAt: message.createdAt },
+                ),
+              };
+            }
             return {
+              messages: mergeMessages(state.messages, [message]),
               conversations: updateConversationSummary(
                 state.conversations,
                 message.conversationId,
                 { lastMessage: message, lastActivityAt: message.createdAt },
               ),
             };
-          }
-          return {
-            messages: mergeMessages(state.messages, [message]),
-            conversations: updateConversationSummary(
-              state.conversations,
-              message.conversationId,
-              { lastMessage: message, lastActivityAt: message.createdAt },
+          });
+        };
+
+        const onMessageUpdated = (message: ConversationMessageDTO) => {
+          if (!isActive()) return;
+          set((state) => ({
+            messages:
+              state.selectedConversationId === message.conversationId
+                ? mergeMessages(state.messages, [message])
+                : state.messages,
+            conversations: state.conversations.map((conversation) =>
+              conversation.id === message.conversationId &&
+              conversation.lastMessage?.id === message.id
+                ? { ...conversation, lastMessage: message }
+                : conversation,
             ),
-          };
-        });
-      };
-      const onMessageUpdated = (message: ConversationMessageDTO) => {
-        set((state) => ({
-          messages:
-            state.selectedConversationId === message.conversationId
-              ? mergeMessages(state.messages, [message])
-              : state.messages,
-          conversations: state.conversations.map((conversation) =>
-            conversation.id === message.conversationId &&
-            conversation.lastMessage?.id === message.id
-              ? { ...conversation, lastMessage: message }
-              : conversation,
-          ),
-        }));
-      };
-      const onTyping = (update: ConversationTypingUpdateDTO) => {
-        if (get().selectedConversationId !== update.conversationId) return;
-        set((state) => {
-          const others = state.typingUsers.filter((user) => user.userId !== update.userId);
-          return {
-            typingUsers: update.isTyping
-              ? [...others, { userId: update.userId, displayName: update.displayName }]
-              : others,
-          };
-        });
-      };
-      const onStatus = (update: ConversationStatusUpdateDTO) => {
-        reconcileWorkflowUpdate(update.conversationId, update.updatedAt, {
-          status: update.status,
-        });
-      };
-      const onPriority = (update: ConversationPriorityUpdateDTO) => {
-        reconcileWorkflowUpdate(update.conversationId, update.updatedAt, {
-          priority: update.priority,
-        });
-      };
-      const onAssignment = (update: ConversationAssignmentUpdateDTO) => {
-        reconcileWorkflowUpdate(update.conversationId, update.updatedAt, {
-          assignment: update.assignment,
-        });
-      };
-      const onLabels = (update: ConversationLabelsUpdateDTO) => {
-        reconcileWorkflowUpdate(update.conversationId, update.updatedAt, {
-          labels: update.labels,
-        });
-      };
-      const reconcileWorkflowUpdate = (
-        conversationId: string,
-        updatedAt: string,
-        patch: Partial<ConversationSummaryDTO>,
-      ) => {
-        set((state) => ({
-          conversations: updateConversationSummary(
-            state.conversations,
-            conversationId,
-            patch,
-            updatedAt,
-          ),
-          selectedConversation:
-            state.selectedConversation?.id === conversationId &&
-            state.selectedConversation.updatedAt <= updatedAt
-              ? { ...state.selectedConversation, ...patch, updatedAt }
-              : state.selectedConversation,
-        }));
-      };
+          }));
+        };
 
-      socket.on(SOCKET_EVENTS.CONVERSATION_MESSAGE_NEW, onMessage);
-      socket.on(SOCKET_EVENTS.CONVERSATION_MESSAGE_UPDATED, onMessageUpdated);
-      socket.on(SOCKET_EVENTS.CONVERSATION_TYPING_UPDATE, onTyping);
-      socket.on(SOCKET_EVENTS.CONVERSATION_STATUS_UPDATED, onStatus);
-      socket.on(SOCKET_EVENTS.CONVERSATION_PRIORITY_UPDATED, onPriority);
-      socket.on(SOCKET_EVENTS.CONVERSATION_ASSIGNMENT_UPDATED, onAssignment);
-      socket.on(SOCKET_EVENTS.CONVERSATION_LABELS_UPDATED, onLabels);
+        const onTyping = (update: ConversationTypingUpdateDTO) => {
+          if (!isActive()) return;
+          if (get().selectedConversationId !== update.conversationId) return;
+          set((state) => {
+            const others = state.typingUsers.filter((user) => user.userId !== update.userId);
+            return {
+              typingUsers: update.isTyping
+                ? [...others, { userId: update.userId, displayName: update.displayName }]
+                : others,
+            };
+          });
+        };
 
-      const cleanup = () => {
-        socket.off(SOCKET_EVENTS.CONVERSATION_MESSAGE_NEW, onMessage);
-        socket.off(SOCKET_EVENTS.CONVERSATION_MESSAGE_UPDATED, onMessageUpdated);
-        socket.off(SOCKET_EVENTS.CONVERSATION_TYPING_UPDATE, onTyping);
-        socket.off(SOCKET_EVENTS.CONVERSATION_STATUS_UPDATED, onStatus);
-        socket.off(SOCKET_EVENTS.CONVERSATION_PRIORITY_UPDATED, onPriority);
-        socket.off(SOCKET_EVENTS.CONVERSATION_ASSIGNMENT_UPDATED, onAssignment);
-        socket.off(SOCKET_EVENTS.CONVERSATION_LABELS_UPDATED, onLabels);
-        if (detachRealtime === cleanup) detachRealtime = null;
-      };
-      detachRealtime = cleanup;
-      return cleanup;
+        const onStatus = (update: ConversationStatusUpdateDTO) => {
+          reconcileWorkflowUpdate(update.conversationId, update.updatedAt, {
+            status: update.status,
+          });
+        };
+        const onPriority = (update: ConversationPriorityUpdateDTO) => {
+          reconcileWorkflowUpdate(update.conversationId, update.updatedAt, {
+            priority: update.priority,
+          });
+        };
+        const onAssignment = (update: ConversationAssignmentUpdateDTO) => {
+          reconcileWorkflowUpdate(update.conversationId, update.updatedAt, {
+            assignment: update.assignment,
+          });
+        };
+        const onLabels = (update: ConversationLabelsUpdateDTO) => {
+          reconcileWorkflowUpdate(update.conversationId, update.updatedAt, {
+            labels: update.labels,
+          });
+        };
+
+        socket.on(SOCKET_EVENTS.CONVERSATION_MESSAGE_NEW, onMessage);
+        socket.on(SOCKET_EVENTS.CONVERSATION_MESSAGE_UPDATED, onMessageUpdated);
+        socket.on(SOCKET_EVENTS.CONVERSATION_TYPING_UPDATE, onTyping);
+        socket.on(SOCKET_EVENTS.CONVERSATION_STATUS_UPDATED, onStatus);
+        socket.on(SOCKET_EVENTS.CONVERSATION_PRIORITY_UPDATED, onPriority);
+        socket.on(SOCKET_EVENTS.CONVERSATION_ASSIGNMENT_UPDATED, onAssignment);
+        socket.on(SOCKET_EVENTS.CONVERSATION_LABELS_UPDATED, onLabels);
+
+        return () => {
+          socket.off(SOCKET_EVENTS.CONVERSATION_MESSAGE_NEW, onMessage);
+          socket.off(SOCKET_EVENTS.CONVERSATION_MESSAGE_UPDATED, onMessageUpdated);
+          socket.off(SOCKET_EVENTS.CONVERSATION_TYPING_UPDATE, onTyping);
+          socket.off(SOCKET_EVENTS.CONVERSATION_STATUS_UPDATED, onStatus);
+          socket.off(SOCKET_EVENTS.CONVERSATION_PRIORITY_UPDATED, onPriority);
+          socket.off(SOCKET_EVENTS.CONVERSATION_ASSIGNMENT_UPDATED, onAssignment);
+          socket.off(SOCKET_EVENTS.CONVERSATION_LABELS_UPDATED, onLabels);
+        };
+      });
+    },
+
+    async restoreSubscriptions() {
+      const conversationId = get().selectedConversationId;
+      if (conversationId) {
+        socketManager.joinConversation(conversationId);
+      }
     },
 
     async setWorkspace(workspaceId) {
@@ -539,7 +548,6 @@ export const useConversationStore = create<ConversationState>((set, get) => {
       listRequestVersion += 1;
       const selectedId = get().selectedConversationId;
       if (selectedId) socketManager.leaveConversation(selectedId);
-      detachRealtime?.();
       set({ ...initialState });
     },
   };

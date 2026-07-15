@@ -271,6 +271,7 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
         replyToMessageId: payload.replyToMessageId ?? null,
         mentionedUserIds: payload.mentionedUserIds,
         mentionedChannelIds: payload.mentionedChannelIds,
+        clientMessageId: payload.clientMessageId,
       });
       // Broadcast happens inside the service; ack returns the created message.
       ack?.({ ok: true, message });

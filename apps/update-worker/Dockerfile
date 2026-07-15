@@ -9,7 +9,8 @@ WORKDIR /app
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/shared/package.json ./packages/shared/
 COPY apps/update-worker/package.json ./apps/update-worker/
-RUN npm install
+RUN npm install --ignore-scripts \
+  && npm rebuild esbuild --foreground-scripts
 
 COPY packages/shared ./packages/shared
 COPY apps/update-worker ./apps/update-worker

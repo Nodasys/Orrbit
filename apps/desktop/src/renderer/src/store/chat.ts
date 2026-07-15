@@ -13,7 +13,9 @@ import {
   type WorkspaceDTO,
   type WorkspaceMemberDTO,
 } from "@orrbit/shared";
-import { api } from "../lib/api.js";
+import { api, ApiError } from "../lib/api.js";
+import { connectionManager } from "../lib/connection-manager.js";
+import { canSendMessages } from "../lib/connection-send-policy.js";
 import { socketManager } from "../lib/socket.js";
 import { useAuthStore } from "./auth.js";
 
@@ -74,10 +76,21 @@ interface ChatState {
       replyToMessageId?: string | null;
     },
   ) => void;
+  sendMessageViaHttp: (
+    channelId: string,
+    input: {
+      content: string;
+      mentionedUserIds?: string[];
+      mentionedChannelIds?: string[];
+      replyToMessageId?: string | null;
+    },
+    clientMessageId: string,
+  ) => Promise<void>;
   toggleReaction: (channelId: string, messageId: string, emoji: string) => Promise<void>;
   retryMessage: (channelId: string, clientTempId: string) => void;
   sendGifMessage: (channelId: string, gif: import("@orrbit/shared").GifItemDTO, parentId?: string | null) => Promise<void>;
   syncMissedMessages: (channelId: string) => Promise<void>;
+  restoreSubscriptions: () => Promise<void>;
   editMessage: (messageId: string, content: string) => Promise<void>;
   deleteMessage: (messageId: string) => Promise<void>;
   createChannel: (input: CreateChannelInput) => Promise<ChannelDTO | null>;
@@ -122,184 +135,192 @@ export const useChatStore = create<ChatState>((set, get) => ({
   ...initialState,
 
   attachRealtime() {
-    const socket = socketManager.instance;
-    if (!socket) return () => undefined;
+    return socketManager.bindSocket("chat", (socket, generation) => {
+      const isActive = () => generation === socketManager.currentGeneration;
 
-    const normalizeMessage = (message: MessageDTO): MessageDTO => normalizeMessageForStore(message);
+      const normalizeMessage = (message: MessageDTO): MessageDTO => normalizeMessageForStore(message);
 
-    const upsertMessage = (message: MessageDTO) => {
-      if (message.parentId) return;
-      const normalized = normalizeMessage(message);
-      set((state) => {
-        const existing = state.messagesByChannel[normalized.channelId] ?? [];
-        if (existing.some((item) => item.id === normalized.id)) {
+      const upsertMessage = (message: MessageDTO) => {
+        if (message.parentId) return;
+        const normalized = normalizeMessage(message);
+        set((state) => {
+          const existing = state.messagesByChannel[normalized.channelId] ?? [];
+          if (existing.some((item) => item.id === normalized.id)) {
+            return {
+              messagesByChannel: {
+                ...state.messagesByChannel,
+                [normalized.channelId]: existing.map((item) =>
+                  item.id === normalized.id ? normalized : item,
+                ),
+              },
+            };
+          }
+
+          const withoutPendingDuplicate = existing.filter((item) => {
+            if (!item.clientTempId || item.deliveryState !== "sending") return true;
+            if (item.author.id !== normalized.author.id) return true;
+            return item.content !== normalized.content;
+          });
+
           return {
             messagesByChannel: {
               ...state.messagesByChannel,
-              [normalized.channelId]: existing.map((item) =>
-                item.id === normalized.id ? normalized : item,
-              ),
+              [normalized.channelId]: [...withoutPendingDuplicate, normalized],
             },
           };
-        }
-
-        const withoutPendingDuplicate = existing.filter((item) => {
-          if (!item.clientTempId || item.deliveryState !== "sending") return true;
-          if (item.author.id !== normalized.author.id) return true;
-          return item.content !== normalized.content;
         });
+      };
 
-        return {
-          messagesByChannel: {
-            ...state.messagesByChannel,
-            [normalized.channelId]: [...withoutPendingDuplicate, normalized],
-          },
-        };
-      });
-    };
+      const onNew = (message: MessageDTO) => {
+        if (!isActive()) return;
+        if (message.parentId) {
+          void import("./thread.js").then(({ useThreadStore }) => {
+            useThreadStore.getState().upsertThreadReply(message.parentId!, message);
+          });
+          return;
+        }
+        upsertMessage({ ...message, deliveryState: undefined });
+      };
 
-    const onNew = (message: MessageDTO) => {
-      if (message.parentId) {
+      const onThreadReply = (message: MessageDTO) => {
+        if (!isActive()) return;
+        if (!message.parentId) return;
         void import("./thread.js").then(({ useThreadStore }) => {
           useThreadStore.getState().upsertThreadReply(message.parentId!, message);
         });
-        return;
-      }
-      upsertMessage({ ...message, deliveryState: undefined });
-    };
+      };
 
-    const onThreadReply = (message: MessageDTO) => {
-      if (!message.parentId) return;
-      void import("./thread.js").then(({ useThreadStore }) => {
-        useThreadStore.getState().upsertThreadReply(message.parentId!, message);
-      });
-    };
+      const onThreadSummary = (update: ThreadSummaryUpdateDTO) => {
+        if (!isActive()) return;
+        void import("./thread.js").then(({ useThreadStore }) => {
+          useThreadStore.getState().applyThreadSummary(update);
+        });
+      };
 
-    const onThreadSummary = (update: ThreadSummaryUpdateDTO) => {
-      void import("./thread.js").then(({ useThreadStore }) => {
-        useThreadStore.getState().applyThreadSummary(update);
-      });
-    };
+      const onReactionUpdated = (update: ReactionUpdatedDTO) => {
+        if (!isActive()) return;
+        void import("./thread.js").then(({ useThreadStore }) => {
+          useThreadStore
+            .getState()
+            .updateMessageReactions(
+              update.messageId,
+              update.reactions,
+              update.channelId,
+              update.threadRootMessageId,
+            );
+        });
+      };
 
-    const onReactionUpdated = (update: ReactionUpdatedDTO) => {
-      void import("./thread.js").then(({ useThreadStore }) => {
-        useThreadStore
-          .getState()
-          .updateMessageReactions(
-            update.messageId,
-            update.reactions,
-            update.channelId,
-            update.threadRootMessageId,
-          );
-      });
-    };
+      const onUpdated = (message: MessageDTO) => {
+        if (!isActive()) return;
+        const normalized = normalizeMessage(message);
+        set((state) => {
+          const existing = state.messagesByChannel[normalized.channelId];
+          if (!existing) return state;
+          return {
+            messagesByChannel: {
+              ...state.messagesByChannel,
+              [normalized.channelId]: existing.map((m) =>
+                m.id === normalized.id ? normalized : m,
+              ),
+            },
+          };
+        });
+      };
 
-    const onUpdated = (message: MessageDTO) => {
-      const normalized = normalizeMessage(message);
-      set((state) => {
-        const existing = state.messagesByChannel[normalized.channelId];
-        if (!existing) return state;
-        return {
-          messagesByChannel: {
-            ...state.messagesByChannel,
-            [normalized.channelId]: existing.map((m) =>
-              m.id === normalized.id ? normalized : m,
-            ),
-          },
-        };
-      });
-    };
+      const onDeleted = (payload: { channelId: string; messageId: string }) => {
+        if (!isActive()) return;
+        set((state) => {
+          const existing = state.messagesByChannel[payload.channelId];
+          if (!existing) return state;
+          return {
+            messagesByChannel: {
+              ...state.messagesByChannel,
+              [payload.channelId]: existing.filter((m) => m.id !== payload.messageId),
+            },
+          };
+        });
+      };
 
-    const onDeleted = (payload: { channelId: string; messageId: string }) => {
-      set((state) => {
-        const existing = state.messagesByChannel[payload.channelId];
-        if (!existing) return state;
-        return {
-          messagesByChannel: {
-            ...state.messagesByChannel,
-            [payload.channelId]: existing.filter((m) => m.id !== payload.messageId),
-          },
-        };
-      });
-    };
+      const onTyping = (payload: TypingUpdateDTO) => {
+        if (!isActive()) return;
+        set((state) => {
+          const current = state.typingByChannel[payload.channelId] ?? [];
+          const others = current.filter((u) => u.userId !== payload.userId);
+          const next = payload.isTyping
+            ? [...others, { userId: payload.userId, displayName: payload.displayName }]
+            : others;
+          return {
+            typingByChannel: { ...state.typingByChannel, [payload.channelId]: next },
+          };
+        });
+      };
 
-    const onTyping = (payload: TypingUpdateDTO) => {
-      set((state) => {
-        const current = state.typingByChannel[payload.channelId] ?? [];
-        const others = current.filter((u) => u.userId !== payload.userId);
-        const next = payload.isTyping
-          ? [...others, { userId: payload.userId, displayName: payload.displayName }]
-          : others;
-        return {
-          typingByChannel: { ...state.typingByChannel, [payload.channelId]: next },
-        };
-      });
-    };
+      const onPresence = (payload: {
+        userId: string;
+        presenceStatus: DisplayPresenceStatus;
+        isConnected?: boolean;
+        lastSeenAt?: string | null;
+      }) => {
+        if (!isActive()) return;
+        set((state) => ({
+          presence: { ...state.presence, [payload.userId]: payload.presenceStatus },
+          workspaceMembers: state.workspaceMembers.map((member) =>
+            member.user.id === payload.userId
+              ? {
+                  ...member,
+                  presenceStatus: payload.presenceStatus,
+                  isConnected: payload.isConnected ?? member.isConnected,
+                  lastSeenAt: payload.lastSeenAt ?? member.lastSeenAt,
+                }
+              : member,
+          ),
+        }));
+      };
 
-    const onPresence = (payload: {
-      userId: string;
-      presenceStatus: DisplayPresenceStatus;
-      isConnected?: boolean;
-      lastSeenAt?: string | null;
-    }) => {
-      set((state) => ({
-        presence: { ...state.presence, [payload.userId]: payload.presenceStatus },
-        workspaceMembers: state.workspaceMembers.map((member) =>
-          member.user.id === payload.userId
-            ? {
-                ...member,
-                presenceStatus: payload.presenceStatus,
-                isConnected: payload.isConnected ?? member.isConnected,
-                lastSeenAt: payload.lastSeenAt ?? member.lastSeenAt,
-              }
-            : member,
-        ),
-      }));
-    };
+      const onWorkspaceMemberPresence = (payload: {
+        workspaceId: string;
+        userId: string;
+        presenceStatus: DisplayPresenceStatus;
+        isConnected: boolean;
+        lastSeenAt: string | null;
+      }) => {
+        if (!isActive()) return;
+        if (payload.workspaceId !== get().activeWorkspaceId) return;
+        onPresence(payload);
+      };
 
-    const onWorkspaceMemberPresence = (payload: {
-      workspaceId: string;
-      userId: string;
-      presenceStatus: DisplayPresenceStatus;
-      isConnected: boolean;
-      lastSeenAt: string | null;
-    }) => {
-      if (payload.workspaceId !== get().activeWorkspaceId) return;
-      onPresence(payload);
-    };
+      socket.on(SOCKET_EVENTS.MESSAGE_NEW, onNew);
+      socket.on(SOCKET_EVENTS.MESSAGE_UPDATED, onUpdated);
+      socket.on(SOCKET_EVENTS.MESSAGE_DELETED, onDeleted);
+      socket.on(SOCKET_EVENTS.THREAD_REPLY_NEW, onThreadReply);
+      socket.on(SOCKET_EVENTS.THREAD_SUMMARY_UPDATED, onThreadSummary);
+      socket.on(SOCKET_EVENTS.REACTION_UPDATED, onReactionUpdated);
+      socket.on(SOCKET_EVENTS.TYPING_UPDATE, onTyping);
+      socket.on(SOCKET_EVENTS.PRESENCE_UPDATED, onPresence);
+      socket.on(SOCKET_EVENTS.WORKSPACE_MEMBER_PRESENCE_UPDATED, onWorkspaceMemberPresence);
 
-    const rejoinRooms = () => {
-      const { activeWorkspaceId, activeChannelId } = get();
-      if (activeWorkspaceId) socketManager.joinWorkspace(activeWorkspaceId);
-      if (activeChannelId) {
-        socketManager.joinChannel(activeChannelId);
-        void get().syncMissedMessages(activeChannelId);
-      }
-    };
+      return () => {
+        socket.off(SOCKET_EVENTS.MESSAGE_NEW, onNew);
+        socket.off(SOCKET_EVENTS.MESSAGE_UPDATED, onUpdated);
+        socket.off(SOCKET_EVENTS.MESSAGE_DELETED, onDeleted);
+        socket.off(SOCKET_EVENTS.THREAD_REPLY_NEW, onThreadReply);
+        socket.off(SOCKET_EVENTS.THREAD_SUMMARY_UPDATED, onThreadSummary);
+        socket.off(SOCKET_EVENTS.REACTION_UPDATED, onReactionUpdated);
+        socket.off(SOCKET_EVENTS.TYPING_UPDATE, onTyping);
+        socket.off(SOCKET_EVENTS.PRESENCE_UPDATED, onPresence);
+        socket.off(SOCKET_EVENTS.WORKSPACE_MEMBER_PRESENCE_UPDATED, onWorkspaceMemberPresence);
+      };
+    });
+  },
 
-    socket.on("connect", rejoinRooms);
-    socket.on(SOCKET_EVENTS.MESSAGE_NEW, onNew);
-    socket.on(SOCKET_EVENTS.MESSAGE_UPDATED, onUpdated);
-    socket.on(SOCKET_EVENTS.MESSAGE_DELETED, onDeleted);
-    socket.on(SOCKET_EVENTS.THREAD_REPLY_NEW, onThreadReply);
-    socket.on(SOCKET_EVENTS.THREAD_SUMMARY_UPDATED, onThreadSummary);
-    socket.on(SOCKET_EVENTS.REACTION_UPDATED, onReactionUpdated);
-    socket.on(SOCKET_EVENTS.TYPING_UPDATE, onTyping);
-    socket.on(SOCKET_EVENTS.PRESENCE_UPDATED, onPresence);
-    socket.on(SOCKET_EVENTS.WORKSPACE_MEMBER_PRESENCE_UPDATED, onWorkspaceMemberPresence);
-
-    return () => {
-      socket.off("connect", rejoinRooms);
-      socket.off(SOCKET_EVENTS.MESSAGE_NEW, onNew);
-      socket.off(SOCKET_EVENTS.MESSAGE_UPDATED, onUpdated);
-      socket.off(SOCKET_EVENTS.MESSAGE_DELETED, onDeleted);
-      socket.off(SOCKET_EVENTS.THREAD_REPLY_NEW, onThreadReply);
-      socket.off(SOCKET_EVENTS.THREAD_SUMMARY_UPDATED, onThreadSummary);
-      socket.off(SOCKET_EVENTS.REACTION_UPDATED, onReactionUpdated);
-      socket.off(SOCKET_EVENTS.TYPING_UPDATE, onTyping);
-      socket.off(SOCKET_EVENTS.PRESENCE_UPDATED, onPresence);
-      socket.off(SOCKET_EVENTS.WORKSPACE_MEMBER_PRESENCE_UPDATED, onWorkspaceMemberPresence);
-    };
+  async restoreSubscriptions() {
+    const { activeWorkspaceId, activeChannelId } = get();
+    if (activeWorkspaceId) socketManager.joinWorkspace(activeWorkspaceId);
+    if (activeChannelId) {
+      socketManager.joinChannel(activeChannelId);
+      await get().syncMissedMessages(activeChannelId);
+    }
   },
 
   async loadWorkspaces() {
@@ -536,7 +557,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   sendMessage(channelId, input) {
-    if (!navigator.onLine || socketManager.connectionState !== "connected") return;
+    const connection = connectionManager.getState();
+    if (!canSendMessages(connection.phase, connection.apiReachable)) return;
     const user = useAuthStore.getState().user;
     if (!user) return;
 
@@ -576,26 +598,24 @@ export const useChatStore = create<ChatState>((set, get) => ({
       };
     });
 
-    socketManager.sendMessage(channelId, input, (response) => {
-      if (response?.ok && response.message) {
-        const persisted = response.message as MessageDTO;
-        set((state) => {
-          const existing = state.messagesByChannel[channelId] ?? [];
-          const withoutTemp = existing.filter((item) => item.clientTempId !== tempId);
-          const withoutDuplicate = withoutTemp.filter((item) => item.id !== persisted.id);
-          return {
-            messagesByChannel: {
-              ...state.messagesByChannel,
-              [channelId]: [
-                ...withoutDuplicate,
-                { ...normalizeMessageForStore(persisted), deliveryState: "sent" as const },
-              ],
-            },
-          };
-        });
-        return;
-      }
+    const confirmPersisted = (persisted: MessageDTO) => {
+      set((state) => {
+        const existing = state.messagesByChannel[channelId] ?? [];
+        const withoutTemp = existing.filter((item) => item.clientTempId !== tempId);
+        const withoutDuplicate = withoutTemp.filter((item) => item.id !== persisted.id);
+        return {
+          messagesByChannel: {
+            ...state.messagesByChannel,
+            [channelId]: [
+              ...withoutDuplicate,
+              { ...normalizeMessageForStore(persisted), deliveryState: "sent" as const },
+            ],
+          },
+        };
+      });
+    };
 
+    const markFailed = () => {
       set((state) => ({
         messagesByChannel: {
           ...state.messagesByChannel,
@@ -606,6 +626,55 @@ export const useChatStore = create<ChatState>((set, get) => ({
           ),
         },
       }));
+    };
+
+    if (socketManager.connectionState === "connected") {
+      socketManager.sendMessage(
+        channelId,
+        { ...input, clientMessageId: tempId },
+        (response) => {
+          if (response?.ok && response.message) {
+            confirmPersisted(response.message as MessageDTO);
+            return;
+          }
+          void get().sendMessageViaHttp(channelId, input, tempId).catch(() => markFailed());
+        },
+      );
+      return;
+    }
+
+    void get()
+      .sendMessageViaHttp(channelId, input, tempId)
+      .catch(() => markFailed());
+  },
+
+  async sendMessageViaHttp(
+    channelId: string,
+    input: {
+      content: string;
+      mentionedUserIds?: string[];
+      mentionedChannelIds?: string[];
+      replyToMessageId?: string | null;
+    },
+    clientMessageId: string,
+  ) {
+    const persisted = await api.createMessage(channelId, {
+      ...input,
+      clientMessageId,
+    });
+    set((state) => {
+      const existing = state.messagesByChannel[channelId] ?? [];
+      const withoutTemp = existing.filter((item) => item.clientTempId !== clientMessageId);
+      const withoutDuplicate = withoutTemp.filter((item) => item.id !== persisted.id);
+      return {
+        messagesByChannel: {
+          ...state.messagesByChannel,
+          [channelId]: [
+            ...withoutDuplicate,
+            { ...normalizeMessageForStore(persisted), deliveryState: "sent" as const },
+          ],
+        },
+      };
     });
   },
 
@@ -618,13 +687,71 @@ export const useChatStore = create<ChatState>((set, get) => ({
     set((state) => ({
       messagesByChannel: {
         ...state.messagesByChannel,
-        [channelId]: (state.messagesByChannel[channelId] ?? []).filter(
-          (item) => item.clientTempId !== clientTempId,
+        [channelId]: (state.messagesByChannel[channelId] ?? []).map((item) =>
+          item.clientTempId === clientTempId
+            ? { ...item, deliveryState: "sending" as const }
+            : item,
         ),
       },
     }));
 
-    get().sendMessage(channelId, { content: message.content });
+    const input = {
+      content: message.content,
+      replyToMessageId: message.replyToMessageId,
+    };
+
+    if (socketManager.connectionState === "connected") {
+      socketManager.sendMessage(
+        channelId,
+        { ...input, clientMessageId: clientTempId },
+        (response) => {
+          if (response?.ok && response.message) {
+            const persisted = response.message as MessageDTO;
+            set((state) => {
+              const existing = state.messagesByChannel[channelId] ?? [];
+              const withoutTemp = existing.filter((item) => item.clientTempId !== clientTempId);
+              const withoutDuplicate = withoutTemp.filter((item) => item.id !== persisted.id);
+              return {
+                messagesByChannel: {
+                  ...state.messagesByChannel,
+                  [channelId]: [
+                    ...withoutDuplicate,
+                    { ...normalizeMessageForStore(persisted), deliveryState: "sent" as const },
+                  ],
+                },
+              };
+            });
+            return;
+          }
+          void get().sendMessageViaHttp(channelId, input, clientTempId).catch(() => {
+            set((state) => ({
+              messagesByChannel: {
+                ...state.messagesByChannel,
+                [channelId]: (state.messagesByChannel[channelId] ?? []).map((item) =>
+                  item.clientTempId === clientTempId
+                    ? { ...item, deliveryState: "failed" as const }
+                    : item,
+                ),
+              },
+            }));
+          });
+        },
+      );
+      return;
+    }
+
+    void get().sendMessageViaHttp(channelId, input, clientTempId).catch(() => {
+      set((state) => ({
+        messagesByChannel: {
+          ...state.messagesByChannel,
+          [channelId]: (state.messagesByChannel[channelId] ?? []).map((item) =>
+            item.clientTempId === clientTempId
+              ? { ...item, deliveryState: "failed" as const }
+              : item,
+          ),
+        },
+      }));
+    });
   },
 
   async toggleReaction(channelId, messageId, emoji) {
