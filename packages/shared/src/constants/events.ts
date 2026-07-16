@@ -28,6 +28,14 @@ export const SOCKET_EVENTS = {
   THREAD_TYPING_STOP: "thread:typing:stop",
   REACTION_TOGGLE: "reaction:toggle",
 
+  // private messaging (client -> server)
+  DM_JOIN: "dm:join",
+  DM_LEAVE: "dm:leave",
+  DM_MESSAGE_SEND: "dm:message:send",
+  DM_TYPING_START: "dm:typing:start",
+  DM_TYPING_STOP: "dm:typing:stop",
+  DM_REACTION_TOGGLE: "dm:reaction:toggle",
+
   // server -> client
   MESSAGE_NEW: "message:new",
   MESSAGE_UPDATED: "message:updated",
@@ -62,6 +70,25 @@ export const SOCKET_EVENTS = {
   NOTIFICATION_READ: "notification:read",
   NOTIFICATION_DISMISSED: "notification:dismissed",
   UNREAD_STATE_UPDATED: "unread_state:updated",
+
+  // private messaging (server -> client)
+  DM_CONVERSATION_CREATED: "dm.conversation.created",
+  DM_CONVERSATION_UPDATED: "dm.conversation.updated",
+  DM_MESSAGE_CREATED: "dm.message.created",
+  DM_MESSAGE_UPDATED: "dm.message.updated",
+  DM_MESSAGE_DELETED: "dm.message.deleted",
+  DM_REACTION_UPDATED: "dm.reaction.updated",
+  DM_READ_STATE_UPDATED: "dm.read_state.updated",
+  DM_TYPING_STARTED: "dm.typing.started",
+  DM_TYPING_STOPPED: "dm.typing.stopped",
+  DM_REQUEST_CREATED: "dm.request.created",
+  DM_REQUEST_ACCEPTED: "dm.request.accepted",
+  DM_REQUEST_DECLINED: "dm.request.declined",
+  DM_CONTACT_UPDATED: "dm.contact.updated",
+  DM_BLOCK_UPDATED: "dm.block.updated",
+  DM_GROUP_MEMBER_ADDED: "dm.group.member_added",
+  DM_GROUP_MEMBER_REMOVED: "dm.group.member_removed",
+  DM_GROUP_UPDATED: "dm.group.updated",
 } as const;
 
 export type SocketEventName =

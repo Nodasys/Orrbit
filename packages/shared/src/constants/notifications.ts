@@ -1,7 +1,6 @@
 /**
  * Central notification type registry.
  * Only types with a real Orrbit integration point are active.
- * DIRECT_MESSAGE is reserved until DMs exist — do not generate it yet.
  */
 
 export const NOTIFICATION_PRIORITIES = ["low", "normal", "high", "urgent"] as const;
@@ -18,8 +17,9 @@ export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
 
 export const NOTIFICATION_TYPES = {
   CHANNEL_MESSAGE: "CHANNEL_MESSAGE",
-  /** Reserved — no DM product surface yet. */
   DIRECT_MESSAGE: "DIRECT_MESSAGE",
+  DM_MESSAGE_REQUEST: "DM_MESSAGE_REQUEST",
+  DM_CONTACT_REQUEST: "DM_CONTACT_REQUEST",
   PERSONAL_MENTION: "PERSONAL_MENTION",
   ROLE_MENTION: "ROLE_MENTION",
   EVERYONE_MENTION: "EVERYONE_MENTION",
@@ -84,7 +84,23 @@ export const NOTIFICATION_TYPE_REGISTRY: Record<
     priority: "high",
     countsAsImportant: true,
     persistByDefault: true,
-    implemented: false,
+    implemented: true,
+  },
+  DM_MESSAGE_REQUEST: {
+    type: "DM_MESSAGE_REQUEST",
+    category: "messaging",
+    priority: "normal",
+    countsAsImportant: true,
+    persistByDefault: true,
+    implemented: true,
+  },
+  DM_CONTACT_REQUEST: {
+    type: "DM_CONTACT_REQUEST",
+    category: "membership",
+    priority: "normal",
+    countsAsImportant: true,
+    persistByDefault: true,
+    implemented: true,
   },
   PERSONAL_MENTION: {
     type: "PERSONAL_MENTION",

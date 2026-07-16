@@ -64,3 +64,27 @@ export function applyPanDelta(
 ): { x: number; y: number } {
   return { x: position.x + deltaX, y: position.y + deltaY };
 }
+
+/** Zoom percentage relative to the fill (cover) zoom of 1. */
+export function zoomToPercent(zoom: number, minZoom: number): number {
+  if (minZoom <= 0) return 100;
+  return Math.round((zoom / minZoom) * 100);
+}
+
+export function percentToZoom(percent: number, minZoom: number, maxZoom: number): number {
+  return clamp((percent / 100) * minZoom, minZoom, maxZoom);
+}
+
+export function isIdentityTransform(
+  crop: { x: number; y: number },
+  zoom: number,
+  rotation: number,
+  minZoom: number,
+): boolean {
+  return (
+    Math.abs(crop.x) < 0.5 &&
+    Math.abs(crop.y) < 0.5 &&
+    Math.abs(zoom - minZoom) < 0.001 &&
+    rotation % 360 === 0
+  );
+}

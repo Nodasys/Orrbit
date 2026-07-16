@@ -8,6 +8,7 @@ import {
 import { api } from "../lib/api.js";
 import { socketManager } from "../lib/socket.js";
 import { useChatStore } from "./chat.js";
+import { useDmStore } from "./dm.js";
 import { useUiStore } from "./ui.js";
 import { useMessageUiStore } from "./messageUi.js";
 
@@ -16,6 +17,7 @@ const emptySummary = (): UnreadSummaryDTO => ({
   workspaces: {},
   channels: {},
   conversations: {},
+  dmConversations: {},
   importantUnreadCount: 0,
   notificationUnreadCount: 0,
 });
@@ -231,6 +233,27 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
 
   async openNotification(notification) {
     set({ panelOpen: false });
+    const dmConversationId =
+      typeof notification.metadata?.dmConversationId === "string"
+        ? notification.metadata.dmConversationId
+        : null;
+
+    if (dmConversationId) {
+      useUiStore.getState().selectDm(dmConversationId);
+      await useDmStore.getState().openConversation(dmConversationId);
+      if (notification.messageId) {
+        window.setTimeout(() => {
+          document
+            .querySelector(`[data-message-id="${notification.messageId}"]`)
+            ?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 120);
+      }
+      if (!notification.readAt) {
+        await get().markRead([notification.id]);
+      }
+      return;
+    }
+
     if (notification.workspaceId) {
       await useChatStore.getState().selectWorkspace(notification.workspaceId);
     }

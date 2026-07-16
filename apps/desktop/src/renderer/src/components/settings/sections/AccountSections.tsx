@@ -789,31 +789,91 @@ export function PrivacySection() {
     { value: "nobody", label: "Nobody" },
   ];
 
+  const dmAudienceOptions = [
+    { value: "everyone", label: t("dm.privacy.everyone", { defaultValue: "Everyone" }) },
+    {
+      value: "shared_workspace",
+      label: t("dm.privacy.sharedWorkspace", { defaultValue: "Shared workspace members" }),
+    },
+    { value: "contacts", label: t("dm.privacy.contacts", { defaultValue: "Contacts" }) },
+    { value: "nobody", label: t("dm.privacy.nobody", { defaultValue: "Nobody" }) },
+  ];
+
   return (
     <SettingsSection
       title={t("settings.nav.privacy", { defaultValue: "Privacy" })}
       description="Control who can see your activity and contact you."
       action={<SaveFeedback state={saveState} />}
     >
-      <ToggleRow
-        label="Allow direct messages"
-        checked={privacy.allowDirectMessages}
-        onChange={(allowDirectMessages) =>
-          void updatePreferenceSection("privacy", { allowDirectMessages })
+      <SelectRow
+        label={t("dm.privacy.whoCanMessage", { defaultValue: "Who can send me message requests?" })}
+        value={privacy.whoCanMessageRequest}
+        options={dmAudienceOptions}
+        onChange={(whoCanMessageRequest) =>
+          void updatePreferenceSection("privacy", {
+            whoCanMessageRequest: whoCanMessageRequest as typeof privacy.whoCanMessageRequest,
+            allowDirectMessages: whoCanMessageRequest !== "nobody",
+          })
+        }
+      />
+      <SelectRow
+        label={t("dm.privacy.whoCanSeeOnline", { defaultValue: "Who can see my online status?" })}
+        value={privacy.whoCanSeeOnlineStatus}
+        options={dmAudienceOptions}
+        onChange={(whoCanSeeOnlineStatus) =>
+          void updatePreferenceSection("privacy", {
+            whoCanSeeOnlineStatus: whoCanSeeOnlineStatus as typeof privacy.whoCanSeeOnlineStatus,
+            showOnlineStatus: whoCanSeeOnlineStatus !== "nobody",
+          })
+        }
+      />
+      <SelectRow
+        label={t("dm.privacy.whoCanSeeLastActive", { defaultValue: "Who can see my last active time?" })}
+        value={privacy.whoCanSeeLastActive}
+        options={dmAudienceOptions}
+        onChange={(whoCanSeeLastActive) =>
+          void updatePreferenceSection("privacy", {
+            whoCanSeeLastActive: whoCanSeeLastActive as typeof privacy.whoCanSeeLastActive,
+          })
         }
       />
       <ToggleRow
-        label="Allow friend requests"
-        checked={privacy.allowFriendRequests}
-        onChange={(allowFriendRequests) =>
-          void updatePreferenceSection("privacy", { allowFriendRequests })
+        label={t("dm.privacy.allowContactRequests", { defaultValue: "Allow contact requests" })}
+        checked={privacy.allowContactRequests}
+        onChange={(allowContactRequests) =>
+          void updatePreferenceSection("privacy", {
+            allowContactRequests,
+            allowFriendRequests: allowContactRequests,
+          })
         }
       />
       <ToggleRow
-        label="Show online status"
-        checked={privacy.showOnlineStatus}
-        onChange={(showOnlineStatus) =>
-          void updatePreferenceSection("privacy", { showOnlineStatus })
+        label={t("dm.privacy.sendReadReceipts", {
+          defaultValue: "Send read receipts (reciprocal)",
+        })}
+        checked={privacy.sendReadReceipts}
+        onChange={(sendReadReceipts) =>
+          void updatePreferenceSection("privacy", {
+            sendReadReceipts,
+            readReceipts: sendReadReceipts,
+          })
+        }
+      />
+      <ToggleRow
+        label={t("dm.privacy.sendTyping", { defaultValue: "Send typing indicators" })}
+        checked={privacy.sendTypingIndicators}
+        onChange={(sendTypingIndicators) =>
+          void updatePreferenceSection("privacy", {
+            sendTypingIndicators,
+            typingIndicators: sendTypingIndicators,
+          })
+        }
+      />
+      <ToggleRow
+        label={t("dm.privacy.showSharedWorkspaces", { defaultValue: "Show shared workspaces" })}
+        checked={privacy.showSharedWorkspaces}
+        onChange={(showSharedWorkspaces) =>
+          void updatePreferenceSection("privacy", { showSharedWorkspaces })
         }
       />
       <ToggleRow
@@ -821,20 +881,6 @@ export function PrivacySection() {
         checked={privacy.showActivityStatus}
         onChange={(showActivityStatus) =>
           void updatePreferenceSection("privacy", { showActivityStatus })
-        }
-      />
-      <ToggleRow
-        label="Read receipts"
-        checked={privacy.readReceipts}
-        onChange={(readReceipts) =>
-          void updatePreferenceSection("privacy", { readReceipts })
-        }
-      />
-      <ToggleRow
-        label="Typing indicators"
-        checked={privacy.typingIndicators}
-        onChange={(typingIndicators) =>
-          void updatePreferenceSection("privacy", { typingIndicators })
         }
       />
       <SelectRow

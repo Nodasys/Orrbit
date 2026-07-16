@@ -42,6 +42,13 @@ import {
 } from "./emitter.js";
 import * as presenceService from "../modules/presence/presence.service.js";
 import { emitPresenceUpdated } from "./emitter.js";
+import { z } from "zod";
+import * as dmMessageService from "../modules/dm/message.service.js";
+import * as dmReactionService from "../modules/dm/reaction.service.js";
+import { setDmTyping } from "../modules/dm/typing.service.js";
+import { requireActiveDmMember } from "../modules/dm/dm-access.js";
+import { dmRoom } from "../modules/dm/dm-emitter.js";
+import { createDmMessageSchema } from "@orrbit/shared";
 
 interface SocketData {
   userId: string;
@@ -427,6 +434,83 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
       await presenceService.updateActivityState(userId, activityState);
     } catch {
       /* ignore malformed presence events */
+    }
+  });
+
+  const dmRoomPayload = z.object({ conversationId: z.string().uuid() });
+
+  socket.on(SOCKET_EVENTS.DM_JOIN, async (raw, ack?: (res: unknown) => void) => {
+    try {
+      const { conversationId } = dmRoomPayload.parse(raw);
+      await requireActiveDmMember(userId, conversationId);
+      await socket.join(dmRoom(conversationId));
+      ack?.({ ok: true });
+    } catch (err) {
+      emitError(socket, err, ack);
+    }
+  });
+
+  socket.on(SOCKET_EVENTS.DM_LEAVE, async (raw) => {
+    try {
+      const { conversationId } = dmRoomPayload.parse(raw);
+      await socket.leave(dmRoom(conversationId));
+    } catch {
+      /* ignore */
+    }
+  });
+
+  socket.on(SOCKET_EVENTS.DM_MESSAGE_SEND, async (raw, ack?: (res: unknown) => void) => {
+    try {
+      const payload = z
+        .object({
+          conversationId: z.string().uuid(),
+          content: createDmMessageSchema.shape.content,
+          replyToMessageId: createDmMessageSchema.shape.replyToMessageId,
+          clientMessageId: createDmMessageSchema.shape.clientMessageId,
+        })
+        .parse(raw);
+      const message = await dmMessageService.createDmMessage(userId, payload.conversationId, {
+        content: payload.content,
+        replyToMessageId: payload.replyToMessageId,
+        clientMessageId: payload.clientMessageId,
+      });
+      ack?.({ ok: true, message });
+    } catch (err) {
+      emitError(socket, err, ack);
+    }
+  });
+
+  socket.on(SOCKET_EVENTS.DM_TYPING_START, async (raw) => {
+    try {
+      const { conversationId } = dmRoomPayload.parse(raw);
+      await setDmTyping(userId, conversationId, true);
+    } catch {
+      /* ignore */
+    }
+  });
+
+  socket.on(SOCKET_EVENTS.DM_TYPING_STOP, async (raw) => {
+    try {
+      const { conversationId } = dmRoomPayload.parse(raw);
+      await setDmTyping(userId, conversationId, false);
+    } catch {
+      /* ignore */
+    }
+  });
+
+  socket.on(SOCKET_EVENTS.DM_REACTION_TOGGLE, async (raw, ack?: (res: unknown) => void) => {
+    try {
+      const payload = z
+        .object({ messageId: z.string().uuid(), emoji: z.string().min(1).max(32) })
+        .parse(raw);
+      const reactions = await dmReactionService.toggleDmReaction(
+        userId,
+        payload.messageId,
+        payload.emoji,
+      );
+      ack?.({ ok: true, reactions });
+    } catch (err) {
+      emitError(socket, err, ack);
     }
   });
 

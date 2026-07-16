@@ -1,0 +1,943 @@
+import { create } from "zustand";
+import {
+  DM_LIMITS,
+  SOCKET_EVENTS,
+  type DmConversationDetailDTO,
+  type DmConversationListItemDTO,
+  type DmMessageDTO,
+  type DmReactionDTO,
+  type DmTypingDTO,
+  type ListDmConversationsQuery,
+} from "@orrbit/shared";
+import { api, ApiError } from "../lib/api.js";
+import { connectionManager } from "../lib/connection-manager.js";
+import { canSendMessages } from "../lib/connection-send-policy.js";
+import { socketManager } from "../lib/socket.js";
+import { useAuthStore } from "./auth.js";
+import { useUiStore } from "./ui.js";
+
+export type DmFilter = ListDmConversationsQuery["filter"];
+
+export interface DmTypingUser {
+  userId: string;
+  displayName: string;
+}
+
+interface QueuedDmSend {
+  conversationId: string;
+  content: string;
+  replyToMessageId: string | null;
+  clientMessageId: string;
+}
+
+interface DmState {
+  conversations: DmConversationListItemDTO[];
+  activeConversationId: string | null;
+  activeDetail: DmConversationDetailDTO | null;
+  messagesByConversation: Record<string, DmMessageDTO[]>;
+  hasMoreByConversation: Record<string, boolean>;
+  filter: DmFilter;
+  draftsByConversation: Record<string, { content: string; replyToMessageId: string | null }>;
+  replyTargetByConversation: Record<string, DmMessageDTO | null>;
+  typingByConversation: Record<string, DmTypingUser[]>;
+  sendQueueByUserId: Record<string, QueuedDmSend[]>;
+  loadingConversations: boolean;
+  loadingMessages: boolean;
+  loadingOlder: boolean;
+  error: string | null;
+
+  attachRealtime: () => () => void;
+  loadConversations: (filter?: DmFilter) => Promise<void>;
+  setFilter: (filter: DmFilter) => Promise<void>;
+  openConversation: (conversationId: string) => Promise<void>;
+  resolveOrCreateDirect: (userId: string) => Promise<string | null>;
+  sendMessage: (
+    conversationId: string,
+    input: { content: string; replyToMessageId?: string | null },
+  ) => void;
+  retryMessage: (conversationId: string, clientMessageId: string) => void;
+  syncMissedMessages: (after?: string) => Promise<void>;
+  restoreSubscriptions: () => Promise<void>;
+  setDraft: (
+    conversationId: string,
+    content: string,
+    replyToMessageId?: string | null,
+  ) => void;
+  setReplyTarget: (conversationId: string, message: DmMessageDTO | null) => void;
+  typingStart: (conversationId: string) => void;
+  typingStop: (conversationId: string) => void;
+  markRead: (conversationId: string, lastReadMessageId: string) => Promise<void>;
+  loadOlderMessages: (conversationId: string) => Promise<void>;
+  toggleReaction: (conversationId: string, messageId: string, emoji: string) => Promise<void>;
+  editMessage: (messageId: string, content: string) => Promise<void>;
+  deleteMessage: (messageId: string, forEveryone?: boolean) => Promise<void>;
+  flushSendQueue: () => void;
+  reset: () => void;
+}
+
+const DRAFT_DEBOUNCE_MS = 500;
+
+const draftTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+const initialState = {
+  conversations: [] as DmConversationListItemDTO[],
+  activeConversationId: null as string | null,
+  activeDetail: null as DmConversationDetailDTO | null,
+  messagesByConversation: {} as Record<string, DmMessageDTO[]>,
+  hasMoreByConversation: {} as Record<string, boolean>,
+  filter: "all" as DmFilter,
+  draftsByConversation: {} as Record<string, { content: string; replyToMessageId: string | null }>,
+  replyTargetByConversation: {} as Record<string, DmMessageDTO | null>,
+  typingByConversation: {} as Record<string, DmTypingUser[]>,
+  sendQueueByUserId: {} as Record<string, QueuedDmSend[]>,
+  loadingConversations: false,
+  loadingMessages: false,
+  loadingOlder: false,
+  error: null as string | null,
+};
+
+function accountUserId(): string | null {
+  return useAuthStore.getState().user?.id ?? null;
+}
+
+function peerDisplayName(conversation: DmConversationListItemDTO | DmConversationDetailDTO | null): string {
+  if (!conversation) return "Chat";
+  if (conversation.name) return conversation.name;
+  const peer = conversation.peer;
+  if (!peer) return "Chat";
+  return peer.nickname || peer.displayName || peer.username || "Chat";
+}
+
+function normalizeDmMessage(message: DmMessageDTO): DmMessageDTO {
+  return {
+    ...message,
+    reactions: message.reactions ?? [],
+    replyTo: message.replyTo ?? null,
+    sender: message.sender ?? null,
+  };
+}
+
+function upsertConversationList(
+  list: DmConversationListItemDTO[],
+  item: DmConversationListItemDTO,
+): DmConversationListItemDTO[] {
+  const without = list.filter((entry) => entry.id !== item.id);
+  return [item, ...without].sort((a, b) => {
+    const aPin = a.pinnedAt ? 1 : 0;
+    const bPin = b.pinnedAt ? 1 : 0;
+    if (aPin !== bPin) return bPin - aPin;
+    const aTime = a.lastMessageAt ?? a.updatedAt;
+    const bTime = b.lastMessageAt ?? b.updatedAt;
+    return bTime.localeCompare(aTime);
+  });
+}
+
+function toMessage(err: unknown): string {
+  if (err instanceof ApiError) return err.message;
+  if (err instanceof Error) return err.message;
+  return "Unexpected error";
+}
+
+export const useDmStore = create<DmState>((set, get) => ({
+  ...initialState,
+
+  attachRealtime() {
+    return socketManager.bindSocket("dm", (socket, generation) => {
+      const isActive = () => generation === socketManager.currentGeneration;
+
+      const upsertMessage = (message: DmMessageDTO) => {
+        const normalized = normalizeDmMessage(message);
+        set((state) => {
+          const existing = state.messagesByConversation[normalized.conversationId] ?? [];
+          if (existing.some((item) => item.id === normalized.id)) {
+            return {
+              messagesByConversation: {
+                ...state.messagesByConversation,
+                [normalized.conversationId]: existing.map((item) =>
+                  item.id === normalized.id ? { ...normalized, deliveryState: item.deliveryState ?? "sent" } : item,
+                ),
+              },
+            };
+          }
+
+          const withoutPending = existing.filter((item) => {
+            if (!item.clientMessageId || item.deliveryState !== "pending") return true;
+            if (normalized.clientMessageId && item.clientMessageId === normalized.clientMessageId) {
+              return false;
+            }
+            if (item.senderId !== normalized.senderId) return true;
+            return item.content !== normalized.content;
+          });
+
+          return {
+            messagesByConversation: {
+              ...state.messagesByConversation,
+              [normalized.conversationId]: [
+                ...withoutPending,
+                { ...normalized, deliveryState: "sent" as const },
+              ],
+            },
+          };
+        });
+      };
+
+      const onConversationCreated = (conversation: DmConversationListItemDTO) => {
+        if (!isActive()) return;
+        set((state) => ({
+          conversations: upsertConversationList(state.conversations, conversation),
+        }));
+      };
+
+      const onConversationUpdated = (conversation: DmConversationListItemDTO) => {
+        if (!isActive()) return;
+        set((state) => ({
+          conversations: upsertConversationList(state.conversations, conversation),
+          activeDetail:
+            state.activeDetail?.id === conversation.id
+              ? { ...state.activeDetail, ...conversation }
+              : state.activeDetail,
+        }));
+      };
+
+      const onMessageCreated = (message: DmMessageDTO) => {
+        if (!isActive()) return;
+        upsertMessage(message);
+        set((state) => {
+          const preview = message.deletedAt
+            ? null
+            : {
+                id: message.id,
+                content: message.content,
+                senderId: message.senderId,
+                createdAt: message.createdAt,
+                isDraft: false,
+              };
+          const existing = state.conversations.find((item) => item.id === message.conversationId);
+          if (!existing) return state;
+          const isOwn = message.senderId === accountUserId();
+          const isActiveConv = state.activeConversationId === message.conversationId;
+          return {
+            conversations: upsertConversationList(state.conversations, {
+              ...existing,
+              lastMessage: preview,
+              lastMessageAt: message.createdAt,
+              draftPreview: isOwn ? null : existing.draftPreview,
+              unreadCount: isOwn || isActiveConv ? existing.unreadCount : existing.unreadCount + 1,
+              updatedAt: message.createdAt,
+            }),
+          };
+        });
+      };
+
+      const onMessageUpdated = (message: DmMessageDTO) => {
+        if (!isActive()) return;
+        const normalized = normalizeDmMessage(message);
+        set((state) => {
+          const existing = state.messagesByConversation[normalized.conversationId];
+          if (!existing) return state;
+          return {
+            messagesByConversation: {
+              ...state.messagesByConversation,
+              [normalized.conversationId]: existing.map((item) =>
+                item.id === normalized.id ? normalized : item,
+              ),
+            },
+          };
+        });
+      };
+
+      const onMessageDeleted = (payload: {
+        conversationId?: string;
+        messageId: string;
+        forEveryone?: boolean;
+        userId?: string;
+      }) => {
+        if (!isActive()) return;
+        set((state) => {
+          const conversationId =
+            payload.conversationId ??
+            Object.keys(state.messagesByConversation).find((id) =>
+              (state.messagesByConversation[id] ?? []).some((item) => item.id === payload.messageId),
+            );
+          if (!conversationId) return state;
+          const existing = state.messagesByConversation[conversationId];
+          if (!existing) return state;
+          const hideOnlyForMe =
+            payload.forEveryone === false && payload.userId === accountUserId();
+          return {
+            messagesByConversation: {
+              ...state.messagesByConversation,
+              [conversationId]: existing.map((item) =>
+                item.id === payload.messageId
+                  ? hideOnlyForMe
+                    ? { ...item, hiddenForMe: true }
+                    : {
+                        ...item,
+                        deletedAt: item.deletedAt ?? new Date().toISOString(),
+                        deletedForEveryone: payload.forEveryone ?? true,
+                        content: "",
+                      }
+                  : item,
+              ),
+            },
+          };
+        });
+      };
+
+      const onReactionUpdated = (payload: {
+        messageId: string;
+        reactions: DmReactionDTO[];
+      }) => {
+        if (!isActive()) return;
+        set((state) => {
+          const conversationId = Object.keys(state.messagesByConversation).find((id) =>
+            (state.messagesByConversation[id] ?? []).some((item) => item.id === payload.messageId),
+          );
+          if (!conversationId) return state;
+          return {
+            messagesByConversation: {
+              ...state.messagesByConversation,
+              [conversationId]: (state.messagesByConversation[conversationId] ?? []).map((item) =>
+                item.id === payload.messageId ? { ...item, reactions: payload.reactions } : item,
+              ),
+            },
+          };
+        });
+      };
+
+      const onReadState = (payload: {
+        conversationId: string;
+        userId: string;
+        lastReadMessageId?: string;
+      }) => {
+        if (!isActive()) return;
+        if (payload.userId !== accountUserId()) return;
+        set((state) => ({
+          conversations: state.conversations.map((item) =>
+            item.id === payload.conversationId
+              ? { ...item, unreadCount: 0, importantUnreadCount: 0 }
+              : item,
+          ),
+        }));
+      };
+
+      const applyTyping = (payload: DmTypingDTO) => {
+        if (!isActive()) return;
+        const selfId = accountUserId();
+        const members = get().activeDetail?.members ?? [];
+        set((state) => ({
+          typingByConversation: {
+            ...state.typingByConversation,
+            [payload.conversationId]: (payload.userIds ?? [])
+              .filter((userId) => userId !== selfId)
+              .map((userId) => {
+                const member = members.find((item) => item.userId === userId);
+                const user = member?.user;
+                return {
+                  userId,
+                  displayName: user?.nickname || user?.displayName || user?.username || "Someone",
+                };
+              }),
+          },
+        }));
+      };
+
+      const onRequestEvent = () => {
+        if (!isActive()) return;
+        void get().loadConversations(get().filter);
+      };
+
+      socket.on(SOCKET_EVENTS.DM_CONVERSATION_CREATED, onConversationCreated);
+      socket.on(SOCKET_EVENTS.DM_CONVERSATION_UPDATED, onConversationUpdated);
+      socket.on(SOCKET_EVENTS.DM_MESSAGE_CREATED, onMessageCreated);
+      socket.on(SOCKET_EVENTS.DM_MESSAGE_UPDATED, onMessageUpdated);
+      socket.on(SOCKET_EVENTS.DM_MESSAGE_DELETED, onMessageDeleted);
+      socket.on(SOCKET_EVENTS.DM_REACTION_UPDATED, onReactionUpdated);
+      socket.on(SOCKET_EVENTS.DM_READ_STATE_UPDATED, onReadState);
+      socket.on(SOCKET_EVENTS.DM_TYPING_STARTED, applyTyping);
+      socket.on(SOCKET_EVENTS.DM_TYPING_STOPPED, applyTyping);
+      socket.on(SOCKET_EVENTS.DM_REQUEST_CREATED, onRequestEvent);
+      socket.on(SOCKET_EVENTS.DM_REQUEST_ACCEPTED, onRequestEvent);
+      socket.on(SOCKET_EVENTS.DM_REQUEST_DECLINED, onRequestEvent);
+      socket.on(SOCKET_EVENTS.DM_GROUP_UPDATED, onConversationUpdated);
+      socket.on(SOCKET_EVENTS.DM_GROUP_MEMBER_ADDED, onConversationUpdated);
+      socket.on(SOCKET_EVENTS.DM_GROUP_MEMBER_REMOVED, onConversationUpdated);
+
+      return () => {
+        socket.off(SOCKET_EVENTS.DM_CONVERSATION_CREATED, onConversationCreated);
+        socket.off(SOCKET_EVENTS.DM_CONVERSATION_UPDATED, onConversationUpdated);
+        socket.off(SOCKET_EVENTS.DM_MESSAGE_CREATED, onMessageCreated);
+        socket.off(SOCKET_EVENTS.DM_MESSAGE_UPDATED, onMessageUpdated);
+        socket.off(SOCKET_EVENTS.DM_MESSAGE_DELETED, onMessageDeleted);
+        socket.off(SOCKET_EVENTS.DM_REACTION_UPDATED, onReactionUpdated);
+        socket.off(SOCKET_EVENTS.DM_READ_STATE_UPDATED, onReadState);
+        socket.off(SOCKET_EVENTS.DM_TYPING_STARTED, applyTyping);
+        socket.off(SOCKET_EVENTS.DM_TYPING_STOPPED, applyTyping);
+        socket.off(SOCKET_EVENTS.DM_REQUEST_CREATED, onRequestEvent);
+        socket.off(SOCKET_EVENTS.DM_REQUEST_ACCEPTED, onRequestEvent);
+        socket.off(SOCKET_EVENTS.DM_REQUEST_DECLINED, onRequestEvent);
+        socket.off(SOCKET_EVENTS.DM_GROUP_UPDATED, onConversationUpdated);
+        socket.off(SOCKET_EVENTS.DM_GROUP_MEMBER_ADDED, onConversationUpdated);
+        socket.off(SOCKET_EVENTS.DM_GROUP_MEMBER_REMOVED, onConversationUpdated);
+      };
+    });
+  },
+
+  async loadConversations(filter) {
+    const nextFilter = filter ?? get().filter;
+    set({ loadingConversations: true, error: null, filter: nextFilter });
+    try {
+      const page = await api.listDmConversations({ filter: nextFilter });
+      set({ conversations: page.conversations, loadingConversations: false });
+    } catch (err) {
+      set({ loadingConversations: false, error: toMessage(err) });
+    }
+  },
+
+  async setFilter(filter) {
+    await get().loadConversations(filter);
+  },
+
+  async openConversation(conversationId) {
+    const previous = get().activeConversationId;
+    if (previous && previous !== conversationId) {
+      socketManager.leaveDm(previous);
+    }
+
+    set({ activeConversationId: conversationId });
+    useUiStore.getState().selectDm(conversationId);
+    socketManager.joinDm(conversationId);
+
+    set({ loadingMessages: true, error: null });
+    try {
+      const [detail, page, draft] = await Promise.all([
+        api.getDmConversation(conversationId),
+        get().messagesByConversation[conversationId]
+          ? Promise.resolve(null)
+          : api.listDmMessages(conversationId, { limit: DM_LIMITS.MESSAGE_PAGE_SIZE }),
+        api.getDmDraft(conversationId).catch(() => null),
+      ]);
+
+      set((state) => {
+        const messagesPatch =
+          page === null
+            ? state.messagesByConversation
+            : {
+                ...state.messagesByConversation,
+                [conversationId]: page.messages.map(normalizeDmMessage),
+              };
+        const draftsPatch = draft
+          ? {
+              ...state.draftsByConversation,
+              [conversationId]: {
+                content: draft.content,
+                replyToMessageId: draft.replyToMessageId,
+              },
+            }
+          : state.draftsByConversation;
+
+        return {
+          activeDetail: detail,
+          loadingMessages: false,
+          messagesByConversation: messagesPatch,
+          hasMoreByConversation:
+            page === null
+              ? state.hasMoreByConversation
+              : { ...state.hasMoreByConversation, [conversationId]: page.hasMore },
+          draftsByConversation: draftsPatch,
+          conversations: upsertConversationList(state.conversations, detail),
+        };
+      });
+
+      const messages = get().messagesByConversation[conversationId] ?? [];
+      const last = messages[messages.length - 1];
+      if (last && !last.id.startsWith("temp-")) {
+        void get().markRead(conversationId, last.id);
+      }
+    } catch (err) {
+      set({ loadingMessages: false, error: toMessage(err) });
+    }
+  },
+
+  async resolveOrCreateDirect(userId) {
+    try {
+      const detail = await api.resolveOrCreateDirectDm(userId);
+      set((state) => ({
+        conversations: upsertConversationList(state.conversations, detail),
+        activeDetail: detail,
+      }));
+      await get().openConversation(detail.id);
+      return detail.id;
+    } catch (err) {
+      set({ error: toMessage(err) });
+      return null;
+    }
+  },
+
+  sendMessage(conversationId, input) {
+    const connection = connectionManager.getState();
+    if (!canSendMessages(connection.phase, connection.apiReachable)) return;
+    const user = useAuthStore.getState().user;
+    if (!user) return;
+
+    const content = input.content.trim().slice(0, DM_LIMITS.MESSAGE_MAX_LENGTH);
+    if (!content) return;
+
+    const clientMessageId = `temp-${crypto.randomUUID()}`;
+    const replyToMessageId = input.replyToMessageId ?? null;
+    const replySource =
+      replyToMessageId != null
+        ? (get().messagesByConversation[conversationId] ?? []).find((item) => item.id === replyToMessageId)
+        : null;
+
+    const optimistic: DmMessageDTO = {
+      id: clientMessageId,
+      conversationId,
+      senderId: user.id,
+      sender: {
+        id: user.id,
+        username: user.username ?? user.email,
+        displayName: user.displayName ?? user.email,
+        avatarUrl: user.avatarUrl ?? null,
+        customStatus: null,
+        presenceStatus: null,
+        nickname: null,
+      },
+      type: "text",
+      systemKind: null,
+      content,
+      replyTo: replySource
+        ? {
+            id: replySource.id,
+            senderId: replySource.senderId,
+            senderName:
+              replySource.sender?.nickname ||
+              replySource.sender?.displayName ||
+              replySource.sender?.username ||
+              "User",
+            content: replySource.content,
+            unavailable: Boolean(replySource.deletedAt),
+          }
+        : null,
+      reactions: [],
+      editedAt: null,
+      deletedAt: null,
+      deletedForEveryone: false,
+      hiddenForMe: false,
+      clientMessageId,
+      sequence: String(Date.now()),
+      createdAt: new Date().toISOString(),
+      deliveryState: "pending",
+    };
+
+    set((state) => {
+      const existing = state.messagesByConversation[conversationId] ?? [];
+      const queue = state.sendQueueByUserId[user.id] ?? [];
+      return {
+        messagesByConversation: {
+          ...state.messagesByConversation,
+          [conversationId]: [...existing, optimistic],
+        },
+        draftsByConversation: {
+          ...state.draftsByConversation,
+          [conversationId]: { content: "", replyToMessageId: null },
+        },
+        replyTargetByConversation: {
+          ...state.replyTargetByConversation,
+          [conversationId]: null,
+        },
+        sendQueueByUserId: {
+          ...state.sendQueueByUserId,
+          [user.id]: [
+            ...queue,
+            { conversationId, content, replyToMessageId, clientMessageId },
+          ],
+        },
+      };
+    });
+
+    void api.saveDmDraft(conversationId, { content: "", replyToMessageId: null }).catch(() => undefined);
+
+    const confirmPersisted = (persisted: DmMessageDTO) => {
+      const uid = accountUserId();
+      set((state) => {
+        const existing = state.messagesByConversation[conversationId] ?? [];
+        const withoutTemp = existing.filter((item) => item.clientMessageId !== clientMessageId);
+        const withoutDuplicate = withoutTemp.filter((item) => item.id !== persisted.id);
+        return {
+          messagesByConversation: {
+            ...state.messagesByConversation,
+            [conversationId]: [
+              ...withoutDuplicate,
+              { ...normalizeDmMessage(persisted), deliveryState: "sent" as const },
+            ],
+          },
+          sendQueueByUserId: uid
+            ? {
+                ...state.sendQueueByUserId,
+                [uid]: (state.sendQueueByUserId[uid] ?? []).filter(
+                  (item) => item.clientMessageId !== clientMessageId,
+                ),
+              }
+            : state.sendQueueByUserId,
+        };
+      });
+    };
+
+    const markFailed = () => {
+      set((state) => ({
+        messagesByConversation: {
+          ...state.messagesByConversation,
+          [conversationId]: (state.messagesByConversation[conversationId] ?? []).map((item) =>
+            item.clientMessageId === clientMessageId
+              ? { ...item, deliveryState: "failed" as const }
+              : item,
+          ),
+        },
+      }));
+    };
+
+    const sendViaHttp = async () => {
+      const persisted = await api.createDmMessage(conversationId, {
+        content,
+        replyToMessageId,
+        clientMessageId,
+      });
+      confirmPersisted(persisted);
+    };
+
+    if (socketManager.connectionState === "connected") {
+      socketManager.sendDmMessage(
+        conversationId,
+        { content, replyToMessageId, clientMessageId },
+        (response) => {
+          if (response?.ok && response.message) {
+            confirmPersisted(response.message as DmMessageDTO);
+            return;
+          }
+          void sendViaHttp().catch(() => markFailed());
+        },
+      );
+      return;
+    }
+
+    void sendViaHttp().catch(() => markFailed());
+  },
+
+  retryMessage(conversationId, clientMessageId) {
+    const message = (get().messagesByConversation[conversationId] ?? []).find(
+      (item) => item.clientMessageId === clientMessageId,
+    );
+    if (!message || message.deliveryState !== "failed") return;
+
+    set((state) => ({
+      messagesByConversation: {
+        ...state.messagesByConversation,
+        [conversationId]: (state.messagesByConversation[conversationId] ?? []).map((item) =>
+          item.clientMessageId === clientMessageId
+            ? { ...item, deliveryState: "pending" as const }
+            : item,
+        ),
+      },
+    }));
+
+    const input = {
+      content: message.content,
+      replyToMessageId: message.replyTo?.id ?? null,
+    };
+
+    const confirmPersisted = (persisted: DmMessageDTO) => {
+      const uid = accountUserId();
+      set((state) => {
+        const existing = state.messagesByConversation[conversationId] ?? [];
+        const withoutTemp = existing.filter((item) => item.clientMessageId !== clientMessageId);
+        const withoutDuplicate = withoutTemp.filter((item) => item.id !== persisted.id);
+        return {
+          messagesByConversation: {
+            ...state.messagesByConversation,
+            [conversationId]: [
+              ...withoutDuplicate,
+              { ...normalizeDmMessage(persisted), deliveryState: "sent" as const },
+            ],
+          },
+          sendQueueByUserId: uid
+            ? {
+                ...state.sendQueueByUserId,
+                [uid]: (state.sendQueueByUserId[uid] ?? []).filter(
+                  (item) => item.clientMessageId !== clientMessageId,
+                ),
+              }
+            : state.sendQueueByUserId,
+        };
+      });
+    };
+
+    const markFailed = () => {
+      set((state) => ({
+        messagesByConversation: {
+          ...state.messagesByConversation,
+          [conversationId]: (state.messagesByConversation[conversationId] ?? []).map((item) =>
+            item.clientMessageId === clientMessageId
+              ? { ...item, deliveryState: "failed" as const }
+              : item,
+          ),
+        },
+      }));
+    };
+
+    if (socketManager.connectionState === "connected") {
+      socketManager.sendDmMessage(
+        conversationId,
+        { ...input, clientMessageId },
+        (response) => {
+          if (response?.ok && response.message) {
+            confirmPersisted(response.message as DmMessageDTO);
+            return;
+          }
+          void api
+            .createDmMessage(conversationId, { ...input, clientMessageId })
+            .then(confirmPersisted)
+            .catch(() => markFailed());
+        },
+      );
+      return;
+    }
+
+    void api
+      .createDmMessage(conversationId, { ...input, clientMessageId })
+      .then(confirmPersisted)
+      .catch(() => markFailed());
+  },
+
+  async syncMissedMessages(after) {
+    const conversationId = get().activeConversationId;
+    if (!conversationId) return;
+    const existing = get().messagesByConversation[conversationId] ?? [];
+    const cursor =
+      after ??
+      [...existing].reverse().find((item) => !item.id.startsWith("temp-"))?.id;
+    if (!cursor) return;
+    try {
+      const page = await api.listDmMessages(conversationId, {
+        after: cursor,
+        limit: DM_LIMITS.MESSAGE_PAGE_SIZE,
+      });
+      if (page.messages.length === 0) return;
+      set((state) => {
+        const current = state.messagesByConversation[conversationId] ?? [];
+        const seen = new Set(current.map((item) => item.id));
+        return {
+          messagesByConversation: {
+            ...state.messagesByConversation,
+            [conversationId]: [
+              ...current,
+              ...page.messages.map(normalizeDmMessage).filter((item) => !seen.has(item.id)),
+            ],
+          },
+        };
+      });
+    } catch {
+      /* ignore sync failures */
+    }
+  },
+
+  async restoreSubscriptions() {
+    const { activeConversationId } = get();
+    if (activeConversationId) {
+      socketManager.joinDm(activeConversationId);
+      await get().syncMissedMessages();
+    }
+    get().flushSendQueue();
+    await get().loadConversations();
+  },
+
+  setDraft(conversationId, content, replyToMessageId = null) {
+    set((state) => ({
+      draftsByConversation: {
+        ...state.draftsByConversation,
+        [conversationId]: {
+          content: content.slice(0, DM_LIMITS.DRAFT_MAX_LENGTH),
+          replyToMessageId,
+        },
+      },
+      conversations: state.conversations.map((item) =>
+        item.id === conversationId
+          ? { ...item, draftPreview: content.trim() ? content.trim().slice(0, 80) : null }
+          : item,
+      ),
+    }));
+
+    const existingTimer = draftTimers.get(conversationId);
+    if (existingTimer) clearTimeout(existingTimer);
+    draftTimers.set(
+      conversationId,
+      setTimeout(() => {
+        draftTimers.delete(conversationId);
+        const draft = get().draftsByConversation[conversationId];
+        if (!draft) return;
+        void api
+          .saveDmDraft(conversationId, {
+            content: draft.content,
+            replyToMessageId: draft.replyToMessageId,
+          })
+          .catch(() => undefined);
+      }, DRAFT_DEBOUNCE_MS),
+    );
+  },
+
+  setReplyTarget(conversationId, message) {
+    set((state) => ({
+      replyTargetByConversation: {
+        ...state.replyTargetByConversation,
+        [conversationId]: message,
+      },
+      draftsByConversation: {
+        ...state.draftsByConversation,
+        [conversationId]: {
+          content: state.draftsByConversation[conversationId]?.content ?? "",
+          replyToMessageId: message?.id ?? null,
+        },
+      },
+    }));
+  },
+
+  typingStart(conversationId) {
+    socketManager.dmTypingStart(conversationId);
+  },
+
+  typingStop(conversationId) {
+    socketManager.dmTypingStop(conversationId);
+  },
+
+  async markRead(conversationId, lastReadMessageId) {
+    if (lastReadMessageId.startsWith("temp-")) return;
+    try {
+      await api.markDmRead(conversationId, lastReadMessageId);
+      set((state) => ({
+        conversations: state.conversations.map((item) =>
+          item.id === conversationId
+            ? { ...item, unreadCount: 0, importantUnreadCount: 0 }
+            : item,
+        ),
+      }));
+    } catch {
+      /* ignore */
+    }
+  },
+
+  async loadOlderMessages(conversationId) {
+    const current = get().messagesByConversation[conversationId] ?? [];
+    const oldest = current.find((item) => !item.id.startsWith("temp-"));
+    if (!oldest || get().loadingOlder) return;
+
+    set({ loadingOlder: true });
+    try {
+      const page = await api.listDmMessages(conversationId, {
+        before: oldest.id,
+        limit: DM_LIMITS.MESSAGE_PAGE_SIZE,
+      });
+      set((state) => ({
+        loadingOlder: false,
+        messagesByConversation: {
+          ...state.messagesByConversation,
+          [conversationId]: [
+            ...page.messages.map(normalizeDmMessage),
+            ...(state.messagesByConversation[conversationId] ?? []),
+          ],
+        },
+        hasMoreByConversation: {
+          ...state.hasMoreByConversation,
+          [conversationId]: page.hasMore,
+        },
+      }));
+    } catch (err) {
+      set({ loadingOlder: false, error: toMessage(err) });
+    }
+  },
+
+  async toggleReaction(conversationId, messageId, emoji) {
+    try {
+      if (socketManager.connectionState === "connected") {
+        socketManager.toggleDmReaction(messageId, emoji, (response) => {
+          if (response?.ok && response.reactions) {
+            set((state) => ({
+              messagesByConversation: {
+                ...state.messagesByConversation,
+                [conversationId]: (state.messagesByConversation[conversationId] ?? []).map((item) =>
+                  item.id === messageId
+                    ? { ...item, reactions: response.reactions as DmReactionDTO[] }
+                    : item,
+                ),
+              },
+            }));
+          }
+        });
+        return;
+      }
+      const result = await api.toggleDmReaction(messageId, emoji);
+      set((state) => ({
+        messagesByConversation: {
+          ...state.messagesByConversation,
+          [conversationId]: (state.messagesByConversation[conversationId] ?? []).map((item) =>
+            item.id === messageId ? { ...item, reactions: result.reactions } : item,
+          ),
+        },
+      }));
+    } catch (err) {
+      set({ error: toMessage(err) });
+    }
+  },
+
+  async editMessage(messageId, content) {
+    try {
+      await api.updateDmMessage(messageId, content);
+    } catch (err) {
+      set({ error: toMessage(err) });
+    }
+  },
+
+  async deleteMessage(messageId, forEveryone = true) {
+    try {
+      if (forEveryone) await api.deleteDmMessageForEveryone(messageId);
+      else await api.hideDmMessageForMe(messageId);
+    } catch (err) {
+      set({ error: toMessage(err) });
+    }
+  },
+
+  flushSendQueue() {
+    const uid = accountUserId();
+    if (!uid) return;
+    const queue = get().sendQueueByUserId[uid] ?? [];
+    if (queue.length === 0) return;
+
+    const pending = [...queue];
+    set((state) => ({
+      sendQueueByUserId: { ...state.sendQueueByUserId, [uid]: [] },
+    }));
+
+    for (const item of pending) {
+      const existing = (get().messagesByConversation[item.conversationId] ?? []).find(
+        (message) => message.clientMessageId === item.clientMessageId,
+      );
+      if (existing?.deliveryState === "sent") continue;
+      if (existing?.deliveryState === "failed" || existing?.deliveryState === "pending") {
+        get().retryMessage(item.conversationId, item.clientMessageId);
+      }
+    }
+  },
+
+  reset() {
+    const active = get().activeConversationId;
+    if (active) socketManager.leaveDm(active);
+    for (const timer of draftTimers.values()) clearTimeout(timer);
+    draftTimers.clear();
+    set({ ...initialState });
+  },
+}));
+
+export function dmConversationTitle(
+  conversation: DmConversationListItemDTO | DmConversationDetailDTO | null,
+): string {
+  return peerDisplayName(conversation);
+}

@@ -26,6 +26,7 @@
     "test:startup-routing": "node --import tsx --test apps/desktop/src/renderer/src/lib/startup-routing.test.ts",
     "test:connection": "node --import tsx --test apps/desktop/src/renderer/src/lib/connection-manager.test.ts",
     "test:notifications": "node --import tsx --test packages/shared/src/constants/notifications.test.ts apps/api/src/modules/notifications/policy.resolver.test.ts",
+    "test:dm": "node --import tsx --test packages/shared/src/constants/dm.test.ts apps/api/src/modules/dm/privacy.resolver.test.ts apps/api/src/modules/dm/dm-access.test.ts apps/api/src/modules/dm/dm.integration.test.ts",
     "test:image-editor": "node --import tsx --test packages/shared/src/utils/image-validation.test.ts apps/api/src/lib/image-upload.test.ts",
     "reset:installation": "npx dotenv-cli -e .env -- tsx scripts/reset-installation.ts",
     "setup:inspect": "npx dotenv-cli -e .env -- tsx scripts/inspect-installation.ts",

@@ -7,7 +7,9 @@ export type IconName =
   | "bell"
   | "chevron"
   | "close"
+  | "fill"
   | "filter"
+  | "fit"
   | "folder"
   | "hash"
   | "inbox"
@@ -15,12 +17,16 @@ export type IconName =
   | "menu"
   | "message"
   | "plus"
+  | "reset"
+  | "rotate"
   | "search"
   | "send"
   | "settings"
   | "spark"
   | "team"
-  | "user";
+  | "user"
+  | "zoomIn"
+  | "zoomOut";
 
 interface IconProps extends SVGProps<SVGSVGElement> {
   name: IconName;
@@ -49,7 +55,19 @@ const paths: Record<IconName, React.ReactNode> = {
   ),
   chevron: <path d="m9 18 6-6-6-6" />,
   close: <path d="m6 6 12 12M18 6 6 18" />,
+  fill: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="2" />
+      <path d="M4 12h16M12 4v16" />
+    </>
+  ),
   filter: <path d="M4 5h16M7 12h10M10 19h4" />,
+  fit: (
+    <>
+      <path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4" />
+      <rect x="8" y="8" width="8" height="8" rx="1" />
+    </>
+  ),
   folder: <path d="M3 6h7l2 2h9v11H3z" />,
   hash: <path d="M10 3 8 21M16 3l-2 18M4 9h16M3 15h16" />,
   inbox: (
@@ -67,6 +85,18 @@ const paths: Record<IconName, React.ReactNode> = {
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   message: <path d="M4 5h16v12H8l-4 4z" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  reset: (
+    <>
+      <path d="M3 12a9 9 0 1 0 3-6.7" />
+      <path d="M3 4v5h5" />
+    </>
+  ),
+  rotate: (
+    <>
+      <path d="M21 12a9 9 0 1 1-3-6.7" />
+      <path d="M21 3v6h-6" />
+    </>
+  ),
   search: (
     <>
       <circle cx="11" cy="11" r="7" />
@@ -92,6 +122,18 @@ const paths: Record<IconName, React.ReactNode> = {
     <>
       <circle cx="12" cy="8" r="4" />
       <path d="M4 21a8 8 0 0 1 16 0" />
+    </>
+  ),
+  zoomIn: (
+    <>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5M11 8v6M8 11h6" />
+    </>
+  ),
+  zoomOut: (
+    <>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5M8 11h6" />
     </>
   ),
 };

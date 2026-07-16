@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { roleAtLeast, resolveWorkspaceMemberName } from "@orrbit/shared";
 import { useAuthStore } from "../../store/auth.js";
 import { useChatStore } from "../../store/chat.js";
+import { useDmStore } from "../../store/dm.js";
 import { useUserProfileStore } from "../../store/userProfile.js";
 import { Avatar } from "../ui/Avatar.js";
 import { PresenceDot, presenceLabelKey } from "../presence/PresenceDot.js";
@@ -72,6 +73,12 @@ export function UserProfilePopover() {
     await navigator.clipboard.writeText(value);
   };
 
+  const sendDirectMessage = async () => {
+    if (isSelf) return;
+    closeProfile();
+    await useDmStore.getState().resolveOrCreateDirect(member.user.id);
+  };
+
   return (
     <div className="pointer-events-none fixed inset-0 z-[70]">
       <div
@@ -125,8 +132,9 @@ export function UserProfilePopover() {
             variant="ghost"
             size="sm"
             className="justify-start"
-            disabled
-            title={t("profile.sendMessageUnavailable")}
+            disabled={isSelf}
+            title={isSelf ? t("profile.sendMessageUnavailable") : undefined}
+            onClick={() => void sendDirectMessage()}
           >
             {t("profile.sendMessage")}
           </Button>

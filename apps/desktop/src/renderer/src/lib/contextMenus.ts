@@ -4,6 +4,7 @@ import { roleAtLeast } from "@orrbit/shared";
 import type { ContextMenuEntry } from "../store/contextMenu.js";
 import { useAuthStore } from "../store/auth.js";
 import { useChatStore } from "../store/chat.js";
+import { useDmStore } from "../store/dm.js";
 import { useUiStore } from "../store/ui.js";
 import { useWorkspaceSettingsStore } from "../store/workspaceSettings.js";
 
@@ -169,8 +170,9 @@ export function buildMemberContextMenu(member: WorkspaceMemberDTO): ContextMenuE
     {
       type: "action",
       label: t("contextMenus.sendMessage"),
-      disabled: true,
-      onClick: () => undefined,
+      onClick: () => {
+        void useDmStore.getState().resolveOrCreateDirect(member.user.id);
+      },
     },
     { type: "separator" },
     {

@@ -283,6 +283,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
       api.setTokens(null);
       connectionManager.handleLoggedOut();
       await window.orrbit.session.clear();
+      void import("./dm.js").then(({ useDmStore }) => useDmStore.getState().reset());
       set({
         status: "unauthenticated",
         user: null,

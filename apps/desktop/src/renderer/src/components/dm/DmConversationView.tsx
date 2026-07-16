@@ -1,0 +1,76 @@
+import { useTranslation } from "react-i18next";
+import { dmConversationTitle, useDmStore, type DmTypingUser } from "../../store/dm.js";
+import { Avatar } from "../ui/Avatar.js";
+import { Icon } from "../ui/Icons.js";
+import { Spinner } from "../ui/Spinner.js";
+import { DmComposer } from "./DmComposer.js";
+import { DmMessageList } from "./DmMessageList.js";
+
+const EMPTY_TYPING: DmTypingUser[] = [];
+
+export function DmConversationView() {
+  const { t } = useTranslation();
+  const activeConversationId = useDmStore((s) => s.activeConversationId);
+  const activeDetail = useDmStore((s) => s.activeDetail);
+  const typingUsers = useDmStore((s) =>
+    activeConversationId
+      ? (s.typingByConversation[activeConversationId] ?? EMPTY_TYPING)
+      : EMPTY_TYPING,
+  );
+  const loadingMessages = useDmStore((s) => s.loadingMessages);
+
+  if (!activeConversationId) {
+    return (
+      <main className="flex min-w-0 flex-1 flex-col items-center justify-center bg-bg-panel px-8 text-center">
+        <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-bg-raised text-brand">
+          <Icon name="message" size={20} />
+        </div>
+        <h2 className="text-sm font-semibold text-content">{t("dm.emptyTitle")}</h2>
+        <p className="mt-1 max-w-xs text-xs leading-5 text-content-faint">{t("dm.emptyHint")}</p>
+      </main>
+    );
+  }
+
+  if (loadingMessages && !activeDetail) {
+    return (
+      <main className="flex min-w-0 flex-1 items-center justify-center bg-bg-panel">
+        <div className="flex items-center gap-2 text-xs text-content-muted">
+          <Spinner /> {t("dm.loading")}
+        </div>
+      </main>
+    );
+  }
+
+  const title = dmConversationTitle(activeDetail);
+  const subtitle =
+    activeDetail?.type === "GROUP"
+      ? t("dm.memberCount", { count: activeDetail.memberCount })
+      : activeDetail?.peer?.username
+        ? `@${activeDetail.peer.username}`
+        : null;
+
+  return (
+    <main className="flex min-w-0 flex-1 flex-col bg-bg-panel">
+      <header className="flex h-11 shrink-0 items-center gap-2.5 border-b border-border px-4">
+        <Avatar
+          name={title}
+          avatarUrl={activeDetail?.peer?.avatarUrl ?? activeDetail?.iconUrl}
+          size={28}
+        />
+        <div className="min-w-0">
+          <h2 className="truncate text-xs font-semibold text-content">{title}</h2>
+          {subtitle && <p className="truncate text-[10px] text-content-faint">{subtitle}</p>}
+        </div>
+      </header>
+      <DmMessageList conversationId={activeConversationId} />
+      {typingUsers.length > 0 && (
+        <p className="px-4 pb-1 text-[11px] text-content-faint">
+          {t("dm.typing", {
+            name: typingUsers.map((user) => user.displayName).join(", "),
+          })}
+        </p>
+      )}
+      <DmComposer conversationId={activeConversationId} />
+    </main>
+  );
+}

@@ -304,6 +304,63 @@ class SocketManager {
     );
   }
 
+  joinDm(conversationId: string): void {
+    this.socket?.emit(SOCKET_EVENTS.DM_JOIN, { conversationId });
+  }
+
+  leaveDm(conversationId: string): void {
+    this.socket?.emit(SOCKET_EVENTS.DM_LEAVE, { conversationId });
+  }
+
+  sendDmMessage(
+    conversationId: string,
+    input: {
+      content: string;
+      replyToMessageId?: string | null;
+      clientMessageId: string;
+    },
+    ack?: (response: { ok: boolean; message?: unknown; error?: string }) => void,
+  ): void {
+    if (!this.socket) {
+      ack?.({ ok: false, error: "disconnected" });
+      return;
+    }
+    const timeout = window.setTimeout(() => ack?.({ ok: false, error: "timeout" }), 15_000);
+    this.socket.emit(
+      SOCKET_EVENTS.DM_MESSAGE_SEND,
+      {
+        conversationId,
+        content: input.content,
+        replyToMessageId: input.replyToMessageId ?? null,
+        clientMessageId: input.clientMessageId,
+      },
+      (response: { ok: boolean; message?: unknown; error?: string }) => {
+        window.clearTimeout(timeout);
+        ack?.(response);
+      },
+    );
+  }
+
+  dmTypingStart(conversationId: string): void {
+    this.socket?.emit(SOCKET_EVENTS.DM_TYPING_START, { conversationId });
+  }
+
+  dmTypingStop(conversationId: string): void {
+    this.socket?.emit(SOCKET_EVENTS.DM_TYPING_STOP, { conversationId });
+  }
+
+  toggleDmReaction(
+    messageId: string,
+    emoji: string,
+    ack?: (response: { ok: boolean; reactions?: unknown; error?: string }) => void,
+  ): void {
+    this.socket?.emit(
+      SOCKET_EVENTS.DM_REACTION_TOGGLE,
+      { messageId, emoji },
+      ack,
+    );
+  }
+
   onUpdateProgress(listener: (progress: UpdateProgressDTO) => void): () => void {
     const handler = (progress: UpdateProgressDTO) => listener(progress);
     this.socket?.on(SOCKET_EVENTS.UPDATE_PROGRESS, handler);

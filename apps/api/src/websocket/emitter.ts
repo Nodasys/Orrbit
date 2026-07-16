@@ -26,6 +26,10 @@ export function registerIO(server: IOServer): void {
   io = server;
 }
 
+export function getIO(): IOServer | null {
+  return io;
+}
+
 export const channelRoom = (channelId: string): string => `channel:${channelId}`;
 export const threadRoom = (threadRootMessageId: string): string => `thread:${threadRootMessageId}`;
 export const conversationRoom = (conversationId: string): string =>

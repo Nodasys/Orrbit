@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { formatImportantBadgeCount, type ConversationFilter } from "@orrbit/shared";
 import { useChatStore } from "../../store/chat.js";
 import { useConversationStore } from "../../store/conversations.js";
+import { useDmStore } from "../../store/dm.js";
 import { useNotificationStore } from "../../store/notifications.js";
 import { useUiStore } from "../../store/ui.js";
 import { cn } from "../../lib/cn.js";
@@ -34,11 +35,19 @@ export function NavigationSidebar() {
   const loadingChannels = useChatStore((state) => state.loadingChannels);
   const selectChannel = useChatStore((state) => state.selectChannel);
   const activeSelection = useUiStore((state) => state.activeSelection);
+  const activeView = useUiStore((state) => state.activeView);
   const selectUiChannel = useUiStore((state) => state.selectChannel);
+  const selectDm = useUiStore((state) => state.selectDm);
   const setFilters = useConversationStore((state) => state.setFilters);
   const filtersState = useConversationStore((state) => state.filters);
   const conversations = useConversationStore((state) => state.conversations);
   const channelBadges = useNotificationStore((state) => state.summary.channels);
+  const dmBadges = useNotificationStore((state) => state.summary.dmConversations);
+  const loadDmConversations = useDmStore((state) => state.loadConversations);
+  const dmUnread = Object.values(dmBadges).reduce(
+    (sum, badge) => sum + (badge.importantCount > 0 ? badge.importantCount : badge.hasUnread ? 1 : 0),
+    0,
+  );
   const [navQuery, setNavQuery] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const createChannelOpen = useUiStore((state) => state.createChannelOpen);
@@ -77,12 +86,19 @@ export function NavigationSidebar() {
   }, [normalizedQuery, t]);
 
   const chooseFilter = async (filter: ConversationFilter, folderId?: string) => {
+    useUiStore.setState({ activeView: "workspace" });
     await setFilters({ filter, folderId });
   };
 
   const chooseChannel = async (channelId: string) => {
+    useUiStore.setState({ activeView: "workspace" });
     await selectChannel(channelId);
     selectUiChannel(channelId);
+  };
+
+  const openMessages = () => {
+    selectDm(useDmStore.getState().activeConversationId);
+    void loadDmConversations();
   };
 
   return (
@@ -120,12 +136,21 @@ export function NavigationSidebar() {
       </div>
 
       <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+        <NavButton
+          icon="message"
+          label={t("navigation.messages")}
+          active={activeView === "dm" || activeSelection?.kind === "dm"}
+          importantCount={dmUnread > 0 ? dmUnread : undefined}
+          hasUnread={dmUnread > 0}
+          onClick={openMessages}
+        />
+
         {conversationsEnabled && (
           <>
             <NavButton
               icon="inbox"
               label={t("navigation.myInbox")}
-              active={filtersState.filter === "mine"}
+              active={activeView !== "dm" && filtersState.filter === "mine"}
               onClick={() => void chooseFilter("mine")}
             />
 

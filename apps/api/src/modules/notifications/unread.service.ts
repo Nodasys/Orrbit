@@ -3,7 +3,7 @@ import { prisma } from "../../lib/prisma.js";
 import { emitUnreadStateUpdated } from "../../websocket/emitter.js";
 
 export async function getUnreadSummary(userId: string): Promise<UnreadSummaryDTO> {
-  const [channelStates, conversationStates, importantNotifications] = await Promise.all([
+  const [channelStates, conversationStates, dmStates, importantNotifications] = await Promise.all([
     prisma.channelReadState.findMany({
       where: {
         userId,
@@ -24,6 +24,19 @@ export async function getUnreadSummary(userId: string): Promise<UnreadSummaryDTO
         conversation: { select: { workspaceId: true } },
       },
     }),
+    prisma.dmMember.findMany({
+      where: {
+        userId,
+        leftAt: null,
+        acceptedAt: { not: null },
+        OR: [{ unreadCount: { gt: 0 } }, { importantUnreadCount: { gt: 0 } }],
+      },
+      select: {
+        conversationId: true,
+        unreadCount: true,
+        importantUnreadCount: true,
+      },
+    }),
     prisma.notification.count({
       where: {
         userId,
@@ -37,6 +50,7 @@ export async function getUnreadSummary(userId: string): Promise<UnreadSummaryDTO
   const channels: UnreadSummaryDTO["channels"] = {};
   const workspaces: UnreadSummaryDTO["workspaces"] = {};
   const conversations: UnreadSummaryDTO["conversations"] = {};
+  const dmConversations: UnreadSummaryDTO["dmConversations"] = {};
 
   let hasUnread = false;
 
@@ -70,6 +84,14 @@ export async function getUnreadSummary(userId: string): Promise<UnreadSummaryDTO
     };
   }
 
+  for (const state of dmStates) {
+    hasUnread = true;
+    dmConversations[state.conversationId] = {
+      hasUnread: state.unreadCount > 0,
+      importantCount: state.importantUnreadCount,
+    };
+  }
+
   // Important badge = unread important notifications (authoritative), not sum of channel counters.
   const importantCount = importantNotifications;
 
@@ -81,6 +103,7 @@ export async function getUnreadSummary(userId: string): Promise<UnreadSummaryDTO
     workspaces,
     channels,
     conversations,
+    dmConversations,
     importantUnreadCount: importantCount,
     notificationUnreadCount: await prisma.notification.count({
       where: { userId, dismissedAt: null, readAt: null },
@@ -209,6 +232,14 @@ export async function markEverythingRead(userId: string): Promise<UnreadSummaryD
     prisma.conversationParticipant.updateMany({
       where: { userId, unreadCount: { gt: 0 } },
       data: { unreadCount: 0, lastReadAt: new Date() },
+    }),
+    prisma.dmMember.updateMany({
+      where: { userId },
+      data: {
+        unreadCount: 0,
+        importantUnreadCount: 0,
+        lastReadAt: new Date(),
+      },
     }),
     prisma.notification.updateMany({
       where: { userId, readAt: null, dismissedAt: null },

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useAuthStore } from "../store/auth.js";
 import { useChatStore } from "../store/chat.js";
 import { useConversationStore } from "../store/conversations.js";
+import { useDmStore } from "../store/dm.js";
 import { useSettingsStore } from "../store/settings.js";
 import { useUiStore } from "../store/ui.js";
 import { connectionManager } from "../lib/connection-manager.js";
@@ -9,6 +10,7 @@ import { WorkspaceRail } from "../components/layout/WorkspaceRail.js";
 import { NavigationSidebar } from "../components/layout/NavigationSidebar.js";
 import { ConversationList } from "../components/conversation/ConversationList.js";
 import { ConversationView } from "../components/conversation/ConversationView.js";
+import { DmShell } from "../components/dm/DmShell.js";
 import { RightContextPanel } from "../components/layout/RightContextPanel.js";
 import { WorkspaceMembersPanel } from "../components/layout/WorkspaceMembersPanel.js";
 import { ThreadPanel } from "../components/thread/ThreadPanel.js";
@@ -33,6 +35,7 @@ export function AppShell() {
   const loadWorkspaces = useChatStore((s) => s.loadWorkspaces);
   const attachChannelRealtime = useChatStore((s) => s.attachRealtime);
   const attachConversationRealtime = useConversationStore((s) => s.attachRealtime);
+  const attachDmRealtime = useDmStore((s) => s.attachRealtime);
   const workspaces = useChatStore((s) => s.workspaces);
   const loadingWorkspaces = useChatStore((s) => s.loadingWorkspaces);
   const activeWorkspaceId = useChatStore((s) => s.activeWorkspaceId);
@@ -40,7 +43,9 @@ export function AppShell() {
   const chatError = useChatStore((s) => s.error);
   const setConversationWorkspace = useConversationStore((s) => s.setWorkspace);
   const conversationError = useConversationStore((s) => s.error);
+  const dmError = useDmStore((s) => s.error);
   const activeSelection = useUiStore((s) => s.activeSelection);
+  const activeView = useUiStore((s) => s.activeView);
   const selectUiChannel = useUiStore((s) => s.selectChannel);
   const collapsed = useUiStore((s) => s.conversationsPanelCollapsed);
   const toggleConversationsPanel = useUiStore((s) => s.toggleConversationsPanel);
@@ -54,6 +59,7 @@ export function AppShell() {
   const lastError = useConnectionStore((s) => s.lastError);
   const logout = useAuthStore((s) => s.logout);
   const [createOpen, setCreateOpen] = useState(false);
+  const dmView = activeView === "dm" || activeSelection?.kind === "dm";
 
   usePresenceActivity();
 
@@ -70,6 +76,7 @@ export function AppShell() {
     const unregisterRecovery = connectionManager.registerRecoveryHook(async () => {
       await useChatStore.getState().restoreSubscriptions();
       await useConversationStore.getState().restoreSubscriptions();
+      await useDmStore.getState().restoreSubscriptions();
       useThreadStore.getState().restoreSubscriptions();
       await useNotificationStore.getState().refreshSummary();
     });
@@ -103,19 +110,21 @@ export function AppShell() {
     void loadWorkspaces();
     const detachChannel = attachChannelRealtime();
     const detachConversation = attachConversationRealtime();
+    const detachDm = attachDmRealtime();
     return () => {
       detachChannel();
       detachConversation();
+      detachDm();
     };
-  }, [loadWorkspaces, attachChannelRealtime, attachConversationRealtime]);
+  }, [loadWorkspaces, attachChannelRealtime, attachConversationRealtime, attachDmRealtime]);
 
   useEffect(() => {
     void setConversationWorkspace(activeWorkspaceId);
   }, [activeWorkspaceId, setConversationWorkspace]);
 
   useEffect(() => {
-    if (activeChannelId && !activeSelection) selectUiChannel(activeChannelId);
-  }, [activeChannelId, activeSelection, selectUiChannel]);
+    if (activeChannelId && !activeSelection && !dmView) selectUiChannel(activeChannelId);
+  }, [activeChannelId, activeSelection, selectUiChannel, dmView]);
 
   const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId);
   const conversationsEnabled = activeWorkspace?.conversationsEnabled ?? true;
@@ -161,35 +170,50 @@ export function AppShell() {
     <div className="relative flex h-full min-w-[860px] w-full overflow-hidden bg-bg">
       <WorkspaceRail />
       <NavigationSidebar />
-      {conversationsEnabled && <ConversationList />}
-      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-        <div className="app-no-drag flex shrink-0 items-center gap-3 border-b border-border bg-bg-panel px-3 py-2">
-          <div className="min-w-0 flex-1">
-            <GlobalSearchBar />
+      {dmView ? (
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="app-no-drag flex shrink-0 items-center gap-3 border-b border-border bg-bg-panel px-3 py-2">
+            <div className="min-w-0 flex-1">
+              <GlobalSearchBar />
+            </div>
+            <NotificationBell />
           </div>
-          <NotificationBell />
+          <ConnectionBanner />
+          <DmShell />
         </div>
-        <ConnectionBanner />
-        {collapsed && conversationsEnabled && activeSelection?.kind !== "channel" && (
-          <div className="absolute left-0 top-2 z-20">
-            <CollapsiblePanelToggle
-              collapsed={collapsed}
-              onToggle={() => void toggleConversationsPanel()}
-              className="ml-2 bg-bg-panel shadow-md"
-            />
-          </div>
-        )}
-        <ConversationView />
-      </div>
-      {activeSelection?.kind === "channel" ? (
-        activeThreadId ? <ThreadPanel /> : <WorkspaceMembersPanel />
       ) : (
-        <RightContextPanel />
+        <>
+          {conversationsEnabled && <ConversationList />}
+          <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+            <div className="app-no-drag flex shrink-0 items-center gap-3 border-b border-border bg-bg-panel px-3 py-2">
+              <div className="min-w-0 flex-1">
+                <GlobalSearchBar />
+              </div>
+              <NotificationBell />
+            </div>
+            <ConnectionBanner />
+            {collapsed && conversationsEnabled && activeSelection?.kind !== "channel" && (
+              <div className="absolute left-0 top-2 z-20">
+                <CollapsiblePanelToggle
+                  collapsed={collapsed}
+                  onToggle={() => void toggleConversationsPanel()}
+                  className="ml-2 bg-bg-panel shadow-md"
+                />
+              </div>
+            )}
+            <ConversationView />
+          </div>
+          {activeSelection?.kind === "channel" ? (
+            activeThreadId ? <ThreadPanel /> : <WorkspaceMembersPanel />
+          ) : (
+            <RightContextPanel />
+          )}
+        </>
       )}
-      {(chatError || conversationError) && (
+      {(chatError || conversationError || dmError) && (
         <div className="pointer-events-none absolute bottom-3 left-[566px] right-3 z-40 flex justify-center">
           <div className="max-w-xl rounded-md border border-danger/30 bg-[#241419] px-3 py-2 text-[11px] text-red-200 shadow-xl">
-            {chatError ?? conversationError}
+            {chatError ?? conversationError ?? dmError}
           </div>
         </div>
       )}

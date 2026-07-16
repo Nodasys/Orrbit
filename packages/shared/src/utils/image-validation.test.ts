@@ -8,7 +8,10 @@ import {
 import {
   applyZoomDelta,
   computeMinimumCoverZoom,
+  isIdentityTransform,
   normalizeCropArea,
+  percentToZoom,
+  zoomToPercent,
 } from "../utils/image-crop-math.js";
 import {
   extensionFromFilename,
@@ -140,5 +143,20 @@ describe("image crop math", () => {
     assert.equal(applyZoomDelta(1.5, 0.2, 1, 3), 1.7);
     assert.equal(applyZoomDelta(2.9, 0.5, 1, 3), 3);
     assert.equal(applyZoomDelta(1.1, -0.5, 1, 3), 1);
+  });
+
+  test("zoom percent is relative to min cover zoom", () => {
+    assert.equal(zoomToPercent(1, 1), 100);
+    assert.equal(zoomToPercent(2, 1), 200);
+    assert.equal(zoomToPercent(1.5, 1), 150);
+    assert.equal(percentToZoom(200, 1, 4), 2);
+    assert.equal(percentToZoom(50, 1, 4), 1);
+  });
+
+  test("identity transform detects unchanged editor state", () => {
+    assert.equal(isIdentityTransform({ x: 0, y: 0 }, 1, 0, 1), true);
+    assert.equal(isIdentityTransform({ x: 12, y: 0 }, 1, 0, 1), false);
+    assert.equal(isIdentityTransform({ x: 0, y: 0 }, 1.2, 0, 1), false);
+    assert.equal(isIdentityTransform({ x: 0, y: 0 }, 1, 90, 1), false);
   });
 });

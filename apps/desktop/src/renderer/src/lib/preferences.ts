@@ -5,6 +5,14 @@ export interface PrivacyPreferences {
   showActivityStatus: boolean;
   readReceipts: boolean;
   typingIndicators: boolean;
+  /** Who may message-request this user. */
+  whoCanMessageRequest: "everyone" | "shared_workspace" | "contacts" | "nobody";
+  whoCanSeeOnlineStatus: "everyone" | "shared_workspace" | "contacts" | "nobody";
+  whoCanSeeLastActive: "everyone" | "shared_workspace" | "contacts" | "nobody";
+  sendReadReceipts: boolean;
+  sendTypingIndicators: boolean;
+  showSharedWorkspaces: boolean;
+  allowContactRequests: boolean;
   profileVisibility: "everyone" | "workspace" | "nobody";
   searchVisibility: "everyone" | "workspace" | "nobody";
   whoCanAddToGroups: "everyone" | "workspace" | "nobody";
@@ -58,6 +66,13 @@ export const defaultPreferenceDocument: UserPreferenceDocument = {
     showActivityStatus: true,
     readReceipts: true,
     typingIndicators: true,
+    whoCanMessageRequest: "shared_workspace",
+    whoCanSeeOnlineStatus: "shared_workspace",
+    whoCanSeeLastActive: "contacts",
+    sendReadReceipts: true,
+    sendTypingIndicators: true,
+    showSharedWorkspaces: true,
+    allowContactRequests: true,
     profileVisibility: "workspace",
     searchVisibility: "workspace",
     whoCanAddToGroups: "workspace",

@@ -3,10 +3,11 @@ import type { MachineSettings } from "../../../preload/bridge-types.js";
 
 export type ActiveSelection =
   | { kind: "channel"; id: string }
-  | { kind: "conversation"; id: string };
+  | { kind: "conversation"; id: string }
+  | { kind: "dm"; id: string | null };
 
 export type RightPanelView = "details" | "participants" | "activity";
-export type AppView = "workspace" | "settings";
+export type AppView = "workspace" | "settings" | "dm";
 export type SettingsSectionId = string;
 
 interface UiState {
@@ -29,6 +30,7 @@ interface UiState {
   setSettingsMobilePane: (pane: "nav" | "content") => void;
   selectChannel: (id: string) => void;
   selectConversation: (id: string) => void;
+  selectDm: (id?: string | null) => void;
   clearSelection: () => void;
   setListOpen: (open: boolean) => void;
   setFilterPanelOpen: (open: boolean) => void;
@@ -86,13 +88,26 @@ export const useUiStore = create<UiState>((set, get) => ({
   },
 
   selectChannel(id) {
-    set({ activeSelection: { kind: "channel", id } });
+    set({
+      activeView: "workspace",
+      activeSelection: { kind: "channel", id },
+    });
     void get().applySelectionPanelDefault({ kind: "channel", id });
   },
 
   selectConversation(id) {
-    set({ activeSelection: { kind: "conversation", id } });
+    set({
+      activeView: "workspace",
+      activeSelection: { kind: "conversation", id },
+    });
     void get().applySelectionPanelDefault({ kind: "conversation", id });
+  },
+
+  selectDm(id = null) {
+    set({
+      activeView: "dm",
+      activeSelection: { kind: "dm", id },
+    });
   },
 
   clearSelection() {

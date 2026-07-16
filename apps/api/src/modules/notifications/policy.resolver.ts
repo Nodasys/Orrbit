@@ -77,7 +77,8 @@ function isMentionLike(type: NotificationType): boolean {
     type === "HERE_MENTION" ||
     type === "CONVERSATION_MENTION" ||
     type === "MESSAGE_REPLY" ||
-    type === "DIRECT_MESSAGE"
+    type === "DIRECT_MESSAGE" ||
+    type === "DM_MESSAGE_REQUEST"
   );
 }
 
@@ -101,6 +102,9 @@ function typeEnabled(type: NotificationType, prefs: NotificationPreferencesInput
     case "THREAD_CREATED":
       return prefs.followedConversations;
     case "DIRECT_MESSAGE":
+    case "DM_MESSAGE_REQUEST":
+      return prefs.directMessages;
+    case "DM_CONTACT_REQUEST":
       return prefs.directMessages;
     case "CHANNEL_MESSAGE":
       return prefs.groupMessages;

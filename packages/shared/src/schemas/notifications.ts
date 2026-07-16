@@ -163,6 +163,7 @@ export const unreadSummaryDTOSchema = z.object({
   workspaces: z.record(z.string().uuid(), unreadBadgeChannelSchema),
   channels: z.record(z.string().uuid(), unreadBadgeChannelSchema),
   conversations: z.record(z.string().uuid(), unreadBadgeChannelSchema),
+  dmConversations: z.record(z.string().uuid(), unreadBadgeChannelSchema).default({}),
   importantUnreadCount: z.number().int().min(0),
   notificationUnreadCount: z.number().int().min(0),
 });

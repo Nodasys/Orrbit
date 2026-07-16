@@ -1481,6 +1481,293 @@ export class ApiClient {
   }): Promise<{ ok: true }> {
     return this.request("/instance/ownership/transfer", { method: "POST", body: JSON.stringify(input) });
   }
+
+  // ------------------------ Private messaging (DM) -----------------------
+  listDmConversations(
+    query: Partial<import("@orrbit/shared").ListDmConversationsQuery> = {},
+  ): Promise<import("@orrbit/shared").DmConversationPageDTO> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined) params.set(key, String(value));
+    }
+    const qs = params.toString();
+    return this.request(`/dm/conversations${qs ? `?${qs}` : ""}`);
+  }
+
+  resolveOrCreateDirectDm(
+    userId: string,
+  ): Promise<import("@orrbit/shared").DmConversationDetailDTO> {
+    return this.request("/dm/conversations/direct", {
+      method: "POST",
+      body: JSON.stringify({ userId }),
+    });
+  }
+
+  createDmGroup(
+    input: import("@orrbit/shared").CreateGroupConversationInput,
+  ): Promise<import("@orrbit/shared").DmConversationDetailDTO> {
+    return this.request("/dm/conversations/group", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  getDmConversation(
+    conversationId: string,
+  ): Promise<import("@orrbit/shared").DmConversationDetailDTO> {
+    return this.request(`/dm/conversations/${conversationId}`);
+  }
+
+  listDmMessages(
+    conversationId: string,
+    query: Partial<import("@orrbit/shared").ListDmMessagesQuery> = {},
+  ): Promise<import("@orrbit/shared").DmMessagePageDTO> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined) params.set(key, String(value));
+    }
+    const qs = params.toString();
+    return this.request(`/dm/conversations/${conversationId}/messages${qs ? `?${qs}` : ""}`);
+  }
+
+  createDmMessage(
+    conversationId: string,
+    input: import("@orrbit/shared").CreateDmMessageInput,
+  ): Promise<import("@orrbit/shared").DmMessageDTO> {
+    return this.request(`/dm/conversations/${conversationId}/messages`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  updateDmMessage(
+    messageId: string,
+    content: string,
+  ): Promise<import("@orrbit/shared").DmMessageDTO> {
+    return this.request(`/dm/messages/${messageId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ content }),
+    });
+  }
+
+  deleteDmMessageForEveryone(messageId: string): Promise<void> {
+    return this.request(`/dm/messages/${messageId}/everyone`, { method: "DELETE" });
+  }
+
+  hideDmMessageForMe(messageId: string): Promise<void> {
+    return this.request(`/dm/messages/${messageId}/me`, { method: "DELETE" });
+  }
+
+  toggleDmReaction(
+    messageId: string,
+    emoji: string,
+  ): Promise<{ reactions: import("@orrbit/shared").DmReactionDTO[] }> {
+    return this.request(`/dm/messages/${messageId}/reactions`, {
+      method: "POST",
+      body: JSON.stringify({ emoji }),
+    });
+  }
+
+  markDmRead(conversationId: string, lastReadMessageId: string): Promise<void> {
+    return this.request(`/dm/conversations/${conversationId}/read`, {
+      method: "POST",
+      body: JSON.stringify({ lastReadMessageId }),
+    });
+  }
+
+  getDmDraft(conversationId: string): Promise<import("@orrbit/shared").DmDraftDTO | null> {
+    return this.request(`/dm/conversations/${conversationId}/draft`);
+  }
+
+  saveDmDraft(
+    conversationId: string,
+    input: { content: string; replyToMessageId?: string | null },
+  ): Promise<import("@orrbit/shared").DmDraftDTO> {
+    return this.request(`/dm/conversations/${conversationId}/draft`, {
+      method: "PUT",
+      body: JSON.stringify(input),
+    });
+  }
+
+  listDmRequests(): Promise<{ requests: import("@orrbit/shared").DmRequestDTO[] }> {
+    return this.request("/dm/requests");
+  }
+
+  acceptDmRequest(requestId: string): Promise<import("@orrbit/shared").DmConversationDetailDTO> {
+    return this.request(`/dm/requests/${requestId}/accept`, { method: "POST" });
+  }
+
+  declineDmRequest(requestId: string): Promise<void> {
+    return this.request(`/dm/requests/${requestId}/decline`, { method: "POST" });
+  }
+
+  blockDmRequest(requestId: string): Promise<void> {
+    return this.request(`/dm/requests/${requestId}/block`, { method: "POST" });
+  }
+
+  listDmContacts(): Promise<{
+    contacts: import("@orrbit/shared").ContactDTO[];
+    incoming: import("@orrbit/shared").ContactDTO[];
+    outgoing: import("@orrbit/shared").ContactDTO[];
+  }> {
+    return this.request("/dm/contacts");
+  }
+
+  sendDmContactRequest(userId: string): Promise<import("@orrbit/shared").ContactDTO> {
+    return this.request("/dm/contacts", {
+      method: "POST",
+      body: JSON.stringify({ userId }),
+    });
+  }
+
+  acceptDmContact(requestId: string): Promise<import("@orrbit/shared").ContactDTO> {
+    return this.request(`/dm/contacts/${requestId}/accept`, { method: "POST" });
+  }
+
+  declineDmContact(requestId: string): Promise<void> {
+    return this.request(`/dm/contacts/${requestId}/decline`, { method: "POST" });
+  }
+
+  cancelDmContact(requestId: string): Promise<void> {
+    return this.request(`/dm/contacts/${requestId}`, { method: "DELETE" });
+  }
+
+  removeDmContact(userId: string): Promise<void> {
+    return this.request(`/dm/contacts/user/${userId}`, { method: "DELETE" });
+  }
+
+  listDmBlocks(): Promise<{ blocked: import("@orrbit/shared").DmUserSummaryDTO[] }> {
+    return this.request("/dm/blocks");
+  }
+
+  blockDmUser(userId: string): Promise<void> {
+    return this.request(`/dm/blocks/${userId}`, { method: "POST" });
+  }
+
+  unblockDmUser(userId: string): Promise<void> {
+    return this.request(`/dm/blocks/${userId}`, { method: "DELETE" });
+  }
+
+  updateDmGroup(
+    conversationId: string,
+    input: import("@orrbit/shared").UpdateGroupConversationInput,
+  ): Promise<import("@orrbit/shared").DmConversationDetailDTO> {
+    return this.request(`/dm/conversations/${conversationId}/group`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  }
+
+  addDmGroupMember(
+    conversationId: string,
+    userId: string,
+  ): Promise<{
+    member: unknown;
+    conversation: import("@orrbit/shared").DmConversationDetailDTO;
+  }> {
+    return this.request(`/dm/conversations/${conversationId}/members`, {
+      method: "POST",
+      body: JSON.stringify({ userId }),
+    });
+  }
+
+  removeDmGroupMember(conversationId: string, userId: string): Promise<unknown> {
+    return this.request(`/dm/conversations/${conversationId}/members/${userId}`, {
+      method: "DELETE",
+    });
+  }
+
+  leaveDmGroup(conversationId: string): Promise<void> {
+    return this.request(`/dm/conversations/${conversationId}/leave`, { method: "POST" });
+  }
+
+  pinDmMessage(messageId: string): Promise<import("@orrbit/shared").DmPinnedMessageDTO> {
+    return this.request(`/dm/messages/${messageId}/pin`, { method: "POST" });
+  }
+
+  unpinDmMessage(messageId: string): Promise<void> {
+    return this.request(`/dm/messages/${messageId}/pin`, { method: "DELETE" });
+  }
+
+  listDmPins(
+    conversationId: string,
+  ): Promise<{ pins: import("@orrbit/shared").DmPinnedMessageDTO[] }> {
+    return this.request(`/dm/conversations/${conversationId}/pins`);
+  }
+
+  saveDmMessage(
+    messageId: string,
+    note?: string,
+  ): Promise<import("@orrbit/shared").DmSavedMessageDTO> {
+    return this.request(`/dm/messages/${messageId}/save`, {
+      method: "POST",
+      body: JSON.stringify(note !== undefined ? { note } : {}),
+    });
+  }
+
+  unsaveDmMessage(messageId: string): Promise<void> {
+    return this.request(`/dm/messages/${messageId}/save`, { method: "DELETE" });
+  }
+
+  listSavedDmMessages(): Promise<{ saved: import("@orrbit/shared").DmSavedMessageDTO[] }> {
+    return this.request("/dm/saved");
+  }
+
+  searchDm(
+    query: Partial<import("@orrbit/shared").DmSearchQuery> & { q: string },
+  ): Promise<{ hits: import("@orrbit/shared").DmSearchHitDTO[]; nextCursor: string | null }> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined) params.set(key, String(value));
+    }
+    return this.request(`/dm/search?${params.toString()}`);
+  }
+
+  searchInDmConversation(
+    conversationId: string,
+    query: Partial<import("@orrbit/shared").DmSearchQuery> & { q: string },
+  ): Promise<{ hits: import("@orrbit/shared").DmSearchHitDTO[]; nextCursor: string | null }> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined) params.set(key, String(value));
+    }
+    return this.request(`/dm/conversations/${conversationId}/search?${params.toString()}`);
+  }
+
+  muteDmConversation(
+    conversationId: string,
+    durationMinutes: number,
+    muteBadge?: boolean,
+  ): Promise<import("@orrbit/shared").DmConversationDetailDTO> {
+    return this.request(`/dm/conversations/${conversationId}/mute`, {
+      method: "POST",
+      body: JSON.stringify({ durationMinutes, muteBadge }),
+    });
+  }
+
+  archiveDmConversation(
+    conversationId: string,
+  ): Promise<import("@orrbit/shared").DmConversationListItemDTO> {
+    return this.request(`/dm/conversations/${conversationId}/archive`, { method: "POST" });
+  }
+
+  unarchiveDmConversation(
+    conversationId: string,
+  ): Promise<import("@orrbit/shared").DmConversationListItemDTO> {
+    return this.request(`/dm/conversations/${conversationId}/unarchive`, { method: "POST" });
+  }
+
+  pinDmConversation(
+    conversationId: string,
+  ): Promise<import("@orrbit/shared").DmConversationListItemDTO> {
+    return this.request(`/dm/conversations/${conversationId}/pin`, { method: "POST" });
+  }
+
+  unpinDmConversation(
+    conversationId: string,
+  ): Promise<import("@orrbit/shared").DmConversationListItemDTO> {
+    return this.request(`/dm/conversations/${conversationId}/unpin`, { method: "POST" });
+  }
 }
 
 export const api = new ApiClient();

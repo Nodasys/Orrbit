@@ -1,0 +1,157 @@
+import { useTranslation } from "react-i18next";
+import type { DmConversationListItemDTO } from "@orrbit/shared";
+import { dmConversationTitle, useDmStore, type DmFilter } from "../../store/dm.js";
+import { cn } from "../../lib/cn.js";
+import { Avatar } from "../ui/Avatar.js";
+import { Icon } from "../ui/Icons.js";
+import { Spinner } from "../ui/Spinner.js";
+
+const filters: Array<{ value: DmFilter; labelKey: string }> = [
+  { value: "all", labelKey: "dm.filterAll" },
+  { value: "unread", labelKey: "dm.filterUnread" },
+  { value: "requests", labelKey: "dm.filterRequests" },
+  { value: "groups", labelKey: "dm.filterGroups" },
+  { value: "archived", labelKey: "dm.filterArchived" },
+];
+
+function formatRelative(iso: string | null): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  const diffMs = Date.now() - date.getTime();
+  const minutes = Math.floor(diffMs / 60_000);
+  if (minutes < 1) return "now";
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h`;
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function ListRow({
+  conversation,
+  active,
+  onSelect,
+}: {
+  conversation: DmConversationListItemDTO;
+  active: boolean;
+  onSelect: () => void;
+}) {
+  const { t } = useTranslation();
+  const title = dmConversationTitle(conversation);
+  const muted =
+    conversation.mutedUntil != null && new Date(conversation.mutedUntil).getTime() > Date.now();
+  const preview =
+    conversation.draftPreview?.trim()
+      ? t("dm.draftPreview", { preview: conversation.draftPreview })
+      : conversation.lastMessage?.content || t("dm.noMessages");
+
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className={cn(
+        "relative flex w-full gap-2.5 border-b border-border-subtle px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brand",
+        active ? "bg-brand-muted/70" : "hover:bg-bg-hover/70",
+      )}
+    >
+      {active && <span className="absolute inset-y-2 left-0 w-0.5 rounded-r bg-brand" />}
+      <Avatar
+        name={title}
+        avatarUrl={conversation.peer?.avatarUrl ?? conversation.iconUrl}
+        size={30}
+      />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <span className="min-w-0 flex-1 truncate text-xs font-semibold text-content">{title}</span>
+          {muted && <Icon name="bell" size={11} className="shrink-0 text-content-faint" />}
+          <time className="shrink-0 text-[9px] text-content-faint">
+            {formatRelative(conversation.lastMessageAt)}
+          </time>
+        </div>
+        <div className="mt-1 flex items-center gap-2">
+          <p
+            className={cn(
+              "min-w-0 flex-1 truncate text-[11px]",
+              conversation.draftPreview
+                ? "italic text-brand"
+                : conversation.unreadCount > 0
+                  ? "font-medium text-content"
+                  : "text-content-muted",
+            )}
+          >
+            {preview}
+          </p>
+          {conversation.unreadCount > 0 && (
+            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[9px] font-bold text-white">
+              {conversation.unreadCount > 99 ? "99+" : conversation.unreadCount}
+            </span>
+          )}
+        </div>
+      </div>
+    </button>
+  );
+}
+
+export function DmConversationList() {
+  const { t } = useTranslation();
+  const conversations = useDmStore((s) => s.conversations);
+  const filter = useDmStore((s) => s.filter);
+  const setFilter = useDmStore((s) => s.setFilter);
+  const activeConversationId = useDmStore((s) => s.activeConversationId);
+  const openConversation = useDmStore((s) => s.openConversation);
+  const loading = useDmStore((s) => s.loadingConversations);
+  const error = useDmStore((s) => s.error);
+
+  return (
+    <section className="flex h-full w-[284px] shrink-0 flex-col overflow-hidden border-r border-border bg-bg">
+      <header className="flex h-11 shrink-0 items-center border-b border-border px-3">
+        <div>
+          <h1 className="text-xs font-semibold text-content">{t("dm.title")}</h1>
+          <p className="text-[10px] text-content-faint">
+            {t("dm.inView", { count: conversations.length })}
+          </p>
+        </div>
+      </header>
+
+      <div className="flex h-9 shrink-0 items-end gap-3 overflow-x-auto border-b border-border px-3">
+        {filters.map((item) => (
+          <button
+            key={item.value}
+            type="button"
+            onClick={() => void setFilter(item.value)}
+            className={cn(
+              "shrink-0 border-b-2 pb-1.5 text-[11px] font-medium transition-colors",
+              filter === item.value
+                ? "border-brand text-content"
+                : "border-transparent text-content-faint hover:text-content",
+            )}
+          >
+            {t(item.labelKey)}
+          </button>
+        ))}
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {loading && conversations.length === 0 ? (
+          <div className="flex justify-center py-8">
+            <Spinner className="h-4 w-4" />
+          </div>
+        ) : conversations.length === 0 ? (
+          <div className="px-4 py-8 text-center">
+            <p className="text-xs text-content-faint">
+              {error ?? t("dm.emptyList")}
+            </p>
+          </div>
+        ) : (
+          conversations.map((conversation) => (
+            <ListRow
+              key={conversation.id}
+              conversation={conversation}
+              active={activeConversationId === conversation.id}
+              onSelect={() => void openConversation(conversation.id)}
+            />
+          ))
+        )}
+      </div>
+    </section>
+  );
+}
