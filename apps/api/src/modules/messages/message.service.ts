@@ -513,6 +513,31 @@ export async function createMessage(
   if (input.clientMessageId) {
     await rememberIdempotentMessageId(userId, channelId, input.clientMessageId, message.id);
   }
+
+  let replyToAuthorId: string | null = null;
+  if (input.replyToMessageId) {
+    const replyTarget = await prisma.message.findFirst({
+      where: { id: input.replyToMessageId },
+      select: { authorId: true },
+    });
+    replyToAuthorId = replyTarget?.authorId ?? null;
+  }
+
+  void import("../notifications/notification.service.js")
+    .then(({ notifyMessageRecipients }) =>
+      notifyMessageRecipients({
+        authorId: userId,
+        workspaceId: access.workspaceId,
+        channelId,
+        messageId: message.id,
+        content: input.content,
+        mentionedUserIds,
+        replyToAuthorId,
+        parentId: input.parentId ?? null,
+      }),
+    )
+    .catch(() => undefined);
+
   return dto;
 }
 

@@ -315,14 +315,41 @@ export function NotificationsSection() {
         onChange={(desktop) => void updateNotifications({ desktop })}
       />
       <ToggleRow
+        label="Notification sounds"
+        checked={notifications.sounds}
+        onChange={(sounds) => void updateNotifications({ sounds })}
+      />
+      <ToggleRow
+        label="Personal mentions"
+        checked={notifications.personalMentions}
+        onChange={(personalMentions) => void updateNotifications({ personalMentions })}
+      />
+      <ToggleRow
+        label="Replies to my messages"
+        checked={notifications.replies}
+        onChange={(replies) => void updateNotifications({ replies })}
+      />
+      <ToggleRow
+        label="Followed conversations & threads"
+        checked={notifications.followedConversations}
+        onChange={(followedConversations) =>
+          void updateNotifications({ followedConversations })
+        }
+      />
+      <ToggleRow
         label="Direct messages"
         checked={notifications.directMessages}
         onChange={(directMessages) => void updateNotifications({ directMessages })}
       />
       <ToggleRow
-        label="Group messages"
+        label="Group / channel messages"
         checked={notifications.groupMessages}
         onChange={(groupMessages) => void updateNotifications({ groupMessages })}
+      />
+      <ToggleRow
+        label="Mentions only (channels)"
+        checked={notifications.mentionsOnly}
+        onChange={(mentionsOnly) => void updateNotifications({ mentionsOnly })}
       />
       <ToggleRow
         label="Workspace activity"
@@ -330,24 +357,26 @@ export function NotificationsSection() {
         onChange={(workspace) => void updateNotifications({ workspace })}
       />
       <ToggleRow
-        label="Mentions only"
-        checked={notifications.mentionsOnly}
-        onChange={(mentionsOnly) => void updateNotifications({ mentionsOnly })}
-      />
-      <ToggleRow
-        label="Calls"
-        checked={notifications.calls}
-        onChange={(calls) => void updateNotifications({ calls })}
-      />
-      <ToggleRow
-        label="Event reminders"
-        checked={notifications.eventReminders}
-        onChange={(eventReminders) => void updateNotifications({ eventReminders })}
+        label="Security alerts"
+        checked={notifications.security}
+        onChange={(security) => void updateNotifications({ security })}
       />
       <ToggleRow
         label="Show message preview"
         checked={notifications.preview}
         onChange={(preview) => void updateNotifications({ preview })}
+      />
+      <ToggleRow
+        label="Show taskbar badge"
+        checked={notifications.showTaskbarBadge}
+        onChange={(showTaskbarBadge) => void updateNotifications({ showTaskbarBadge })}
+      />
+      <ToggleRow
+        label="Suppress mentions while muted"
+        checked={notifications.suppressMentionsWhileMuted}
+        onChange={(suppressMentionsWhileMuted) =>
+          void updateNotifications({ suppressMentionsWhileMuted })
+        }
       />
       <SliderRow
         label="Banner duration"

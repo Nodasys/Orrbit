@@ -5,6 +5,7 @@ import { registerSessionHandlers } from "./session-store.js";
 import { registerMachineSettingsHandlers } from "./machine-settings.js";
 import { registerInstanceConnectionHandlers } from "./instance-connection.js";
 import { registerExternalLinkHandlers } from "./external-link.js";
+import { registerDesktopNotificationHandlers } from "./desktop-notifications.js";
 import { PRESENCE_IDLE_CHANNELS } from "./presence-idle.js";
 
 function isSafeNavigationUrl(url: string): boolean {
@@ -114,6 +115,7 @@ app.whenReady().then(() => {
   registerMachineSettingsHandlers(ipcMain);
   registerInstanceConnectionHandlers(ipcMain);
   registerExternalLinkHandlers(ipcMain);
+  registerDesktopNotificationHandlers();
   ipcMain.handle(PRESENCE_IDLE_CHANNELS.GET_SYSTEM_IDLE_TIME, () =>
     powerMonitor.getSystemIdleTime(),
   );

@@ -403,6 +403,33 @@
       "flags": "Drapeaux"
     }
   },
+  "notifications": {
+    "title": "Notifications",
+    "empty": "Vous êtes à jour.",
+    "markAllRead": "Tout marquer comme lu",
+    "dismiss": "Ignorer",
+    "noPreview": "Contenu indisponible",
+    "bellAria": "Notifications, {{count}} importantes",
+    "types": {
+      "PERSONAL_MENTION": "Mention",
+      "MESSAGE_REPLY": "Réponse",
+      "THREAD_REPLY": "Réponse au fil",
+      "CHANNEL_MESSAGE": "Message",
+      "CONVERSATION_MENTION": "Mention de conversation",
+      "FOLLOWED_CONVERSATION_REPLY": "Conversation suivie",
+      "NEW_ACCOUNT_LOGIN": "Nouvelle connexion",
+      "PASSWORD_CHANGED": "Mot de passe modifié",
+      "SESSION_REVOKED": "Session révoquée",
+      "UPDATE_AVAILABLE": "Mise à jour disponible",
+      "BACKUP_FAILED": "Échec de sauvegarde",
+      "INSTANCE_INVITATION": "Invitation",
+      "ROLE_ASSIGNED": "Rôle attribué",
+      "ROLE_REMOVED": "Rôle retiré",
+      "PERMISSIONS_CHANGED": "Permissions modifiées",
+      "THREAD_CREATED": "Fil créé",
+      "CHANNEL_ACCESS_GRANTED": "Accès au canal"
+    }
+  },
   "connection": {
     "reconnecting": "Orrbit a perdu la connexion. Reconnexion en cours…",
     "offline": "Vous semblez hors connexion. Orrbit se reconnectera automatiquement.",

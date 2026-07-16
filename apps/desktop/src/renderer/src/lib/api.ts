@@ -26,8 +26,10 @@ import type {
   LoginInput,
   MessageDTO,
   MessagePageDTO,
+  NotificationDTO,
   NotificationPreferencesInput,
   ProfileDTO,
+  UnreadSummaryDTO,
   RegisterInput,
   SettingsCapabilitiesDTO,
   TeamDTO,
@@ -448,6 +450,87 @@ export class ApiClient {
       "/settings/notifications",
     );
     return data.preferences;
+  }
+
+  listNotifications(query: {
+    cursor?: string;
+    limit?: number;
+    tab?: "all" | "mentions" | "conversations";
+    unreadOnly?: boolean;
+  } = {}): Promise<{ notifications: NotificationDTO[]; nextCursor: string | null }> {
+    const params = new URLSearchParams();
+    if (query.cursor) params.set("cursor", query.cursor);
+    if (query.limit) params.set("limit", String(query.limit));
+    if (query.tab) params.set("tab", query.tab);
+    if (query.unreadOnly) params.set("unreadOnly", "true");
+    const qs = params.toString();
+    return this.request(`/notifications${qs ? `?${qs}` : ""}`);
+  }
+
+  async getUnreadSummary(): Promise<UnreadSummaryDTO> {
+    const data = await this.request<{ summary: UnreadSummaryDTO }>(
+      "/notifications/unread-summary",
+    );
+    return data.summary;
+  }
+
+  async markNotificationsRead(input: {
+    notificationIds?: string[];
+    all?: boolean;
+  }): Promise<UnreadSummaryDTO> {
+    const data = await this.request<{ summary: UnreadSummaryDTO }>(
+      "/notifications/read",
+      { method: "POST", body: JSON.stringify(input) },
+    );
+    return data.summary;
+  }
+
+  async markAllNotificationsRead(): Promise<UnreadSummaryDTO> {
+    const data = await this.request<{ summary: UnreadSummaryDTO }>(
+      "/notifications/read-all",
+      { method: "POST", body: JSON.stringify({}) },
+    );
+    return data.summary;
+  }
+
+  async dismissNotification(notificationId: string): Promise<void> {
+    await this.request(`/notifications/${notificationId}/dismiss`, { method: "POST" });
+  }
+
+  async markChannelRead(
+    channelId: string,
+    lastReadMessageId?: string,
+  ): Promise<UnreadSummaryDTO> {
+    const data = await this.request<{ summary: UnreadSummaryDTO }>(
+      `/channels/${channelId}/read`,
+      {
+        method: "POST",
+        body: JSON.stringify(lastReadMessageId ? { lastReadMessageId } : {}),
+      },
+    );
+    return data.summary;
+  }
+
+  async muteChannel(channelId: string, minutes: number | null): Promise<void> {
+    await this.request(`/channels/${channelId}/mute`, {
+      method: "POST",
+      body: JSON.stringify({ minutes }),
+    });
+  }
+
+  async unmuteChannel(channelId: string): Promise<void> {
+    await this.request(`/channels/${channelId}/mute`, { method: "DELETE" });
+  }
+
+  async muteWorkspace(workspaceId: string, minutes: number | null): Promise<void> {
+    await this.request(`/workspaces/${workspaceId}/mute`, {
+      method: "POST",
+      body: JSON.stringify({ minutes }),
+    });
+  }
+
+  async unmuteWorkspace(workspaceId: string): Promise<void> {
+    await this.request(`/workspaces/${workspaceId}/mute`, { method: "DELETE" });
   }
 
   async updateNotificationPreferences(

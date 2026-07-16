@@ -1,0 +1,130 @@
+import {
+  app,
+  BrowserWindow,
+  Notification,
+  ipcMain,
+  nativeImage,
+  type NativeImage,
+} from "electron";
+
+const BADGE_CHANNELS = {
+  SET: "desktop:badge:set",
+  NOTIFY: "desktop:notification:show",
+  CLICK: "desktop:notification:click",
+} as const;
+
+const overlayCache = new Map<string, NativeImage>();
+
+function formatImportantBadgeCount(count: number): string | null {
+  if (count <= 0) return null;
+  if (count > 99) return "99+";
+  return String(count);
+}
+
+function drawBadgeIcon(label: string | "dot"): NativeImage {
+  const cached = overlayCache.get(label);
+  if (cached) return cached;
+
+  const size = 32;
+  const canvas = Buffer.alloc(size * size * 4);
+  // Simple red circle PNG via nativeImage.createFromDataURL
+  const text = label === "dot" ? "" : label;
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">
+      <circle cx="16" cy="16" r="15" fill="#e11d48"/>
+      ${
+        text
+          ? `<text x="16" y="21" text-anchor="middle" font-size="${
+              text.length > 2 ? 11 : 14
+            }" font-family="Segoe UI, Arial, sans-serif" font-weight="700" fill="#fff">${text}</text>`
+          : ""
+      }
+    </svg>`;
+  const image = nativeImage.createFromDataURL(
+    `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
+  );
+  overlayCache.set(label, image);
+  return image;
+}
+
+function getMainWindow(): BrowserWindow | null {
+  const focused = BrowserWindow.getFocusedWindow();
+  if (focused && !focused.isDestroyed()) return focused;
+  return BrowserWindow.getAllWindows().find((win) => !win.isDestroyed()) ?? null;
+}
+
+export function registerDesktopNotificationHandlers(): void {
+  ipcMain.handle(
+    BADGE_CHANNELS.SET,
+    (_event, payload: { hasUnread: boolean; importantCount: number }) => {
+      const win = getMainWindow();
+      if (!win || win.isDestroyed()) return { ok: false };
+
+      if (process.platform === "darwin") {
+        const label = formatImportantBadgeCount(payload.importantCount);
+        if (label) {
+          appDockSetBadge(label);
+        } else if (payload.hasUnread) {
+          appDockSetBadge("•");
+        } else {
+          appDockSetBadge("");
+        }
+      }
+
+      if (process.platform === "win32") {
+        if (payload.importantCount > 0) {
+          const label = formatImportantBadgeCount(payload.importantCount) ?? "1";
+          win.setOverlayIcon(drawBadgeIcon(label), `${payload.importantCount} important`);
+        } else if (payload.hasUnread) {
+          win.setOverlayIcon(drawBadgeIcon("dot"), "Unread messages");
+        } else {
+          win.setOverlayIcon(null, "");
+        }
+      }
+
+      return { ok: true };
+    },
+  );
+
+  ipcMain.handle(
+    BADGE_CHANNELS.NOTIFY,
+    (
+      event,
+      payload: {
+        title: string;
+        body: string;
+        notificationId: string;
+        silent?: boolean;
+      },
+    ) => {
+      if (!Notification.isSupported()) return { ok: false, reason: "unsupported" };
+
+      const notification = new Notification({
+        title: payload.title,
+        body: payload.body,
+        silent: Boolean(payload.silent),
+      });
+
+      notification.on("click", () => {
+        const win = BrowserWindow.fromWebContents(event.sender) ?? getMainWindow();
+        if (win && !win.isDestroyed()) {
+          if (win.isMinimized()) win.restore();
+          win.show();
+          win.focus();
+          win.webContents.send(BADGE_CHANNELS.CLICK, {
+            notificationId: payload.notificationId,
+          });
+        }
+      });
+
+      notification.show();
+      return { ok: true };
+    },
+  );
+}
+
+function appDockSetBadge(text: string): void {
+  app.dock?.setBadge(text);
+}
+
+export { BADGE_CHANNELS };

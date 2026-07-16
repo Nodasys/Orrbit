@@ -55,6 +55,13 @@ export const SOCKET_EVENTS = {
 
   // system updates
   UPDATE_PROGRESS: "system:update:progress",
+
+  // notifications + unread
+  NOTIFICATION_CREATED: "notification:created",
+  NOTIFICATION_UPDATED: "notification:updated",
+  NOTIFICATION_READ: "notification:read",
+  NOTIFICATION_DISMISSED: "notification:dismissed",
+  UNREAD_STATE_UPDATED: "unread_state:updated",
 } as const;
 
 export type SocketEventName =

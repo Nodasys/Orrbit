@@ -484,6 +484,21 @@ export async function createConversationMessage(
   });
   const dto = toConversationMessageDTO(message);
   emitConversationMessageNew(conversationId, dto);
+
+  const mentionedUserIds = message.mentions.map((mention) => mention.userId);
+  void import("../notifications/notification.service.js")
+    .then(({ notifyConversationRecipients }) =>
+      notifyConversationRecipients({
+        authorId: userId,
+        workspaceId: access.workspaceId,
+        conversationId,
+        messageId: message.id,
+        content: input.content,
+        mentionedUserIds,
+      }),
+    )
+    .catch(() => undefined);
+
   return dto;
 }
 

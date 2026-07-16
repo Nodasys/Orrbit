@@ -6,6 +6,7 @@ import {
 import { INSTANCE_CONNECTION_CHANNELS } from "../main/instance-connection.js";
 import { PRESENCE_IDLE_CHANNELS } from "../main/presence-idle.js";
 import { EXTERNAL_LINK_CHANNELS } from "../main/external-link.js";
+import { BADGE_CHANNELS } from "../main/desktop-notifications.js";
 import type { InstanceConnectionSettings, MachineSettings, SavedInstanceConnection } from "./bridge-types.js";
 
 /**
@@ -50,6 +51,26 @@ const api = {
   shell: {
     openExternalUrl: (url: string): Promise<{ ok: boolean }> =>
       ipcRenderer.invoke(EXTERNAL_LINK_CHANNELS.OPEN, url),
+  },
+  notifications: {
+    setBadge: (payload: {
+      hasUnread: boolean;
+      importantCount: number;
+    }): Promise<{ ok: boolean }> => ipcRenderer.invoke(BADGE_CHANNELS.SET, payload),
+    showDesktop: (payload: {
+      title: string;
+      body: string;
+      notificationId: string;
+      silent?: boolean;
+    }): Promise<{ ok: boolean; reason?: string }> =>
+      ipcRenderer.invoke(BADGE_CHANNELS.NOTIFY, payload),
+    onClick: (listener: (payload: { notificationId: string }) => void): (() => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, payload: { notificationId: string }) =>
+        listener(payload);
+      ipcRenderer.on(BADGE_CHANNELS.CLICK, handler);
+      return () => ipcRenderer.removeListener(BADGE_CHANNELS.CLICK, handler);
+    },
+    isWindowFocused: (): boolean => document.hasFocus(),
   },
 };
 

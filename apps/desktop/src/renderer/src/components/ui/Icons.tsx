@@ -4,6 +4,7 @@ export type IconName =
   | "activity"
   | "archive"
   | "at"
+  | "bell"
   | "chevron"
   | "close"
   | "filter"
@@ -38,6 +39,12 @@ const paths: Record<IconName, React.ReactNode> = {
     <>
       <circle cx="12" cy="12" r="4" />
       <path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8" />
+    </>
+  ),
+  bell: (
+    <>
+      <path d="M6 9a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9" />
+      <path d="M10 20a2 2 0 0 0 4 0" />
     </>
   ),
   chevron: <path d="m9 18 6-6-6-6" />,

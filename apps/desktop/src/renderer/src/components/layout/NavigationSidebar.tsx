@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ConversationFilter } from "@orrbit/shared";
+import { formatImportantBadgeCount, type ConversationFilter } from "@orrbit/shared";
 import { useChatStore } from "../../store/chat.js";
 import { useConversationStore } from "../../store/conversations.js";
+import { useNotificationStore } from "../../store/notifications.js";
 import { useUiStore } from "../../store/ui.js";
 import { cn } from "../../lib/cn.js";
 import { fieldClass } from "../../lib/fieldStyles.js";
@@ -37,6 +38,7 @@ export function NavigationSidebar() {
   const setFilters = useConversationStore((state) => state.setFilters);
   const filtersState = useConversationStore((state) => state.filters);
   const conversations = useConversationStore((state) => state.conversations);
+  const channelBadges = useNotificationStore((state) => state.summary.channels);
   const [navQuery, setNavQuery] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const createChannelOpen = useUiStore((state) => state.createChannelOpen);
@@ -179,16 +181,21 @@ export function NavigationSidebar() {
           {loadingChannels ? (
             <div className="flex justify-center py-3"><Spinner className="h-4 w-4" /></div>
           ) : filteredChannels.length ? (
-            filteredChannels.map((channel) => (
+            filteredChannels.map((channel) => {
+              const badge = channelBadges[channel.id];
+              return (
               <NavButton
                 key={channel.id}
                 icon={channel.type === "private" ? "lock" : "hash"}
                 label={channel.name}
                 active={activeSelection?.kind === "channel" && activeSelection.id === channel.id}
+                importantCount={badge?.importantCount}
+                hasUnread={badge?.hasUnread}
                 onClick={() => void chooseChannel(channel.id)}
                 onContextMenu={(event) => openContextMenu(event, buildChannelContextMenu(channel))}
               />
-            ))
+              );
+            })
           ) : (
             <p className="px-2 py-1 text-[11px] text-content-faint">
               {normalizedQuery ? t("search.noResults") : t("navigation.noChannels")}
@@ -234,6 +241,8 @@ function NavButton({
   label,
   active,
   count,
+  importantCount,
+  hasUnread,
   onClick,
   onContextMenu,
 }: {
@@ -241,9 +250,12 @@ function NavButton({
   label: string;
   active: boolean;
   count?: number;
+  importantCount?: number;
+  hasUnread?: boolean;
   onClick: () => void;
   onContextMenu?: (event: React.MouseEvent) => void;
 }) {
+  const mentionLabel = formatImportantBadgeCount(importantCount ?? 0);
   return (
     <button
       onClick={onClick}
@@ -252,12 +264,22 @@ function NavButton({
         "flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-xs transition-colors",
         active
           ? "bg-brand-muted text-content"
-          : "text-content-muted hover:bg-bg-hover hover:text-content",
+          : hasUnread || mentionLabel
+            ? "font-medium text-content hover:bg-bg-hover"
+            : "text-content-muted hover:bg-bg-hover hover:text-content",
       )}
     >
       <Icon name={icon} size={13} className={active ? "text-brand" : "text-content-faint"} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {count !== undefined && <span className="text-[10px] text-content-faint">{count}</span>}
+      {mentionLabel ? (
+        <span className="min-w-[16px] rounded-full bg-danger px-1 text-center text-[10px] font-semibold text-white">
+          {mentionLabel}
+        </span>
+      ) : hasUnread ? (
+        <span className="h-2 w-2 rounded-full bg-danger" aria-hidden />
+      ) : count !== undefined ? (
+        <span className="text-[10px] text-content-faint">{count}</span>
+      ) : null}
     </button>
   );
 }

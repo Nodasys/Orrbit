@@ -20,6 +20,7 @@ export * from "./schemas/socket.js";
 export * from "./schemas/conversation.js";
 export * from "./schemas/organization.js";
 export * from "./schemas/settings.js";
+export * from "./schemas/notifications.js";
 export * from "./schemas/presence.js";
 export * from "./schemas/search.js";
 export * from "./schemas/gif.js";

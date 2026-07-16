@@ -23,9 +23,11 @@ import { LayoutOverlays } from "../components/layout/LayoutOverlays.js";
 import { ConnectionBanner } from "../components/layout/ConnectionBanner.js";
 import { BackendIndicator } from "../components/layout/BackendIndicator.js";
 import { GlobalSearchBar } from "../components/search/GlobalSearchBar.js";
+import { NotificationBell } from "../components/notifications/NotificationCenter.js";
 import { ToastHost } from "../components/ui/ToastHost.js";
 import { usePresenceActivity } from "../hooks/usePresenceActivity.js";
 import { useConnectionStore } from "../store/connection.js";
+import { useNotificationStore } from "../store/notifications.js";
 
 export function AppShell() {
   const loadWorkspaces = useChatStore((s) => s.loadWorkspaces);
@@ -60,17 +62,28 @@ export function AppShell() {
   }, [hydrateConnection]);
 
   useEffect(() => {
+    return useNotificationStore.getState().hydrate();
+  }, []);
+
+  useEffect(() => {
     const stopManager = connectionManager.start();
     const unregisterRecovery = connectionManager.registerRecoveryHook(async () => {
       await useChatStore.getState().restoreSubscriptions();
       await useConversationStore.getState().restoreSubscriptions();
       useThreadStore.getState().restoreSubscriptions();
+      await useNotificationStore.getState().refreshSummary();
     });
     return () => {
       unregisterRecovery();
       stopManager();
     };
   }, []);
+
+  useEffect(() => {
+    if (activeChannelId) {
+      void useNotificationStore.getState().markActiveChannelRead();
+    }
+  }, [activeChannelId]);
 
   useEffect(() => {
     if (!sessionValid && connectionPhase === "failed" && lastError === "Session expired") {
@@ -151,7 +164,10 @@ export function AppShell() {
       {conversationsEnabled && <ConversationList />}
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="app-no-drag flex shrink-0 items-center gap-3 border-b border-border bg-bg-panel px-3 py-2">
-          <GlobalSearchBar />
+          <div className="min-w-0 flex-1">
+            <GlobalSearchBar />
+          </div>
+          <NotificationBell />
         </div>
         <ConnectionBanner />
         {collapsed && conversationsEnabled && activeSelection?.kind !== "channel" && (

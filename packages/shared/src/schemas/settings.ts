@@ -68,31 +68,10 @@ export const updatePreferencesSchema = z
   })
   .strict();
 
-export const notificationPreferencesSchema = z
-  .object({
-    desktop: z.boolean().default(true),
-    browser: z.boolean().default(false),
-    mentionsOnly: z.boolean().default(false),
-    directMessages: z.boolean().default(true),
-    groupMessages: z.boolean().default(true),
-    workspace: z.boolean().default(true),
-    calls: z.boolean().default(true),
-    eventReminders: z.boolean().default(true),
-    preview: z.boolean().default(true),
-    durationSeconds: z.number().int().min(1).max(60).default(5),
-    doNotDisturb: z
-      .object({
-        enabled: z.boolean(),
-        start: z.string().regex(/^\d{2}:\d{2}$/),
-        end: z.string().regex(/^\d{2}:\d{2}$/),
-        timeZone: z.string().max(100),
-      })
-      .nullable()
-      .default(null),
-    workspaceOverrides: z.record(z.string().uuid(), z.boolean()).default({}),
-    channelOverrides: z.record(z.string().uuid(), z.boolean()).default({}),
-  })
-  .strict();
+export {
+  notificationPreferencesSchema,
+  type NotificationPreferencesInput,
+} from "./notifications.js";
 
 export const updateSessionSchema = z
   .object({
@@ -211,9 +190,6 @@ export const updateWorkspaceRoleSchema = createWorkspaceRoleSchema
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export type UpdatePreferencesInput = z.infer<typeof updatePreferencesSchema>;
-export type NotificationPreferencesInput = z.infer<
-  typeof notificationPreferencesSchema
->;
 export type UpdateSessionInput = z.infer<typeof updateSessionSchema>;
 export type ExportSectionsInput = z.infer<typeof exportSectionsSchema>;
 export type MemberListQuery = z.infer<typeof memberListQuerySchema>;

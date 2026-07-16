@@ -7,8 +7,10 @@ import type {
   ConversationPriorityUpdateDTO,
   ConversationStatusUpdateDTO,
   MessageDTO,
+  NotificationDTO,
   ReactionUpdatedDTO,
   ThreadSummaryUpdateDTO,
+  UnreadSummaryDTO,
   UpdateProgressDTO,
 } from "@orrbit/shared";
 
@@ -114,6 +116,25 @@ export function emitConversationLabelsUpdated(
 
 export function emitUpdateProgress(userId: string, progress: UpdateProgressDTO): void {
   io?.to(userRoom(userId)).emit(SOCKET_EVENTS.UPDATE_PROGRESS, progress);
+}
+
+export function emitNotificationCreated(
+  userId: string,
+  notification: NotificationDTO & { desktop?: boolean; sound?: boolean },
+): void {
+  io?.to(userRoom(userId)).emit(SOCKET_EVENTS.NOTIFICATION_CREATED, notification);
+}
+
+export function emitNotificationRead(userId: string, notificationIds: string[]): void {
+  io?.to(userRoom(userId)).emit(SOCKET_EVENTS.NOTIFICATION_READ, { notificationIds });
+}
+
+export function emitNotificationDismissed(userId: string, notificationId: string): void {
+  io?.to(userRoom(userId)).emit(SOCKET_EVENTS.NOTIFICATION_DISMISSED, { notificationId });
+}
+
+export function emitUnreadStateUpdated(userId: string, summary: UnreadSummaryDTO): void {
+  io?.to(userRoom(userId)).emit(SOCKET_EVENTS.UNREAD_STATE_UPDATED, summary);
 }
 
 export function emitPresenceUpdated(payload: {

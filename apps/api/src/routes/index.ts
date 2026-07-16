@@ -20,6 +20,7 @@ import { instanceRoutes } from "../modules/instance/instance.routes.js";
 import { registerHealthRoutes } from "./health.routes.js";
 import { installationRoutes } from "../modules/installation/installation.routes.js";
 import { installationSetupGuard } from "../middlewares/installation-guard.js";
+import { notificationRoutes } from "../modules/notifications/notification.routes.js";
 
 /** Register all HTTP routes under the /api prefix. */
 export async function registerRoutes(app: FastifyInstance): Promise<void> {
@@ -35,6 +36,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       await api.register(workspaceRoutes);
       await api.register(channelRoutes);
       await api.register(messageRoutes);
+      await api.register(notificationRoutes);
       await api.register(conversationRoutes);
       await api.register(labelRoutes);
       await api.register(teamRoutes);

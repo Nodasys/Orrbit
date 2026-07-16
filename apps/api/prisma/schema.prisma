@@ -102,6 +102,18 @@ enum UserPresenceStatus {
   invisible
 }
 
+enum NotificationPriority {
+  low
+  normal
+  high
+  urgent
+}
+
+enum NotificationMuteTarget {
+  workspace
+  channel
+}
+
 // ---------------------------------------------------------------------------
 // Users & auth
 // ---------------------------------------------------------------------------
@@ -181,6 +193,10 @@ model User {
   installationAsAdmin      Installation?             @relation("InstallationAdministrator")
   installationSessions     InstallationSession[]
   instanceRoleAssignments  InstanceRoleAssignment[]
+  notifications            Notification[]            @relation("NotificationRecipient")
+  notificationActors       Notification[]            @relation("NotificationActor")
+  channelReadStates        ChannelReadState[]
+  notificationMutes        NotificationMute[]
 
   @@index([email])
   @@index([usernameNormalized])
@@ -431,6 +447,7 @@ model Channel {
   conversations Conversation[]
   messageReferences MessageChannelReference[]
   messageLinks      MessageLink[]
+  readStates        ChannelReadState[]
 
   @@unique([workspaceId, name])
   @@index([workspaceId])
@@ -1083,4 +1100,75 @@ model InstallationSession {
 
   @@index([userId, expiresAt])
   @@index([expiresAt])
+}
+
+// ---------------------------------------------------------------------------
+// Notifications & channel unread
+// ---------------------------------------------------------------------------
+
+model Notification {
+  id               String               @id @default(uuid()) @db.Uuid
+  userId           String               @db.Uuid
+  user             User                 @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  type             String
+  priority         NotificationPriority @default(normal)
+  workspaceId      String?              @db.Uuid
+  channelId        String?              @db.Uuid
+  conversationId   String?              @db.Uuid
+  messageId        String?              @db.Uuid
+  actorUserId      String?              @db.Uuid
+  actorUser        User?                @relation("NotificationActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  titleKey         String
+  preview          String?              @db.VarChar(280)
+  metadata         Json                 @default("{}")
+  deduplicationKey String
+  countsAsImportant Boolean             @default(false)
+  readAt           DateTime?
+  dismissedAt      DateTime?
+  desktopDeliveredAt DateTime?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  @@unique([userId, deduplicationKey])
+  @@index([userId, readAt, createdAt])
+  @@index([userId, dismissedAt, createdAt])
+  @@index([userId, type, createdAt])
+  @@index([workspaceId, userId])
+  @@index([channelId, userId])
+  @@index([messageId])
+  @@index([createdAt])
+}
+
+model ChannelReadState {
+  id                  String    @id @default(uuid()) @db.Uuid
+  userId              String    @db.Uuid
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channelId           String    @db.Uuid
+  channel             Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  lastReadMessageId   String?   @db.Uuid
+  lastReadAt          DateTime?
+  unreadCount         Int       @default(0)
+  importantUnreadCount Int      @default(0)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@unique([userId, channelId])
+  @@index([userId, unreadCount])
+  @@index([userId, importantUnreadCount])
+  @@index([channelId])
+}
+
+model NotificationMute {
+  id         String                @id @default(uuid()) @db.Uuid
+  userId     String                @db.Uuid
+  user       User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  targetType NotificationMuteTarget
+  targetId   String                @db.Uuid
+  mutedUntil DateTime?
+  createdAt  DateTime              @default(now())
+  updatedAt  DateTime              @updatedAt
+
+  @@unique([userId, targetType, targetId])
+  @@index([userId, mutedUntil])
+  @@index([mutedUntil])
 }
