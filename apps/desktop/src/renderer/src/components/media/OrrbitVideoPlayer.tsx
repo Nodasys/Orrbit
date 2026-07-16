@@ -7,6 +7,7 @@ import { buildMediaAttachmentMenu } from "./media-context-menu.js";
 import { openContextMenu } from "../context-menu/ContextMenu.js";
 import type { ContextMenuEntry } from "../../store/contextMenu.js";
 import { useToastStore } from "../../store/toast.js";
+import { useDataSaver } from "../../hooks/useDataSaver.js";
 import { Icon } from "../ui/Icons.js";
 import { cn } from "../../lib/cn.js";
 
@@ -23,6 +24,7 @@ function formatTime(seconds: number): string {
 export function OrrbitVideoPlayer({ attachment }: { attachment: MediaAttachmentDTO }) {
   const { t } = useTranslation();
   const pushToast = useToastStore((s) => s.push);
+  const { active: dataSaver, prefs } = useDataSaver();
   const canPlay = Boolean(attachment.urls.primary || attachment.urls.original);
   const processing =
     attachment.status === "queued" || attachment.status === "processing";
@@ -251,7 +253,7 @@ export function OrrbitVideoPlayer({ attachment }: { attachment: MediaAttachmentD
           src={url}
           poster={poster ?? undefined}
           playsInline
-          preload="metadata"
+          preload={dataSaver || !prefs.preloadMedia || !prefs.autoplayVideos ? "none" : "metadata"}
           className="max-h-72 w-full bg-black object-contain group-[:fullscreen]:h-full group-[:fullscreen]:max-h-full group-[:fullscreen]:w-full group-[:fullscreen]:max-w-full"
           onClick={() => {
             setLocalMenu(null);

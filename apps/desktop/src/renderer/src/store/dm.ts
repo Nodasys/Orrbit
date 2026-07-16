@@ -64,6 +64,7 @@ interface DmState {
   forwardMessageIds: string[] | null;
   pinnedPanelOpen: boolean;
   favoritesPanelOpen: boolean;
+  contentPanelOpen: boolean;
 
   attachRealtime: () => () => void;
   loadConversations: (filter?: DmFilter) => Promise<void>;
@@ -114,6 +115,7 @@ interface DmState {
   unsaveMessage: (messageId: string) => Promise<void>;
   setPinnedPanelOpen: (open: boolean) => void;
   setFavoritesPanelOpen: (open: boolean) => void;
+  setContentPanelOpen: (open: boolean) => void;
   openThread: (messageId: string) => Promise<void>;
   closeThread: () => void;
   jumpToMessage: (conversationId: string, messageId: string) => Promise<void>;
@@ -153,6 +155,7 @@ const initialState = {
   forwardMessageIds: null as string[] | null,
   pinnedPanelOpen: false,
   favoritesPanelOpen: false,
+  contentPanelOpen: false,
 };
 
 function accountUserId(): string | null {
@@ -1326,11 +1329,27 @@ export const useDmStore = create<DmState>((set, get) => ({
   },
 
   setPinnedPanelOpen(open) {
-    set({ pinnedPanelOpen: open, favoritesPanelOpen: open ? false : get().favoritesPanelOpen });
+    set({
+      pinnedPanelOpen: open,
+      favoritesPanelOpen: open ? false : get().favoritesPanelOpen,
+      contentPanelOpen: open ? false : get().contentPanelOpen,
+    });
   },
 
   setFavoritesPanelOpen(open) {
-    set({ favoritesPanelOpen: open, pinnedPanelOpen: open ? false : get().pinnedPanelOpen });
+    set({
+      favoritesPanelOpen: open,
+      pinnedPanelOpen: open ? false : get().pinnedPanelOpen,
+      contentPanelOpen: open ? false : get().contentPanelOpen,
+    });
+  },
+
+  setContentPanelOpen(open) {
+    set({
+      contentPanelOpen: open,
+      pinnedPanelOpen: open ? false : get().pinnedPanelOpen,
+      favoritesPanelOpen: open ? false : get().favoritesPanelOpen,
+    });
   },
 
   async openThread(messageId) {

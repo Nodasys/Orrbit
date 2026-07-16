@@ -47,6 +47,17 @@ export async function runMediaJob(jobId: string): Promise<void> {
     const sourceBlob = await prisma.mediaBlob.findUniqueOrThrow({ where: { id: sourceBlobId } });
     let source = await storage.getObjectBuffer(sourceBlob.storageKey);
 
+    if (job.jobType === "extract_document_text") {
+      const { runExtractDocumentTextJob } = await import("./document-extract.service.js");
+      await runExtractDocumentTextJob(jobId);
+      return;
+    }
+    if (job.jobType === "index_document_search") {
+      const { runIndexDocumentSearchJob } = await import("./document-extract.service.js");
+      await runIndexDocumentSearchJob(jobId);
+      return;
+    }
+
     if (attachment.sendAsDocument || job.jobType === "process_document") {
       let pageCount: number | null = null;
       if (attachment.detectedMimeType === "application/pdf") {
@@ -61,10 +72,13 @@ export async function runMediaJob(jobId: string): Promise<void> {
           optimizedSizeBytes: attachment.originalSizeBytes,
           compressionRatio: 1,
           processingError: null,
+          metadataStatus: "ready",
         },
       });
       await completeJob(jobId);
       await notifyAttachment(attachment.id);
+      const { enqueueDocumentEnrichment } = await import("./document-extract.service.js");
+      await enqueueDocumentEnrichment(attachment.id);
       return;
     }
 
@@ -146,6 +160,7 @@ export async function runMediaJob(jobId: string): Promise<void> {
 
       await completeJob(jobId);
       await notifyAttachment(attachment.id);
+      // Optional OCR path is capability-gated and not auto-queued here.
       return;
     }
 
@@ -253,10 +268,13 @@ export async function runMediaJob(jobId: string): Promise<void> {
         progress: 100,
         optimizedSizeBytes: attachment.originalSizeBytes,
         compressionRatio: 1,
+        metadataStatus: "ready",
       },
     });
     await completeJob(jobId);
     await notifyAttachment(attachment.id);
+    const { enqueueDocumentEnrichment } = await import("./document-extract.service.js");
+    await enqueueDocumentEnrichment(attachment.id);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Processing failed";
     await failJob(jobId, message);

@@ -1659,6 +1659,110 @@ export class ApiClient {
     return this.request(`/media/attachments/${attachmentId}/retry`, { method: "POST" });
   }
 
+  getDocumentCapabilities(): Promise<{
+    capabilities: import("@orrbit/shared").DocumentCapabilitiesDTO;
+  }> {
+    return this.request("/media/document-capabilities");
+  }
+
+  getDataSaverPreferences(): Promise<{
+    preferences: import("@orrbit/shared").DataSaverPreferencesDTO;
+  }> {
+    return this.request("/media/data-saver");
+  }
+
+  updateDataSaverPreferences(
+    preferences: import("@orrbit/shared").DataSaverPreferencesDTO,
+  ): Promise<{ preferences: import("@orrbit/shared").DataSaverPreferencesDTO }> {
+    return this.request("/media/data-saver", {
+      method: "PUT",
+      body: JSON.stringify(preferences),
+    });
+  }
+
+  getAttachmentRichMeta(
+    attachmentId: string,
+  ): Promise<import("@orrbit/shared").AttachmentRichMetaDTO> {
+    return this.request(`/media/attachments/${attachmentId}/meta`);
+  }
+
+  getAttachmentExcerpt(
+    attachmentId: string,
+  ): Promise<import("@orrbit/shared").AttachmentTextExcerptDTO> {
+    return this.request(`/media/attachments/${attachmentId}/excerpt`);
+  }
+
+  searchAttachments(
+    query: import("@orrbit/shared").AttachmentSearchQuery,
+  ): Promise<import("@orrbit/shared").AttachmentSearchResultDTO> {
+    const params = new URLSearchParams();
+    params.set("q", query.q);
+    if (query.filter) params.set("filter", query.filter);
+    if (query.conversationId) params.set("conversationId", query.conversationId);
+    if (query.channelId) params.set("channelId", query.channelId);
+    if (query.senderId) params.set("senderId", query.senderId);
+    if (query.from) params.set("from", query.from);
+    if (query.to) params.set("to", query.to);
+    if (query.cursor) params.set("cursor", query.cursor);
+    if (query.limit) params.set("limit", String(query.limit));
+    return this.request(`/media/search?${params.toString()}`);
+  }
+
+  searchInsideAttachment(
+    attachmentId: string,
+    q: string,
+    limit = 20,
+  ): Promise<import("@orrbit/shared").AttachmentSearchResultDTO> {
+    const params = new URLSearchParams({ q, limit: String(limit) });
+    return this.request(`/media/attachments/${attachmentId}/search?${params.toString()}`);
+  }
+
+  listConversationContent(
+    conversationId: string,
+    query: import("@orrbit/shared").ConversationContentQuery,
+  ): Promise<import("@orrbit/shared").ConversationContentPageDTO> {
+    const params = new URLSearchParams();
+    params.set("tab", query.tab);
+    if (query.cursor) params.set("cursor", query.cursor);
+    if (query.limit) params.set("limit", String(query.limit));
+    if (query.senderId) params.set("senderId", query.senderId);
+    if (query.from) params.set("from", query.from);
+    if (query.to) params.set("to", query.to);
+    return this.request(`/dm/conversations/${conversationId}/content?${params.toString()}`);
+  }
+
+  createBulkDownload(
+    body: import("@orrbit/shared").CreateBulkDownloadInput,
+  ): Promise<{ job: import("@orrbit/shared").BulkDownloadJobDTO }> {
+    return this.request("/media/bulk-downloads", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
+  getBulkDownload(
+    jobId: string,
+  ): Promise<{ job: import("@orrbit/shared").BulkDownloadJobDTO }> {
+    return this.request(`/media/bulk-downloads/${jobId}`);
+  }
+
+  cancelBulkDownload(
+    jobId: string,
+  ): Promise<{ job: import("@orrbit/shared").BulkDownloadJobDTO }> {
+    return this.request(`/media/bulk-downloads/${jobId}/cancel`, { method: "POST" });
+  }
+
+  async downloadBulkArchive(jobId: string): Promise<Blob> {
+    const headers = new Headers();
+    if (this.accessToken) headers.set("Authorization", `Bearer ${this.accessToken}`);
+    if (this.sessionId) headers.set("x-session-id", this.sessionId);
+    const res = await fetch(`${config.apiBase}/media/bulk-downloads/${jobId}/archive`, {
+      headers,
+    });
+    if (!res.ok) throw await this.parseError(res);
+    return res.blob();
+  }
+
   cancelMediaUpload(sessionId: string): Promise<void> {
     return this.request(`/media/uploads/${sessionId}`, { method: "DELETE" });
   }

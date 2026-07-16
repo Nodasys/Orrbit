@@ -957,7 +957,18 @@
     "videoLoading": "Loading video…",
     "videoProcessing": "Processing video…",
     "videoError": "Unable to play this video.",
-    "videoUnsupported": "This video format is not supported."
+    "videoUnsupported": "This video format is not supported.",
+    "confirmLargeDownload": "Download {{name}} ({{size}})?",
+    "preview": "Preview",
+    "noExcerpt": "No preview text",
+    "excerptFailed": "Preview unavailable",
+    "searchReady": "Searchable",
+    "indexing": "Indexing…",
+    "previewUnsupported": "Download only",
+    "indexFailed": "Index failed",
+    "selectAttachment": "Select attachment",
+    "unknownDate": "Unknown date",
+    "todayAt": "Today · {{time}}"
   },
   "updates": {
     "title": "Application updates",
@@ -1290,6 +1301,42 @@
       "deleteAllContent": "Delete all content",
       "viewAuditLog": "View audit log",
       "transferOwnership": "Transfer ownership"
+    }
+  },
+  "discovery": {
+    "content": "Media",
+    "contentTitle": "Shared content",
+    "search": "Search",
+    "select": "Select",
+    "searchPlaceholder": "Search in files…",
+    "filterLabel": "Filter",
+    "emptyTab": "Nothing here yet",
+    "jumpToMessage": "Jump to message",
+    "selectedCount": "{{count}} selected · {{size}}",
+    "downloadSelected": "Download selected",
+    "clearSelection": "Clear",
+    "preparingArchive": "Preparing archive…",
+    "bulkReady": "Archive downloaded",
+    "bulkFailed": "Bulk download failed",
+    "indexingHint": "Some files are still being indexed",
+    "noResults": "No matching files",
+    "untitled": "Attachment",
+    "tab": {
+      "media": "Media",
+      "documents": "Documents",
+      "links": "Links",
+      "audio": "Audio",
+      "voice": "Voice",
+      "files": "Files"
+    },
+    "filter": {
+      "all": "All",
+      "documents": "Documents",
+      "images": "Images",
+      "videos": "Videos",
+      "audio": "Audio",
+      "pdf": "PDF",
+      "archives": "Archives"
     }
   }
 }

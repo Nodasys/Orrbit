@@ -137,6 +137,62 @@ const envSchema = z.object({
     .transform((value) => value === "true" || value === "1"),
   ANTIVIRUS_COMMAND: z.string().optional(),
 
+  // Document discovery / search / bulk / data-saver
+  DOCUMENT_PREVIEWS_ENABLED: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
+  PDF_PREVIEW_ENABLED: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
+  OFFICE_PREVIEW_ENABLED: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
+  ARCHIVE_PREVIEW_ENABLED: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
+  DOCUMENT_SEARCH_ENABLED: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
+  DOCUMENT_OCR_ENABLED: z
+    .string()
+    .optional()
+    .default("false")
+    .transform((value) => value === "true" || value === "1"),
+  DOCUMENT_MAX_SIZE: z.coerce.number().int().positive().default(52_428_800),
+  DOCUMENT_MAX_PAGES: z.coerce.number().int().positive().default(200),
+  DOCUMENT_WORKER_CONCURRENCY: z.coerce.number().int().positive().default(1),
+  BULK_DOWNLOAD_ENABLED: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
+  BULK_DOWNLOAD_MAX_ITEMS: z.coerce.number().int().positive().default(100),
+  BULK_DOWNLOAD_MAX_TOTAL_BYTES: z.coerce.number().int().positive().default(524_288_000),
+  BULK_DOWNLOAD_MAX_ARCHIVE_BYTES: z.coerce.number().int().positive().default(629_145_600),
+  BULK_DOWNLOAD_MAX_JOBS_PER_USER: z.coerce.number().int().positive().default(3),
+  BULK_DOWNLOAD_RETENTION_SECONDS: z.coerce.number().int().positive().default(3_600),
+  DATA_SAVER_ENABLED: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
+  LARGE_DOWNLOAD_WARNING_BYTES: z.coerce.number().int().positive().default(26_214_400),
+  LOW_BANDWIDTH_VIDEO_VARIANT_ENABLED: z
+    .string()
+    .optional()
+    .default("false")
+    .transform((value) => value === "true" || value === "1"),
+
   // DM advanced messaging
   DM_EDITING_ENABLED: z
     .string()

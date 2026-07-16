@@ -57,7 +57,13 @@ export function RightContextPanel() {
                 </div>
               </div>
               <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1">
-                <InfoRow label={t("context.email")} value={conversation.createdBy.email} />
+                <InfoRow
+                  label={t("context.email")}
+                  value={
+                    conversation.createdBy.email ||
+                    t("members.emailHidden", { defaultValue: "Email hidden" })
+                  }
+                />
                 <InfoRow label={t("context.phone")} value={conversation.createdBy.phone ?? t("common.notProvided")} />
                 <InfoRow label={t("context.company")} value={conversation.createdBy.company ?? t("common.notProvided")} />
                 <InfoRow label={t("context.location")} value={conversation.createdBy.location ?? t("common.notProvided")} />

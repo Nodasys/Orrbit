@@ -98,6 +98,9 @@ export const SOCKET_EVENTS = {
 
   // media processing
   MEDIA_ATTACHMENT_UPDATED: "media.attachment.updated",
+  MEDIA_DOCUMENT_READY: "media.document.ready",
+  MEDIA_SEARCH_INDEXED: "media.search.indexed",
+  BULK_DOWNLOAD_UPDATED: "media.bulk_download.updated",
 
   // composition: scheduled + temporary
   SCHEDULED_MESSAGE_UPDATED: "scheduled.message.updated",

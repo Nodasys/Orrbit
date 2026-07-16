@@ -4,12 +4,16 @@ import { runMediaJob } from "../process.service.js";
 import { runMediaCleanup } from "../cleanup.service.js";
 import { processDueScheduledMessages } from "../../composer/scheduled.service.js";
 import { expireTemporaryPolicies } from "../../composer/temporary.service.js";
+import { claimNextBulkJob, runBulkDownloadJob } from "../bulk-download.service.js";
 
 const IMAGE_SLOTS = Math.max(1, env.IMAGE_WORKER_CONCURRENCY);
 const VIDEO_SLOTS = Math.max(1, env.VIDEO_WORKER_CONCURRENCY);
+const DOC_SLOTS = Math.max(1, env.DOCUMENT_WORKER_CONCURRENCY);
 
 let runningImages = 0;
 let runningVideos = 0;
+let runningDocs = 0;
+let runningBulk = 0;
 let stopping = false;
 
 export async function startMediaWorkerLoop(): Promise<void> {
@@ -34,7 +38,27 @@ export async function startMediaWorkerLoop(): Promise<void> {
 
   while (!stopping) {
     try {
-      const canTake = runningImages + runningVideos < IMAGE_SLOTS + VIDEO_SLOTS;
+      // Bulk archives are lowest priority and never starve messaging/media.
+      if (runningBulk < 1) {
+        const bulkId = await claimNextBulkJob();
+        if (bulkId) {
+          runningBulk += 1;
+          void runBulkDownloadJob(bulkId)
+            .catch((err: unknown) => {
+              console.error(
+                "[media-worker] bulk job failed",
+                bulkId,
+                err instanceof Error ? err.message : err,
+              );
+            })
+            .finally(() => {
+              runningBulk = Math.max(0, runningBulk - 1);
+            });
+        }
+      }
+
+      const canTake =
+        runningImages + runningVideos + runningDocs < IMAGE_SLOTS + VIDEO_SLOTS + DOC_SLOTS;
       if (!canTake) {
         await sleep(250);
         continue;
@@ -44,8 +68,10 @@ export async function startMediaWorkerLoop(): Promise<void> {
         await sleep(750);
         continue;
       }
-      const isHeavy = runningVideos < VIDEO_SLOTS;
-      if (isHeavy) runningVideos += 1;
+      const slot =
+        runningVideos < VIDEO_SLOTS ? "video" : runningDocs < DOC_SLOTS ? "doc" : "image";
+      if (slot === "video") runningVideos += 1;
+      else if (slot === "doc") runningDocs += 1;
       else runningImages += 1;
 
       void runMediaJob(jobId)
@@ -57,7 +83,8 @@ export async function startMediaWorkerLoop(): Promise<void> {
           );
         })
         .finally(() => {
-          if (isHeavy) runningVideos = Math.max(0, runningVideos - 1);
+          if (slot === "video") runningVideos = Math.max(0, runningVideos - 1);
+          else if (slot === "doc") runningDocs = Math.max(0, runningDocs - 1);
           else runningImages = Math.max(0, runningImages - 1);
         });
     } catch (err: unknown) {

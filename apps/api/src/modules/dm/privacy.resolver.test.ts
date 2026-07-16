@@ -24,6 +24,17 @@ describe("dm privacy resolver", () => {
     assert.equal(privacy.whoCanMessageRequest, "contacts");
   });
 
+  test("defaults whoCanSeeEmail to shared_workspace", () => {
+    assert.equal(parseDmPrivacy({ privacy: {} }).whoCanSeeEmail, "shared_workspace");
+  });
+
+  test("respects explicit whoCanSeeEmail", () => {
+    assert.equal(
+      parseDmPrivacy({ privacy: { whoCanSeeEmail: "nobody" } }).whoCanSeeEmail,
+      "nobody",
+    );
+  });
+
   test("read receipts default true and respect sendReadReceipts", () => {
     assert.equal(parseDmPrivacy({ privacy: {} }).sendReadReceipts, true);
     assert.equal(

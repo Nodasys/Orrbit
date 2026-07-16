@@ -9,6 +9,8 @@ export async function runMediaCleanup(): Promise<{
   expiredSessions: number;
   orphanBlobs: number;
   deletedAttachments: number;
+  expiredBulkJobs: number;
+  orphanExtracts: number;
 }> {
   const now = new Date();
 
@@ -77,10 +79,32 @@ export async function runMediaCleanup(): Promise<{
     await hardDeleteBlob(blob.id);
   }
 
+  const { cleanupBulkDownloads } = await import("./bulk-download.service.js");
+  const expiredBulkJobs = await cleanupBulkDownloads();
+
+  // Remove extract rows for expired/deleted attachments (cascade covers hard deletes).
+  const staleExtracts = await prisma.documentExtract.findMany({
+    where: {
+      OR: [
+        { mediaAttachment: { deletedAt: { not: null } } },
+        { mediaAttachment: { expiresAt: { lt: now } } },
+      ],
+    },
+    select: { id: true },
+    take: 100,
+  });
+  if (staleExtracts.length) {
+    await prisma.documentExtract.deleteMany({
+      where: { id: { in: staleExtracts.map((r) => r.id) } },
+    });
+  }
+
   return {
     expiredSessions: expiredSessions.length,
     orphanBlobs: orphanBlobs.length,
     deletedAttachments: pendingDelete.length,
+    expiredBulkJobs,
+    orphanExtracts: staleExtracts.length,
   };
 }
 

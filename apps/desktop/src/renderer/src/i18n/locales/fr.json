@@ -1230,5 +1230,41 @@
       "useAnotherInstance": "Utiliser une autre instance",
       "back": "Retour"
     }
+  },
+  "discovery": {
+    "content": "Médias",
+    "contentTitle": "Contenu partagé",
+    "search": "Rechercher",
+    "select": "Sélectionner",
+    "searchPlaceholder": "Rechercher dans les fichiers…",
+    "filterLabel": "Filtrer",
+    "emptyTab": "Rien pour le moment",
+    "jumpToMessage": "Aller au message",
+    "selectedCount": "{{count}} sélectionné(s) · {{size}}",
+    "downloadSelected": "Télécharger la sélection",
+    "clearSelection": "Effacer",
+    "preparingArchive": "Préparation de l’archive…",
+    "bulkReady": "Archive téléchargée",
+    "bulkFailed": "Échec du téléchargement groupé",
+    "indexingHint": "Certains fichiers sont encore en cours d’indexation",
+    "noResults": "Aucun fichier correspondant",
+    "untitled": "Pièce jointe",
+    "tab": {
+      "media": "Médias",
+      "documents": "Documents",
+      "links": "Liens",
+      "audio": "Audio",
+      "voice": "Vocaux",
+      "files": "Fichiers"
+    },
+    "filter": {
+      "all": "Tout",
+      "documents": "Documents",
+      "images": "Images",
+      "videos": "Vidéos",
+      "audio": "Audio",
+      "pdf": "PDF",
+      "archives": "Archives"
+    }
   }
 }

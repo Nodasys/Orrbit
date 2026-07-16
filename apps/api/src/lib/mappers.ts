@@ -36,11 +36,15 @@ type UserRow = {
   createdAt: Date;
 };
 
-export function toUserDTO(user: UserRow): UserDTO {
+export function toUserDTO(
+  user: UserRow,
+  opts?: { email?: string | null },
+): UserDTO {
+  const email = opts?.email !== undefined ? (opts.email ?? "") : user.email;
   return {
     id: user.id,
-    email: user.email,
-    displayName: user.displayName ?? user.username ?? user.email,
+    email,
+    displayName: user.displayName ?? user.username ?? (email || "User"),
     username: user.username,
     avatarUrl: user.avatarUrl,
     jobTitle: user.jobTitle,
@@ -399,10 +403,15 @@ type ConversationUserRow = {
   location: string | null;
 };
 
-export function toConversationUserDTO(user: ConversationUserRow): ConversationUserDTO {
+export function toConversationUserDTO(
+  user: ConversationUserRow,
+  opts?: { email?: string | null },
+): ConversationUserDTO {
+  const email = opts?.email !== undefined ? (opts.email ?? "") : user.email;
   return {
     ...user,
-    displayName: user.displayName ?? user.email,
+    email,
+    displayName: user.displayName ?? (email || "User"),
   };
 }
 
@@ -537,8 +546,13 @@ type ConversationRow = {
 export function toConversationSummaryDTO(
   conversation: ConversationRow,
   viewerId: string,
+  emailVisibility?: Map<string, string>,
 ): ConversationSummaryDTO {
   const viewer = conversation.participants.find((p) => p.user.id === viewerId);
+  const emailFor = (user: ConversationUserRow) => {
+    if (!emailVisibility) return undefined;
+    return { email: emailVisibility.get(user.id) ?? "" };
+  };
   return {
     id: conversation.id,
     workspaceId: conversation.workspaceId,
@@ -548,10 +562,10 @@ export function toConversationSummaryDTO(
     source: conversation.source,
     status: conversation.status,
     priority: conversation.priority,
-    createdBy: toConversationUserDTO(conversation.createdBy),
+    createdBy: toConversationUserDTO(conversation.createdBy, emailFor(conversation.createdBy)),
     assignment: {
       user: conversation.assignedUser
-        ? toConversationUserDTO(conversation.assignedUser)
+        ? toConversationUserDTO(conversation.assignedUser, emailFor(conversation.assignedUser))
         : null,
       team: conversation.assignedTeam
         ? toTeamDTO(conversation.assignedTeam)

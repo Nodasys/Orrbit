@@ -19,29 +19,34 @@ import {
 } from "../../lib/permissions.js";
 import { recordAuditEvent } from "../settings/audit.service.js";
 import * as redisPresence from "../../websocket/presence.js";
+import { resolveVisibleEmail } from "../dm/privacy.resolver.js";
 
-async function toMemberDTO(member: {
-  id: string;
-  role: "owner" | "admin" | "member";
-  customRoleId: string | null;
-  workspaceDisplayName: string | null;
-  createdAt: Date;
-  updatedAt: Date;
-  user: Parameters<typeof toUserDTO>[0] & {
-    presenceStatus: string;
-    lastSeenAt: Date | null;
-  };
-}): Promise<WorkspaceMemberDTO> {
+async function toMemberDTO(
+  viewerId: string,
+  member: {
+    id: string;
+    role: "owner" | "admin" | "member";
+    customRoleId: string | null;
+    workspaceDisplayName: string | null;
+    createdAt: Date;
+    updatedAt: Date;
+    user: Parameters<typeof toUserDTO>[0] & {
+      presenceStatus: string;
+      lastSeenAt: Date | null;
+    };
+  },
+): Promise<WorkspaceMemberDTO> {
   const isConnected = await redisPresence.isConnected(member.user.id);
   const manualStatus = normalizeManualPresence(member.user.presenceStatus);
   const activityState = isConnected
     ? await redisPresence.getActivityState(member.user.id)
     : "disconnected";
+  const email = await resolveVisibleEmail(viewerId, member.user.id, member.user.email);
   return {
     id: member.id,
     role: member.role,
     customRoleId: member.customRoleId,
-    user: toUserDTO(member.user),
+    user: toUserDTO(member.user, { email }),
     workspaceDisplayName: member.workspaceDisplayName,
     presenceStatus: computeEffectivePresence({
       manualStatus,
@@ -96,7 +101,7 @@ export async function listMembers(
   const hasMore = members.length > query.limit;
   const page = members.slice(0, query.limit);
   return {
-    members: await Promise.all(page.map(toMemberDTO)),
+    members: await Promise.all(page.map((member) => toMemberDTO(userId, member))),
     nextCursor: hasMore ? page.at(-1)?.id ?? null : null,
   };
 }
@@ -144,7 +149,7 @@ export async function addMember(
     targetId: member.id,
     metadata: { userId: user.id, role: member.role },
   });
-  return await toMemberDTO(member);
+  return await toMemberDTO(actorId, member);
 }
 
 export async function updateMember(
@@ -179,7 +184,7 @@ export async function updateMember(
     targetId: member.id,
     metadata: { role: member.role, customRoleId: member.customRoleId },
   });
-  return await toMemberDTO(member);
+  return await toMemberDTO(actorId, member);
 }
 
 export async function removeMember(
@@ -243,5 +248,5 @@ export async function updateMyWorkspaceProfile(
     },
     include: { user: true },
   });
-  return await toMemberDTO(member);
+  return await toMemberDTO(userId, member);
 }

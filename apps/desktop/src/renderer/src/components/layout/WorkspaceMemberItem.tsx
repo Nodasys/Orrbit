@@ -47,7 +47,9 @@ export function WorkspaceMemberItem({
           )}
         </div>
         <p className="truncate text-[10px] text-content-faint">
-          {member.user.username ? `@${member.user.username}` : member.user.email}
+          {member.user.username
+            ? `@${member.user.username}`
+            : member.user.email || t("members.emailHidden", { defaultValue: "Email hidden" })}
           <span className="mx-1 text-content-faint/60">·</span>
           {t(presenceLabelKey(member.presenceStatus))}
         </p>

@@ -297,6 +297,7 @@ model User {
   channelDrafts            ChannelDraft[]
   temporaryPolicies        TemporaryMessagePolicy[]  @relation("TemporaryPolicyAuthor")
   temporaryViews           TemporaryMessageView[]
+  bulkDownloadJobs         BulkDownloadJob[]         @relation("BulkDownloadOwner")
 
   @@index([email])
   @@index([usernameNormalized])
@@ -1739,8 +1740,45 @@ enum MediaJobType {
   process_video
   process_audio
   process_document
+  extract_document_text
+  index_document_search
+  generate_document_preview
   generate_compatibility
   cleanup
+}
+
+/// Independent statuses for optional document/preview/search pipelines.
+enum DocumentTaskStatus {
+  pending
+  queued
+  extracting
+  indexing
+  previewing
+  ready
+  partially_ready
+  unsupported
+  failed
+  cancelled
+  expired
+}
+
+enum BulkDownloadStatus {
+  pending
+  preparing
+  ready
+  downloaded
+  failed
+  expired
+  cancelled
+}
+
+enum DocumentSegmentKind {
+  page
+  sheet
+  slide
+  line
+  section
+  full
 }
 
 /// Deduplicated stored binary. Authorization is never based on checksum alone.
@@ -1819,8 +1857,22 @@ model MediaAttachment {
   processingError    String?
   sendAsDocument     Boolean               @default(false)
   pageCount          Int?
+  sheetCount         Int?
+  slideCount         Int?
+  archiveEntryCount  Int?
+  archiveUncompressedBytes BigInt?
   waveformJson       Json?
   hasMacros          Boolean               @default(false)
+  detectedLanguage   String?
+  detectedCodeLanguage String?
+  previewExcerpt     String?               @db.VarChar(500)
+  extractedTextBytes Int?
+  searchDocumentVersion Int                @default(0)
+  lastIndexedAt      DateTime?
+  metadataStatus     DocumentTaskStatus    @default(pending)
+  previewStatus      DocumentTaskStatus    @default(pending)
+  textExtractStatus  DocumentTaskStatus    @default(pending)
+  searchIndexStatus  DocumentTaskStatus    @default(pending)
   createdAt          DateTime              @default(now())
   updatedAt          DateTime              @updatedAt
   expiresAt          DateTime?
@@ -1831,6 +1883,8 @@ model MediaAttachment {
   uploadSession MediaUploadSession?
   jobs         MediaProcessingJob[]
   scheduledLinks ScheduledMessageAttachment[]
+  documentExtract DocumentExtract?
+  bulkJobItems BulkDownloadJobItem[]
 
   @@index([uploaderId, createdAt])
   @@index([dmConversationId, createdAt])
@@ -1839,6 +1893,93 @@ model MediaAttachment {
   @@index([checksumSha256])
   @@index([deletedAt, expiresAt])
   @@index([mediaCategory])
+  @@index([searchIndexStatus, lastIndexedAt])
+  @@index([textExtractStatus])
+  @@index([previewStatus])
+}
+
+/// Bounded extracted document content (not stored on every message row).
+model DocumentExtract {
+  id                 String             @id @default(uuid()) @db.Uuid
+  mediaAttachmentId  String             @unique @db.Uuid
+  mediaAttachment    MediaAttachment    @relation(fields: [mediaAttachmentId], references: [id], onDelete: Cascade)
+  checksumSha256     String
+  status             DocumentTaskStatus @default(pending)
+  extractor          String?
+  language           String?
+  totalChars         Int                @default(0)
+  segmentCount       Int                @default(0)
+  error              String?
+  version            Int                @default(1)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  indexedAt          DateTime?
+
+  segments DocumentTextSegment[]
+
+  @@index([checksumSha256])
+  @@index([status, updatedAt])
+}
+
+model DocumentTextSegment {
+  id                String              @id @default(uuid()) @db.Uuid
+  documentExtractId String              @db.Uuid
+  documentExtract   DocumentExtract     @relation(fields: [documentExtractId], references: [id], onDelete: Cascade)
+  kind              DocumentSegmentKind @default(full)
+  sequence          Int                 @default(0)
+  label             String?             @db.VarChar(200)
+  startRef          Int?
+  endRef            Int?
+  content           String              @db.Text
+  contentChars      Int                 @default(0)
+  createdAt         DateTime            @default(now())
+
+  @@index([documentExtractId, sequence])
+  @@index([documentExtractId, kind])
+}
+
+model BulkDownloadJob {
+  id                 String             @id @default(uuid()) @db.Uuid
+  publicId           String             @unique
+  ownerId            String             @db.Uuid
+  owner              User               @relation("BulkDownloadOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  dmConversationId   String?            @db.Uuid
+  channelId          String?            @db.Uuid
+  status             BulkDownloadStatus @default(pending)
+  progress           Int                @default(0)
+  itemCount          Int                @default(0)
+  totalSourceBytes   BigInt             @default(0)
+  archiveBytes       BigInt?
+  archiveStorageKey  String?
+  archiveFilename    String?
+  error              String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  readyAt            DateTime?
+  expiresAt          DateTime?
+  cancelledAt        DateTime?
+  downloadedAt       DateTime?
+
+  items BulkDownloadJobItem[]
+
+  @@index([ownerId, status, createdAt])
+  @@index([status, expiresAt])
+}
+
+model BulkDownloadJobItem {
+  id                String          @id @default(uuid()) @db.Uuid
+  jobId             String          @db.Uuid
+  job               BulkDownloadJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  mediaAttachmentId String          @db.Uuid
+  mediaAttachment   MediaAttachment @relation(fields: [mediaAttachmentId], references: [id], onDelete: Cascade)
+  archivePath       String
+  sizeBytes         BigInt
+  sortOrder         Int             @default(0)
+  included          Boolean         @default(true)
+  skipReason        String?
+
+  @@unique([jobId, mediaAttachmentId])
+  @@index([jobId, sortOrder])
 }
 
 /// Links a media attachment to a message (ordering + captions; supports reuse).

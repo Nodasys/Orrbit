@@ -1,4 +1,5 @@
 import type { MediaCategory, MediaProcessingStatus, MediaVariantKind } from "../constants/media.js";
+import type { DocumentTaskStatus } from "../constants/discovery.js";
 
 export interface MediaAttachmentDTO {
   id: string;
@@ -19,8 +20,19 @@ export interface MediaAttachmentDTO {
   processingError: string | null;
   sendAsDocument: boolean;
   pageCount: number | null;
+  sheetCount: number | null;
+  slideCount: number | null;
+  archiveEntryCount: number | null;
+  archiveUncompressedBytes: number | null;
   hasMacros: boolean;
   waveform: number[] | null;
+  metadataStatus: DocumentTaskStatus;
+  previewStatus: DocumentTaskStatus;
+  textExtractStatus: DocumentTaskStatus;
+  searchIndexStatus: DocumentTaskStatus;
+  detectedLanguage: string | null;
+  detectedCodeLanguage: string | null;
+  previewExcerpt: string | null;
   sortOrder?: number;
   caption?: string | null;
   isSpoiler?: boolean;

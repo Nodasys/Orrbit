@@ -390,10 +390,19 @@ async function finalizeUploadedBuffer(
       mediaAttachmentId: attachment.id,
       jobType: jobTypeForCategory(category),
     });
-    if (env.MEDIA_INLINE_PROCESSING && (category === "image" || category === "document")) {
+    if (env.MEDIA_INLINE_PROCESSING && category === "image") {
       // Process images inline for snappy DM UX; video/audio stay on the worker.
       void runMediaJob(jobId);
     }
+  } else if (
+    category === "document" ||
+    category === "archive" ||
+    category === "other" ||
+    session.sendAsDocument
+  ) {
+    // Documents are ready for download immediately; enrich/search asynchronously.
+    const { enqueueDocumentEnrichment } = await import("./document-extract.service.js");
+    void enqueueDocumentEnrichment(attachment.id);
   }
 
   return attachment;

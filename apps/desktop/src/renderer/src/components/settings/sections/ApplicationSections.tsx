@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { playTestSound } from "../../../lib/sound.js";
+import { useDataSaver } from "../../../hooks/useDataSaver.js";
 import { useSettingsStore } from "../../../store/settings.js";
 import { Button } from "../../ui/Button.js";
 import { LanguageSelect } from "../LanguageSelect.js";
@@ -797,7 +798,82 @@ export function TextMediaSection() {
           void updatePreferenceSection("textMedia", { confirmBeforeDelete })
         }
       />
+      <DataSaverSettingsBlock />
     </SettingsSection>
+  );
+}
+
+function DataSaverSettingsBlock() {
+  const { t } = useTranslation();
+  const { prefs, save } = useDataSaver();
+  const [local, setLocal] = useState(prefs);
+
+  useEffect(() => {
+    setLocal(prefs);
+  }, [prefs]);
+
+  return (
+    <div className="mt-4 space-y-2 border-t border-border pt-4">
+      <p className="text-xs font-semibold text-content">
+        {t("settings.dataSaver.title", { defaultValue: "Data saver" })}
+      </p>
+      <SelectRow
+        label={t("settings.dataSaver.mode", { defaultValue: "Mode" })}
+        value={local.mode}
+        options={[
+          { value: "off", label: t("settings.dataSaver.off", { defaultValue: "Off" }) },
+          {
+            value: "automatic",
+            label: t("settings.dataSaver.automatic", { defaultValue: "Automatic" }),
+          },
+          {
+            value: "always",
+            label: t("settings.dataSaver.always", { defaultValue: "Always on" }),
+          },
+        ]}
+        onChange={(mode) => {
+          const next = { ...local, mode: mode as typeof local.mode };
+          setLocal(next);
+          void save(next);
+        }}
+      />
+      <ToggleRow
+        label={t("settings.dataSaver.confirmLarge", { defaultValue: "Confirm large downloads" })}
+        checked={local.confirmLargeDownloads}
+        onChange={(confirmLargeDownloads) => {
+          const next = { ...local, confirmLargeDownloads };
+          setLocal(next);
+          void save(next);
+        }}
+      />
+      <ToggleRow
+        label={t("settings.dataSaver.documentPreviews", { defaultValue: "Show document previews" })}
+        checked={local.showDocumentPreviews}
+        onChange={(showDocumentPreviews) => {
+          const next = { ...local, showDocumentPreviews };
+          setLocal(next);
+          void save(next);
+        }}
+      />
+      <ToggleRow
+        label={t("settings.dataSaver.preload", { defaultValue: "Preload media" })}
+        checked={local.preloadMedia}
+        onChange={(preloadMedia) => {
+          const next = { ...local, preloadMedia };
+          setLocal(next);
+          void save(next);
+        }}
+      />
+      <ToggleRow
+        label={t("settings.dataSaver.autoplayVideos", { defaultValue: "Autoplay videos" })}
+        checked={local.autoplayVideos}
+        onChange={(autoplayVideos) => {
+          const next = { ...local, autoplayVideos };
+          setLocal(next);
+          void save(next);
+        }}
+      />
+    </div>
   );
 }
 

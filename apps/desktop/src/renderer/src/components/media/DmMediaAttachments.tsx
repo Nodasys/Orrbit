@@ -9,6 +9,7 @@ import { SmartImageGallery } from "../composer/SmartImageGallery.js";
 import { isVoiceLikeAttachment, VoiceMessagePlayer } from "../composer/VoiceMessagePlayer.js";
 import { ViewOnceMediaPlaceholder } from "../composer/ViewOnceMediaPlaceholder.js";
 import { ImageViewer } from "./ImageViewer.js";
+import { AttachmentRichCard } from "./AttachmentRichCard.js";
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -97,6 +98,15 @@ function MediaFileCard({
   }
   if (attachment.mediaCategory === "video") {
     return <OrrbitVideoPlayer attachment={attachment} />;
+  }
+
+  if (
+    attachment.mediaCategory === "document" ||
+    attachment.mediaCategory === "archive" ||
+    attachment.mediaCategory === "other" ||
+    attachment.sendAsDocument
+  ) {
+    return <AttachmentRichCard attachment={attachment} invert={invert} />;
   }
 
   return (

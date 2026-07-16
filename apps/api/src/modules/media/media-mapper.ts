@@ -44,8 +44,22 @@ export function toMediaAttachmentDTO(row: AttachmentRow): MediaAttachmentDTO {
     sendAsDocument: row.sendAsDocument,
     isSpoiler: Boolean(row.isSpoiler),
     pageCount: row.pageCount,
+    sheetCount: row.sheetCount ?? null,
+    slideCount: row.slideCount ?? null,
+    archiveEntryCount: row.archiveEntryCount ?? null,
+    archiveUncompressedBytes:
+      row.archiveUncompressedBytes != null ? Number(row.archiveUncompressedBytes) : null,
     hasMacros: row.hasMacros,
     waveform,
+    metadataStatus: (row.metadataStatus ?? "pending") as MediaAttachmentDTO["metadataStatus"],
+    previewStatus: (row.previewStatus ?? "pending") as MediaAttachmentDTO["previewStatus"],
+    textExtractStatus: (row.textExtractStatus ??
+      "pending") as MediaAttachmentDTO["textExtractStatus"],
+    searchIndexStatus: (row.searchIndexStatus ??
+      "pending") as MediaAttachmentDTO["searchIndexStatus"],
+    detectedLanguage: row.detectedLanguage ?? null,
+    detectedCodeLanguage: row.detectedCodeLanguage ?? null,
+    previewExcerpt: row.previewExcerpt ?? null,
     sortOrder: row.sortOrder,
     caption: row.caption ?? null,
     urls,

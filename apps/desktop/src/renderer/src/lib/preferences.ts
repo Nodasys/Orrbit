@@ -9,6 +9,8 @@ export interface PrivacyPreferences {
   whoCanMessageRequest: "everyone" | "shared_workspace" | "contacts" | "nobody";
   whoCanSeeOnlineStatus: "everyone" | "shared_workspace" | "contacts" | "nobody";
   whoCanSeeLastActive: "everyone" | "shared_workspace" | "contacts" | "nobody";
+  /** Who may see this user's email address in profiles and member lists. */
+  whoCanSeeEmail: "everyone" | "shared_workspace" | "contacts" | "nobody";
   sendReadReceipts: boolean;
   sendTypingIndicators: boolean;
   showSharedWorkspaces: boolean;
@@ -69,6 +71,7 @@ export const defaultPreferenceDocument: UserPreferenceDocument = {
     whoCanMessageRequest: "shared_workspace",
     whoCanSeeOnlineStatus: "shared_workspace",
     whoCanSeeLastActive: "contacts",
+    whoCanSeeEmail: "shared_workspace",
     sendReadReceipts: true,
     sendTypingIndicators: true,
     showSharedWorkspaces: true,

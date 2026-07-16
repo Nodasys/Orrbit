@@ -9,7 +9,7 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test src/tests/conversation.integration.test.ts src/tests/settings.integration.test.ts src/tests/gif.unit.test.ts src/tests/message-threads-reactions.integration.test.ts src/tests/installation.integration.test.ts",
+    "test": "node --import tsx --test src/tests/conversation.integration.test.ts src/tests/settings.integration.test.ts src/tests/gif.unit.test.ts src/tests/message-threads-reactions.integration.test.ts src/tests/installation.integration.test.ts src/modules/media/processors/text-extract.test.ts",
     "test:installation": "dotenv -e ../../.env -- node --import tsx --test --test-force-exit src/tests/installation.integration.test.ts",
     "test:instance-auth": "dotenv -e ../../.env -- node --import tsx --test --test-force-exit src/tests/instance-authorization.integration.test.ts",
     "test:instance-bootstrap": "dotenv -e ../../.env -- node --import tsx --test --test-force-exit src/tests/instance-bootstrap.integration.test.ts",

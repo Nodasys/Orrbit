@@ -21,6 +21,7 @@ describe("dm privacy schema", () => {
   test("defaults to shared_workspace requests", () => {
     const parsed = dmPrivacySettingsSchema.parse({});
     assert.equal(parsed.whoCanMessageRequest, "shared_workspace");
+    assert.equal(parsed.whoCanSeeEmail, "shared_workspace");
     assert.equal(parsed.sendReadReceipts, true);
     assert.equal(parsed.sendTypingIndicators, true);
   });

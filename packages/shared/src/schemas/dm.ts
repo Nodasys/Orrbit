@@ -11,6 +11,7 @@ export const dmPrivacySettingsSchema = z.object({
   whoCanMessageRequest: z.enum(DM_PRIVACY_AUDIENCES).default("shared_workspace"),
   whoCanSeeOnlineStatus: z.enum(DM_PRIVACY_AUDIENCES).default("shared_workspace"),
   whoCanSeeLastActive: z.enum(DM_PRIVACY_AUDIENCES).default("contacts"),
+  whoCanSeeEmail: z.enum(DM_PRIVACY_AUDIENCES).default("shared_workspace"),
   sendReadReceipts: z.boolean().default(true),
   sendTypingIndicators: z.boolean().default(true),
   showSharedWorkspaces: z.boolean().default(true),

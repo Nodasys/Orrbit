@@ -179,7 +179,10 @@ export function MembersSection() {
               <p className="truncate text-sm font-medium text-content">
                 {member.user.displayName}
               </p>
-              <p className="truncate text-xs text-content-muted">{member.user.email}</p>
+              <p className="truncate text-xs text-content-muted">
+                {member.user.email ||
+                  t("members.emailHidden", { defaultValue: "Email hidden" })}
+              </p>
             </div>
             <span className="rounded bg-bg-hover px-2 py-0.5 text-[10px] uppercase tracking-wide text-content-muted">
               {member.role}

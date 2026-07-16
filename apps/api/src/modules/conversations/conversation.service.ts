@@ -221,8 +221,27 @@ export async function listConversations(
   });
   const hasMore = rows.length > query.limit;
   const page = hasMore ? rows.slice(0, query.limit) : rows;
+  const { resolveVisibleEmail } = await import("../dm/privacy.resolver.js");
+  const subjectIds = new Set<string>();
+  for (const row of page) {
+    subjectIds.add(row.createdBy.id);
+    if (row.assignedUser) subjectIds.add(row.assignedUser.id);
+  }
+  const emailVisibility = new Map<string, string>();
+  await Promise.all(
+    [...subjectIds].map(async (subjectId) => {
+      const row = page.find(
+        (r) => r.createdBy.id === subjectId || r.assignedUser?.id === subjectId,
+      );
+      const email =
+        row?.createdBy.id === subjectId
+          ? row.createdBy.email
+          : row?.assignedUser?.email ?? "";
+      emailVisibility.set(subjectId, await resolveVisibleEmail(userId, subjectId, email));
+    }),
+  );
   return {
-    conversations: page.map((row) => toConversationSummaryDTO(row, userId)),
+    conversations: page.map((row) => toConversationSummaryDTO(row, userId, emailVisibility)),
     hasMore,
     nextCursor: hasMore ? (page.at(-1)?.id ?? null) : null,
   };

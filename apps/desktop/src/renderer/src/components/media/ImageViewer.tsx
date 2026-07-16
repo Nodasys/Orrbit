@@ -196,10 +196,20 @@ export function ImageViewer({
 
   const canPan = scale > fitScale + 0.001;
   const hasOriginal = Boolean(attachment.urls.original);
+  const sizeBytes = attachment.optimizedSizeBytes ?? attachment.originalSizeBytes;
+  const takenAt = new Date(attachment.createdAt);
+  const metaBits = [
+    formatBytes(sizeBytes),
+    attachment.width && attachment.height
+      ? `${attachment.width}×${attachment.height}`
+      : null,
+    attachment.fileExtension ? attachment.fileExtension.toUpperCase() : null,
+    attachment.mimeType?.split("/")[1]?.toUpperCase() ?? null,
+  ].filter(Boolean);
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex flex-col bg-black/92"
+      className="image-viewer-overlay fixed inset-0 z-[80] flex flex-col bg-black/55 backdrop-blur-xl"
       role="dialog"
       aria-modal="true"
       aria-label={attachment.originalFilename}
@@ -208,51 +218,75 @@ export function ImageViewer({
       }}
     >
       <div
-        className="flex items-center gap-2 px-3 py-2 text-white"
+        className="image-viewer-chrome flex items-start gap-3 px-4 py-3 text-white"
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <p className="min-w-0 flex-1 truncate text-sm">{attachment.originalFilename}</p>
-        {attachments.length > 1 && (
-          <span className="shrink-0 text-xs text-white/70">
-            {t("media.counter", { current: index + 1, total: attachments.length })}
-          </span>
-        )}
-        <ToolbarButton
-          label={t("media.download")}
-          onClick={() => void onDownload("optimized")}
-        >
-          <Icon name="download" size={18} />
-        </ToolbarButton>
-        {hasOriginal && (
-          <button
-            type="button"
-            className="rounded px-2 py-1 text-xs text-white/90 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
-            onClick={() => void onDownload("original")}
+        <div className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/35 px-3 py-2 shadow-lg backdrop-blur-md">
+          <p className="truncate text-sm font-medium tracking-tight">
+            {attachment.originalFilename}
+          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-white/70">
+            <time dateTime={takenAt.toISOString()} className="tabular-nums">
+              {formatPictureDate(takenAt, t)}
+            </time>
+            {metaBits.map((bit) => (
+              <span key={bit} className="inline-flex items-center gap-2">
+                <span className="text-white/30" aria-hidden>
+                  ·
+                </span>
+                <span className="tabular-nums">{bit}</span>
+              </span>
+            ))}
+            {attachments.length > 1 && (
+              <span className="inline-flex items-center gap-2">
+                <span className="text-white/30" aria-hidden>
+                  ·
+                </span>
+                <span>
+                  {t("media.counter", { current: index + 1, total: attachments.length })}
+                </span>
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1 rounded-xl border border-white/10 bg-black/35 px-1.5 py-1 backdrop-blur-md">
+          <ToolbarButton
+            label={t("media.download")}
+            onClick={() => void onDownload("optimized")}
           >
-            {t("media.downloadOriginal")}
-          </button>
-        )}
-        <ToolbarButton label={t("media.zoomOut")} onClick={() => applyScale(scale / 1.2)}>
-          <Icon name="zoomOut" size={18} />
-        </ToolbarButton>
-        <span className="min-w-[3.5rem] text-center text-xs text-white/80 tabular-nums">
-          {t("media.zoomPercent", { percent: zoomPercent(scale, fitScale) })}
-        </span>
-        <ToolbarButton label={t("media.zoomIn")} onClick={() => applyScale(scale * 1.2)}>
-          <Icon name="zoomIn" size={18} />
-        </ToolbarButton>
-        <ToolbarButton
-          label={t("media.zoomFit")}
-          onClick={() => {
-            setScale(fitScale);
-            setOffset({ x: 0, y: 0 });
-          }}
-        >
-          <Icon name="fit" size={18} />
-        </ToolbarButton>
-        <ToolbarButton label={t("media.closeViewer")} onClick={onClose}>
-          <Icon name="close" size={18} />
-        </ToolbarButton>
+            <Icon name="download" size={18} />
+          </ToolbarButton>
+          {hasOriginal && (
+            <button
+              type="button"
+              className="rounded-lg px-2 py-1.5 text-xs text-white/90 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
+              onClick={() => void onDownload("original")}
+            >
+              {t("media.downloadOriginal")}
+            </button>
+          )}
+          <ToolbarButton label={t("media.zoomOut")} onClick={() => applyScale(scale / 1.2)}>
+            <Icon name="zoomOut" size={18} />
+          </ToolbarButton>
+          <span className="min-w-[3.5rem] text-center text-xs text-white/80 tabular-nums">
+            {t("media.zoomPercent", { percent: zoomPercent(scale, fitScale) })}
+          </span>
+          <ToolbarButton label={t("media.zoomIn")} onClick={() => applyScale(scale * 1.2)}>
+            <Icon name="zoomIn" size={18} />
+          </ToolbarButton>
+          <ToolbarButton
+            label={t("media.zoomFit")}
+            onClick={() => {
+              setScale(fitScale);
+              setOffset({ x: 0, y: 0 });
+            }}
+          >
+            <Icon name="fit" size={18} />
+          </ToolbarButton>
+          <ToolbarButton label={t("media.closeViewer")} onClick={onClose}>
+            <Icon name="close" size={18} />
+          </ToolbarButton>
+        </div>
       </div>
 
       <div
@@ -325,34 +359,38 @@ export function ImageViewer({
         }}
       >
         {url ? (
-          <img
-            ref={imgRef}
-            src={url}
-            alt={attachment.originalFilename}
-            draggable={false}
-            className={cn(
-              "max-h-none max-w-none select-none",
-              canPan ? "cursor-grab active:cursor-grabbing" : "cursor-default",
-            )}
-            style={{
-              width: natural.w ? natural.w * scale : undefined,
-              height: natural.h ? natural.h * scale : undefined,
-              transform: `translate(${offset.x}px, ${offset.y}px)`,
-              transition: dragging.current ? "none" : "transform 80ms ease-out",
-            }}
-            onLoad={(event) => {
-              const img = event.currentTarget;
-              setNatural({ w: img.naturalWidth, h: img.naturalHeight });
-            }}
-            onClick={(event) => {
-              event.stopPropagation();
-              if (didDrag.current) {
-                didDrag.current = false;
-              }
-            }}
-            onMouseDown={(event) => event.stopPropagation()}
-            onContextMenu={onImageContextMenu}
-          />
+          <div className="image-viewer-media flex items-center justify-center">
+            <img
+              ref={imgRef}
+              src={url}
+              alt={attachment.originalFilename}
+              draggable={false}
+              className={cn(
+                "max-h-none max-w-none select-none",
+                canPan ? "cursor-grab active:cursor-grabbing" : "cursor-default",
+              )}
+              style={{
+                width: natural.w ? natural.w * scale : undefined,
+                height: natural.h ? natural.h * scale : undefined,
+                transform: `translate(${offset.x}px, ${offset.y}px)`,
+                transition: dragging.current
+                  ? "none"
+                  : "transform 120ms cubic-bezier(0.22, 1, 0.36, 1)",
+              }}
+              onLoad={(event) => {
+                const img = event.currentTarget;
+                setNatural({ w: img.naturalWidth, h: img.naturalHeight });
+              }}
+              onClick={(event) => {
+                event.stopPropagation();
+                if (didDrag.current) {
+                  didDrag.current = false;
+                }
+              }}
+              onMouseDown={(event) => event.stopPropagation()}
+              onContextMenu={onImageContextMenu}
+            />
+          </div>
         ) : (
           <p className="text-sm text-white/70">
             {error
@@ -406,10 +444,38 @@ function ToolbarButton({
       type="button"
       title={label}
       aria-label={label}
-      className="rounded p-1.5 text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
+      className="rounded-lg p-1.5 text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
       onClick={onClick}
     >
       {children}
     </button>
   );
+}
+
+function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return "—";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function formatPictureDate(date: Date, t: (key: string, opts?: Record<string, unknown>) => string) {
+  if (Number.isNaN(date.getTime())) {
+    return t("media.unknownDate", { defaultValue: "Unknown date" });
+  }
+  const now = new Date();
+  const sameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+  const time = date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  if (sameDay) {
+    return t("media.todayAt", { defaultValue: "Today · {{time}}", time });
+  }
+  const datePart = date.toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+  return `${datePart} · ${time}`;
 }

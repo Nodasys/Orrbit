@@ -837,6 +837,19 @@ export function PrivacySection() {
           })
         }
       />
+      <SelectRow
+        label={t("dm.privacy.whoCanSeeEmail", { defaultValue: "Who can see my email?" })}
+        description={t("dm.privacy.whoCanSeeEmailHint", {
+          defaultValue: "Controls email visibility in member lists, profiles, and conversation details. You always see your own email.",
+        })}
+        value={privacy.whoCanSeeEmail}
+        options={dmAudienceOptions}
+        onChange={(whoCanSeeEmail) =>
+          void updatePreferenceSection("privacy", {
+            whoCanSeeEmail: whoCanSeeEmail as typeof privacy.whoCanSeeEmail,
+          })
+        }
+      />
       <ToggleRow
         label={t("dm.privacy.allowContactRequests", { defaultValue: "Allow contact requests" })}
         checked={privacy.allowContactRequests}

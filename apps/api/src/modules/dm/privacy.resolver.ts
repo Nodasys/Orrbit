@@ -21,6 +21,7 @@ export function parseDmPrivacy(preferences: unknown): DmPrivacySettings {
       privacy.whoCanSeeOnlineStatus ??
       (privacy.showOnlineStatus === false ? "nobody" : "shared_workspace"),
     whoCanSeeLastActive: privacy.whoCanSeeLastActive ?? "contacts",
+    whoCanSeeEmail: privacy.whoCanSeeEmail ?? "shared_workspace",
     sendReadReceipts:
       typeof privacy.sendReadReceipts === "boolean"
         ? privacy.sendReadReceipts
@@ -136,6 +137,24 @@ export async function canSeePresence(
   if (viewerId === subjectId) return true;
   const privacy = await loadDmPrivacy(subjectId);
   return audienceAllows(privacy.whoCanSeeOnlineStatus, viewerId, subjectId);
+}
+
+/** Can `viewerId` see `subjectId`'s email address? */
+export async function canSeeEmail(
+  viewerId: string,
+  subjectId: string,
+): Promise<boolean> {
+  if (viewerId === subjectId) return true;
+  const privacy = await loadDmPrivacy(subjectId);
+  return audienceAllows(privacy.whoCanSeeEmail, viewerId, subjectId);
+}
+
+export async function resolveVisibleEmail(
+  viewerId: string,
+  subjectId: string,
+  email: string,
+): Promise<string> {
+  return (await canSeeEmail(viewerId, subjectId)) ? email : "";
 }
 
 export async function shouldSendTyping(userId: string): Promise<boolean> {

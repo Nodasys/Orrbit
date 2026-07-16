@@ -11,6 +11,7 @@ import { DmSelectionBar } from "./DmSelectionBar.js";
 import { DmThreadPanel } from "./DmThreadPanel.js";
 import { DmForwardPicker } from "./DmForwardPicker.js";
 import { DmPinnedPanel, DmFavoritesPanel } from "./DmSidePanels.js";
+import { ConversationContentPanel } from "../discovery/ConversationContentPanel.js";
 
 const EMPTY_TYPING: DmTypingUser[] = [];
 
@@ -29,6 +30,7 @@ export function DmConversationView() {
   const activeThreadRootId = useDmStore((s) => s.activeThreadRootId);
   const setPinnedPanelOpen = useDmStore((s) => s.setPinnedPanelOpen);
   const setFavoritesPanelOpen = useDmStore((s) => s.setFavoritesPanelOpen);
+  const setContentPanelOpen = useDmStore((s) => s.setContentPanelOpen);
   const [dragOver, setDragOver] = useState(false);
   const [incomingFiles, setIncomingFiles] = useState<File[] | null>(null);
   const dragDepth = useRef(0);
@@ -136,9 +138,17 @@ export function DmConversationView() {
           >
             {t("dm.favorites")}
           </button>
+          <button
+            type="button"
+            className="rounded-md px-2 py-1 text-[11px] text-content-faint hover:bg-bg-hover hover:text-content"
+            onClick={() => setContentPanelOpen(true)}
+          >
+            {t("discovery.content", { defaultValue: "Media" })}
+          </button>
         </header>
         <DmPinnedPanel conversationId={activeConversationId} />
         <DmFavoritesPanel />
+        <ConversationContentPanel conversationId={activeConversationId} />
         <DmMessageList conversationId={activeConversationId} />
         {typingUsers.length > 0 && (
           <p className="px-4 pb-1 text-[11px] text-content-faint">
