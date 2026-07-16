@@ -4,6 +4,11 @@ import { useTranslation } from "react-i18next";
 import { api } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
 import { fieldClass } from "../../lib/fieldStyles.js";
+import { useInViewport } from "../../hooks/useInViewport.js";
+import {
+  selectAllowsMediaPlayback,
+  useAppActivityStore,
+} from "../../store/app-activity.js";
 
 function isInternalApiUrl(url: string): boolean {
   return url.includes("/gifs/") && url.endsWith("/file");
@@ -66,19 +71,21 @@ interface GifMessageProps {
 }
 
 export function GifMessage({ gif, autoplay = true }: GifMessageProps) {
-  const [failed, setFailed] = useState(false);
+  const [rootRef, inView] = useInViewport<HTMLDivElement>();
+  const allowsPlayback = useAppActivityStore(selectAllowsMediaPlayback);
   const maxWidth = 320;
   const ratio = gif.width && gif.height ? gif.height / gif.width : 0.75;
   const width = Math.min(gif.width ?? maxWidth, maxWidth);
   const height = Math.round(width * ratio);
-  const src = autoplay ? gif.originalUrl : gif.previewUrl;
-
-  if (failed) {
-    return <p className="text-sm text-content-faint">{gif.title ?? "GIF unavailable"}</p>;
-  }
+  // Honor user autoplay prefs when focused + visible; otherwise static preview.
+  const animate = autoplay && allowsPlayback && inView;
+  const src = animate ? gif.originalUrl : gif.previewUrl;
 
   return (
-    <div className="mt-1 inline-block max-w-full overflow-hidden rounded-md border border-border bg-bg-raised">
+    <div
+      ref={rootRef}
+      className="mt-1 inline-block max-w-full overflow-hidden rounded-md border border-border bg-bg-raised"
+    >
       <AuthedGifImage
         src={src}
         alt={gif.title ?? "GIF"}

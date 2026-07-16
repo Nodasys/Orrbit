@@ -27,7 +27,7 @@
     "test:instance-bootstrap": "npm run test:instance-bootstrap --workspace @orrbit/api",
     "test:startup-routing": "node --import tsx --test apps/desktop/src/renderer/src/lib/startup-routing.test.ts",
     "test:connection": "node --import tsx --test apps/desktop/src/renderer/src/lib/connection-manager.test.ts",
-    "test:desktop-media": "node --import tsx --test apps/desktop/src/renderer/src/components/media/*.test.ts apps/desktop/src/main/devtools.test.ts",
+    "test:desktop-media": "node --import tsx --test apps/desktop/src/renderer/src/components/media/*.test.ts apps/desktop/src/main/devtools.test.ts apps/desktop/src/main/app-identity.test.ts apps/desktop/src/renderer/src/lib/app-activity.test.ts",
     "test:notifications": "node --import tsx --test packages/shared/src/constants/notifications.test.ts apps/api/src/modules/notifications/policy.resolver.test.ts",
     "test:dm": "node --import tsx --test packages/shared/src/constants/dm.test.ts packages/shared/src/utils/spoilers.test.ts apps/api/src/modules/dm/privacy.resolver.test.ts apps/api/src/modules/dm/dm-access.test.ts apps/api/src/modules/dm/dm.integration.test.ts apps/api/src/modules/dm/advanced-messaging.test.ts",
     "test:channel-messaging": "node --import tsx --test apps/api/src/modules/messages/advanced-messaging.test.ts",

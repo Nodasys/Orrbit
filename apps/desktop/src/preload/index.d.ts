@@ -13,6 +13,13 @@ export interface OrrbitSession {
   sessionId: string;
 }
 
+export type AppActivityState =
+  | "active"
+  | "unfocused"
+  | "hidden"
+  | "minimized"
+  | "system-suspended";
+
 export interface OrrbitBridgeApi {
   platform: NodeJS.Platform;
   openExternalUrl: (url: string) => Promise<{ ok: boolean }>;
@@ -47,6 +54,10 @@ export interface OrrbitBridgeApi {
   };
   presence: {
     getSystemIdleTime: () => Promise<number>;
+  };
+  activity?: {
+    get: () => Promise<AppActivityState>;
+    subscribe: (listener: (state: AppActivityState) => void) => () => void;
   };
   shell: {
     openExternalUrl: (url: string) => Promise<{ ok: boolean }>;

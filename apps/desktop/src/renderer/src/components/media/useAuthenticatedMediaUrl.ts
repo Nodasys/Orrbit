@@ -1,7 +1,24 @@
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api.js";
 
+const MAX_CACHED_URLS = 64;
 const urlCache = new Map<string, string>();
+
+function rememberUrl(key: string, objectUrl: string): void {
+  if (urlCache.has(key)) {
+    const previous = urlCache.get(key);
+    if (previous && previous !== objectUrl) URL.revokeObjectURL(previous);
+    urlCache.delete(key);
+  }
+  urlCache.set(key, objectUrl);
+  while (urlCache.size > MAX_CACHED_URLS) {
+    const oldest = urlCache.keys().next().value as string | undefined;
+    if (!oldest) break;
+    const stale = urlCache.get(oldest);
+    if (stale) URL.revokeObjectURL(stale);
+    urlCache.delete(oldest);
+  }
+}
 
 export function useAuthenticatedMediaUrl(
   attachmentId: string | undefined,
@@ -15,16 +32,21 @@ export function useAuthenticatedMediaUrl(
   useEffect(() => {
     if (!attachmentId || !enabled) {
       setUrl(null);
+      setLoading(false);
       return;
     }
     const key = `${attachmentId}:${variant}`;
     const cached = urlCache.get(key);
     if (cached) {
+      // Refresh LRU order.
+      urlCache.delete(key);
+      urlCache.set(key, cached);
       setUrl(cached);
       return;
     }
 
     let cancelled = false;
+    const controller = new AbortController();
     setLoading(true);
     setError(null);
     void api
@@ -32,11 +54,13 @@ export function useAuthenticatedMediaUrl(
       .then((blob) => {
         if (cancelled) return;
         const objectUrl = URL.createObjectURL(blob);
-        urlCache.set(key, objectUrl);
+        rememberUrl(key, objectUrl);
         setUrl(objectUrl);
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load media");
+        if (!cancelled && !controller.signal.aborted) {
+          setError(err instanceof Error ? err.message : "Failed to load media");
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -44,8 +68,14 @@ export function useAuthenticatedMediaUrl(
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [attachmentId, variant, enabled]);
 
   return { url, loading, error };
+}
+
+/** Dev diagnostics helper. */
+export function getAuthenticatedMediaUrlCacheSize(): number {
+  return urlCache.size;
 }

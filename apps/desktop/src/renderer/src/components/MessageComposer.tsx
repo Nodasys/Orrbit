@@ -544,7 +544,7 @@ export function MessageComposer({
             : t("composer.send")}
         </button>
       </div>
-      {activeWorkspaceId && (
+      {activeWorkspaceId && gifOpen ? (
         <GifPicker
           open={gifOpen}
           workspaceId={activeWorkspaceId}
@@ -552,7 +552,7 @@ export function MessageComposer({
           onClose={() => setGifOpen(false)}
           onSelect={onGifSelect}
         />
-      )}
+      ) : null}
     </div>
   );
 }

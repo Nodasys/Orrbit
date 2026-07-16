@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import type { ActivityState } from "@orrbit/shared";
+import { allowsNonessentialPolling } from "../lib/app-activity.js";
 import { socketManager } from "../lib/socket.js";
+import { useAppActivityStore } from "../store/app-activity.js";
 import { useAuthStore } from "../store/auth.js";
 
 const IDLE_THRESHOLD_SECONDS = 300;
@@ -28,6 +30,8 @@ export function usePresenceActivity(): void {
 
     const evaluate = async () => {
       if (socketManager.connectionState !== "connected") return;
+      // Skip idle IPC while occluded — presence socket stays up for messaging.
+      if (!allowsNonessentialPolling(useAppActivityStore.getState().state)) return;
 
       let systemIdleSeconds = 0;
       try {

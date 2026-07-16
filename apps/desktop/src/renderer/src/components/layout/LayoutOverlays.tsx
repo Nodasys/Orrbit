@@ -1,16 +1,22 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { resolveWorkspaceMemberName } from "@orrbit/shared";
 import { useChatStore } from "../../store/chat.js";
 import { useAuthStore } from "../../store/auth.js";
 import { registerModalRequestHandler, type ModalRequest } from "../../lib/contextMenus.js";
-import { WorkspaceSettingsPanel } from "../workspace-settings/WorkspaceSettingsPanel.js";
 import { UserProfilePopover } from "../profile/UserProfilePopover.js";
 import {
   ChannelSettingsModal,
   ConfirmDialog,
   EditWorkspaceProfileModal,
 } from "../modals/ContextModals.js";
+import { useWorkspaceSettingsStore } from "../../store/workspaceSettings.js";
+
+const WorkspaceSettingsPanel = lazy(() =>
+  import("../workspace-settings/WorkspaceSettingsPanel.js").then((m) => ({
+    default: m.WorkspaceSettingsPanel,
+  })),
+);
 
 export function LayoutOverlays() {
   const { t } = useTranslation();
@@ -26,6 +32,7 @@ export function LayoutOverlays() {
   const removeWorkspaceMember = useChatStore((state) => state.removeWorkspaceMember);
 
   const workspace = workspaces.find((item) => item.id === activeWorkspaceId) ?? null;
+  const workspaceSettingsOpen = useWorkspaceSettingsStore((s) => s.open);
   const [modal, setModal] = useState<ModalRequest | null>(null);
   const [confirmLoading, setConfirmLoading] = useState(false);
 
@@ -43,7 +50,11 @@ export function LayoutOverlays() {
 
   return (
     <>
-      <WorkspaceSettingsPanel />
+      {workspaceSettingsOpen ? (
+        <Suspense fallback={null}>
+          <WorkspaceSettingsPanel />
+        </Suspense>
+      ) : null}
       <UserProfilePopover />
 
       <ChannelSettingsModal

@@ -1,8 +1,12 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BulkDownloadJobDTO, ConversationContentItemDTO } from "@orrbit/shared";
 import { api } from "../../lib/api.js";
 import { useToastStore } from "../../store/toast.js";
+import {
+  selectAllowsNonessentialPolling,
+  useAppActivityStore,
+} from "../../store/app-activity.js";
 import { Button } from "../ui/Button.js";
 
 function formatBytes(bytes: number): string {
@@ -23,8 +27,10 @@ export function BulkSelectionToolbar({
 }) {
   const { t } = useTranslation();
   const pushToast = useToastStore((s) => s.push);
+  const allowsPolling = useAppActivityStore(selectAllowsNonessentialPolling);
   const [job, setJob] = useState<BulkDownloadJobDTO | null>(null);
   const [busy, setBusy] = useState(false);
+  const jobIdRef = useRef<string | null>(null);
 
   const totalBytes = useMemo(() => {
     let sum = 0;
@@ -35,31 +41,18 @@ export function BulkSelectionToolbar({
     return sum;
   }, [items, selectedIds]);
 
-  const start = async () => {
-    if (selectedIds.length === 0) return;
-    setBusy(true);
-    try {
-      const res = await api.createBulkDownload({
-        attachmentIds: selectedIds,
-        dmConversationId: conversationId,
-      });
-      setJob(res.job);
-      poll(res.job.id);
-    } catch (err) {
-      pushToast(
-        err instanceof Error ? err.message : t("discovery.bulkFailed", { defaultValue: "Bulk download failed" }),
-        "error",
-      );
-      setBusy(false);
-    }
-  };
+  useEffect(() => {
+    const jobId = jobIdRef.current;
+    if (!jobId || !busy || !allowsPolling) return;
 
-  const poll = (jobId: string) => {
+    let cancelled = false;
     const timer = window.setInterval(() => {
       void api.getBulkDownload(jobId).then(async (res) => {
+        if (cancelled) return;
         setJob(res.job);
         if (res.job.status === "ready") {
           window.clearInterval(timer);
+          jobIdRef.current = null;
           setBusy(false);
           try {
             const blob = await api.downloadBulkArchive(jobId);
@@ -79,11 +72,41 @@ export function BulkSelectionToolbar({
           res.job.status === "expired"
         ) {
           window.clearInterval(timer);
+          jobIdRef.current = null;
           setBusy(false);
-          pushToast(res.job.error ?? t("discovery.bulkFailed", { defaultValue: "Bulk download failed" }), "error");
+          pushToast(
+            res.job.error ?? t("discovery.bulkFailed", { defaultValue: "Bulk download failed" }),
+            "error",
+          );
         }
       });
     }, 1200);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [allowsPolling, busy, pushToast, t]);
+
+  const start = async () => {
+    if (selectedIds.length === 0) return;
+    setBusy(true);
+    try {
+      const res = await api.createBulkDownload({
+        attachmentIds: selectedIds,
+        dmConversationId: conversationId,
+      });
+      setJob(res.job);
+      jobIdRef.current = res.job.id;
+    } catch (err) {
+      pushToast(
+        err instanceof Error
+          ? err.message
+          : t("discovery.bulkFailed", { defaultValue: "Bulk download failed" }),
+        "error",
+      );
+      setBusy(false);
+    }
   };
 
   return (
@@ -107,7 +130,13 @@ export function BulkSelectionToolbar({
         <Button
           size="sm"
           variant="ghost"
-          onClick={() => void api.cancelBulkDownload(job.id).then((r) => setJob(r.job))}
+          onClick={() =>
+            void api.cancelBulkDownload(job.id).then((r) => {
+              setJob(r.job);
+              jobIdRef.current = null;
+              setBusy(false);
+            })
+          }
         >
           {t("common.cancel", { defaultValue: "Cancel" })}
         </Button>

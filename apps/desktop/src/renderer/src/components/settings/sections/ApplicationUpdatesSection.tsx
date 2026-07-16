@@ -9,6 +9,10 @@ import type {
 import { UPDATE_CHANNELS } from "@orrbit/shared";
 import { api, ApiError } from "../../../lib/api.js";
 import { socketManager } from "../../../lib/socket.js";
+import {
+  selectAllowsNonessentialPolling,
+  useAppActivityStore,
+} from "../../../store/app-activity.js";
 import { Button } from "../../ui/Button.js";
 import { Spinner } from "../../ui/Spinner.js";
 import {
@@ -93,8 +97,10 @@ export function ApplicationUpdatesSection() {
     return unsubscribe;
   }, [refresh]);
 
+  const allowsPolling = useAppActivityStore(selectAllowsNonessentialPolling);
+
   useEffect(() => {
-    if (!operation || !ACTIVE_STATES.has(operation.state)) return;
+    if (!operation || !ACTIVE_STATES.has(operation.state) || !allowsPolling) return;
     const timer = window.setInterval(() => {
       void api
         .getUpdateOperation()
@@ -102,7 +108,7 @@ export function ApplicationUpdatesSection() {
         .catch(() => undefined);
     }, 4000);
     return () => window.clearInterval(timer);
-  }, [operation]);
+  }, [allowsPolling, operation]);
 
   const canInstall = Boolean(
     availability?.updateAvailable &&

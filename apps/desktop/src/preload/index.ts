@@ -8,6 +8,7 @@ import { PRESENCE_IDLE_CHANNELS } from "../main/presence-idle.js";
 import { EXTERNAL_LINK_CHANNELS } from "../main/external-link.js";
 import { BADGE_CHANNELS } from "../main/desktop-notifications.js";
 import { DEVTOOLS_CHANNELS } from "../main/devtools-channels.js";
+import { APP_ACTIVITY_CHANNELS, type AppActivityState } from "../main/app-activity.js";
 import type { InstanceConnectionSettings, MachineSettings, SavedInstanceConnection } from "./bridge-types.js";
 
 /**
@@ -61,6 +62,15 @@ const api = {
   presence: {
     getSystemIdleTime: (): Promise<number> =>
       ipcRenderer.invoke(PRESENCE_IDLE_CHANNELS.GET_SYSTEM_IDLE_TIME),
+  },
+  activity: {
+    get: (): Promise<AppActivityState> => ipcRenderer.invoke(APP_ACTIVITY_CHANNELS.GET),
+    subscribe: (listener: (state: AppActivityState) => void): (() => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, state: AppActivityState) =>
+        listener(state);
+      ipcRenderer.on(APP_ACTIVITY_CHANNELS.CHANGED, handler);
+      return () => ipcRenderer.removeListener(APP_ACTIVITY_CHANNELS.CHANGED, handler);
+    },
   },
   shell: {
     openExternalUrl: (url: string): Promise<{ ok: boolean }> =>

@@ -8,7 +8,15 @@ import {
 import { useTranslation } from "react-i18next";
 import { VOICE_PLAYBACK_SPEEDS, type MediaAttachmentDTO } from "@orrbit/shared";
 import { useAuthenticatedMediaUrl } from "../media/useAuthenticatedMediaUrl.js";
-import { claimMediaPlayback, releaseMediaPlayback } from "../media/media-playback.js";
+import {
+  claimMediaPlayback,
+  registerMediaElement,
+  releaseMediaPlayback,
+} from "../media/media-playback.js";
+import {
+  selectAllowsMediaPlayback,
+  useAppActivityStore,
+} from "../../store/app-activity.js";
 import { Icon } from "../ui/Icons.js";
 import { cn } from "../../lib/cn.js";
 import { voiceProgress } from "./voice-progress.js";
@@ -195,12 +203,26 @@ export function VoiceMessagePlayer({
     rafRef.current = requestAnimationFrame(tick);
   };
 
+  const allowsPlayback = useAppActivityStore(selectAllowsMediaPlayback);
+
   useEffect(() => {
     unlockPromise.current = null;
     setCurrent(0);
     setDuration(metaSec);
     setPlaying(false);
   }, [url, metaSec]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    return registerMediaElement(audio);
+  }, [url]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (!allowsPlayback && !audio.paused) audio.pause();
+  }, [allowsPlayback]);
 
   useEffect(() => {
     const audio = audioRef.current;

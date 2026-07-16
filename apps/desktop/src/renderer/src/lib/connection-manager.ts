@@ -125,11 +125,17 @@ class ConnectionManager {
       logEvent("window focus");
       void this.recover("focus");
     };
+    // Resume after OS sleep without tearing down the live socket path when healthy.
+    const onResume = () => {
+      logEvent("system resume");
+      void this.recover("system-resume");
+    };
 
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("focus", onFocus);
+    window.addEventListener("orrbit:system-resume", onResume);
 
     const unsubscribeSocketConnected = socketManager.onTransportConnected(() => {
       if (this.snapshot.phase === "offline") return;
@@ -160,6 +166,7 @@ class ConnectionManager {
       () => window.removeEventListener("offline", onOffline),
       () => document.removeEventListener("visibilitychange", onVisibility),
       () => window.removeEventListener("focus", onFocus),
+      () => window.removeEventListener("orrbit:system-resume", onResume),
       unsubscribeSocketConnected,
       unsubscribeSocketDisconnected,
       unsubscribeSocketError,

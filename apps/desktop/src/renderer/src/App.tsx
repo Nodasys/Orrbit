@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "./store/auth.js";
 import { useChatStore } from "./store/chat.js";
@@ -6,17 +6,22 @@ import { useConversationStore } from "./store/conversations.js";
 import { useUiStore } from "./store/ui.js";
 import { useSettingsStore } from "./store/settings.js";
 import { useStartupStore } from "./store/startup.js";
+import { startAppActivityBridge } from "./store/app-activity.js";
 import { AppShell } from "./views/AppShell.js";
-import { SettingsPage } from "./views/SettingsPage.js";
 import { SetupWizardView } from "./views/SetupWizardView.js";
 import { CenteredSpinner } from "./components/ui/Spinner.js";
 import { ErrorBoundary } from "./components/ErrorBoundary.js";
+import { DevActivityDiagnostics } from "./components/layout/DevActivityDiagnostics.js";
 import { WelcomeView } from "./views/startup/WelcomeView.js";
 import { ConnectView } from "./views/startup/ConnectView.js";
 import { LoginView } from "./views/startup/LoginView.js";
 import { UnconfiguredInstanceView } from "./views/startup/UnconfiguredInstanceView.js";
 import { ConnectionErrorView } from "./views/startup/ConnectionErrorView.js";
 import { WaitingForInstanceView } from "./views/startup/WaitingForInstanceView.js";
+
+const SettingsPage = lazy(() =>
+  import("./views/SettingsPage.js").then((m) => ({ default: m.SettingsPage })),
+);
 
 export function App() {
   const status = useAuthStore((s) => s.status);
@@ -29,6 +34,8 @@ export function App() {
   const { t } = useTranslation();
   const { route, initialize, completeSetup } = useStartupStore();
   const [bootstrapped, setBootstrapped] = useState(false);
+
+  useEffect(() => startAppActivityBridge(), []);
 
   useEffect(() => {
     void hydrateMachine();
@@ -98,10 +105,18 @@ export function App() {
 
 function AuthenticatedApp() {
   const activeView = useUiStore((s) => s.activeView);
+  const { t } = useTranslation();
 
   return (
     <ErrorBoundary>
-      {activeView === "settings" ? <SettingsPage /> : <AppShell />}
+      {activeView === "settings" ? (
+        <Suspense fallback={<CenteredSpinner label={t("common.starting")} />}>
+          <SettingsPage />
+        </Suspense>
+      ) : (
+        <AppShell />
+      )}
+      {import.meta.env.DEV ? <DevActivityDiagnostics /> : null}
     </ErrorBoundary>
   );
 }

@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { existsSync } from "node:fs";
 import { app, BrowserWindow, ipcMain, Menu, nativeImage, powerMonitor, shell } from "electron";
 import { applyAppIdentity, ORRBIT_PRODUCT_NAME } from "./app-identity.js";
+import { registerAppActivityHandlers, trackWindowActivity } from "./app-activity.js";
 import { registerSessionHandlers } from "./session-store.js";
 import { readMachineSettings, registerMachineSettingsHandlers } from "./machine-settings.js";
 import { registerInstanceConnectionHandlers } from "./instance-connection.js";
@@ -80,6 +81,7 @@ function createWindow(icon: Electron.NativeImage | undefined): void {
   });
 
   win.once("ready-to-show", () => win.show());
+  trackWindowActivity(win);
 
   win.webContents.on("will-navigate", (event, url) => {
     if (url !== win.webContents.getURL()) {
@@ -145,6 +147,7 @@ app.whenReady().then(async () => {
   registerExternalLinkHandlers(ipcMain);
   registerDesktopNotificationHandlers();
   registerDevToolsHandlers(ipcMain);
+  registerAppActivityHandlers();
   ipcMain.handle(PRESENCE_IDLE_CHANNELS.GET_SYSTEM_IDLE_TIME, () =>
     powerMonitor.getSystemIdleTime(),
   );

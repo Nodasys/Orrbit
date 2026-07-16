@@ -2,12 +2,21 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next";
 import type { MediaAttachmentDTO } from "@orrbit/shared";
 import { useAuthenticatedMediaUrl } from "./useAuthenticatedMediaUrl.js";
-import { claimMediaPlayback, releaseMediaPlayback } from "./media-playback.js";
+import {
+  claimMediaPlayback,
+  registerMediaElement,
+} from "./media-playback.js";
 import { buildMediaAttachmentMenu } from "./media-context-menu.js";
 import { openContextMenu } from "../context-menu/ContextMenu.js";
 import type { ContextMenuEntry } from "../../store/contextMenu.js";
 import { useToastStore } from "../../store/toast.js";
 import { useDataSaver } from "../../hooks/useDataSaver.js";
+import { useInViewport } from "../../hooks/useInViewport.js";
+import {
+  selectAllowsMediaPlayback,
+  selectAllowsMediaPreload,
+  useAppActivityStore,
+} from "../../store/app-activity.js";
 import { Icon } from "../ui/Icons.js";
 import { cn } from "../../lib/cn.js";
 
@@ -25,22 +34,26 @@ export function OrrbitVideoPlayer({ attachment }: { attachment: MediaAttachmentD
   const { t } = useTranslation();
   const pushToast = useToastStore((s) => s.push);
   const { active: dataSaver, prefs } = useDataSaver();
+  const [viewportRef, inView] = useInViewport<HTMLDivElement>();
+  const allowsPlayback = useAppActivityStore(selectAllowsMediaPlayback);
+  const allowsPreload = useAppActivityStore(selectAllowsMediaPreload);
   const canPlay = Boolean(attachment.urls.primary || attachment.urls.original);
   const processing =
     attachment.status === "queued" || attachment.status === "processing";
+  const [userStarted, setUserStarted] = useState(false);
+  const loadMedia = canPlay && (inView || userStarted) && (allowsPreload || inView || userStarted);
   const { url, loading, error } = useAuthenticatedMediaUrl(
     attachment.id,
     attachment.urls.primary ? "primary" : "original",
-    canPlay,
+    loadMedia,
   );
   const { url: poster } = useAuthenticatedMediaUrl(
     attachment.id,
     "poster",
-    Boolean(attachment.urls.poster),
+    Boolean(attachment.urls.poster) && (inView || allowsPreload || userStarted),
   );
 
   const videoRef = useRef<HTMLVideoElement>(null);
-  const rootRef = useRef<HTMLDivElement>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [playing, setPlaying] = useState(false);
   const [current, setCurrent] = useState(0);
@@ -62,12 +75,12 @@ export function OrrbitVideoPlayer({ attachment }: { attachment: MediaAttachmentD
 
   useEffect(() => {
     const onFullscreenChange = () => {
-      setIsFullscreen(document.fullscreenElement === rootRef.current);
+      setIsFullscreen(document.fullscreenElement === viewportRef.current);
       setLocalMenu(null);
     };
     document.addEventListener("fullscreenchange", onFullscreenChange);
     return () => document.removeEventListener("fullscreenchange", onFullscreenChange);
-  }, []);
+  }, [viewportRef]);
 
   const revealControls = useCallback(() => {
     setShowControls(true);
@@ -78,9 +91,14 @@ export function OrrbitVideoPlayer({ attachment }: { attachment: MediaAttachmentD
   }, []);
 
   useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    return registerMediaElement(video);
+  }, [url]);
+
+  useEffect(() => {
     return () => {
       if (hideTimer.current) clearTimeout(hideTimer.current);
-      if (videoRef.current) releaseMediaPlayback(videoRef.current);
     };
   }, []);
 
@@ -91,6 +109,15 @@ export function OrrbitVideoPlayer({ attachment }: { attachment: MediaAttachmentD
     video.muted = muted;
     video.playbackRate = speed;
   }, [muted, speed, volume]);
+
+  // Pause when scrolled away or window leaves focused use (prefs resume on focus).
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if ((!inView || !allowsPlayback) && !video.paused) {
+      video.pause();
+    }
+  }, [allowsPlayback, inView]);
 
   const menuItems = useCallback((): ContextMenuEntry[] => {
     return buildMediaAttachmentMenu({
@@ -107,8 +134,8 @@ export function OrrbitVideoPlayer({ attachment }: { attachment: MediaAttachmentD
     event.stopPropagation();
     const items = menuItems();
     // Fullscreen top-layer hides body portals — keep the menu inside the player.
-    if (document.fullscreenElement === rootRef.current && rootRef.current) {
-      const rect = rootRef.current.getBoundingClientRect();
+    if (document.fullscreenElement === viewportRef.current && viewportRef.current) {
+      const rect = viewportRef.current.getBoundingClientRect();
       setLocalMenu({
         x: event.clientX - rect.left,
         y: event.clientY - rect.top,
@@ -122,8 +149,12 @@ export function OrrbitVideoPlayer({ attachment }: { attachment: MediaAttachmentD
 
   const togglePlay = async () => {
     const video = videoRef.current;
-    if (!video) return;
+    if (!video) {
+      setUserStarted(true);
+      return;
+    }
     if (video.paused) {
+      setUserStarted(true);
       claimMediaPlayback(video);
       try {
         await video.play();
@@ -149,7 +180,7 @@ export function OrrbitVideoPlayer({ attachment }: { attachment: MediaAttachmentD
   };
 
   const toggleFullscreen = async () => {
-    const root = rootRef.current;
+    const root = viewportRef.current;
     if (!root) return;
     try {
       if (document.fullscreenElement === root) {
@@ -173,23 +204,15 @@ export function OrrbitVideoPlayer({ attachment }: { attachment: MediaAttachmentD
     );
   }
 
-  if (!url) {
-    return (
-      <div className="rounded-md bg-black/30 px-3 py-8 text-center text-[11px] text-content-faint">
-        {error || mediaError
-          ? t("media.videoError")
-          : loading
-            ? t("media.videoLoading")
-            : t("media.videoError")}
-      </div>
-    );
-  }
-
   const progress = duration > 0 ? current / duration : 0;
+  const preloadAttr =
+    !allowsPreload || dataSaver || !prefs.preloadMedia || !prefs.autoplayVideos
+      ? "none"
+      : "metadata";
 
   return (
     <div
-      ref={rootRef}
+      ref={viewportRef}
       className={cn(
         "group relative w-full max-h-72 overflow-hidden rounded-md bg-black outline-none focus-visible:ring-2 focus-visible:ring-brand",
         // CSS :fullscreen is authoritative — React state can lag one frame after requestFullscreen.
@@ -241,43 +264,54 @@ export function OrrbitVideoPlayer({ attachment }: { attachment: MediaAttachmentD
         } else if (event.key === "f") {
           event.preventDefault();
           void toggleFullscreen();
-        } else if (event.key === "Escape" && document.fullscreenElement === rootRef.current) {
+        } else if (event.key === "Escape" && document.fullscreenElement === viewportRef.current) {
           event.preventDefault();
           void document.exitFullscreen();
         }
       }}
     >
       <div className="relative flex min-h-0 max-h-72 items-center justify-center group-[:fullscreen]:max-h-none group-[:fullscreen]:flex-1 group-[:fullscreen]:h-full">
-        <video
-          ref={videoRef}
-          src={url}
-          poster={poster ?? undefined}
-          playsInline
-          preload={dataSaver || !prefs.preloadMedia || !prefs.autoplayVideos ? "none" : "metadata"}
-          className="max-h-72 w-full bg-black object-contain group-[:fullscreen]:h-full group-[:fullscreen]:max-h-full group-[:fullscreen]:w-full group-[:fullscreen]:max-w-full"
-          onClick={() => {
-            setLocalMenu(null);
-            void togglePlay();
-          }}
-          onPlay={() => {
-            if (videoRef.current) claimMediaPlayback(videoRef.current);
-            setPlaying(true);
-          }}
-          onPause={() => setPlaying(false)}
-          onTimeUpdate={() => {
-            if (!seeking.current && videoRef.current) setCurrent(videoRef.current.currentTime);
-          }}
-          onLoadedMetadata={() => {
-            if (videoRef.current) setDuration(videoRef.current.duration);
-          }}
-          onProgress={() => {
-            const video = videoRef.current;
-            if (!video || video.buffered.length === 0) return;
-            setBuffered(video.buffered.end(video.buffered.length - 1));
-          }}
-          onError={() => setMediaError(true)}
-          onWaiting={() => setShowControls(true)}
-        />
+        {!url ? (
+          <div className="px-3 py-8 text-center text-[11px] text-content-faint">
+            {error || mediaError
+              ? t("media.videoError")
+              : loading || !inView
+                ? t("media.videoLoading")
+                : t("media.videoError")}
+          </div>
+        ) : (
+          <video
+            ref={videoRef}
+            src={url}
+            poster={poster ?? undefined}
+            playsInline
+            preload={preloadAttr}
+            className="max-h-72 w-full bg-black object-contain group-[:fullscreen]:h-full group-[:fullscreen]:max-h-full group-[:fullscreen]:w-full group-[:fullscreen]:max-w-full"
+            onClick={() => {
+              setLocalMenu(null);
+              void togglePlay();
+            }}
+            onPlay={() => {
+              if (videoRef.current) claimMediaPlayback(videoRef.current);
+              setPlaying(true);
+              setUserStarted(true);
+            }}
+            onPause={() => setPlaying(false)}
+            onTimeUpdate={() => {
+              if (!seeking.current && videoRef.current) setCurrent(videoRef.current.currentTime);
+            }}
+            onLoadedMetadata={() => {
+              if (videoRef.current) setDuration(videoRef.current.duration);
+            }}
+            onProgress={() => {
+              const video = videoRef.current;
+              if (!video || video.buffered.length === 0) return;
+              setBuffered(video.buffered.end(video.buffered.length - 1));
+            }}
+            onError={() => setMediaError(true)}
+            onWaiting={() => setShowControls(true)}
+          />
+        )}
       </div>
 
       {(mediaError || error) && (

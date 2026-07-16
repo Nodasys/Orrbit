@@ -103,6 +103,11 @@ class SocketManager {
     };
   }
 
+  /** Number of keyed realtime binders currently registered (dev diagnostics). */
+  getRealtimeBinderCount(): number {
+    return this.binders.size;
+  }
+
   private mountBinders(): void {
     if (!this.socket) return;
     for (const entry of this.binders.values()) {
