@@ -59,6 +59,7 @@ export interface MachineSettings {
 export interface AppMetadata {
   name: string;
   version: string;
+  electronVersion: string;
   platform: NodeJS.Platform;
   isPackaged: boolean;
   userDataPath: string;

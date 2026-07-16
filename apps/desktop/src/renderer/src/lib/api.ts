@@ -1540,6 +1540,77 @@ export class ApiClient {
     });
   }
 
+  createMediaUploadSession(
+    input: import("@orrbit/shared").CreateMediaUploadSessionInput,
+  ): Promise<import("@orrbit/shared").MediaUploadSessionDTO> {
+    return this.request("/media/uploads", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  uploadMediaFile(
+    sessionId: string,
+    file: File,
+    onProgress?: (ratio: number) => void,
+  ): Promise<import("@orrbit/shared").MediaUploadSessionDTO> {
+    return new Promise((resolve, reject) => {
+      const formData = new FormData();
+      formData.append("file", file, file.name);
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `${config.apiBase}/media/uploads/${sessionId}`);
+      const token = this.accessToken;
+      if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+      if (this.sessionId) xhr.setRequestHeader("x-session-id", this.sessionId);
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && onProgress) onProgress(event.loaded / event.total);
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            resolve(JSON.parse(xhr.responseText) as import("@orrbit/shared").MediaUploadSessionDTO);
+          } catch (err) {
+            reject(err);
+          }
+          return;
+        }
+        reject(new ApiError(xhr.status, "UPLOAD_FAILED", xhr.responseText || "Upload failed"));
+      };
+      xhr.onerror = () => reject(new ApiError(0, "NETWORK_ERROR", "Upload network error"));
+      xhr.onabort = () => reject(new ApiError(0, "ABORTED", "Upload cancelled"));
+      (xhr as XMLHttpRequest & { __abort?: () => void }).__abort = () => xhr.abort();
+      xhr.send(formData);
+    });
+  }
+
+  getMediaAttachment(
+    attachmentId: string,
+  ): Promise<import("@orrbit/shared").MediaAttachmentDTO> {
+    return this.request(`/media/attachments/${attachmentId}`);
+  }
+
+  async fetchMediaBlob(attachmentId: string, variant = "preview"): Promise<Blob> {
+    const headers = new Headers();
+    if (this.accessToken) headers.set("Authorization", `Bearer ${this.accessToken}`);
+    if (this.sessionId) headers.set("x-session-id", this.sessionId);
+    const res = await fetch(
+      `${config.apiBase}/media/attachments/${attachmentId}/content?variant=${encodeURIComponent(variant)}`,
+      { headers },
+    );
+    if (!res.ok) throw await this.parseError(res);
+    return res.blob();
+  }
+
+  retryMediaAttachment(
+    attachmentId: string,
+  ): Promise<import("@orrbit/shared").MediaAttachmentDTO> {
+    return this.request(`/media/attachments/${attachmentId}/retry`, { method: "POST" });
+  }
+
+  cancelMediaUpload(sessionId: string): Promise<void> {
+    return this.request(`/media/uploads/${sessionId}`, { method: "DELETE" });
+  }
+
   updateDmMessage(
     messageId: string,
     content: string,

@@ -279,6 +279,7 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
         mentionedUserIds: payload.mentionedUserIds,
         mentionedChannelIds: payload.mentionedChannelIds,
         clientMessageId: payload.clientMessageId,
+        attachmentIds: payload.attachmentIds,
       });
       // Broadcast happens inside the service; ack returns the created message.
       ack?.({ ok: true, message });
@@ -461,19 +462,16 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
 
   socket.on(SOCKET_EVENTS.DM_MESSAGE_SEND, async (raw, ack?: (res: unknown) => void) => {
     try {
-      const payload = z
-        .object({
-          conversationId: z.string().uuid(),
-          content: createDmMessageSchema.shape.content,
-          replyToMessageId: createDmMessageSchema.shape.replyToMessageId,
-          clientMessageId: createDmMessageSchema.shape.clientMessageId,
-        })
+      const envelope = z
+        .object({ conversationId: z.string().uuid() })
+        .passthrough()
         .parse(raw);
-      const message = await dmMessageService.createDmMessage(userId, payload.conversationId, {
-        content: payload.content,
-        replyToMessageId: payload.replyToMessageId,
-        clientMessageId: payload.clientMessageId,
-      });
+      const input = createDmMessageSchema.parse(envelope);
+      const message = await dmMessageService.createDmMessage(
+        userId,
+        envelope.conversationId,
+        input,
+      );
       ack?.({ ok: true, message });
     } catch (err) {
       emitError(socket, err, ack);

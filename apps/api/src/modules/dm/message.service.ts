@@ -18,6 +18,8 @@ import {
 } from "./dm-emitter.js";
 import { notifyDmRecipients } from "./dm-notification.service.js";
 import { bumpDmUnread, markDmDelivered } from "./read.service.js";
+import { MEDIA_LIMITS } from "@orrbit/shared";
+import { detachMediaFromDmMessage } from "../media/cleanup.service.js";
 
 const IDEMPOTENCY_TTL = 86_400;
 
@@ -52,6 +54,10 @@ const messageInclude = {
   },
   reactions: {
     select: { emoji: true, emojiUnified: true, userId: true },
+  },
+  mediaLinks: {
+    orderBy: { sortOrder: "asc" },
+    include: { mediaAttachment: true },
   },
 } as const;
 
@@ -138,7 +144,32 @@ export async function createDmMessage(
     if (!replyTarget) throw new NotFoundError("Referenced message not found");
   }
 
-  const encrypted = toEncryptedMessageFields(input.content);
+  const attachmentIds = input.attachmentIds ?? [];
+  if (attachmentIds.length > MEDIA_LIMITS.MAX_FILES_PER_MESSAGE) {
+    throw new BadRequestError("Too many attachments");
+  }
+
+  if (attachmentIds.length > 0) {
+    const attachments = await prisma.mediaAttachment.findMany({
+      where: {
+        id: { in: attachmentIds },
+        uploaderId: userId,
+        deletedAt: null,
+        OR: [{ dmConversationId: conversationId }, { dmConversationId: null }],
+      },
+    });
+    if (attachments.length !== attachmentIds.length) {
+      throw new BadRequestError("One or more attachments are invalid");
+    }
+    for (const attachment of attachments) {
+      if (attachment.status === "failed" || attachment.status === "cancelled") {
+        throw new BadRequestError("Cannot send a failed attachment");
+      }
+    }
+  }
+
+  const content = input.content.trim();
+  const encrypted = toEncryptedMessageFields(content);
   const sequence = await nextSequence(conversationId);
 
   const created = await prisma.$transaction(async (tx) => {
@@ -148,13 +179,32 @@ export async function createDmMessage(
         senderId: userId,
         type: "text",
         ...encrypted,
-        searchText: input.content.slice(0, 2000),
+        searchText: content.slice(0, 2000) || null,
         replyToMessageId: input.replyToMessageId ?? null,
         clientMessageId: input.clientMessageId,
         sequence,
       },
       include: messageInclude,
     });
+
+    for (let i = 0; i < attachmentIds.length; i++) {
+      const mediaAttachmentId = attachmentIds[i]!;
+      await tx.mediaMessageLink.create({
+        data: {
+          mediaAttachmentId,
+          dmMessageId: message.id,
+          sortOrder: i,
+          caption: input.captions?.[i] ?? null,
+        },
+      });
+      await tx.mediaAttachment.update({
+        where: { id: mediaAttachmentId },
+        data: {
+          dmConversationId: conversationId,
+          referenceCount: { increment: 1 },
+        },
+      });
+    }
 
     await tx.dmConversation.update({
       where: { id: conversationId },
@@ -186,7 +236,10 @@ export async function createDmMessage(
       });
     }
 
-    return message;
+    return tx.dmMessage.findUniqueOrThrow({
+      where: { id: message.id },
+      include: messageInclude,
+    });
   });
 
   await redis.set(
@@ -202,7 +255,10 @@ export async function createDmMessage(
   // Broadcast personalized DTOs / unread after commit
   await bumpDmUnread(conversationId, userId, created.id);
   await markDmDelivered(created.id, conversationId, userId);
-  await notifyDmRecipients(conversationId, created.id, userId, input.content);
+  const notifyText =
+    content ||
+    (dto.attachments.length > 0 ? `Sent ${dto.attachments.length} attachment(s)` : "");
+  await notifyDmRecipients(conversationId, created.id, userId, notifyText);
 
   return dto;
 }
@@ -342,6 +398,8 @@ export async function deleteDmMessageForEveryone(
       ...toEncryptedMessageFields(""),
     },
   });
+
+  await detachMediaFromDmMessage(messageId);
 
   emitDmMessageDeleted(message.conversationId, {
     messageId,

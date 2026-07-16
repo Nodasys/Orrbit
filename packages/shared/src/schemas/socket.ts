@@ -19,18 +19,32 @@ export const channelLeavePayloadSchema = z.object({
   channelId: z.string().uuid(),
 });
 
-export const messageSendPayloadSchema = z.object({
-  channelId: z.string().uuid(),
-  content: z.string().trim().min(1).max(LIMITS.MESSAGE_MAX_LENGTH),
-  parentId: z.string().uuid().nullable().optional(),
-  replyToMessageId: z.string().uuid().nullable().optional(),
-  mentionedUserIds: z.array(z.string().uuid()).max(50).optional(),
-  mentionedChannelIds: z.array(z.string().uuid()).max(20).optional(),
-  clientMessageId: z.string().trim().min(8).max(128).optional(),
-}).refine(
-  (data) => !(data.parentId && data.replyToMessageId),
-  { message: "A message cannot be both a thread reply and an inline reply" },
-);
+export const messageSendPayloadSchema = z
+  .object({
+    channelId: z.string().uuid(),
+    content: z.string().max(LIMITS.MESSAGE_MAX_LENGTH).default(""),
+    parentId: z.string().uuid().nullable().optional(),
+    replyToMessageId: z.string().uuid().nullable().optional(),
+    mentionedUserIds: z.array(z.string().uuid()).max(50).optional(),
+    mentionedChannelIds: z.array(z.string().uuid()).max(20).optional(),
+    clientMessageId: z.string().trim().min(8).max(128).optional(),
+    attachmentIds: z.array(z.string().uuid()).max(10).optional().default([]),
+  })
+  .superRefine((data, ctx) => {
+    if (data.parentId && data.replyToMessageId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "A message cannot be both a thread reply and an inline reply",
+      });
+    }
+    if (!data.content.trim() && (data.attachmentIds?.length ?? 0) === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Message must include text or attachments",
+        path: ["content"],
+      });
+    }
+  });
 
 export const threadRoomPayloadSchema = z.object({
   threadRootMessageId: z.string().uuid(),

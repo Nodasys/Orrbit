@@ -1,14 +1,42 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { DM_LIMITS } from "@orrbit/shared";
+import { DM_LIMITS, MEDIA_LIMITS, type MediaAttachmentDTO } from "@orrbit/shared";
 import { useDmStore } from "../../store/dm.js";
 import { canSendMessages } from "../../lib/connection-send-policy.js";
 import { useConnectionStore } from "../../store/connection.js";
 import { composerSendButtonClass, composerShellClass } from "../../lib/fieldStyles.js";
 import { cn } from "../../lib/cn.js";
 import { Icon } from "../ui/Icons.js";
+import { api } from "../../lib/api.js";
+import { filesFromDataTransfer, isFileDrag } from "../../lib/file-drag.js";
 
-export function DmComposer({ conversationId }: { conversationId: string }) {
+interface PendingFile {
+  localId: string;
+  file: File;
+  progress: number;
+  status: "queued" | "uploading" | "ready" | "failed";
+  error?: string;
+  attachment?: MediaAttachmentDTO;
+  sessionId?: string;
+  sendAsDocument: boolean;
+  previewUrl?: string;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function DmComposer({
+  conversationId,
+  incomingFiles,
+  onIncomingFilesConsumed,
+}: {
+  conversationId: string;
+  incomingFiles?: File[] | null;
+  onIncomingFilesConsumed?: () => void;
+}) {
   const { t } = useTranslation();
   const sendMessage = useDmStore((s) => s.sendMessage);
   const setDraft = useDmStore((s) => s.setDraft);
@@ -23,17 +51,113 @@ export function DmComposer({ conversationId }: { conversationId: string }) {
   const apiReachable = useConnectionStore((s) => s.apiReachable);
   const canSend = canSendMessages(connectionPhase, apiReachable) && canSendDetail;
   const [value, setValue] = useState(draft?.content ?? "");
+  const [pending, setPending] = useState<PendingFile[]>([]);
+  const [dragOver, setDragOver] = useState(false);
+  const dragDepth = useRef(0);
   const typingRef = useRef(false);
   const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const pendingCountRef = useRef(0);
+
+  useEffect(() => {
+    pendingCountRef.current = pending.length;
+  }, [pending.length]);
 
   useEffect(() => {
     setValue(draft?.content ?? "");
-  }, [conversationId, draft?.content]);
+    setPending((list) => {
+      for (const item of list) {
+        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+      }
+      return [];
+    });
+    dragDepth.current = 0;
+    setDragOver(false);
+  }, [conversationId]);
+
+  useEffect(() => {
+    setValue(draft?.content ?? "");
+  }, [draft?.content]);
 
   useEffect(() => {
     return () => stopTyping();
   }, [conversationId]);
+
+  const uploadFiles = async (files: File[], sendAsDocument = false) => {
+    if (!canSend || files.length === 0) return;
+    const remaining = MEDIA_LIMITS.MAX_FILES_PER_MESSAGE - pendingCountRef.current;
+    if (remaining <= 0) return;
+    const slice = files.slice(0, remaining);
+    pendingCountRef.current += slice.length;
+
+    for (const file of slice) {
+      const localId = crypto.randomUUID();
+      const previewUrl = file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined;
+      setPending((list) => [
+        ...list,
+        {
+          localId,
+          file,
+          progress: 0,
+          status: "uploading",
+          sendAsDocument,
+          previewUrl,
+        },
+      ]);
+      try {
+        const session = await api.createMediaUploadSession({
+          dmConversationId: conversationId,
+          filename: file.name,
+          mimeType: file.type || undefined,
+          sizeBytes: file.size,
+          sendAsDocument,
+          idempotencyKey: `dm-${conversationId}-${localId}`,
+          chunked: false,
+        });
+        const completed = await api.uploadMediaFile(session.id, file, (ratio) => {
+          setPending((list) =>
+            list.map((item) =>
+              item.localId === localId ? { ...item, progress: ratio, sessionId: session.id } : item,
+            ),
+          );
+        });
+        if (!completed.attachment) throw new Error("Upload produced no attachment");
+        setPending((list) =>
+          list.map((item) =>
+            item.localId === localId
+              ? {
+                  ...item,
+                  progress: 1,
+                  status: "ready",
+                  attachment: completed.attachment!,
+                  sessionId: session.id,
+                }
+              : item,
+          ),
+        );
+      } catch (err) {
+        setPending((list) =>
+          list.map((item) =>
+            item.localId === localId
+              ? {
+                  ...item,
+                  status: "failed",
+                  error: err instanceof Error ? err.message : "Upload failed",
+                }
+              : item,
+          ),
+        );
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (!incomingFiles?.length) return;
+    const batch = incomingFiles;
+    onIncomingFilesConsumed?.();
+    void uploadFiles(batch);
+  }, [incomingFiles]);
 
   const startTyping = () => {
     if (!typingRef.current) {
@@ -57,18 +181,77 @@ export function DmComposer({ conversationId }: { conversationId: string }) {
 
   const submit = () => {
     const trimmed = value.trim();
-    if (!trimmed || !canSend) return;
+    const readyAttachments = pending.filter((item) => item.status === "ready" && item.attachment);
+    if ((!trimmed && readyAttachments.length === 0) || !canSend) return;
+    if (pending.some((item) => item.status === "uploading")) return;
+
     sendMessage(conversationId, {
       content: trimmed.slice(0, DM_LIMITS.MESSAGE_MAX_LENGTH),
       replyToMessageId: replyTarget?.id ?? draft?.replyToMessageId ?? null,
+      attachmentIds: readyAttachments.map((item) => item.attachment!.id),
     });
     setValue("");
+    setPending((list) => {
+      for (const item of list) {
+        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+      }
+      return [];
+    });
+    pendingCountRef.current = 0;
     stopTyping();
     textareaRef.current?.focus();
   };
 
+  const onPaste = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const files = [...event.clipboardData.files];
+    if (files.length > 0) {
+      event.preventDefault();
+      void uploadFiles(files);
+    }
+  };
+
+  const onDragEnter = (event: React.DragEvent) => {
+    if (!canSend || !isFileDrag(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepth.current += 1;
+    setDragOver(true);
+  };
+
+  const onDragOver = (event: React.DragEvent) => {
+    if (!canSend || !isFileDrag(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = "copy";
+  };
+
+  const onDragLeave = (event: React.DragEvent) => {
+    if (!isFileDrag(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepth.current = Math.max(0, dragDepth.current - 1);
+    if (dragDepth.current === 0) setDragOver(false);
+  };
+
+  const onDrop = (event: React.DragEvent) => {
+    if (!isFileDrag(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepth.current = 0;
+    setDragOver(false);
+    if (!canSend) return;
+    const files = filesFromDataTransfer(event.dataTransfer);
+    if (files.length) void uploadFiles(files);
+  };
+
   return (
-    <div className="px-3 pb-3 pt-2">
+    <div
+      className="relative px-3 pb-3 pt-2"
+      onDragEnter={onDragEnter}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+    >
       {replyTarget && (
         <div className="mb-2 flex items-start justify-between gap-2 rounded-md border border-border bg-bg-panel px-3 py-2">
           <div className="min-w-0">
@@ -92,16 +275,94 @@ export function DmComposer({ conversationId }: { conversationId: string }) {
           </button>
         </div>
       )}
+      {pending.length > 0 && (
+        <div className="mb-2 space-y-1">
+          {pending.map((item) => (
+            <div
+              key={item.localId}
+              className="flex items-center gap-2 rounded-md border border-border bg-bg-panel px-2 py-1.5"
+            >
+              {item.previewUrl ? (
+                <img
+                  src={item.previewUrl}
+                  alt=""
+                  className="h-10 w-10 shrink-0 rounded object-cover"
+                />
+              ) : null}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[12px] text-content">{item.file.name}</p>
+                <p className="text-[10px] text-content-faint">
+                  {formatBytes(item.file.size)}
+                  {item.status === "uploading"
+                    ? ` · ${Math.round(item.progress * 100)}%`
+                    : item.status === "failed"
+                      ? ` · ${item.error ?? "failed"}`
+                      : ""}
+                </p>
+                {item.status === "uploading" && (
+                  <div className="mt-1 h-1 overflow-hidden rounded bg-bg-raised">
+                    <div
+                      className="h-full bg-brand transition-all"
+                      style={{ width: `${Math.round(item.progress * 100)}%` }}
+                    />
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                className="rounded p-1 text-content-faint hover:bg-bg-hover"
+                onClick={() => {
+                  if (item.sessionId && item.status === "uploading") {
+                    void api.cancelMediaUpload(item.sessionId).catch(() => undefined);
+                  }
+                  if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+                  setPending((list) => list.filter((entry) => entry.localId !== item.localId));
+                  pendingCountRef.current = Math.max(0, pendingCountRef.current - 1);
+                }}
+              >
+                <Icon name="close" size={12} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
       {!canSendDetail && sendBlockedReason && (
         <p className="mb-2 text-[11px] text-content-faint">{sendBlockedReason}</p>
       )}
-      <div className={cn(composerShellClass, !canSend && "opacity-70")}>
+      <div
+        className={cn(
+          composerShellClass,
+          !canSend && "opacity-70",
+          dragOver && "ring-2 ring-brand/40",
+        )}
+      >
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          className="hidden"
+          onChange={(event) => {
+            const files = [...(event.target.files ?? [])];
+            event.target.value = "";
+            if (files.length) void uploadFiles(files);
+          }}
+        />
+        <button
+          type="button"
+          disabled={!canSend}
+          onClick={() => fileInputRef.current?.click()}
+          className="rounded-md p-2 text-content-faint hover:bg-bg-hover hover:text-content"
+          aria-label={t("dm.attachFile")}
+        >
+          <Icon name="plus" size={16} />
+        </button>
         <textarea
           ref={textareaRef}
           rows={1}
           value={value}
           disabled={!canSend}
           placeholder={t("dm.composerPlaceholder")}
+          onPaste={onPaste}
           onChange={(event) => {
             const next = event.target.value.slice(0, DM_LIMITS.MESSAGE_MAX_LENGTH);
             setValue(next);
@@ -119,7 +380,11 @@ export function DmComposer({ conversationId }: { conversationId: string }) {
         />
         <button
           type="button"
-          disabled={!canSend || !value.trim()}
+          disabled={
+            !canSend ||
+            (!value.trim() && !pending.some((item) => item.status === "ready")) ||
+            pending.some((item) => item.status === "uploading")
+          }
           onClick={submit}
           className={composerSendButtonClass}
           aria-label={t("common.send")}

@@ -7,6 +7,7 @@ import { INSTANCE_CONNECTION_CHANNELS } from "../main/instance-connection.js";
 import { PRESENCE_IDLE_CHANNELS } from "../main/presence-idle.js";
 import { EXTERNAL_LINK_CHANNELS } from "../main/external-link.js";
 import { BADGE_CHANNELS } from "../main/desktop-notifications.js";
+import { DEVTOOLS_CHANNELS } from "../main/devtools-channels.js";
 import type { InstanceConnectionSettings, MachineSettings, SavedInstanceConnection } from "./bridge-types.js";
 
 /**
@@ -44,6 +45,19 @@ const api = {
     metadata: () => ipcRenderer.invoke(MACHINE_CHANNELS.METADATA),
     clearCache: () => ipcRenderer.invoke(MACHINE_CHANNELS.CLEAR_CACHE),
   },
+  developer: {
+    openDevTools: (): Promise<{ ok: boolean; reason?: string }> =>
+      ipcRenderer.invoke(DEVTOOLS_CHANNELS.OPEN),
+    closeDevTools: (): Promise<{ ok: boolean }> => ipcRenderer.invoke(DEVTOOLS_CHANNELS.CLOSE),
+    toggleDevTools: (): Promise<{ ok: boolean; reason?: string }> =>
+      ipcRenderer.invoke(DEVTOOLS_CHANNELS.TOGGLE),
+    isDevToolsOpen: (): Promise<{ open: boolean }> =>
+      ipcRenderer.invoke(DEVTOOLS_CHANNELS.IS_OPEN),
+    reload: (): Promise<{ ok: boolean; reason?: string }> =>
+      ipcRenderer.invoke(DEVTOOLS_CHANNELS.RELOAD),
+    openLogsFolder: (): Promise<{ ok: boolean; reason?: string }> =>
+      ipcRenderer.invoke(DEVTOOLS_CHANNELS.OPEN_LOGS),
+  },
   presence: {
     getSystemIdleTime: (): Promise<number> =>
       ipcRenderer.invoke(PRESENCE_IDLE_CHANNELS.GET_SYSTEM_IDLE_TIME),
@@ -70,7 +84,10 @@ const api = {
       ipcRenderer.on(BADGE_CHANNELS.CLICK, handler);
       return () => ipcRenderer.removeListener(BADGE_CHANNELS.CLICK, handler);
     },
-    isWindowFocused: (): boolean => document.hasFocus(),
+    isWindowFocused: (): boolean => {
+      const doc = (globalThis as { document?: { hasFocus?: () => boolean } }).document;
+      return doc?.hasFocus?.() ?? false;
+    },
   },
 };
 

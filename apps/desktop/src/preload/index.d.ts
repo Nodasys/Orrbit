@@ -37,11 +37,33 @@ export interface OrrbitBridgeApi {
     metadata: () => Promise<AppMetadata>;
     clearCache: () => Promise<void>;
   };
+  developer: {
+    openDevTools: () => Promise<{ ok: boolean; reason?: string }>;
+    closeDevTools: () => Promise<{ ok: boolean }>;
+    toggleDevTools: () => Promise<{ ok: boolean; reason?: string }>;
+    isDevToolsOpen: () => Promise<{ open: boolean }>;
+    reload: () => Promise<{ ok: boolean; reason?: string }>;
+    openLogsFolder: () => Promise<{ ok: boolean; reason?: string }>;
+  };
   presence: {
     getSystemIdleTime: () => Promise<number>;
   };
   shell: {
     openExternalUrl: (url: string) => Promise<{ ok: boolean }>;
+  };
+  notifications?: {
+    setBadge: (payload: {
+      hasUnread: boolean;
+      importantCount: number;
+    }) => Promise<{ ok: boolean }>;
+    showDesktop: (payload: {
+      title: string;
+      body: string;
+      notificationId: string;
+      silent?: boolean;
+    }) => Promise<{ ok: boolean; reason?: string }>;
+    onClick: (listener: (payload: { notificationId: string }) => void) => () => void;
+    isWindowFocused?: () => boolean;
   };
 }
 

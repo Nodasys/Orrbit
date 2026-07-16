@@ -1,0 +1,61 @@
+import type { MediaCategory, MediaProcessingStatus, MediaVariantKind } from "../constants/media.js";
+
+export interface MediaAttachmentDTO {
+  id: string;
+  publicId: string;
+  originalFilename: string;
+  sanitizedFilename: string;
+  mimeType: string;
+  mediaCategory: MediaCategory;
+  fileExtension: string;
+  originalSizeBytes: number;
+  optimizedSizeBytes: number | null;
+  compressionRatio: number | null;
+  width: number | null;
+  height: number | null;
+  durationMs: number | null;
+  status: MediaProcessingStatus;
+  progress: number;
+  processingError: string | null;
+  sendAsDocument: boolean;
+  pageCount: number | null;
+  hasMacros: boolean;
+  waveform: number[] | null;
+  sortOrder?: number;
+  caption?: string | null;
+  urls: Partial<Record<MediaVariantKind, string>>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MediaUploadSessionDTO {
+  id: string;
+  publicId: string;
+  status: MediaProcessingStatus;
+  expectedSizeBytes: number;
+  receivedSizeBytes: number;
+  chunkSizeBytes: number | null;
+  totalChunks: number | null;
+  receivedChunkIndexes: number[];
+  expiresAt: string;
+  attachment: MediaAttachmentDTO | null;
+}
+
+export interface MediaQuotaDTO {
+  usedBytes: number;
+  maxUserBytes: number | null;
+  maxServerBytes: number | null;
+  serverUsedBytes: number;
+  byCategory: Record<MediaCategory, number>;
+  savedByCompressionBytes: number;
+  savedByDedupBytes: number;
+  queuedJobs: number;
+  failedJobs: number;
+}
+
+export interface MediaStorageMetricsDTO extends MediaQuotaDTO {
+  temporaryBytes: number;
+  orphanedBytes: number;
+  warningPercent: number;
+  nearFull: boolean;
+}

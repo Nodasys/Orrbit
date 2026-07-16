@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+/// <reference path="../../preload/index.d.ts" />
 
 interface ImportMetaEnv {
   readonly VITE_API_URL?: string;
@@ -8,29 +9,6 @@ interface ImportMetaEnv {
 
 interface ImportMeta {
   readonly env: ImportMetaEnv;
-}
-
-interface OrrbitNotificationsBridge {
-  setBadge: (payload: {
-    hasUnread: boolean;
-    importantCount: number;
-  }) => Promise<{ ok: boolean }>;
-  showDesktop: (payload: {
-    title: string;
-    body: string;
-    notificationId: string;
-    silent?: boolean;
-  }) => Promise<{ ok: boolean; reason?: string }>;
-  onClick: (listener: (payload: { notificationId: string }) => void) => () => void;
-}
-
-declare global {
-  interface Window {
-    orrbit: {
-      notifications?: OrrbitNotificationsBridge;
-      [key: string]: unknown;
-    };
-  }
 }
 
 export {};

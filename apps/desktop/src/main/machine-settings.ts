@@ -3,6 +3,17 @@ import { dirname, join } from "node:path";
 import { app, session, type IpcMain } from "electron";
 import type { AppMetadata, MachineSettings } from "../preload/bridge-types.js";
 
+/** Sync cache for before-input-event guards (must decide synchronously). */
+let developerModeCache = false;
+
+export function getCachedDeveloperMode(): boolean {
+  return developerModeCache;
+}
+
+export function setCachedDeveloperMode(enabled: boolean): void {
+  developerModeCache = enabled;
+}
+
 export const DEFAULT_MACHINE_SETTINGS: MachineSettings = {
   appearance: "system",
   language: "en",
@@ -171,11 +182,17 @@ export function sanitizeMachineSettings(value: unknown): MachineSettings {
   };
 }
 
-async function readSettings(): Promise<MachineSettings> {
+export async function readMachineSettings(): Promise<MachineSettings> {
   try {
-    return sanitizeMachineSettings(JSON.parse(await readFile(SETTINGS_FILE(), "utf8")));
+    const settings = sanitizeMachineSettings(
+      JSON.parse(await readFile(SETTINGS_FILE(), "utf8")),
+    );
+    developerModeCache = settings.developerMode;
+    return settings;
   } catch {
-    return { ...DEFAULT_MACHINE_SETTINGS };
+    const settings = { ...DEFAULT_MACHINE_SETTINGS };
+    developerModeCache = settings.developerMode;
+    return settings;
   }
 }
 
@@ -196,19 +213,28 @@ function queueWrite(settings: MachineSettings): Promise<void> {
 }
 
 export function registerMachineSettingsHandlers(ipcMain: IpcMain): void {
-  ipcMain.handle(MACHINE_CHANNELS.GET, () => readSettings());
+  ipcMain.handle(MACHINE_CHANNELS.GET, () => readMachineSettings());
   ipcMain.handle(
     MACHINE_CHANNELS.SET,
     async (_event, patch: Partial<MachineSettings>) => {
-      const current = await readSettings();
+      const current = await readMachineSettings();
       const next = sanitizeMachineSettings({ ...current, ...patch });
+      developerModeCache = next.developerMode;
       await queueWrite(next);
+      if (current.developerMode && !next.developerMode) {
+        const { closeAllDevTools } = await import("./devtools.js");
+        closeAllDevTools();
+      }
       return next;
     },
   );
   ipcMain.handle(MACHINE_CHANNELS.RESET, async () => {
-    await queueWrite({ ...DEFAULT_MACHINE_SETTINGS });
-    return { ...DEFAULT_MACHINE_SETTINGS };
+    const next = { ...DEFAULT_MACHINE_SETTINGS };
+    developerModeCache = next.developerMode;
+    await queueWrite(next);
+    const { closeAllDevTools } = await import("./devtools.js");
+    closeAllDevTools();
+    return next;
   });
   ipcMain.handle(MACHINE_CHANNELS.CLEAR_CACHE, async () => {
     await session.defaultSession.clearCache();
@@ -218,6 +244,7 @@ export function registerMachineSettingsHandlers(ipcMain: IpcMain): void {
     (): AppMetadata => ({
       name: app.getName(),
       version: app.getVersion(),
+      electronVersion: process.versions.electron,
       platform: process.platform,
       isPackaged: app.isPackaged,
       userDataPath: app.getPath("userData"),

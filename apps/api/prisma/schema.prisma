@@ -283,6 +283,9 @@ model User {
   privateNotesAsTarget     UserPrivateNote[]         @relation("NoteTarget")
   dmReportsFiled           DmReport[]                @relation("DmReporter")
   dmReportsAsTarget        DmReport[]                @relation("DmReportTarget")
+  mediaAttachmentsUploaded MediaAttachment[]         @relation("MediaAttachmentUploader")
+  mediaUploadSessions      MediaUploadSession[]
+  mediaBlobs               MediaBlob[]               @relation("MediaBlobCreator")
 
   @@index([email])
   @@index([usernameNormalized])
@@ -534,6 +537,8 @@ model Channel {
   messageReferences MessageChannelReference[]
   messageLinks      MessageLink[]
   readStates        ChannelReadState[]
+  mediaAttachments  MediaAttachment[]
+  mediaUploadSessions MediaUploadSession[]
 
   @@unique([workspaceId, name])
   @@index([workspaceId])
@@ -760,6 +765,7 @@ model Message {
   links              MessageLink[]
   gifEmbed           GifEmbed?
   threadParticipants ThreadParticipant[]
+  mediaLinks         MediaMessageLink[]
 
   @@index([channelId, createdAt])
   @@index([parentId])
@@ -1278,12 +1284,14 @@ model DmConversation {
   createdAt         DateTime             @default(now())
   updatedAt         DateTime             @updatedAt
 
-  members  DmMember[]
-  messages DmMessage[]
-  requests DmMessageRequest[]
-  drafts   DmDraft[]
-  pins     DmPinnedMessage[]
-  reports  DmReport[]
+  members            DmMember[]
+  messages           DmMessage[]
+  requests           DmMessageRequest[]
+  drafts             DmDraft[]
+  pins               DmPinnedMessage[]
+  reports            DmReport[]
+  mediaAttachments   MediaAttachment[]
+  mediaUploadSessions MediaUploadSession[]
 
   @@index([type, lastMessageAt])
   @@index([ownerId])
@@ -1347,11 +1355,12 @@ model DmMessage {
   createdAt            DateTime       @default(now())
   updatedAt            DateTime       @updatedAt
 
-  hides     DmMessageHide[]
-  reactions DmMessageReaction[]
+  hides      DmMessageHide[]
+  reactions  DmMessageReaction[]
   deliveries DmDelivery[]
-  pins      DmPinnedMessage[]
-  saves     DmSavedMessage[]
+  pins       DmPinnedMessage[]
+  saves      DmSavedMessage[]
+  mediaLinks MediaMessageLink[]
 
   @@unique([senderId, conversationId, clientMessageId])
   @@index([conversationId, sequence])
@@ -1537,4 +1546,236 @@ model DmReport {
   @@index([reporterId, createdAt])
   @@index([targetUserId, createdAt])
   @@index([conversationId])
+}
+
+// ---------------------------------------------------------------------------
+// Media attachments (independent entities; binaries live in object storage)
+// Legacy channel `Attachment` remains for encrypted channel uploads.
+// ---------------------------------------------------------------------------
+
+enum MediaCategory {
+  image
+  video
+  audio
+  voice
+  document
+  archive
+  other
+}
+
+enum MediaProcessingStatus {
+  pending
+  uploading
+  queued
+  processing
+  ready
+  failed
+  cancelled
+  expired
+  pending_deletion
+}
+
+enum MediaJobType {
+  process_image
+  process_video
+  process_audio
+  process_document
+  generate_compatibility
+  cleanup
+}
+
+/// Deduplicated stored binary. Authorization is never based on checksum alone.
+model MediaBlob {
+  id                    String    @id @default(uuid()) @db.Uuid
+  checksumSha256        String
+  sizeBytes             BigInt
+  mimeType              String
+  storageKey            String
+  storageDriver         String    @default("local")
+  referenceCount        Int       @default(0)
+  createdByUserId       String?   @db.Uuid
+  createdBy             User?     @relation("MediaBlobCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  deletedAt             DateTime?
+  eligibleForDeletionAt DateTime?
+
+  primaryFor     MediaAttachment[] @relation("MediaPrimaryBlob")
+  thumbnailFor   MediaAttachment[] @relation("MediaThumbnailBlob")
+  previewFor     MediaAttachment[] @relation("MediaPreviewBlob")
+  fullscreenFor  MediaAttachment[] @relation("MediaFullscreenBlob")
+  posterFor      MediaAttachment[] @relation("MediaPosterBlob")
+  originalFor    MediaAttachment[] @relation("MediaOriginalBlob")
+  compatibilityFor MediaAttachment[] @relation("MediaCompatibilityBlob")
+
+  @@unique([checksumSha256])
+  @@index([referenceCount, eligibleForDeletionAt])
+  @@index([deletedAt])
+  @@index([storageKey])
+}
+
+model MediaAttachment {
+  id                 String                @id @default(uuid()) @db.Uuid
+  publicId           String                @unique
+  uploaderId         String                @db.Uuid
+  uploader           User                  @relation("MediaAttachmentUploader", fields: [uploaderId], references: [id], onDelete: Cascade)
+  dmConversationId   String?               @db.Uuid
+  dmConversation     DmConversation?       @relation(fields: [dmConversationId], references: [id], onDelete: Cascade)
+  channelId          String?               @db.Uuid
+  channel            Channel?              @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  originalFilename   String
+  sanitizedFilename  String
+  clientMimeType     String?
+  detectedMimeType   String
+  mediaCategory      MediaCategory
+  fileExtension      String
+  primaryBlobId      String?               @db.Uuid
+  primaryBlob        MediaBlob?            @relation("MediaPrimaryBlob", fields: [primaryBlobId], references: [id], onDelete: SetNull)
+  thumbnailBlobId    String?               @db.Uuid
+  thumbnailBlob      MediaBlob?            @relation("MediaThumbnailBlob", fields: [thumbnailBlobId], references: [id], onDelete: SetNull)
+  previewBlobId      String?               @db.Uuid
+  previewBlob        MediaBlob?            @relation("MediaPreviewBlob", fields: [previewBlobId], references: [id], onDelete: SetNull)
+  fullscreenBlobId   String?               @db.Uuid
+  fullscreenBlob     MediaBlob?            @relation("MediaFullscreenBlob", fields: [fullscreenBlobId], references: [id], onDelete: SetNull)
+  posterBlobId       String?               @db.Uuid
+  posterBlob         MediaBlob?            @relation("MediaPosterBlob", fields: [posterBlobId], references: [id], onDelete: SetNull)
+  originalBlobId     String?               @db.Uuid
+  originalBlob       MediaBlob?            @relation("MediaOriginalBlob", fields: [originalBlobId], references: [id], onDelete: SetNull)
+  compatibilityBlobId String?              @db.Uuid
+  compatibilityBlob  MediaBlob?            @relation("MediaCompatibilityBlob", fields: [compatibilityBlobId], references: [id], onDelete: SetNull)
+  originalSizeBytes  BigInt
+  optimizedSizeBytes BigInt?
+  compressionRatio   Float?
+  width              Int?
+  height             Int?
+  durationMs         Int?
+  frameRate          Float?
+  audioBitrate       Int?
+  videoCodec         String?
+  audioCodec         String?
+  checksumSha256     String
+  perceptualHash     String?
+  status             MediaProcessingStatus @default(pending)
+  progress           Int                   @default(0)
+  processingError    String?
+  sendAsDocument     Boolean               @default(false)
+  pageCount          Int?
+  waveformJson       Json?
+  hasMacros          Boolean               @default(false)
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+  expiresAt          DateTime?
+  deletedAt          DateTime?
+  referenceCount     Int                   @default(0)
+
+  messageLinks MediaMessageLink[]
+  uploadSession MediaUploadSession?
+  jobs         MediaProcessingJob[]
+
+  @@index([uploaderId, createdAt])
+  @@index([dmConversationId, createdAt])
+  @@index([channelId, createdAt])
+  @@index([status, createdAt])
+  @@index([checksumSha256])
+  @@index([deletedAt, expiresAt])
+  @@index([mediaCategory])
+}
+
+/// Links a media attachment to a message (ordering + captions; supports reuse).
+model MediaMessageLink {
+  id                String          @id @default(uuid()) @db.Uuid
+  mediaAttachmentId String          @db.Uuid
+  mediaAttachment   MediaAttachment @relation(fields: [mediaAttachmentId], references: [id], onDelete: Cascade)
+  dmMessageId       String?         @db.Uuid
+  dmMessage         DmMessage?      @relation(fields: [dmMessageId], references: [id], onDelete: Cascade)
+  channelMessageId  String?         @db.Uuid
+  channelMessage    Message?        @relation(fields: [channelMessageId], references: [id], onDelete: Cascade)
+  sortOrder         Int             @default(0)
+  caption           String?         @db.VarChar(500)
+  createdAt         DateTime        @default(now())
+
+  @@unique([mediaAttachmentId, dmMessageId])
+  @@unique([mediaAttachmentId, channelMessageId])
+  @@index([dmMessageId, sortOrder])
+  @@index([channelMessageId, sortOrder])
+}
+
+model MediaUploadSession {
+  id                   String                @id @default(uuid()) @db.Uuid
+  publicId             String                @unique
+  uploaderId           String                @db.Uuid
+  uploader             User                  @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
+  dmConversationId     String?               @db.Uuid
+  dmConversation       DmConversation?       @relation(fields: [dmConversationId], references: [id], onDelete: Cascade)
+  channelId            String?               @db.Uuid
+  channel              Channel?              @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  idempotencyKey       String
+  clientFilename       String
+  clientMimeType       String?
+  sendAsDocument       Boolean               @default(false)
+  expectedSizeBytes    BigInt
+  receivedSizeBytes    BigInt                @default(0)
+  chunkSizeBytes       Int?
+  totalChunks          Int?
+  receivedChunkIndexes Json                  @default("[]")
+  tempStorageKey       String?
+  status               MediaProcessingStatus @default(uploading)
+  mediaAttachmentId    String?               @unique @db.Uuid
+  mediaAttachment      MediaAttachment?      @relation(fields: [mediaAttachmentId], references: [id], onDelete: SetNull)
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  expiresAt            DateTime
+
+  @@unique([uploaderId, idempotencyKey])
+  @@index([status, expiresAt])
+  @@index([uploaderId, createdAt])
+}
+
+model MediaProcessingJob {
+  id                String                @id @default(uuid()) @db.Uuid
+  mediaAttachmentId String                @db.Uuid
+  mediaAttachment   MediaAttachment       @relation(fields: [mediaAttachmentId], references: [id], onDelete: Cascade)
+  jobType           MediaJobType
+  status            MediaProcessingStatus @default(queued)
+  progress          Int                   @default(0)
+  attempts          Int                   @default(0)
+  maxAttempts       Int                   @default(3)
+  lastError         String?
+  payload           Json                  @default("{}")
+  lockedAt          DateTime?
+  lockedBy          String?
+  runAfter          DateTime              @default(now())
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+  completedAt       DateTime?
+
+  @@index([status, runAfter])
+  @@index([mediaAttachmentId, jobType])
+  @@index([lockedAt])
+}
+
+model MediaStorageSettings {
+  id                         String   @id @default(uuid()) @db.Uuid
+  maxFileSizeBytes           BigInt   @default(104857600)
+  maxImageBytes              BigInt   @default(26214400)
+  maxVideoBytes              BigInt   @default(524288000)
+  maxAudioBytes              BigInt   @default(52428800)
+  maxDocumentBytes           BigInt   @default(104857600)
+  maxFilesPerMessage         Int      @default(10)
+  maxUserStorageBytes        BigInt?
+  maxServerStorageBytes      BigInt?
+  allowedExtensionsCsv       String   @default("")
+  blockedExtensionsCsv       String   @default("exe,bat,cmd,com,msi,scr,js,vbs,ps1,dll")
+  imageQualityProfile        String   @default("balanced")
+  videoQualityProfile        String   @default("economy")
+  maxVideoResolution         Int      @default(1080)
+  maxVideoDurationSec        Int      @default(600)
+  av1Enabled                 Boolean  @default(false)
+  originalRetention          Boolean  @default(false)
+  tempRetentionHours         Int      @default(1)
+  deletedGraceDays           Int      @default(7)
+  antivirusEnabled           Boolean  @default(false)
+  storageWarningPercent      Int      @default(85)
+  updatedAt                  DateTime @updatedAt
+  createdAt                  DateTime @default(now())
 }

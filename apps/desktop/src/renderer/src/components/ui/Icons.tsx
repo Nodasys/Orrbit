@@ -7,6 +7,8 @@ export type IconName =
   | "bell"
   | "chevron"
   | "close"
+  | "download"
+  | "expand"
   | "fill"
   | "filter"
   | "fit"
@@ -16,6 +18,8 @@ export type IconName =
   | "lock"
   | "menu"
   | "message"
+  | "pause"
+  | "play"
   | "plus"
   | "reset"
   | "rotate"
@@ -25,6 +29,8 @@ export type IconName =
   | "spark"
   | "team"
   | "user"
+  | "volume"
+  | "volumeMute"
   | "zoomIn"
   | "zoomOut";
 
@@ -55,6 +61,18 @@ const paths: Record<IconName, React.ReactNode> = {
   ),
   chevron: <path d="m9 18 6-6-6-6" />,
   close: <path d="m6 6 12 12M18 6 6 18" />,
+  download: (
+    <>
+      <path d="M12 4v12" />
+      <path d="m7 11 5 5 5-5" />
+      <path d="M5 20h14" />
+    </>
+  ),
+  expand: (
+    <>
+      <path d="M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5" />
+    </>
+  ),
   fill: (
     <>
       <rect x="4" y="4" width="16" height="16" rx="2" />
@@ -84,6 +102,13 @@ const paths: Record<IconName, React.ReactNode> = {
   ),
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   message: <path d="M4 5h16v12H8l-4 4z" />,
+  pause: (
+    <>
+      <rect x="7" y="5" width="3.5" height="14" rx="0.5" />
+      <rect x="13.5" y="5" width="3.5" height="14" rx="0.5" />
+    </>
+  ),
+  play: <path d="M8 5v14l11-7z" fill="currentColor" stroke="none" />,
   plus: <path d="M12 5v14M5 12h14" />,
   reset: (
     <>
@@ -122,6 +147,18 @@ const paths: Record<IconName, React.ReactNode> = {
     <>
       <circle cx="12" cy="8" r="4" />
       <path d="M4 21a8 8 0 0 1 16 0" />
+    </>
+  ),
+  volume: (
+    <>
+      <path d="M4 10v4h4l5 4V6l-5 4H4z" />
+      <path d="M16 9a4 4 0 0 1 0 6" />
+    </>
+  ),
+  volumeMute: (
+    <>
+      <path d="M4 10v4h4l5 4V6l-5 4H4z" />
+      <path d="m17 10 4 4M21 10l-4 4" />
     </>
   ),
   zoomIn: (

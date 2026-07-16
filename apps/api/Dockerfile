@@ -2,9 +2,17 @@
 FROM node:20-bookworm-slim
 
 # openssl is required by Prisma at runtime; the build toolchain is a fallback
-# in case argon2 has no prebuilt binary for the target platform.
+# in case argon2/sharp have no prebuilt binary for the target platform.
+# ffmpeg is used by the media-worker entrypoint (same image, different CMD).
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends openssl python3 make g++ ca-certificates \
+  && apt-get install -y --no-install-recommends \
+    openssl \
+    python3 \
+    make \
+    g++ \
+    ca-certificates \
+    ffmpeg \
+    libvips42 \
   && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -17,7 +25,8 @@ COPY apps/api/package.json ./apps/api/
 # then rebuild native/scripted deps sequentially.
 RUN npm install --ignore-scripts \
   && npm rebuild esbuild --foreground-scripts \
-  && npm rebuild argon2 --foreground-scripts
+  && npm rebuild argon2 --foreground-scripts \
+  && npm rebuild sharp --foreground-scripts
 
 # Copy sources needed to run the API.
 COPY VERSION ./VERSION

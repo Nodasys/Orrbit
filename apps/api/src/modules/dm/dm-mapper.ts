@@ -7,6 +7,8 @@ import type {
 } from "@orrbit/shared";
 import { decryptMessageContent } from "../../lib/message-crypto.js";
 import { prisma } from "../../lib/prisma.js";
+import { toMediaAttachmentDTO } from "../media/media-mapper.js";
+import type { MediaAttachment } from "@prisma/client";
 
 type UserRow = {
   id: string;
@@ -104,6 +106,11 @@ export async function toDmMessageDTO(
       sender?: UserRow | null;
     } | null;
     reactions?: Array<{ emoji: string; emojiUnified: string; userId: string }>;
+    mediaLinks?: Array<{
+      sortOrder: number;
+      caption: string | null;
+      mediaAttachment: MediaAttachment;
+    }>;
   },
   viewerId: string,
   options?: { hiddenForMe?: boolean; nickname?: string | null },
@@ -138,6 +145,14 @@ export async function toDmMessageDTO(
     }
   }
 
+  const attachments = (row.mediaLinks ?? []).map((link) =>
+    toMediaAttachmentDTO({
+      ...link.mediaAttachment,
+      sortOrder: link.sortOrder,
+      caption: link.caption,
+    }),
+  );
+
   return {
     id: row.id,
     conversationId: row.conversationId,
@@ -147,9 +162,10 @@ export async function toDmMessageDTO(
       : null,
     type: row.type,
     systemKind: row.systemKind as DmMessageDTO["systemKind"],
-    content,
+    content: content.trim() === "" && attachments.length > 0 ? "" : content,
     replyTo,
     reactions: mapDmReactions(row.reactions ?? [], viewerId),
+    attachments: deleted ? [] : attachments,
     editedAt: row.editedAt?.toISOString() ?? null,
     deletedAt: row.deletedAt?.toISOString() ?? null,
     deletedForEveryone: row.deletedForEveryone,

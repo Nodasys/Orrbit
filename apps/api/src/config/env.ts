@@ -62,6 +62,80 @@ const envSchema = z.object({
     .optional()
     .default("false")
     .transform((value) => value === "true" || value === "1"),
+
+  // Media / attachments
+  ATTACHMENTS_ENABLED: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
+  ATTACHMENTS_STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
+  ATTACHMENTS_LOCAL_PATH: z.string().default("./storage/uploads/media"),
+  ATTACHMENTS_TEMP_PATH: z.string().default("./storage/uploads/media/temp"),
+  ATTACHMENTS_MAX_FILE_SIZE: z.coerce.number().int().positive().default(104_857_600),
+  ATTACHMENTS_MAX_FILES_PER_MESSAGE: z.coerce.number().int().positive().default(10),
+  ATTACHMENTS_TEMP_RETENTION_HOURS: z.coerce.number().int().positive().default(1),
+  ATTACHMENTS_DELETED_GRACE_DAYS: z.coerce.number().int().positive().default(7),
+  ATTACHMENTS_CDN_BASE_URL: z.string().url().optional(),
+  S3_ENDPOINT: z.string().optional(),
+  S3_REGION: z.string().default("us-east-1"),
+  S3_BUCKET: z.string().optional(),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
+  S3_FORCE_PATH_STYLE: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value === "true" || value === "1"),
+  IMAGE_MAX_DIMENSION: z.coerce.number().int().positive().default(12_000),
+  IMAGE_PREVIEW_DIMENSION: z.coerce.number().int().positive().default(1080),
+  IMAGE_THUMBNAIL_DIMENSION: z.coerce.number().int().positive().default(256),
+  IMAGE_FULLSCREEN_DIMENSION: z.coerce.number().int().positive().default(2048),
+  IMAGE_AVIF_ENABLED: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
+  IMAGE_WEBP_ENABLED: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
+  IMAGE_ORIGINAL_RETENTION: z
+    .string()
+    .optional()
+    .default("false")
+    .transform((value) => value === "true" || value === "1"),
+  VIDEO_MAX_DURATION: z.coerce.number().int().positive().default(600),
+  VIDEO_MAX_RESOLUTION: z.coerce.number().int().positive().default(1080),
+  VIDEO_MAX_FPS: z.coerce.number().int().positive().default(30),
+  VIDEO_AV1_ENABLED: z
+    .string()
+    .optional()
+    .default("false")
+    .transform((value) => value === "true" || value === "1"),
+  VIDEO_H264_FALLBACK: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
+  VIDEO_WORKER_CONCURRENCY: z.coerce.number().int().positive().default(1),
+  IMAGE_WORKER_CONCURRENCY: z.coerce.number().int().positive().default(2),
+  FFMPEG_THREADS: z.coerce.number().int().positive().default(1),
+  MEDIA_PROCESSING_TIMEOUT_MS: z.coerce.number().int().positive().default(600_000),
+  MEDIA_INLINE_PROCESSING: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
+  MEDIA_WORKER_ID: z.string().default("api"),
+  STORAGE_QUOTA_WARNING_PERCENT: z.coerce.number().int().min(1).max(99).default(85),
+  ANTIVIRUS_ENABLED: z
+    .string()
+    .optional()
+    .default("false")
+    .transform((value) => value === "true" || value === "1"),
+  ANTIVIRUS_COMMAND: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

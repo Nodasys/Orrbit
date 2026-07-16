@@ -9,6 +9,7 @@ import { useUserProfileStore, profileAnchorFromEvent } from "../store/userProfil
 import { useMessageUiStore, buildReplyTarget } from "../store/messageUi.js";
 import { useThreadStore } from "../store/thread.js";
 import { MessageContent } from "./messages/MessageContent.js";
+import { DmMediaAttachments } from "./media/DmMediaAttachments.js";
 import { GifMessage } from "./messages/GifMessage.js";
 import { MessageLinkPreviews } from "./messages/MessageLinkPreviews.js";
 import { InlineReplyQuote } from "./messages/InlineReplyQuote.js";
@@ -157,16 +158,21 @@ export function MessageItem({
                 message.deliveryState === "failed" && "opacity-70",
               )}
             >
-              <MessageContent
-                content={message.content}
-                mentions={message.mentions}
-                channelReferences={message.channelReferences}
-                currentUserId={currentUserId}
-              />
+              {message.content ? (
+                <MessageContent
+                  content={message.content}
+                  mentions={message.mentions}
+                  channelReferences={message.channelReferences}
+                  currentUserId={currentUserId}
+                />
+              ) : null}
               {message.isEdited && (
                 <span className="ml-1 text-xs text-content-faint">(edited)</span>
               )}
             </p>
+            {(message.attachments?.length ?? 0) > 0 && (
+              <DmMediaAttachments attachments={message.attachments} />
+            )}
             {isOwn && message.deliveryState === "sending" && (
               <p className="mt-0.5 text-xs text-content-faint">{t("message.sending")}</p>
             )}

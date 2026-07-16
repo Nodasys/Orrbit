@@ -67,10 +67,56 @@ services:
       UPDATER_BASE_URL: ${UPDATER_BASE_URL:-http://update-worker:4001}
       UPDATER_INTERNAL_TOKEN: ${UPDATER_INTERNAL_TOKEN:-dev_updater_internal_token_change_me}
       ORRBIT_UPDATE_ADMIN_USER_IDS: ${ORRBIT_UPDATE_ADMIN_USER_IDS:-}
+      ATTACHMENTS_ENABLED: ${ATTACHMENTS_ENABLED:-true}
+      ATTACHMENTS_STORAGE_DRIVER: ${ATTACHMENTS_STORAGE_DRIVER:-local}
+      ATTACHMENTS_LOCAL_PATH: ./storage/uploads/media
+      ATTACHMENTS_TEMP_PATH: ./storage/uploads/media/temp
+      ATTACHMENTS_MAX_FILE_SIZE: ${ATTACHMENTS_MAX_FILE_SIZE:-104857600}
+      VIDEO_AV1_ENABLED: ${VIDEO_AV1_ENABLED:-false}
+      VIDEO_WORKER_CONCURRENCY: ${VIDEO_WORKER_CONCURRENCY:-1}
+      IMAGE_WORKER_CONCURRENCY: ${IMAGE_WORKER_CONCURRENCY:-2}
+      MEDIA_INLINE_PROCESSING: ${MEDIA_INLINE_PROCESSING:-true}
+      FFMPEG_THREADS: ${FFMPEG_THREADS:-1}
 
     volumes:
       - orrbit-api-uploads:/app/apps/api/storage/uploads
       - ./VERSION:/app/VERSION
+
+  media-worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: orrbit-media-worker
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_started
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      DATABASE_URL: postgresql://orrbit:orrbit@postgres:5432/orrbit?schema=public
+      REDIS_URL: redis://redis:6379
+      ENCRYPTION_MASTER_KEY: ${ENCRYPTION_MASTER_KEY:-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=}
+      ENCRYPTION_KEY_VERSION: ${ENCRYPTION_KEY_VERSION:-1}
+      ATTACHMENTS_STORAGE_DRIVER: ${ATTACHMENTS_STORAGE_DRIVER:-local}
+      ATTACHMENTS_LOCAL_PATH: ./storage/uploads/media
+      ATTACHMENTS_TEMP_PATH: ./storage/uploads/media/temp
+      VIDEO_AV1_ENABLED: ${VIDEO_AV1_ENABLED:-false}
+      VIDEO_WORKER_CONCURRENCY: ${VIDEO_WORKER_CONCURRENCY:-1}
+      IMAGE_WORKER_CONCURRENCY: ${IMAGE_WORKER_CONCURRENCY:-2}
+      MEDIA_INLINE_PROCESSING: "false"
+      FFMPEG_THREADS: ${FFMPEG_THREADS:-1}
+      MEDIA_WORKER_ID: media-worker
+      ORRBIT_MEDIA_WORKER: "1"
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev_access_secret_change_me}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev_refresh_secret_change_me}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:4000}
+    volumes:
+      - orrbit-api-uploads:/app/apps/api/storage/uploads
+    command: ["npx", "tsx", "src/modules/media/worker/main.ts"]
 
   update-worker:
     build:

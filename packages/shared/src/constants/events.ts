@@ -89,6 +89,9 @@ export const SOCKET_EVENTS = {
   DM_GROUP_MEMBER_ADDED: "dm.group.member_added",
   DM_GROUP_MEMBER_REMOVED: "dm.group.member_removed",
   DM_GROUP_UPDATED: "dm.group.updated",
+
+  // media processing
+  MEDIA_ATTACHMENT_UPDATED: "media.attachment.updated",
 } as const;
 
 export type SocketEventName =

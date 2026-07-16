@@ -185,10 +185,9 @@ export const MentionComposer = forwardRef<MentionComposerHandle, MentionComposer
     };
 
     const submit = () => {
-      const trimmed = value.trim();
-      if (!trimmed || disabled) return;
+      if (disabled) return;
       onSubmit({
-        content: trimmed,
+        content: value.trim(),
         mentionedUserIds,
         mentionedChannelIds,
       });

@@ -28,6 +28,7 @@ import { GlobalSearchBar } from "../components/search/GlobalSearchBar.js";
 import { NotificationBell } from "../components/notifications/NotificationCenter.js";
 import { ToastHost } from "../components/ui/ToastHost.js";
 import { usePresenceActivity } from "../hooks/usePresenceActivity.js";
+import { usePreventWindowFileNavigation } from "../hooks/usePreventWindowFileNavigation.js";
 import { useConnectionStore } from "../store/connection.js";
 import { useNotificationStore } from "../store/notifications.js";
 
@@ -62,6 +63,7 @@ export function AppShell() {
   const dmView = activeView === "dm" || activeSelection?.kind === "dm";
 
   usePresenceActivity();
+  usePreventWindowFileNavigation();
 
   useEffect(() => {
     return hydrateConnection();

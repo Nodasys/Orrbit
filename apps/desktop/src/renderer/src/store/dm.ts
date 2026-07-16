@@ -28,6 +28,7 @@ interface QueuedDmSend {
   content: string;
   replyToMessageId: string | null;
   clientMessageId: string;
+  attachmentIds: string[];
 }
 
 interface DmState {
@@ -53,7 +54,11 @@ interface DmState {
   resolveOrCreateDirect: (userId: string) => Promise<string | null>;
   sendMessage: (
     conversationId: string,
-    input: { content: string; replyToMessageId?: string | null },
+    input: {
+      content: string;
+      replyToMessageId?: string | null;
+      attachmentIds?: string[];
+    },
   ) => void;
   retryMessage: (conversationId: string, clientMessageId: string) => void;
   syncMissedMessages: (after?: string) => Promise<void>;
@@ -112,6 +117,7 @@ function normalizeDmMessage(message: DmMessageDTO): DmMessageDTO {
   return {
     ...message,
     reactions: message.reactions ?? [],
+    attachments: message.attachments ?? [],
     replyTo: message.replyTo ?? null,
     sender: message.sender ?? null,
   };
@@ -347,6 +353,44 @@ export const useDmStore = create<DmState>((set, get) => ({
         void get().loadConversations(get().filter);
       };
 
+      const onMediaAttachmentUpdated = (payload: {
+        attachment: import("@orrbit/shared").MediaAttachmentDTO;
+        dmMessageIds: string[];
+        conversationId: string | null;
+      }) => {
+        if (!isActive()) return;
+        const messageIds = new Set(payload.dmMessageIds ?? []);
+        set((state) => {
+          const next = { ...state.messagesByConversation };
+          let changed = false;
+          for (const [conversationId, messages] of Object.entries(next)) {
+            if (
+              payload.conversationId &&
+              conversationId !== payload.conversationId
+            ) {
+              continue;
+            }
+            const updated = messages.map((message) => {
+              if (messageIds.size > 0 && !messageIds.has(message.id)) {
+                if (!(message.attachments ?? []).some((a) => a.id === payload.attachment.id)) {
+                  return message;
+                }
+              }
+              const attachments = (message.attachments ?? []).map((attachment) =>
+                attachment.id === payload.attachment.id
+                  ? { ...payload.attachment, sortOrder: attachment.sortOrder, caption: attachment.caption }
+                  : attachment,
+              );
+              if (attachments === message.attachments) return message;
+              changed = true;
+              return { ...message, attachments };
+            });
+            next[conversationId] = updated;
+          }
+          return changed ? { messagesByConversation: next } : state;
+        });
+      };
+
       socket.on(SOCKET_EVENTS.DM_CONVERSATION_CREATED, onConversationCreated);
       socket.on(SOCKET_EVENTS.DM_CONVERSATION_UPDATED, onConversationUpdated);
       socket.on(SOCKET_EVENTS.DM_MESSAGE_CREATED, onMessageCreated);
@@ -362,6 +406,7 @@ export const useDmStore = create<DmState>((set, get) => ({
       socket.on(SOCKET_EVENTS.DM_GROUP_UPDATED, onConversationUpdated);
       socket.on(SOCKET_EVENTS.DM_GROUP_MEMBER_ADDED, onConversationUpdated);
       socket.on(SOCKET_EVENTS.DM_GROUP_MEMBER_REMOVED, onConversationUpdated);
+      socket.on(SOCKET_EVENTS.MEDIA_ATTACHMENT_UPDATED, onMediaAttachmentUpdated);
 
       return () => {
         socket.off(SOCKET_EVENTS.DM_CONVERSATION_CREATED, onConversationCreated);
@@ -379,6 +424,7 @@ export const useDmStore = create<DmState>((set, get) => ({
         socket.off(SOCKET_EVENTS.DM_GROUP_UPDATED, onConversationUpdated);
         socket.off(SOCKET_EVENTS.DM_GROUP_MEMBER_ADDED, onConversationUpdated);
         socket.off(SOCKET_EVENTS.DM_GROUP_MEMBER_REMOVED, onConversationUpdated);
+        socket.off(SOCKET_EVENTS.MEDIA_ATTACHMENT_UPDATED, onMediaAttachmentUpdated);
       };
     });
   },
@@ -481,7 +527,8 @@ export const useDmStore = create<DmState>((set, get) => ({
     if (!user) return;
 
     const content = input.content.trim().slice(0, DM_LIMITS.MESSAGE_MAX_LENGTH);
-    if (!content) return;
+    const attachmentIds = input.attachmentIds ?? [];
+    if (!content && attachmentIds.length === 0) return;
 
     const clientMessageId = `temp-${crypto.randomUUID()}`;
     const replyToMessageId = input.replyToMessageId ?? null;
@@ -520,6 +567,7 @@ export const useDmStore = create<DmState>((set, get) => ({
           }
         : null,
       reactions: [],
+      attachments: [],
       editedAt: null,
       deletedAt: null,
       deletedForEveryone: false,
@@ -550,7 +598,7 @@ export const useDmStore = create<DmState>((set, get) => ({
           ...state.sendQueueByUserId,
           [user.id]: [
             ...queue,
-            { conversationId, content, replyToMessageId, clientMessageId },
+            { conversationId, content, replyToMessageId, clientMessageId, attachmentIds },
           ],
         },
       };
@@ -597,27 +645,26 @@ export const useDmStore = create<DmState>((set, get) => ({
       }));
     };
 
+    const payload = {
+      content,
+      replyToMessageId,
+      clientMessageId,
+      attachmentIds,
+    };
+
     const sendViaHttp = async () => {
-      const persisted = await api.createDmMessage(conversationId, {
-        content,
-        replyToMessageId,
-        clientMessageId,
-      });
+      const persisted = await api.createDmMessage(conversationId, payload);
       confirmPersisted(persisted);
     };
 
     if (socketManager.connectionState === "connected") {
-      socketManager.sendDmMessage(
-        conversationId,
-        { content, replyToMessageId, clientMessageId },
-        (response) => {
-          if (response?.ok && response.message) {
-            confirmPersisted(response.message as DmMessageDTO);
-            return;
-          }
-          void sendViaHttp().catch(() => markFailed());
-        },
-      );
+      socketManager.sendDmMessage(conversationId, payload, (response) => {
+        if (response?.ok && response.message) {
+          confirmPersisted(response.message as DmMessageDTO);
+          return;
+        }
+        void sendViaHttp().catch(() => markFailed());
+      });
       return;
     }
 
@@ -641,9 +688,15 @@ export const useDmStore = create<DmState>((set, get) => ({
       },
     }));
 
+    const queued = (get().sendQueueByUserId[accountUserId() ?? ""] ?? []).find(
+      (item) => item.clientMessageId === clientMessageId,
+    );
     const input = {
       content: message.content,
       replyToMessageId: message.replyTo?.id ?? null,
+      attachmentIds:
+        queued?.attachmentIds ??
+        (message.attachments ?? []).map((attachment) => attachment.id),
     };
 
     const confirmPersisted = (persisted: DmMessageDTO) => {

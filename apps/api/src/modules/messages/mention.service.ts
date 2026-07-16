@@ -63,6 +63,10 @@ const mentionMessageSelect = {
       height: true,
     },
   },
+  mediaLinks: {
+    orderBy: { sortOrder: "asc" },
+    include: { mediaAttachment: true },
+  },
   reactions: {
     select: {
       emoji: true,

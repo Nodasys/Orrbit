@@ -44,7 +44,12 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   await app.register(multipart, {
     limits: {
-      fileSize: Math.max(AVATAR_MAX_BYTES, WORKSPACE_ICON_MAX_BYTES),
+      // Per-route request.file() can set tighter limits; this is the global ceiling.
+      fileSize: Math.max(
+        AVATAR_MAX_BYTES,
+        WORKSPACE_ICON_MAX_BYTES,
+        env.ATTACHMENTS_MAX_FILE_SIZE,
+      ),
       files: 1,
     },
   });

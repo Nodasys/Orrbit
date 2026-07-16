@@ -442,6 +442,22 @@ export async function createMessage(
     await validateThreadRoot(userId, channelId, input.parentId);
   }
 
+  const attachmentIds = input.attachmentIds ?? [];
+  if (attachmentIds.length > 0) {
+    const attachments = await prisma.mediaAttachment.findMany({
+      where: {
+        id: { in: attachmentIds },
+        uploaderId: userId,
+        deletedAt: null,
+        OR: [{ channelId }, { channelId: null }],
+      },
+    });
+    if (attachments.length !== attachmentIds.length) {
+      throw new BadRequestError("One or more attachments are invalid");
+    }
+  }
+
+  const content = input.content.trim();
   const message = await prisma.$transaction(async (tx) => {
     const created = await tx.message.create({
       data: {
@@ -450,7 +466,7 @@ export async function createMessage(
         type: "text",
         parentId: input.parentId ?? null,
         replyToMessageId: input.replyToMessageId ?? null,
-        ...toEncryptedMessageFields(input.content),
+        ...toEncryptedMessageFields(content),
         mentions:
           mentionedUserIds.length > 0
             ? {
@@ -472,8 +488,28 @@ export async function createMessage(
               }
             : undefined,
       },
-      select: mentionMessageSelect,
+      select: { id: true },
     });
+
+    for (let i = 0; i < attachmentIds.length; i++) {
+      const mediaAttachmentId = attachmentIds[i]!;
+      await tx.mediaMessageLink.create({
+        data: {
+          mediaAttachmentId,
+          channelMessageId: created.id,
+          sortOrder: i,
+          caption: input.captions?.[i] ?? null,
+        },
+      });
+      await tx.mediaAttachment.update({
+        where: { id: mediaAttachmentId },
+        data: {
+          channelId,
+          referenceCount: { increment: 1 },
+        },
+      });
+    }
+
     if (input.parentId) {
       await tx.message.update({
         where: { id: input.parentId },
@@ -483,7 +519,11 @@ export async function createMessage(
         },
       });
     }
-    return created;
+
+    return tx.message.findUniqueOrThrow({
+      where: { id: created.id },
+      select: mentionMessageSelect,
+    });
   });
 
   if (input.parentId) {
@@ -501,14 +541,14 @@ export async function createMessage(
     messageId: message.id,
     workspaceId: access.workspaceId,
     channelId,
-    content: input.content,
+    content,
   }).catch(() => undefined);
   void attachLinkPreviewsToMessage(
     message.id,
     channelId,
     access.workspaceId,
     userId,
-    input.content,
+    content,
   ).catch(() => undefined);
   if (input.clientMessageId) {
     await rememberIdempotentMessageId(userId, channelId, input.clientMessageId, message.id);
@@ -530,7 +570,7 @@ export async function createMessage(
         workspaceId: access.workspaceId,
         channelId,
         messageId: message.id,
-        content: input.content,
+        content: content || (attachmentIds.length > 0 ? `Sent ${attachmentIds.length} attachment(s)` : ""),
         mentionedUserIds,
         replyToAuthorId,
         parentId: input.parentId ?? null,

@@ -10,6 +10,7 @@ import { settingsRoutes } from "../modules/settings/settings.routes.js";
 import { workspaceAdminRoutes } from "../modules/workspace-admin/workspace-admin.routes.js";
 import { presenceRoutes } from "../modules/presence/presence.routes.js";
 import { attachmentRoutes } from "../modules/attachments/attachment.routes.js";
+import { mediaRoutes } from "../modules/media/media.routes.js";
 import { linkRoutes } from "../modules/links/link-preview.routes.js";
 import { searchRoutes } from "../modules/search/search.routes.js";
 import { gifRoutes } from "../modules/gifs/gif.routes.js";
@@ -46,6 +47,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       await api.register(workspaceAdminRoutes);
       await api.register(presenceRoutes);
       await api.register(attachmentRoutes);
+      await api.register(mediaRoutes);
       await api.register(linkRoutes);
       await api.register(searchRoutes);
       await api.register(gifRoutes);

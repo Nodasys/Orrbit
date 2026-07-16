@@ -122,15 +122,15 @@ Subscriptions require membership checks; clients cannot trust a raw conversation
 - Group member/ownership operations
 - Pins, saved messages, search, reports, nicknames, private notes
 
-## Future attachments (not implemented)
+## Attachments
 
-Media must not live in the text payload. A future compression/storage pipeline should:
+DM messages use the media system documented in [ATTACHMENTS.md](./ATTACHMENTS.md):
 
-1. Accept uploads out-of-band.
-2. Produce processed media records.
-3. Attach them to an existing `DmMessage.id` after processing.
+1. Accept uploads out-of-band (`/api/media/uploads`).
+2. Produce processed `MediaAttachment` records.
+3. Attach them via `attachmentIds` when creating a `DmMessage`.
 
-The DM core (membership, requests, idempotency, sync) does not need a rewrite for that integration. **No attachment or media system is implemented in this delivery.**
+Realtime updates use `media.attachment.updated`. Optimized media is the default; `sendAsDocument` preserves originals.
 
 ## Security invariants
 

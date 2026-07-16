@@ -810,33 +810,113 @@ export function AdvancedSection() {
   const socketState = useSettingsStore((s) => s.socketState);
   const saveState = useSettingsStore((s) => s.saveState);
   const [cacheMessage, setCacheMessage] = useState<string | null>(null);
+  const [devMessage, setDevMessage] = useState<string | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
+  const [metadata, setMetadata] = useState<{
+    version: string;
+    electronVersion: string;
+    platform: string;
+  } | null>(null);
+
+  useEffect(() => {
+    void window.orrbit.app.metadata().then((meta) => {
+      setMetadata({
+        version: meta.version,
+        electronVersion: meta.electronVersion,
+        platform: meta.platform,
+      });
+    });
+  }, []);
 
   if (!machine) return null;
 
   const clearCache = async () => {
     try {
       await window.orrbit.app.clearCache();
-      setCacheMessage("Cache cleared.");
+      setCacheMessage(t("settings.advanced.cacheCleared"));
     } catch {
-      setCacheMessage("Could not clear cache.");
+      setCacheMessage(t("settings.advanced.cacheFailed"));
     }
+  };
+
+  const openDevTools = async () => {
+    const result = await window.orrbit.developer.openDevTools();
+    setDevMessage(
+      result.ok
+        ? t("settings.advanced.devToolsOpened")
+        : t("settings.advanced.devToolsBlocked"),
+    );
   };
 
   return (
     <div className="flex flex-col gap-6">
       <SettingsSection
         title={t("settings.nav.advanced", { defaultValue: "Advanced" })}
-        description="Developer tools and local maintenance."
+        description={t("settings.advanced.description")}
         action={<SaveFeedback state={saveState} />}
       >
         <ToggleRow
-          label="Developer mode"
+          label={t("settings.advanced.developerMode")}
+          description={t("settings.advanced.developerModeWarning")}
           checked={machine.developerMode}
-          onChange={(developerMode) => void updateMachine({ developerMode })}
+          onChange={(developerMode) => {
+            void updateMachine({ developerMode });
+            if (!developerMode) void window.orrbit.developer.closeDevTools();
+          }}
         />
+        <SettingsRow
+          label={t("settings.advanced.devTools")}
+          description={t("settings.advanced.devToolsHint")}
+        >
+          <div className="flex flex-col items-end gap-1">
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                size="sm"
+                variant="subtle"
+                disabled={!machine.developerMode}
+                onClick={() => void openDevTools()}
+              >
+                {t("settings.advanced.openDevTools")}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={!machine.developerMode}
+                onClick={() => void window.orrbit.developer.reload()}
+              >
+                {t("settings.advanced.reloadApp")}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={!machine.developerMode}
+                onClick={() => void window.orrbit.developer.openLogsFolder()}
+              >
+                {t("settings.advanced.openLogs")}
+              </Button>
+            </div>
+            {devMessage && (
+              <span className="text-xs text-content-muted">{devMessage}</span>
+            )}
+          </div>
+        </SettingsRow>
+        {metadata && (
+          <SettingsRow label={t("settings.advanced.debugInfo")}>
+            <div className="text-right text-xs text-content-muted">
+              <p>
+                {t("settings.advanced.appVersion", { version: metadata.version })}
+              </p>
+              <p>
+                {t("settings.advanced.electronVersion", {
+                  version: metadata.electronVersion,
+                })}
+              </p>
+              <p>{metadata.platform}</p>
+            </div>
+          </SettingsRow>
+        )}
         <ToggleRow
-          label="Hardware acceleration"
+          label={t("settings.advanced.hardwareAcceleration")}
           checked={machine.hardwareAcceleration}
           onChange={(hardwareAcceleration) => void updateMachine({ hardwareAcceleration })}
         />
@@ -852,10 +932,13 @@ export function AdvancedSection() {
             </p>
           </div>
         </SettingsRow>
-        <SettingsRow label="Clear cache" description="Remove cached assets from this device.">
+        <SettingsRow
+          label={t("settings.advanced.clearCache")}
+          description={t("settings.advanced.clearCacheHint")}
+        >
           <div className="flex items-center gap-2">
             <Button size="sm" variant="subtle" onClick={() => void clearCache()}>
-              Clear cache
+              {t("settings.advanced.clearCache")}
             </Button>
             {cacheMessage && (
               <span className="text-xs text-content-muted">{cacheMessage}</span>
@@ -863,20 +946,20 @@ export function AdvancedSection() {
           </div>
         </SettingsRow>
         <SettingsRow
-          label="Reset machine settings"
-          description="Restore appearance and device preferences to defaults."
+          label={t("settings.advanced.resetMachine")}
+          description={t("settings.advanced.resetMachineHint")}
         >
           <Button size="sm" variant="danger" onClick={() => setResetOpen(true)}>
-            Reset
+            {t("settings.advanced.reset")}
           </Button>
         </SettingsRow>
       </SettingsSection>
 
       <ConfirmDialog
         open={resetOpen}
-        title="Reset machine settings"
-        description="This resets all local preferences stored on this device."
-        confirmLabel="Reset settings"
+        title={t("settings.advanced.resetMachine")}
+        description={t("settings.advanced.resetMachineConfirm")}
+        confirmLabel={t("settings.advanced.reset")}
         destructive
         onCancel={() => setResetOpen(false)}
         onConfirm={() => {

@@ -28,11 +28,27 @@ export const createGroupConversationSchema = z.object({
   historyVisibility: z.enum(DM_HISTORY_VISIBILITY).optional(),
 });
 
-export const createDmMessageSchema = z.object({
-  content: z.string().trim().min(1).max(DM_LIMITS.MESSAGE_MAX_LENGTH),
-  replyToMessageId: z.string().uuid().nullable().optional(),
-  clientMessageId: z.string().trim().min(8).max(128),
-});
+export const createDmMessageSchema = z
+  .object({
+    content: z.string().max(DM_LIMITS.MESSAGE_MAX_LENGTH).default(""),
+    replyToMessageId: z.string().uuid().nullable().optional(),
+    clientMessageId: z.string().trim().min(8).max(128),
+    attachmentIds: z.array(z.string().uuid()).max(10).optional().default([]),
+    captions: z
+      .array(z.string().trim().max(500).nullable())
+      .max(10)
+      .optional(),
+  })
+  .superRefine((value, ctx) => {
+    const trimmed = value.content.trim();
+    if (!trimmed && value.attachmentIds.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Message must include text or attachments",
+        path: ["content"],
+      });
+    }
+  });
 
 export const updateDmMessageSchema = z.object({
   content: z.string().trim().min(1).max(DM_LIMITS.MESSAGE_MAX_LENGTH),

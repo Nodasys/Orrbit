@@ -299,6 +299,7 @@ export interface MessageDTO {
   linkPreviews?: LinkPreviewDTO[];
   gifEmbed?: GifEmbedDTO | null;
   reactions: ReactionSummaryDTO[];
+  attachments: import("./media-dto.js").MediaAttachmentDTO[];
   thread: ThreadSummaryDTO | null;
   deliveryState?: MessageDeliveryState;
   clientTempId?: string;

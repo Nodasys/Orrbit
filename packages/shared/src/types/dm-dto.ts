@@ -8,6 +8,7 @@ import type {
   DmRequestStatus,
   DmSystemKind,
 } from "../constants/dm.js";
+import type { MediaAttachmentDTO } from "./media-dto.js";
 
 export interface DmUserSummaryDTO {
   id: string;
@@ -45,6 +46,7 @@ export interface DmMessageDTO {
   content: string;
   replyTo: DmReplyPreviewDTO | null;
   reactions: DmReactionDTO[];
+  attachments: MediaAttachmentDTO[];
   editedAt: string | null;
   deletedAt: string | null;
   deletedForEveryone: boolean;

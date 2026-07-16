@@ -74,6 +74,7 @@ interface ChatState {
       mentionedUserIds?: string[];
       mentionedChannelIds?: string[];
       replyToMessageId?: string | null;
+      attachmentIds?: string[];
     },
   ) => void;
   sendMessageViaHttp: (
@@ -83,6 +84,7 @@ interface ChatState {
       mentionedUserIds?: string[];
       mentionedChannelIds?: string[];
       replyToMessageId?: string | null;
+      attachmentIds?: string[];
     },
     clientMessageId: string,
   ) => Promise<void>;
@@ -125,6 +127,7 @@ function normalizeMessageForStore(message: MessageDTO): MessageDTO {
     channelReferences: message.channelReferences ?? [],
     linkPreviews: message.linkPreviews ?? [],
     reactions: message.reactions ?? [],
+    attachments: message.attachments ?? [],
     replyToMessageId: message.replyToMessageId ?? null,
     replyTo: message.replyTo ?? null,
     thread: message.thread ?? null,
@@ -290,6 +293,34 @@ export const useChatStore = create<ChatState>((set, get) => ({
         onPresence(payload);
       };
 
+      const onMediaAttachmentUpdated = (payload: {
+        attachment: import("@orrbit/shared").MediaAttachmentDTO;
+        channelId: string | null;
+      }) => {
+        if (!isActive() || !payload.channelId) return;
+        set((state) => {
+          const existing = state.messagesByChannel[payload.channelId!];
+          if (!existing) return state;
+          return {
+            messagesByChannel: {
+              ...state.messagesByChannel,
+              [payload.channelId!]: existing.map((message) => {
+                const attachments = message.attachments ?? [];
+                if (!attachments.some((item) => item.id === payload.attachment.id)) return message;
+                return {
+                  ...message,
+                  attachments: attachments.map((item) =>
+                    item.id === payload.attachment.id
+                      ? { ...payload.attachment, sortOrder: item.sortOrder, caption: item.caption }
+                      : item,
+                  ),
+                };
+              }),
+            },
+          };
+        });
+      };
+
       socket.on(SOCKET_EVENTS.MESSAGE_NEW, onNew);
       socket.on(SOCKET_EVENTS.MESSAGE_UPDATED, onUpdated);
       socket.on(SOCKET_EVENTS.MESSAGE_DELETED, onDeleted);
@@ -299,6 +330,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       socket.on(SOCKET_EVENTS.TYPING_UPDATE, onTyping);
       socket.on(SOCKET_EVENTS.PRESENCE_UPDATED, onPresence);
       socket.on(SOCKET_EVENTS.WORKSPACE_MEMBER_PRESENCE_UPDATED, onWorkspaceMemberPresence);
+      socket.on(SOCKET_EVENTS.MEDIA_ATTACHMENT_UPDATED, onMediaAttachmentUpdated);
 
       return () => {
         socket.off(SOCKET_EVENTS.MESSAGE_NEW, onNew);
@@ -310,6 +342,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         socket.off(SOCKET_EVENTS.TYPING_UPDATE, onTyping);
         socket.off(SOCKET_EVENTS.PRESENCE_UPDATED, onPresence);
         socket.off(SOCKET_EVENTS.WORKSPACE_MEMBER_PRESENCE_UPDATED, onWorkspaceMemberPresence);
+        socket.off(SOCKET_EVENTS.MEDIA_ATTACHMENT_UPDATED, onMediaAttachmentUpdated);
       };
     });
   },
@@ -562,6 +595,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const user = useAuthStore.getState().user;
     if (!user) return;
 
+    const content = input.content.trim();
+    const attachmentIds = input.attachmentIds ?? [];
+    if (!content && attachmentIds.length === 0) return;
+
     const tempId = `temp-${crypto.randomUUID()}`;
     const optimistic: MessageDTO = {
       id: tempId,
@@ -571,7 +608,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       replyToMessageId: input.replyToMessageId ?? null,
       replyTo: null,
       type: "text",
-      content: input.content,
+      content,
       author: {
         id: user.id,
         displayName: user.displayName ?? user.email,
@@ -582,6 +619,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       channelReferences: [],
       linkPreviews: [],
       reactions: [],
+      attachments: [],
       thread: null,
       deliveryState: "sending",
       createdAt: new Date().toISOString(),
@@ -628,23 +666,28 @@ export const useChatStore = create<ChatState>((set, get) => ({
       }));
     };
 
+    const payload = {
+      content,
+      mentionedUserIds: input.mentionedUserIds,
+      mentionedChannelIds: input.mentionedChannelIds,
+      replyToMessageId: input.replyToMessageId ?? null,
+      attachmentIds,
+      clientMessageId: tempId,
+    };
+
     if (socketManager.connectionState === "connected") {
-      socketManager.sendMessage(
-        channelId,
-        { ...input, clientMessageId: tempId },
-        (response) => {
-          if (response?.ok && response.message) {
-            confirmPersisted(response.message as MessageDTO);
-            return;
-          }
-          void get().sendMessageViaHttp(channelId, input, tempId).catch(() => markFailed());
-        },
-      );
+      socketManager.sendMessage(channelId, payload, (response) => {
+        if (response?.ok && response.message) {
+          confirmPersisted(response.message as MessageDTO);
+          return;
+        }
+        void get().sendMessageViaHttp(channelId, payload, tempId).catch(() => markFailed());
+      });
       return;
     }
 
     void get()
-      .sendMessageViaHttp(channelId, input, tempId)
+      .sendMessageViaHttp(channelId, payload, tempId)
       .catch(() => markFailed());
   },
 
@@ -655,6 +698,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       mentionedUserIds?: string[];
       mentionedChannelIds?: string[];
       replyToMessageId?: string | null;
+      attachmentIds?: string[];
     },
     clientMessageId: string,
   ) {

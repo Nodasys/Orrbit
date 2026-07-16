@@ -18,6 +18,7 @@ import type {
 import { excerptMessageContent } from "@orrbit/shared";
 
 import { decryptMessageContent, toEncryptedMessageFields } from "./message-crypto.js";
+import { toMediaAttachmentDTO } from "../modules/media/media-mapper.js";
 
 type UserRow = {
   id: string;
@@ -166,6 +167,11 @@ type MessageRow = {
     width: number | null;
     height: number | null;
   } | null;
+  mediaLinks?: Array<{
+    sortOrder: number;
+    caption: string | null;
+    mediaAttachment: import("@prisma/client").MediaAttachment;
+  }>;
   reactions?: Array<{
     emoji: string;
     emojiUnified: string;
@@ -327,6 +333,13 @@ export function toMessageDTO(
         }
       : null,
     reactions: buildReactionSummariesFromRows(message.reactions, options?.currentUserId),
+    attachments: (message.mediaLinks ?? []).map((link) =>
+      toMediaAttachmentDTO({
+        ...link.mediaAttachment,
+        sortOrder: link.sortOrder,
+        caption: link.caption,
+      }),
+    ),
     thread,
     createdAt: message.createdAt.toISOString(),
     updatedAt: message.updatedAt.toISOString(),

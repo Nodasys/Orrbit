@@ -1,5 +1,7 @@
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { dmConversationTitle, useDmStore, type DmTypingUser } from "../../store/dm.js";
+import { filesFromDataTransfer, isFileDrag } from "../../lib/file-drag.js";
 import { Avatar } from "../ui/Avatar.js";
 import { Icon } from "../ui/Icons.js";
 import { Spinner } from "../ui/Spinner.js";
@@ -18,6 +20,16 @@ export function DmConversationView() {
       : EMPTY_TYPING,
   );
   const loadingMessages = useDmStore((s) => s.loadingMessages);
+  const canSend = useDmStore((s) => s.activeDetail?.canSend !== false);
+  const [dragOver, setDragOver] = useState(false);
+  const [incomingFiles, setIncomingFiles] = useState<File[] | null>(null);
+  const dragDepth = useRef(0);
+
+  useEffect(() => {
+    dragDepth.current = 0;
+    setDragOver(false);
+    setIncomingFiles(null);
+  }, [activeConversationId]);
 
   if (!activeConversationId) {
     return (
@@ -49,8 +61,48 @@ export function DmConversationView() {
         ? `@${activeDetail.peer.username}`
         : null;
 
+  const onDragEnter = (event: React.DragEvent) => {
+    if (!canSend || !isFileDrag(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepth.current += 1;
+    setDragOver(true);
+  };
+
+  const onDragOver = (event: React.DragEvent) => {
+    if (!canSend || !isFileDrag(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = "copy";
+  };
+
+  const onDragLeave = (event: React.DragEvent) => {
+    if (!isFileDrag(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepth.current = Math.max(0, dragDepth.current - 1);
+    if (dragDepth.current === 0) setDragOver(false);
+  };
+
+  const onDrop = (event: React.DragEvent) => {
+    if (!isFileDrag(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepth.current = 0;
+    setDragOver(false);
+    if (!canSend) return;
+    const files = filesFromDataTransfer(event.dataTransfer);
+    if (files.length) setIncomingFiles(files);
+  };
+
   return (
-    <main className="flex min-w-0 flex-1 flex-col bg-bg-panel">
+    <main
+      className="relative flex min-w-0 flex-1 flex-col bg-bg-panel"
+      onDragEnter={onDragEnter}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+    >
       <header className="flex h-11 shrink-0 items-center gap-2.5 border-b border-border px-4">
         <Avatar
           name={title}
@@ -70,7 +122,26 @@ export function DmConversationView() {
           })}
         </p>
       )}
-      <DmComposer conversationId={activeConversationId} />
+      <DmComposer
+        conversationId={activeConversationId}
+        incomingFiles={incomingFiles}
+        onIncomingFilesConsumed={() => setIncomingFiles(null)}
+      />
+
+      {dragOver && canSend && (
+        <div
+          className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-bg-panel/80 backdrop-blur-[2px]"
+          aria-hidden
+        >
+          <div className="flex max-w-sm flex-col items-center gap-2 rounded-xl border-2 border-dashed border-brand/60 bg-bg-raised px-8 py-6 text-center shadow-lg">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand/10 text-brand">
+              <Icon name="plus" size={20} />
+            </div>
+            <p className="text-sm font-semibold text-content">{t("dm.dropFilesTitle")}</p>
+            <p className="text-xs text-content-faint">{t("dm.dropFilesHint")}</p>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
