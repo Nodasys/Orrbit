@@ -2,6 +2,8 @@ import { env } from "../../../config/env.js";
 import { claimNextJob, createWorkerId } from "../job-queue.js";
 import { runMediaJob } from "../process.service.js";
 import { runMediaCleanup } from "../cleanup.service.js";
+import { processDueScheduledMessages } from "../../composer/scheduled.service.js";
+import { expireTemporaryPolicies } from "../../composer/temporary.service.js";
 
 const IMAGE_SLOTS = Math.max(1, env.IMAGE_WORKER_CONCURRENCY);
 const VIDEO_SLOTS = Math.max(1, env.VIDEO_WORKER_CONCURRENCY);
@@ -18,7 +20,17 @@ export async function startMediaWorkerLoop(): Promise<void> {
     void runMediaCleanup().catch((err: unknown) => {
       console.error("[media-worker] cleanup failed", err instanceof Error ? err.message : err);
     });
+    void expireTemporaryPolicies().catch((err: unknown) => {
+      console.error("[media-worker] temporary expire failed", err instanceof Error ? err.message : err);
+    });
   }, 15 * 60_000);
+
+  // Higher priority than media: poll scheduled delivery frequently.
+  const scheduledTimer = setInterval(() => {
+    void processDueScheduledMessages(10).catch((err: unknown) => {
+      console.error("[media-worker] scheduled delivery failed", err instanceof Error ? err.message : err);
+    });
+  }, 5_000);
 
   while (!stopping) {
     try {
@@ -55,6 +67,7 @@ export async function startMediaWorkerLoop(): Promise<void> {
   }
 
   clearInterval(cleanupTimer);
+  clearInterval(scheduledTimer);
 }
 
 export function stopMediaWorkerLoop(): void {

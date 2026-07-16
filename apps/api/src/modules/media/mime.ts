@@ -129,6 +129,43 @@ export function categoryFromMimeOrExt(mime: string, ext: string): MediaCategory 
   return MIME_TO_CATEGORY[mime] ?? EXT_TO_CATEGORY[ext] ?? (TEXT_LIKE.has(ext) ? "document" : "other");
 }
 
+/** MediaRecorder audio-only webm is often sniffed as video/webm — force voice when hinted. */
+export function coerceVoiceCategory(
+  category: MediaCategory,
+  opts: {
+    isVoiceMessage?: boolean;
+    filename?: string;
+    clientMimeType?: string | null;
+    detectedMime?: string;
+    detectedExt?: string;
+  },
+): MediaCategory {
+  const voiceHint =
+    opts.isVoiceMessage ||
+    (opts.filename ?? "").toLowerCase().startsWith("voice-") ||
+    opts.clientMimeType?.startsWith("audio/webm") ||
+    opts.clientMimeType === "audio/ogg" ||
+    opts.clientMimeType === "audio/mp4";
+  if (!voiceHint) return category;
+
+  const mime = opts.detectedMime ?? "";
+  const ext = (opts.detectedExt ?? "").toLowerCase();
+  if (
+    category === "audio" ||
+    category === "other" ||
+    category === "video" ||
+    mime === "video/webm" ||
+    mime === "audio/webm" ||
+    ext === "webm" ||
+    ext === "ogg" ||
+    ext === "opus" ||
+    ext === "m4a"
+  ) {
+    return "voice";
+  }
+  return category;
+}
+
 export async function detectMimeFromBuffer(
   buffer: Buffer,
   fallbackExt: string,

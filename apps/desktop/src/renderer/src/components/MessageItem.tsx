@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { MessageDTO } from "@orrbit/shared";
+import { QUICK_REACTION_EMOJIS, type MessageDTO } from "@orrbit/shared";
 import { Avatar } from "./ui/Avatar.js";
 import { Button } from "./ui/Button.js";
+import { Icon } from "./ui/Icons.js";
 import { useChatStore } from "../store/chat.js";
 import { useAuthStore } from "../store/auth.js";
 import { useUserProfileStore, profileAnchorFromEvent } from "../store/userProfile.js";
@@ -15,6 +16,7 @@ import { MessageLinkPreviews } from "./messages/MessageLinkPreviews.js";
 import { InlineReplyQuote } from "./messages/InlineReplyQuote.js";
 import { ThreadSummary } from "./messages/ThreadSummary.js";
 import { MessageReactions } from "./messages/MessageReactions.js";
+import { EmojiPickerPopover } from "./messages/EmojiPicker.js";
 import { QuotationBlock } from "./dm/QuotationBlock.js";
 import { ChannelRevisionModal } from "./messages/ChannelRevisionModal.js";
 import { openContextMenu } from "./context-menu/ContextMenu.js";
@@ -72,6 +74,7 @@ export function MessageItem({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(message.content);
   const [showRevisions, setShowRevisions] = useState(false);
+  const [reactionPickerOpen, setReactionPickerOpen] = useState(false);
   const highlighted = useMessageUiStore((s) => s.highlightMessageId === message.id);
   const selected = selectedIds.includes(message.id);
 
@@ -115,6 +118,15 @@ export function MessageItem({
         onClick: () => void openThread(message.id),
       });
     }
+    entries.push({
+      type: "group",
+      label: t("message.addReaction"),
+      items: QUICK_REACTION_EMOJIS.map((emoji) => ({
+        type: "action" as const,
+        label: emoji,
+        onClick: () => void toggleReaction(message.channelId, message.id, emoji),
+      })),
+    });
     if (isOwn && !editing) {
       entries.push({
         type: "action",
@@ -294,7 +306,10 @@ export function MessageItem({
               )}
             </p>
             {(message.attachments?.length ?? 0) > 0 && (
-              <DmMediaAttachments attachments={message.attachments} />
+              <DmMediaAttachments
+                attachments={message.attachments}
+                temporary={message.temporary}
+              />
             )}
             {isOwn && message.deliveryState === "sending" && (
               <p className="mt-0.5 text-xs text-content-faint">{t("message.sending")}</p>
@@ -337,13 +352,25 @@ export function MessageItem({
 
       {!selectionMode && (
         <div className="absolute right-3 top-0 hidden gap-1 rounded-md border border-border bg-bg-panel p-0.5 group-hover:flex">
-          <button
-            type="button"
-            onClick={() => void toggleReaction(message.channelId, message.id, "👍")}
-            className="rounded px-2 py-1 text-xs text-content-muted hover:bg-bg-hover hover:text-content"
+          <EmojiPickerPopover
+            open={reactionPickerOpen}
+            onClose={() => setReactionPickerOpen(false)}
+            mode="react"
+            onSelect={(emoji) => {
+              void toggleReaction(message.channelId, message.id, emoji);
+              setReactionPickerOpen(false);
+            }}
           >
-            👍
-          </button>
+            <button
+              type="button"
+              onClick={() => setReactionPickerOpen((open) => !open)}
+              className="rounded px-2 py-1 text-content-muted hover:bg-bg-hover hover:text-content"
+              aria-label={t("message.addReaction")}
+              title={t("message.addReaction")}
+            >
+              <Icon name="smile" size={14} />
+            </button>
+          </EmojiPickerPopover>
           {!inThread && (
             <>
               <button

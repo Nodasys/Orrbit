@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   categoryFromMimeOrExt,
+  coerceVoiceCategory,
   detectMimeFromBuffer,
   isBlockedExtension,
   sanitizeFilename,
@@ -32,6 +33,33 @@ describe("media mime helpers", () => {
 
   it("rejects unsafe SVG", () => {
     assert.throws(() => sanitizeSvgOrThrow('<svg onload="alert(1)"></svg>'));
+  });
+
+  it("coerces audio-only webm voice uploads away from video", () => {
+    assert.equal(
+      coerceVoiceCategory("video", {
+        isVoiceMessage: true,
+        detectedMime: "video/webm",
+        detectedExt: "webm",
+      }),
+      "voice",
+    );
+    assert.equal(
+      coerceVoiceCategory("video", {
+        filename: "voice-123.webm",
+        detectedMime: "video/webm",
+        detectedExt: "webm",
+      }),
+      "voice",
+    );
+    assert.equal(
+      coerceVoiceCategory("video", {
+        filename: "clip.webm",
+        detectedMime: "video/webm",
+        detectedExt: "webm",
+      }),
+      "video",
+    );
   });
 
   it("rejects zip bomb-like archives", () => {

@@ -94,6 +94,7 @@ export interface DmMessageDTO {
   forward: DmForwardMetaDTO | null;
   reactions: DmReactionDTO[];
   attachments: MediaAttachmentDTO[];
+  temporary?: import("./composer-dto.js").TemporaryPolicyDTO | null;
   editedAt: string | null;
   revisionCount: number;
   deletedAt: string | null;

@@ -98,6 +98,13 @@ export const SOCKET_EVENTS = {
 
   // media processing
   MEDIA_ATTACHMENT_UPDATED: "media.attachment.updated",
+
+  // composition: scheduled + temporary
+  SCHEDULED_MESSAGE_UPDATED: "scheduled.message.updated",
+  SCHEDULED_MESSAGE_SENT: "scheduled.message.sent",
+  SCHEDULED_MESSAGE_FAILED: "scheduled.message.failed",
+  TEMPORARY_MESSAGE_OPENED: "temporary.message.opened",
+  TEMPORARY_MESSAGE_EXPIRED: "temporary.message.expired",
 } as const;
 
 export type SocketEventName =

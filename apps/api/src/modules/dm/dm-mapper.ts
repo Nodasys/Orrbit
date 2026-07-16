@@ -235,6 +235,17 @@ export async function toDmMessageDTO(
     };
   }
 
+  let temporary: DmMessageDTO["temporary"] = null;
+  try {
+    const { getTemporaryPolicyForMessage } = await import("../composer/temporary.service.js");
+    temporary = await getTemporaryPolicyForMessage({
+      viewerId,
+      dmMessageId: row.id,
+    });
+  } catch {
+    temporary = null;
+  }
+
   return {
     id: row.id,
     conversationId: row.conversationId,
@@ -250,6 +261,7 @@ export async function toDmMessageDTO(
     forward,
     reactions: mapDmReactions(row.reactions ?? [], viewerId),
     attachments: deleted ? [] : attachments,
+    temporary,
     editedAt: row.editedAt?.toISOString() ?? null,
     revisionCount: row._count?.revisions ?? 0,
     deletedAt: row.deletedAt?.toISOString() ?? null,

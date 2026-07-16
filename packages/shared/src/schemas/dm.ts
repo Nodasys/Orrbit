@@ -5,6 +5,7 @@ import {
   DM_NOTIFICATION_MODES,
   DM_PRIVACY_AUDIENCES,
 } from "../constants/dm.js";
+import { temporaryPolicyInputSchema } from "./composer.js";
 
 export const dmPrivacySettingsSchema = z.object({
   whoCanMessageRequest: z.enum(DM_PRIVACY_AUDIENCES).default("shared_workspace"),
@@ -45,6 +46,7 @@ export const createDmMessageSchema = z
       .max(10)
       .optional(),
     attachmentSpoilers: z.array(z.boolean()).max(10).optional(),
+    temporary: temporaryPolicyInputSchema.optional(),
   })
   .superRefine((value, ctx) => {
     const trimmed = value.content.trim();

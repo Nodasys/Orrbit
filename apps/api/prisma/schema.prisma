@@ -293,6 +293,10 @@ model User {
   mediaAttachmentsUploaded MediaAttachment[]         @relation("MediaAttachmentUploader")
   mediaUploadSessions      MediaUploadSession[]
   mediaBlobs               MediaBlob[]               @relation("MediaBlobCreator")
+  scheduledMessages        ScheduledMessage[]
+  channelDrafts            ChannelDraft[]
+  temporaryPolicies        TemporaryMessagePolicy[]  @relation("TemporaryPolicyAuthor")
+  temporaryViews           TemporaryMessageView[]
 
   @@index([email])
   @@index([usernameNormalized])
@@ -547,6 +551,8 @@ model Channel {
   mediaAttachments  MediaAttachment[]
   mediaUploadSessions MediaUploadSession[]
   pinnedMessages    ChannelPinnedMessage[]
+  scheduledMessages ScheduledMessage[]
+  drafts            ChannelDraft[]
 
   @@unique([workspaceId, name])
   @@index([workspaceId])
@@ -783,6 +789,8 @@ model Message {
   quotedBy           MessageQuotation[]   @relation("ChannelQuotationTarget")
   channelPins        ChannelPinnedMessage[]
   channelSaves       ChannelSavedMessage[]
+  temporaryPolicy    TemporaryMessagePolicy?
+  scheduledSource    ScheduledMessage?       @relation("ScheduledDeliveryMessage")
 
   @@index([channelId, createdAt])
   @@index([parentId])
@@ -1374,6 +1382,7 @@ model DmConversation {
   reports            DmReport[]
   mediaAttachments   MediaAttachment[]
   mediaUploadSessions MediaUploadSession[]
+  scheduledMessages  ScheduledMessage[]
 
   @@index([type, lastMessageAt])
   @@index([ownerId])
@@ -1457,6 +1466,8 @@ model DmMessage {
   quotations   DmMessageQuotation[] @relation("DmQuotationHost")
   quotedBy     DmMessageQuotation[] @relation("DmQuotationTarget")
   threadFollowers DmThreadFollower[]
+  temporaryPolicy TemporaryMessagePolicy?
+  scheduledSource ScheduledMessage? @relation("ScheduledDeliveryDmMessage")
 
   @@unique([senderId, conversationId, clientMessageId])
   @@index([conversationId, sequence])
@@ -1819,6 +1830,7 @@ model MediaAttachment {
   messageLinks MediaMessageLink[]
   uploadSession MediaUploadSession?
   jobs         MediaProcessingJob[]
+  scheduledLinks ScheduledMessageAttachment[]
 
   @@index([uploaderId, createdAt])
   @@index([dmConversationId, createdAt])
@@ -1863,6 +1875,7 @@ model MediaUploadSession {
   clientMimeType       String?
   sendAsDocument       Boolean               @default(false)
   spoiler              Boolean               @default(false)
+  isVoiceMessage       Boolean               @default(false)
   expectedSizeBytes    BigInt
   receivedSizeBytes    BigInt                @default(0)
   chunkSizeBytes       Int?
@@ -1928,4 +1941,152 @@ model MediaStorageSettings {
   storageWarningPercent      Int      @default(85)
   updatedAt                  DateTime @updatedAt
   createdAt                  DateTime @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Composition: scheduled messages, temporary/view-once, channel drafts
+// ---------------------------------------------------------------------------
+
+enum ScheduledMessageStatus {
+  scheduled
+  preparing
+  sending
+  sent
+  cancelled
+  failed
+  expired
+}
+
+enum TemporaryPolicyKind {
+  view_once
+  expire_after_duration
+  expire_after_first_view
+}
+
+enum TemporaryMessageState {
+  active
+  opened
+  partially_viewed
+  expired
+  pending_deletion
+  deleted
+}
+
+/// Author-only scheduled send. Converted into a normal message at delivery time.
+model ScheduledMessage {
+  id                 String                 @id @default(uuid()) @db.Uuid
+  authorId           String                 @db.Uuid
+  author             User                   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  channelId          String?                @db.Uuid
+  channel            Channel?               @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  dmConversationId   String?                @db.Uuid
+  dmConversation     DmConversation?        @relation(fields: [dmConversationId], references: [id], onDelete: Cascade)
+  content            String                 @db.Text @default("")
+  parentId           String?                @db.Uuid
+  replyToMessageId   String?                @db.Uuid
+  quotedMessageIds   Json                   @default("[]")
+  mentionedUserIds   Json                   @default("[]")
+  mentionedChannelIds Json                  @default("[]")
+  attachmentSpoilers Json                   @default("[]")
+  captions           Json                   @default("[]")
+  clientMessageId    String?
+  temporaryKind      TemporaryPolicyKind?
+  temporaryDurationSec Int?
+  timezone           String?
+  scheduledFor       DateTime
+  status             ScheduledMessageStatus @default(scheduled)
+  failureReason      String?
+  attempts           Int                    @default(0)
+  maxAttempts        Int                    @default(5)
+  idempotencyKey     String                 @unique
+  deliveredMessageId String?                @unique @db.Uuid
+  deliveredMessage   Message?               @relation("ScheduledDeliveryMessage", fields: [deliveredMessageId], references: [id], onDelete: SetNull)
+  deliveredDmMessageId String?              @unique @db.Uuid
+  deliveredDmMessage DmMessage?             @relation("ScheduledDeliveryDmMessage", fields: [deliveredDmMessageId], references: [id], onDelete: SetNull)
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+  cancelledAt        DateTime?
+  sentAt             DateTime?
+
+  attachments ScheduledMessageAttachment[]
+
+  @@index([status, scheduledFor])
+  @@index([authorId, status, scheduledFor])
+  @@index([channelId])
+  @@index([dmConversationId])
+}
+
+model ScheduledMessageAttachment {
+  id                String          @id @default(uuid()) @db.Uuid
+  scheduledMessageId String         @db.Uuid
+  scheduledMessage  ScheduledMessage @relation(fields: [scheduledMessageId], references: [id], onDelete: Cascade)
+  mediaAttachmentId String          @db.Uuid
+  mediaAttachment   MediaAttachment @relation(fields: [mediaAttachmentId], references: [id], onDelete: Cascade)
+  sortOrder         Int             @default(0)
+  caption           String?         @db.VarChar(500)
+  isSpoiler         Boolean         @default(false)
+  createdAt         DateTime        @default(now())
+
+  @@unique([scheduledMessageId, mediaAttachmentId])
+  @@index([scheduledMessageId, sortOrder])
+  @@index([mediaAttachmentId])
+}
+
+/// Temporary / view-once policy attached to a delivered message.
+model TemporaryMessagePolicy {
+  id                 String                @id @default(uuid()) @db.Uuid
+  authorId           String                @db.Uuid
+  author             User                  @relation("TemporaryPolicyAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  channelMessageId   String?               @unique @db.Uuid
+  channelMessage     Message?              @relation(fields: [channelMessageId], references: [id], onDelete: Cascade)
+  dmMessageId        String?               @unique @db.Uuid
+  dmMessage          DmMessage?            @relation(fields: [dmMessageId], references: [id], onDelete: Cascade)
+  kind               TemporaryPolicyKind
+  /// Seconds after send (or after first view) before expiry. Null for pure view_once.
+  durationSec        Int?
+  timerStartsOn      String                @default("send") // send | first_view
+  state              TemporaryMessageState @default(active)
+  expiresAt          DateTime?
+  firstViewedAt      DateTime?
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+
+  views TemporaryMessageView[]
+
+  @@index([state, expiresAt])
+  @@index([authorId, createdAt])
+}
+
+model TemporaryMessageView {
+  id         String                 @id @default(uuid()) @db.Uuid
+  policyId   String                 @db.Uuid
+  policy     TemporaryMessagePolicy @relation(fields: [policyId], references: [id], onDelete: Cascade)
+  viewerId   String                 @db.Uuid
+  viewer     User                   @relation(fields: [viewerId], references: [id], onDelete: Cascade)
+  viewedAt   DateTime               @default(now())
+  sessionId  String?
+  createdAt  DateTime               @default(now())
+
+  @@unique([policyId, viewerId])
+  @@index([viewerId])
+  @@index([policyId, viewedAt])
+}
+
+/// Channel composer draft (text + reply). Attachment staging uses upload sessions.
+model ChannelDraft {
+  id               String   @id @default(uuid()) @db.Uuid
+  userId           String   @db.Uuid
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channelId        String   @db.Uuid
+  channel          Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  /// "main" for the channel composer, or a thread-root message id.
+  draftKey         String   @default("main") @db.VarChar(64)
+  content          String   @db.Text @default("")
+  replyToMessageId String?  @db.Uuid
+  updatedAt        DateTime @updatedAt
+  createdAt        DateTime @default(now())
+
+  @@unique([userId, channelId, draftKey])
+  @@index([userId, updatedAt])
+  @@index([channelId])
 }

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { DmMessageDTO } from "@orrbit/shared";
+import { QUICK_REACTION_EMOJIS, type DmMessageDTO } from "@orrbit/shared";
 import { useAuthStore } from "../../store/auth.js";
 import { useDmStore } from "../../store/dm.js";
 import { useMessageUiStore } from "../../store/messageUi.js";
@@ -9,8 +9,10 @@ import type { ContextMenuEntry } from "../../store/contextMenu.js";
 import { cn } from "../../lib/cn.js";
 import { Avatar } from "../ui/Avatar.js";
 import { Button } from "../ui/Button.js";
+import { Icon } from "../ui/Icons.js";
 import { DmMediaAttachments } from "../media/DmMediaAttachments.js";
 import { SpoilerText } from "../media/SpoilerText.js";
+import { EmojiPickerPopover } from "../messages/EmojiPicker.js";
 import { QuotationBlock } from "./QuotationBlock.js";
 import { DmRevisionModal } from "./DmRevisionModal.js";
 
@@ -46,6 +48,7 @@ export function DmMessageItem({
   const setHighlightMessageId = useMessageUiStore((s) => s.setHighlightMessageId);
   const highlighted = useMessageUiStore((s) => s.highlightMessageId === message.id);
   const [showRevisions, setShowRevisions] = useState(false);
+  const [reactionPickerOpen, setReactionPickerOpen] = useState(false);
   const [editDraft, setEditDraft] = useState(message.content);
 
   const isMine = message.senderId === currentUserId;
@@ -93,6 +96,15 @@ export function DmMessageItem({
         onClick: () => void openThread(message.id),
       });
     }
+    entries.push({
+      type: "group",
+      label: t("message.addReaction"),
+      items: QUICK_REACTION_EMOJIS.map((emoji) => ({
+        type: "action" as const,
+        label: emoji,
+        onClick: () => void toggleReaction(conversationId, message.id, emoji),
+      })),
+    });
     if (isMine && capabilities?.editingEnabled !== false) {
       entries.push({
         type: "action",
@@ -250,7 +262,11 @@ export function DmMessageItem({
                 <SpoilerText content={message.content} invert={isMine} />
               ) : null}
               {!deleted && message.attachments?.length > 0 && (
-                <DmMediaAttachments attachments={message.attachments} invert={isMine} />
+                <DmMediaAttachments
+                  attachments={message.attachments}
+                  invert={isMine}
+                  temporary={message.temporary}
+                />
               )}
               {message.editedAt && (
                 <button
@@ -315,13 +331,25 @@ export function DmMessageItem({
             </button>
           )}
           {!deleted && (
-            <button
-              type="button"
-              className="text-[10px] text-content-faint hover:text-content"
-              onClick={() => void toggleReaction(conversationId, message.id, "👍")}
+            <EmojiPickerPopover
+              open={reactionPickerOpen}
+              onClose={() => setReactionPickerOpen(false)}
+              mode="react"
+              onSelect={(emoji) => {
+                void toggleReaction(conversationId, message.id, emoji);
+                setReactionPickerOpen(false);
+              }}
             >
-              👍
-            </button>
+              <button
+                type="button"
+                className="inline-flex items-center gap-0.5 text-[10px] text-content-faint hover:text-content"
+                onClick={() => setReactionPickerOpen((open) => !open)}
+                aria-label={t("message.addReaction")}
+              >
+                <Icon name="smile" size={12} />
+                {t("message.addReaction")}
+              </button>
+            </EmojiPickerPopover>
           )}
           {message.deliveryState === "failed" && message.clientMessageId && (
             <Button

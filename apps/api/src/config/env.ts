@@ -187,6 +187,57 @@ const envSchema = z.object({
     .optional()
     .default("true")
     .transform((value) => value !== "false" && value !== "0"),
+
+  // Composition / delivery controls
+  CLIPBOARD_IMAGE_UPLOADS_ENABLED: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
+  DRAG_DROP_UPLOADS_ENABLED: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
+  VOICE_MESSAGES_ENABLED: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
+  VOICE_MESSAGE_MAX_DURATION_SECONDS: z.coerce.number().int().positive().default(300),
+  VOICE_MESSAGE_MAX_SIZE: z.coerce.number().int().positive().default(10_485_760),
+  VOICE_MESSAGE_TARGET_BITRATE: z.coerce.number().int().positive().default(24_000),
+  SCHEDULED_MESSAGES_ENABLED: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
+  SCHEDULED_MESSAGE_MAX_DAYS_AHEAD: z.coerce.number().int().positive().default(30),
+  SCHEDULED_MESSAGE_MAX_PER_USER: z.coerce.number().int().positive().default(50),
+  TEMPORARY_MESSAGES_ENABLED: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
+  VIEW_ONCE_ENABLED: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
+  TEMPORARY_MESSAGE_MAX_LIFETIME: z.coerce.number().int().positive().default(604_800),
+  TEMPORARY_MESSAGE_GRACE_PERIOD: z.coerce.number().int().positive().default(60),
+  DRAFT_UPLOAD_RETENTION: z.coerce.number().int().positive().default(24),
+  MESSAGE_GALLERY_MAX_VISIBLE_ITEMS: z.coerce.number().int().positive().default(4),
+  ORIGINAL_FILE_UPLOADS_ENABLED: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
+  CHUNKED_UPLOADS_ENABLED: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
 });
 
 const parsed = envSchema.safeParse(process.env);

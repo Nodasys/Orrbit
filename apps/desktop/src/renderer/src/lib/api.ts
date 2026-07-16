@@ -1663,6 +1663,84 @@ export class ApiClient {
     return this.request(`/media/uploads/${sessionId}`, { method: "DELETE" });
   }
 
+  getComposerCapabilities(): Promise<{
+    capabilities: import("@orrbit/shared").ComposerCapabilitiesDTO;
+  }> {
+    return this.request("/composer/capabilities");
+  }
+
+  listScheduledMessages(
+    query?: import("@orrbit/shared").ListScheduledMessagesQuery,
+  ): Promise<{ scheduled: import("@orrbit/shared").ScheduledMessageDTO[] }> {
+    const params = new URLSearchParams();
+    if (query?.channelId) params.set("channelId", query.channelId);
+    if (query?.dmConversationId) params.set("dmConversationId", query.dmConversationId);
+    if (query?.status) params.set("status", query.status);
+    if (query?.limit) params.set("limit", String(query.limit));
+    const qs = params.toString();
+    return this.request(`/composer/scheduled${qs ? `?${qs}` : ""}`);
+  }
+
+  createScheduledMessage(
+    input: import("@orrbit/shared").CreateScheduledMessageInput,
+  ): Promise<{ scheduled: import("@orrbit/shared").ScheduledMessageDTO }> {
+    return this.request("/composer/scheduled", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  updateScheduledMessage(
+    id: string,
+    input: import("@orrbit/shared").UpdateScheduledMessageInput,
+  ): Promise<{ scheduled: import("@orrbit/shared").ScheduledMessageDTO }> {
+    return this.request(`/composer/scheduled/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  }
+
+  cancelScheduledMessage(
+    id: string,
+  ): Promise<{ scheduled: import("@orrbit/shared").ScheduledMessageDTO }> {
+    return this.request(`/composer/scheduled/${id}/cancel`, { method: "POST" });
+  }
+
+  sendScheduledMessageNow(
+    id: string,
+  ): Promise<{ scheduled: import("@orrbit/shared").ScheduledMessageDTO }> {
+    return this.request(`/composer/scheduled/${id}/send-now`, { method: "POST" });
+  }
+
+  getChannelDraft(
+    channelId: string,
+    draftKey = "main",
+  ): Promise<{ draft: import("@orrbit/shared").ChannelDraftDTO | null }> {
+    return this.request(
+      `/channels/${channelId}/drafts?draftKey=${encodeURIComponent(draftKey)}`,
+    );
+  }
+
+  putChannelDraft(
+    channelId: string,
+    input: import("@orrbit/shared").ChannelDraftInput,
+  ): Promise<{ draft: import("@orrbit/shared").ChannelDraftDTO }> {
+    return this.request(`/channels/${channelId}/drafts`, {
+      method: "PUT",
+      body: JSON.stringify(input),
+    });
+  }
+
+  openTemporaryMedia(
+    policyId: string,
+    sessionId?: string,
+  ): Promise<import("@orrbit/shared").TemporaryOpenResultDTO> {
+    return this.request(`/composer/temporary/${policyId}/open`, {
+      method: "POST",
+      body: JSON.stringify({ sessionId }),
+    });
+  }
+
   updateDmMessage(
     messageId: string,
     content: string,

@@ -98,6 +98,7 @@ export const MentionComposer = forwardRef<MentionComposerHandle, MentionComposer
   ) {
     const { t } = useTranslation();
     const textareaRef = useRef<HTMLTextAreaElement>(null);
+    const cachedSelection = useRef({ start: 0, end: 0 });
     const [cursor, setCursor] = useState(0);
     const [activeIndex, setActiveIndex] = useState(0);
     const [menuDismissed, setMenuDismissed] = useState(false);
@@ -204,9 +205,19 @@ export const MentionComposer = forwardRef<MentionComposerHandle, MentionComposer
 
     const wrapSelectionAsSpoiler = () => {
       const textarea = textareaRef.current;
-      const start = textarea?.selectionStart ?? value.length;
-      const end = textarea?.selectionEnd ?? value.length;
-      if (start === end) return;
+      let start = textarea?.selectionStart ?? cachedSelection.current.start;
+      let end = textarea?.selectionEnd ?? cachedSelection.current.end;
+      // Prefer last known selection if the button click collapsed the caret.
+      if (start === end && cachedSelection.current.start !== cachedSelection.current.end) {
+        start = cachedSelection.current.start;
+        end = cachedSelection.current.end;
+      }
+      // No selection → spoiler the whole non-empty message.
+      if (start === end) {
+        if (!value.trim()) return;
+        start = 0;
+        end = value.length;
+      }
       const text = value.slice(start, end);
       if (!text.trim()) return;
       setSpoilerRanges((prev) => {
@@ -283,12 +294,30 @@ export const MentionComposer = forwardRef<MentionComposerHandle, MentionComposer
             setCursor(event.target.selectionStart ?? next.length);
             onKeyActivity?.();
           }}
-          onClick={(event) =>
-            setCursor((event.target as HTMLTextAreaElement).selectionStart ?? value.length)
-          }
-          onKeyUp={(event) =>
-            setCursor((event.target as HTMLTextAreaElement).selectionStart ?? value.length)
-          }
+          onSelect={(event) => {
+            const el = event.target as HTMLTextAreaElement;
+            cachedSelection.current = {
+              start: el.selectionStart ?? 0,
+              end: el.selectionEnd ?? 0,
+            };
+            setCursor(el.selectionStart ?? value.length);
+          }}
+          onClick={(event) => {
+            const el = event.target as HTMLTextAreaElement;
+            cachedSelection.current = {
+              start: el.selectionStart ?? 0,
+              end: el.selectionEnd ?? 0,
+            };
+            setCursor(el.selectionStart ?? value.length);
+          }}
+          onKeyUp={(event) => {
+            const el = event.target as HTMLTextAreaElement;
+            cachedSelection.current = {
+              start: el.selectionStart ?? 0,
+              end: el.selectionEnd ?? 0,
+            };
+            setCursor(el.selectionStart ?? value.length);
+          }}
           onKeyDown={(event) => {
             if (menuOpen) {
               if (event.key === "ArrowDown" && suggestions.length > 0) {

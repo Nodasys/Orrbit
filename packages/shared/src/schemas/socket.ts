@@ -35,6 +35,13 @@ export const messageSendPayloadSchema = z
     clientMessageId: z.string().trim().min(8).max(128).optional(),
     attachmentIds: z.array(z.string().uuid()).max(10).optional().default([]),
     attachmentSpoilers: z.array(z.boolean()).max(10).optional(),
+    captions: z.array(z.string().trim().max(500).nullable()).max(10).optional(),
+    temporary: z
+      .object({
+        kind: z.enum(["view_once", "expire_after_duration", "expire_after_first_view"]),
+        durationSec: z.number().int().positive().optional(),
+      })
+      .optional(),
   })
   .superRefine((data, ctx) => {
     if (data.parentId && data.replyToMessageId) {

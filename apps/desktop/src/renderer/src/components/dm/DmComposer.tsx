@@ -80,6 +80,7 @@ export function DmComposer({
   const typingRef = useRef(false);
   const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const spoilerSelectionRef = useRef({ start: 0, end: 0 });
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingCountRef = useRef(0);
 
@@ -131,13 +132,19 @@ export function DmComposer({
         },
       ]);
       try {
+        const isVoiceMessage =
+          file.name.toLowerCase().startsWith("voice-") ||
+          file.type.startsWith("audio/webm");
         const session = await api.createMediaUploadSession({
           dmConversationId: conversationId,
-          filename: file.name,
+          filename: isVoiceMessage && !file.name.startsWith("voice-")
+            ? `voice-${file.name}`
+            : file.name,
           mimeType: file.type || undefined,
           sizeBytes: file.size,
           sendAsDocument,
           spoiler: false,
+          isVoiceMessage,
           idempotencyKey: `dm-${conversationId}-${localId}`,
           chunked: false,
         });
@@ -238,9 +245,17 @@ export function DmComposer({
   const wrapSelectionAsSpoiler = () => {
     const el = textareaRef.current;
     if (!el) return;
-    const start = el.selectionStart;
-    const end = el.selectionEnd;
-    if (start === end) return;
+    let start = el.selectionStart;
+    let end = el.selectionEnd;
+    if (start === end && spoilerSelectionRef.current.start !== spoilerSelectionRef.current.end) {
+      start = spoilerSelectionRef.current.start;
+      end = spoilerSelectionRef.current.end;
+    }
+    if (start === end) {
+      if (!value.trim()) return;
+      start = 0;
+      end = value.length;
+    }
     const text = value.slice(start, end);
     if (!text.trim()) return;
     setSpoilerRanges((prev) => {
@@ -483,6 +498,7 @@ export function DmComposer({
         <button
           type="button"
           disabled={!canSend}
+          onMouseDown={(event) => event.preventDefault()}
           onClick={wrapSelectionAsSpoiler}
           className="rounded-md p-2 text-content-faint hover:bg-bg-hover hover:text-content"
           title={t("dm.spoilerHint")}
@@ -515,6 +531,20 @@ export function DmComposer({
             setDraft(conversationId, next, replyTarget?.id ?? null);
             if (next.trim()) startTyping();
             else stopTyping();
+          }}
+          onSelect={(event) => {
+            const el = event.target as HTMLTextAreaElement;
+            spoilerSelectionRef.current = {
+              start: el.selectionStart ?? 0,
+              end: el.selectionEnd ?? 0,
+            };
+          }}
+          onKeyUp={(event) => {
+            const el = event.target as HTMLTextAreaElement;
+            spoilerSelectionRef.current = {
+              start: el.selectionStart ?? 0,
+              end: el.selectionEnd ?? 0,
+            };
           }}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {

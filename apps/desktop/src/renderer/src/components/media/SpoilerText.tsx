@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { parseSpoilerSegments } from "@orrbit/shared";
 import { cn } from "../../lib/cn.js";
 
@@ -30,25 +31,34 @@ export function SpoilerText({
 }
 
 function SpoilerSegment({ value, invert }: { value: string; invert?: boolean }) {
+  const { t } = useTranslation();
   const [revealed, setRevealed] = useState(false);
   return (
     <button
       type="button"
-      onClick={() => setRevealed(true)}
-      aria-label="Spoiler"
-      title=""
+      onClick={() => setRevealed((open) => !open)}
+      aria-label={
+        revealed
+          ? t("message.hideSpoiler", { defaultValue: "Hide spoiler" })
+          : t("message.revealSpoiler", { defaultValue: "Reveal spoiler" })
+      }
+      title={
+        revealed
+          ? t("message.hideSpoiler", { defaultValue: "Hide spoiler" })
+          : t("message.revealSpoiler", { defaultValue: "Reveal spoiler" })
+      }
       className={cn(
-        "mx-0.5 inline rounded px-0.5 align-baseline transition",
+        "mx-0.5 inline rounded px-1 align-baseline transition select-none",
         revealed
           ? invert
             ? "bg-white/20 text-white"
             : "bg-bg-hover text-content"
           : invert
-            ? "bg-white/30 text-transparent hover:bg-white/40"
-            : "bg-content/80 text-transparent hover:bg-content/70",
+            ? "bg-white/35 text-transparent hover:bg-white/45"
+            : "bg-content/85 text-transparent hover:bg-content/75",
       )}
     >
-      {revealed ? value : "████"}
+      <span className={cn(!revealed && "opacity-0")}>{value || "•••"}</span>
     </button>
   );
 }

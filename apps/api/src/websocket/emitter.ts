@@ -151,6 +151,10 @@ export function emitNotificationDismissed(userId: string, notificationId: string
   io?.to(userRoom(userId)).emit(SOCKET_EVENTS.NOTIFICATION_DISMISSED, { notificationId });
 }
 
+export function emitToUser(userId: string, event: string, payload: unknown): void {
+  io?.to(userRoom(userId)).emit(event, payload);
+}
+
 export function emitUnreadStateUpdated(userId: string, summary: UnreadSummaryDTO): void {
   io?.to(userRoom(userId)).emit(SOCKET_EVENTS.UNREAD_STATE_UPDATED, summary);
 }

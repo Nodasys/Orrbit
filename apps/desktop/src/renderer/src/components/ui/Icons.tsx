@@ -6,6 +6,7 @@ export type IconName =
   | "at"
   | "bell"
   | "chevron"
+  | "clock"
   | "close"
   | "download"
   | "expand"
@@ -30,6 +31,7 @@ export type IconName =
   | "smile"
   | "spark"
   | "team"
+  | "timer"
   | "user"
   | "volume"
   | "volumeMute"
@@ -62,6 +64,12 @@ const paths: Record<IconName, React.ReactNode> = {
     </>
   ),
   chevron: <path d="m9 18 6-6-6-6" />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </>
+  ),
   close: <path d="m6 6 12 12M18 6 6 18" />,
   download: (
     <>
@@ -158,6 +166,13 @@ const paths: Record<IconName, React.ReactNode> = {
       <circle cx="9" cy="8" r="3" />
       <circle cx="17" cy="9" r="2" />
       <path d="M3 20a6 6 0 0 1 12 0M15 15a5 5 0 0 1 6 5" />
+    </>
+  ),
+  timer: (
+    <>
+      <path d="M10 2h4" />
+      <path d="M12 14l3-3" />
+      <circle cx="12" cy="14" r="7" />
     </>
   ),
   user: (

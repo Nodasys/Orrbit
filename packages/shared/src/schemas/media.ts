@@ -9,6 +9,8 @@ export const createMediaUploadSessionSchema = z.object({
   sizeBytes: z.number().int().positive().max(MEDIA_LIMITS.DEFAULT_MAX_VIDEO_BYTES),
   sendAsDocument: z.boolean().optional().default(false),
   spoiler: z.boolean().optional().default(false),
+  /** Force voice-message processing path (Opus + waveform). */
+  isVoiceMessage: z.boolean().optional().default(false),
   idempotencyKey: z.string().trim().min(8).max(128),
   chunked: z.boolean().optional().default(false),
   chunkSizeBytes: z

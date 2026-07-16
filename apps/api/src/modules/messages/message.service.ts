@@ -178,6 +178,39 @@ async function mapMessagesForUser(
     }),
   );
 
+  const temporaryByMessage = new Map<string, import("@orrbit/shared").TemporaryPolicyDTO>();
+  if (messageIds.length > 0) {
+    const policies = await prisma.temporaryMessagePolicy.findMany({
+      where: { channelMessageId: { in: messageIds } },
+      include: { views: { where: { viewerId: userId }, take: 1 } },
+    });
+    for (const policy of policies) {
+      if (!policy.channelMessageId) continue;
+      const viewerHasOpened = policy.views.length > 0;
+      const expired =
+        policy.state === "expired" ||
+        policy.state === "deleted" ||
+        policy.state === "pending_deletion" ||
+        (policy.expiresAt != null && policy.expiresAt <= new Date());
+      const canOpen =
+        !expired &&
+        (policy.authorId === userId ||
+          policy.kind !== "view_once" ||
+          !viewerHasOpened);
+      temporaryByMessage.set(policy.channelMessageId, {
+        id: policy.id,
+        kind: policy.kind,
+        durationSec: policy.durationSec,
+        timerStartsOn: policy.timerStartsOn === "first_view" ? "first_view" : "send",
+        state: policy.state,
+        expiresAt: policy.expiresAt?.toISOString() ?? null,
+        viewerHasOpened,
+        canOpen,
+        externalCaptureDisclaimer: true,
+      });
+    }
+  }
+
   return rows.map((row) => ({
     ...toMessageDTO(row, {
       accessibleChannelIds,
@@ -186,6 +219,7 @@ async function mapMessagesForUser(
       threadParticipants: participantsByRoot.get(row.id),
       threadUnreadCount: unreadByRoot.get(row.id),
     }),
+    temporary: temporaryByMessage.get(row.id) ?? null,
     pinnedByMe: pinnedIds.has(row.id),
     savedByMe: savedIds.has(row.id),
   }));
@@ -639,6 +673,14 @@ export async function createMessage(
   }
 
   const dto = await finalizeMessageDto(userId, access.workspaceId, message);
+  if (input.temporary) {
+    const { createTemporaryPolicyForMessage } = await import("../composer/temporary.service.js");
+    dto.temporary = await createTemporaryPolicyForMessage({
+      authorId: userId,
+      channelMessageId: message.id,
+      temporary: input.temporary,
+    });
+  }
   if (input.parentId) {
     emitThreadReplyNew(input.parentId, dto);
     await emitThreadSummary(channelId, input.parentId);
@@ -678,9 +720,12 @@ export async function createMessage(
         workspaceId: access.workspaceId,
         channelId,
         messageId: message.id,
-        content:
-          redactSpoilers(content) ||
-          (attachmentIds.length > 0 ? `Sent ${attachmentIds.length} attachment(s)` : ""),
+        content: input.temporary
+          ? input.temporary.kind === "view_once"
+            ? "View-once attachment"
+            : "Temporary media"
+          : redactSpoilers(content) ||
+            (attachmentIds.length > 0 ? `Sent ${attachmentIds.length} attachment(s)` : ""),
         mentionedUserIds,
         replyToAuthorId,
         parentId: input.parentId ?? null,

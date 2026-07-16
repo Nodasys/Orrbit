@@ -13,8 +13,8 @@ describe("image viewer math", () => {
     assert.equal(computeFitScale(100, 100, 800, 600), 1);
   });
 
-  test("fit scale shrinks larger images to fit", () => {
-    assert.equal(computeFitScale(2000, 1000, 1000, 1000), 0.5);
+  test("fit scale shrinks larger images to fit with padding", () => {
+    assert.equal(computeFitScale(2000, 1000, 1000, 1000), 0.45);
   });
 
   test("zoom cannot go below fit scale", () => {

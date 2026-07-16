@@ -8,7 +8,13 @@ export function computeFitScale(
   if (imageWidth <= 0 || imageHeight <= 0 || viewportWidth <= 0 || viewportHeight <= 0) {
     return 1;
   }
-  return Math.min(viewportWidth / imageWidth, viewportHeight / imageHeight, 1);
+  // Leave breathing room so the lightbox never edge-to-edge fills the window.
+  const pad = 0.9;
+  return Math.min(
+    (viewportWidth * pad) / imageWidth,
+    (viewportHeight * pad) / imageHeight,
+    1,
+  );
 }
 
 export const IMAGE_VIEWER_MAX_ZOOM_MULTIPLIER = 5;

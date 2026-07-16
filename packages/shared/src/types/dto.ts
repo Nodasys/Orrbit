@@ -347,6 +347,7 @@ export interface MessageDTO {
   gifEmbed?: GifEmbedDTO | null;
   reactions: ReactionSummaryDTO[];
   attachments: import("./media-dto.js").MediaAttachmentDTO[];
+  temporary?: import("./composer-dto.js").TemporaryPolicyDTO | null;
   thread: ThreadSummaryDTO | null;
   pinnedByMe?: boolean;
   savedByMe?: boolean;

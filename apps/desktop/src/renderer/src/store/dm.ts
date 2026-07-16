@@ -33,6 +33,8 @@ interface QueuedDmSend {
   clientMessageId: string;
   attachmentIds: string[];
   attachmentSpoilers: boolean[];
+  captions?: Array<string | null>;
+  temporary?: import("@orrbit/shared").TemporaryPolicyInput;
 }
 
 interface DmState {
@@ -77,6 +79,8 @@ interface DmState {
       quotedMessageIds?: string[];
       attachmentIds?: string[];
       attachmentSpoilers?: boolean[];
+      captions?: Array<string | null>;
+      temporary?: import("@orrbit/shared").TemporaryPolicyInput;
     },
   ) => void;
   retryMessage: (conversationId: string, clientMessageId: string) => void;
@@ -689,6 +693,8 @@ export const useDmStore = create<DmState>((set, get) => ({
     const content = input.content.trim().slice(0, DM_LIMITS.MESSAGE_MAX_LENGTH);
     const attachmentIds = input.attachmentIds ?? [];
     const attachmentSpoilers = input.attachmentSpoilers ?? [];
+    const captions = input.captions;
+    const temporary = input.temporary;
     if (!content && attachmentIds.length === 0) return;
 
     const clientMessageId = `temp-${crypto.randomUUID()}`;
@@ -791,6 +797,8 @@ export const useDmStore = create<DmState>((set, get) => ({
               clientMessageId,
               attachmentIds,
               attachmentSpoilers,
+              captions,
+              temporary,
             },
           ],
         },
@@ -874,6 +882,8 @@ export const useDmStore = create<DmState>((set, get) => ({
       clientMessageId,
       attachmentIds,
       attachmentSpoilers,
+      captions,
+      temporary,
     };
 
     const sendViaHttp = async () => {

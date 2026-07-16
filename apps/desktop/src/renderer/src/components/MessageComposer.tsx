@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
+  ComposerCapabilitiesDTO,
   GifItemDTO,
-  MediaAttachmentDTO,
   MessageDTO,
+  TemporaryPolicyInput,
   WorkspaceGifSettingsDTO,
 } from "@orrbit/shared";
-import { LIMITS, MEDIA_LIMITS, isBlankMessageContent } from "@orrbit/shared";
+import { LIMITS, isBlankMessageContent } from "@orrbit/shared";
 import { api } from "../lib/api.js";
 import { useChatStore } from "../store/chat.js";
 import { canSendMessages } from "../lib/connection-send-policy.js";
@@ -21,27 +22,17 @@ import { EmojiPickerPopover } from "./messages/EmojiPicker.js";
 import { cn } from "../lib/cn.js";
 import { Icon } from "./ui/Icons.js";
 import { filesFromDataTransfer, isFileDrag } from "../lib/file-drag.js";
+import { filesFromClipboard, shouldHandlePasteAsFiles } from "../lib/clipboard-files.js";
+import { useComposerAttachments } from "../hooks/useComposerAttachments.js";
+import { ComposerAttachmentTray } from "./composer/ComposerAttachmentTray.js";
+import { DropOverlay } from "./composer/DropOverlay.js";
+import { VoiceRecorder } from "./composer/VoiceRecorder.js";
+import { ScheduleMessagePopover } from "./composer/ScheduleMessagePopover.js";
+import { TemporaryMessagePicker } from "./composer/TemporaryMessagePicker.js";
+import { ComposerMoreItem, ComposerMoreMenu } from "./composer/ComposerMoreMenu.js";
 
 const EMPTY_QUOTE_IDS: string[] = [];
 const EMPTY_MESSAGES: MessageDTO[] = [];
-
-interface PendingFile {
-  localId: string;
-  file: File;
-  progress: number;
-  status: "uploading" | "ready" | "failed";
-  error?: string;
-  attachment?: MediaAttachmentDTO;
-  sessionId?: string;
-  previewUrl?: string;
-  spoiler: boolean;
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 export function MessageComposer({
   channelId,
@@ -64,13 +55,9 @@ export function MessageComposer({
   const sendMessage = useChatStore((s) => s.sendMessage);
   const sendGifMessage = useChatStore((s) => s.sendGifMessage);
   const sendThreadReply = useThreadStore((s) => s.sendThreadReply);
-  const quoteIds = useChatStore(
-    (s) => s.quoteIdsByChannel[channelId] ?? EMPTY_QUOTE_IDS,
-  );
+  const quoteIds = useChatStore((s) => s.quoteIdsByChannel[channelId] ?? EMPTY_QUOTE_IDS);
   const clearQuoteTargets = useChatStore((s) => s.clearQuoteTargets);
-  const messages = useChatStore(
-    (s) => s.messagesByChannel[channelId] ?? EMPTY_MESSAGES,
-  );
+  const messages = useChatStore((s) => s.messagesByChannel[channelId] ?? EMPTY_MESSAGES);
   const replyTarget = useMessageUiStore((s) => s.replyTarget);
   const setReplyTarget = useMessageUiStore((s) => s.setReplyTarget);
   const activeWorkspaceId = useChatStore((s) => s.activeWorkspaceId);
@@ -81,114 +68,88 @@ export function MessageComposer({
   const canSend = canSendMessages(connectionPhase, apiReachable);
   const composerBlocked = !canSend || disabled;
   const showWaitingHint = !canSend && connectionPhase !== "initializing";
+
   const [value, setValue] = useState("");
-  const [pending, setPending] = useState<PendingFile[]>([]);
+  const [capabilities, setCapabilities] = useState<ComposerCapabilitiesDTO | null>(null);
   const [gifOpen, setGifOpen] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
   const [recentEmojis, setRecentEmojis] = useState<string[]>([]);
   const [gifSettings, setGifSettings] = useState<WorkspaceGifSettingsDTO | null>(null);
+  const [scheduleFor, setScheduleFor] = useState<string | null>(null);
+  const [scheduleTz, setScheduleTz] = useState<string>("");
+  const [temporary, setTemporary] = useState<TemporaryPolicyInput | null>(null);
   const typingRef = useRef(false);
   const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const composerRef = useRef<MentionComposerHandle>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const pendingCountRef = useRef(0);
   const dragDepth = useRef(0);
   const [dragOver, setDragOver] = useState(false);
-  const gifsEnabled = gifSettings?.gifsEnabled !== false && gifSettings?.provider !== "disabled";
-  const activeReply = !threadRootMessageId && replyTarget?.channelId === channelId ? replyTarget : null;
+  const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const draftKey = threadRootMessageId ?? "main";
+  const attachments = useComposerAttachments(
+    { channelId },
+    { blocked: composerBlocked, capabilities },
+  );
+
+  const gifsEnabled =
+    gifSettings?.gifsEnabled !== false && gifSettings?.provider !== "disabled";
+  const activeReply =
+    !threadRootMessageId && replyTarget?.channelId === channelId ? replyTarget : null;
 
   useEffect(() => {
-    pendingCountRef.current = pending.length;
-  }, [pending.length]);
+    void api.getComposerCapabilities().then((r) => setCapabilities(r.capabilities));
+  }, []);
 
   useEffect(() => {
     setValue("");
-    setPending((list) => {
-      for (const item of list) {
-        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
-      }
-      return [];
-    });
-    pendingCountRef.current = 0;
+    setScheduleFor(null);
+    setTemporary(null);
+    setVoiceOpen(false);
     stopTyping();
-  }, [channelId, threadRootMessageId]);
+    void api.getChannelDraft(channelId, draftKey).then((r) => {
+      if (r.draft?.content) setValue(r.draft.content);
+    });
+  }, [channelId, draftKey]);
 
   useEffect(() => {
     if (!activeWorkspaceId) {
       setGifSettings(null);
       return;
     }
-    void api.getWorkspaceGifSettings(activeWorkspaceId).then((result) => setGifSettings(result.settings));
-    void api.getUserEmojiUsage().then((result) => setRecentEmojis(result.usage.map((item) => item.emoji)));
+    void api
+      .getWorkspaceGifSettings(activeWorkspaceId)
+      .then((result) => setGifSettings(result.settings));
+    void api
+      .getUserEmojiUsage()
+      .then((result) => setRecentEmojis(result.usage.map((item) => item.emoji)));
   }, [activeWorkspaceId]);
-
-  const uploadFiles = async (files: File[]) => {
-    if (composerBlocked || files.length === 0) return;
-    const remaining = MEDIA_LIMITS.MAX_FILES_PER_MESSAGE - pendingCountRef.current;
-    if (remaining <= 0) return;
-    const slice = files.slice(0, remaining);
-    pendingCountRef.current += slice.length;
-
-    for (const file of slice) {
-      const localId = crypto.randomUUID();
-      const previewUrl = file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined;
-      setPending((list) => [
-        ...list,
-        { localId, file, progress: 0, status: "uploading", previewUrl, spoiler: false },
-      ]);
-      try {
-        const session = await api.createMediaUploadSession({
-          channelId,
-          filename: file.name,
-          mimeType: file.type || undefined,
-          sizeBytes: file.size,
-          sendAsDocument: false,
-          idempotencyKey: `ch-${channelId}-${localId}`,
-          chunked: false,
-        });
-        const completed = await api.uploadMediaFile(session.id, file, (ratio) => {
-          setPending((list) =>
-            list.map((item) =>
-              item.localId === localId ? { ...item, progress: ratio, sessionId: session.id } : item,
-            ),
-          );
-        });
-        if (!completed.attachment) throw new Error("Upload produced no attachment");
-        setPending((list) =>
-          list.map((item) =>
-            item.localId === localId
-              ? {
-                  ...item,
-                  progress: 1,
-                  status: "ready",
-                  attachment: completed.attachment!,
-                  sessionId: session.id,
-                }
-              : item,
-          ),
-        );
-      } catch (err) {
-        setPending((list) =>
-          list.map((item) =>
-            item.localId === localId
-              ? {
-                  ...item,
-                  status: "failed",
-                  error: err instanceof Error ? err.message : "Upload failed",
-                }
-              : item,
-          ),
-        );
-      }
-    }
-  };
 
   useEffect(() => {
     if (!incomingFiles?.length) return;
     const batch = incomingFiles;
     onIncomingFilesConsumed?.();
-    void uploadFiles(batch);
+    if (capabilities?.dragDropUploadsEnabled !== false) {
+      void attachments.uploadFiles(batch);
+    }
   }, [incomingFiles]);
+
+  useEffect(() => {
+    if (draftTimer.current) clearTimeout(draftTimer.current);
+    draftTimer.current = setTimeout(() => {
+      void api
+        .putChannelDraft(channelId, {
+          draftKey,
+          content: value,
+          replyToMessageId: activeReply?.messageId ?? null,
+        })
+        .catch(() => undefined);
+    }, 600);
+    return () => {
+      if (draftTimer.current) clearTimeout(draftTimer.current);
+    };
+  }, [value, channelId, draftKey, activeReply?.messageId]);
 
   const startTyping = () => {
     if (!typingRef.current) {
@@ -224,18 +185,65 @@ export function MessageComposer({
     mentionedChannelIds: string[];
   }) => {
     const trimmed = payload.content.trim();
-    const readyAttachments = pending.filter((item) => item.status === "ready" && item.attachment);
-    if (isBlankMessageContent(trimmed) && readyAttachments.length === 0) return;
-    if (composerBlocked) return;
-    if (pending.some((item) => item.status === "uploading")) return;
+    if (isBlankMessageContent(trimmed) && attachments.readyAttachments.length === 0) return;
+    if (composerBlocked || attachments.hasUploading) return;
+    if (attachments.hasFailed) return;
+
+    if (scheduleFor && capabilities?.scheduledMessagesEnabled) {
+      void api
+        .createScheduledMessage({
+          channelId,
+          content: isBlankMessageContent(trimmed) ? "" : trimmed.slice(0, LIMITS.MESSAGE_MAX_LENGTH),
+          parentId: threadRootMessageId ?? null,
+          replyToMessageId: activeReply?.messageId ?? null,
+          quotedMessageIds: quoteIds,
+          mentionedUserIds: payload.mentionedUserIds,
+          mentionedChannelIds: payload.mentionedChannelIds,
+          attachmentIds: attachments.attachmentIds,
+          attachmentSpoilers: attachments.attachmentSpoilers,
+          captions: attachments.captions,
+          temporary: temporary ?? undefined,
+          scheduledFor: scheduleFor,
+          timezone: scheduleTz || undefined,
+          idempotencyKey: `sched-${channelId}-${crypto.randomUUID()}`,
+        })
+        .then(() => {
+          setValue("");
+          attachments.clearPending();
+          setScheduleFor(null);
+          setTemporary(null);
+          if (activeReply) setReplyTarget(null);
+          clearQuoteTargets(channelId);
+          stopTyping();
+          void api.putChannelDraft(channelId, { draftKey, content: "" });
+        })
+        .catch(() => undefined);
+      return;
+    }
 
     if (threadRootMessageId) {
-      if (isBlankMessageContent(trimmed)) return;
-      sendThreadReply(channelId, threadRootMessageId, {
-        content: trimmed.slice(0, LIMITS.MESSAGE_MAX_LENGTH),
-        mentionedUserIds: payload.mentionedUserIds,
-        mentionedChannelIds: payload.mentionedChannelIds,
-      });
+      if (isBlankMessageContent(trimmed) && attachments.readyAttachments.length === 0) return;
+      if (attachments.readyAttachments.length > 0) {
+        void api.createMessage(channelId, {
+          content: isBlankMessageContent(trimmed)
+            ? ""
+            : trimmed.slice(0, LIMITS.MESSAGE_MAX_LENGTH),
+          parentId: threadRootMessageId,
+          mentionedUserIds: payload.mentionedUserIds,
+          mentionedChannelIds: payload.mentionedChannelIds,
+          attachmentIds: attachments.attachmentIds,
+          attachmentSpoilers: attachments.attachmentSpoilers,
+          captions: attachments.captions,
+          temporary: temporary ?? undefined,
+          clientMessageId: `thread-${crypto.randomUUID()}`,
+        });
+      } else {
+        sendThreadReply(channelId, threadRootMessageId, {
+          content: trimmed.slice(0, LIMITS.MESSAGE_MAX_LENGTH),
+          mentionedUserIds: payload.mentionedUserIds,
+          mentionedChannelIds: payload.mentionedChannelIds,
+        });
+      }
     } else {
       sendMessage(channelId, {
         content: isBlankMessageContent(trimmed) ? "" : trimmed.slice(0, LIMITS.MESSAGE_MAX_LENGTH),
@@ -243,21 +251,20 @@ export function MessageComposer({
         mentionedChannelIds: payload.mentionedChannelIds,
         replyToMessageId: activeReply?.messageId ?? null,
         quotedMessageIds: quoteIds,
-        attachmentIds: readyAttachments.map((item) => item.attachment!.id),
-        attachmentSpoilers: readyAttachments.map((item) => item.spoiler),
+        attachmentIds: attachments.attachmentIds,
+        attachmentSpoilers: attachments.attachmentSpoilers,
+        captions: attachments.captions,
+        temporary: temporary ?? undefined,
       });
       if (activeReply) setReplyTarget(null);
       clearQuoteTargets(channelId);
     }
     setValue("");
-    setPending((list) => {
-      for (const item of list) {
-        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
-      }
-      return [];
-    });
-    pendingCountRef.current = 0;
+    attachments.clearPending();
+    setTemporary(null);
+    setVoiceOpen(false);
     stopTyping();
+    void api.putChannelDraft(channelId, { draftKey, content: "" });
   };
 
   const onGifSelect = (gif: GifItemDTO) => {
@@ -269,7 +276,13 @@ export function MessageComposer({
     <div
       className={cn("relative", compact ? "" : "px-4 pb-4 pt-2")}
       onDragEnter={(event) => {
-        if (composerBlocked || !isFileDrag(event)) return;
+        if (
+          composerBlocked ||
+          !isFileDrag(event) ||
+          capabilities?.dragDropUploadsEnabled === false
+        ) {
+          return;
+        }
         event.preventDefault();
         dragDepth.current += 1;
         setDragOver(true);
@@ -289,11 +302,38 @@ export function MessageComposer({
         event.stopPropagation();
         dragDepth.current = 0;
         setDragOver(false);
-        if (composerBlocked) return;
+        if (composerBlocked || capabilities?.dragDropUploadsEnabled === false) return;
         const files = filesFromDataTransfer(event.dataTransfer);
-        if (files.length) void uploadFiles(files);
+        const hasFolder = Array.from(event.dataTransfer.items ?? []).some(
+          (item) =>
+            "webkitGetAsEntry" in item &&
+            (item as DataTransferItem & { webkitGetAsEntry?: () => { isDirectory?: boolean } | null })
+              .webkitGetAsEntry?.()?.isDirectory,
+        );
+        if (hasFolder) {
+          return;
+        }
+        if (files.length) void attachments.uploadFiles(files);
+      }}
+      onPaste={(event) => {
+        if (capabilities?.clipboardImagesEnabled === false) return;
+        const pasted = filesFromClipboard(event.nativeEvent);
+        if (!shouldHandlePasteAsFiles(pasted)) return;
+        event.preventDefault();
+        if (pasted.text) {
+          setValue((prev) => (prev ? `${prev}\n${pasted.text}` : pasted.text!));
+        }
+        void attachments.uploadFiles(pasted.files);
       }}
     >
+      <DropOverlay
+        active={dragOver}
+        targetLabel={
+          threadRootMessageId
+            ? t("composer.dropThread", { defaultValue: `Thread in #${channelName}` })
+            : t("composer.dropChannel", { defaultValue: `#${channelName}` })
+        }
+      />
       {activeReply && (
         <div className="mb-2 flex items-start justify-between gap-2 rounded-md border border-border bg-bg-panel px-3 py-2">
           <div className="min-w-0">
@@ -337,83 +377,31 @@ export function MessageComposer({
           </button>
         </div>
       )}
-      {pending.length > 0 && (
-        <div className="mb-2 space-y-1">
-          {pending.map((item) => (
-            <div
-              key={item.localId}
-              className="flex items-center gap-2 rounded-md border border-border bg-bg-panel px-2 py-1.5"
-            >
-              {item.previewUrl ? (
-                <img
-                  src={item.previewUrl}
-                  alt=""
-                  className={cn(
-                    "h-10 w-10 shrink-0 rounded object-cover",
-                    item.spoiler && "blur-md",
-                  )}
-                />
-              ) : null}
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[12px] text-content">{item.file.name}</p>
-                <p className="text-[10px] text-content-faint">
-                  {formatBytes(item.file.size)}
-                  {item.status === "uploading"
-                    ? ` · ${Math.round(item.progress * 100)}%`
-                    : item.status === "failed"
-                      ? ` · ${item.error ?? "failed"}`
-                      : ""}
-                </p>
-                {item.status === "uploading" && (
-                  <div className="mt-1 h-1 overflow-hidden rounded bg-bg-raised">
-                    <div
-                      className="h-full bg-brand transition-all"
-                      style={{ width: `${Math.round(item.progress * 100)}%` }}
-                    />
-                  </div>
-                )}
-              </div>
-              <button
-                type="button"
-                className={cn(
-                  "rounded p-1.5",
-                  item.spoiler
-                    ? "bg-brand/15 text-brand"
-                    : "text-content-faint hover:bg-bg-hover hover:text-content",
-                )}
-                title={t("message.spoiler")}
-                aria-label={t("message.spoiler")}
-                aria-pressed={item.spoiler}
-                onClick={() =>
-                  setPending((list) =>
-                    list.map((entry) =>
-                      entry.localId === item.localId
-                        ? { ...entry, spoiler: !entry.spoiler }
-                        : entry,
-                    ),
-                  )
-                }
-              >
-                <Icon name="eyeOff" size={14} />
-              </button>
-              <button
-                type="button"
-                className="rounded p-1 text-content-faint hover:bg-bg-hover"
-                onClick={() => {
-                  if (item.sessionId && item.status === "uploading") {
-                    void api.cancelMediaUpload(item.sessionId).catch(() => undefined);
-                  }
-                  if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
-                  setPending((list) => list.filter((entry) => entry.localId !== item.localId));
-                  pendingCountRef.current = Math.max(0, pendingCountRef.current - 1);
-                }}
-              >
-                <Icon name="close" size={12} />
-              </button>
-            </div>
-          ))}
+
+      <ComposerAttachmentTray
+        pending={attachments.pending}
+        onRemove={attachments.remove}
+        onRetry={attachments.retry}
+        onReorder={attachments.reorder}
+        onUpdate={attachments.updateItem}
+        spoilersEnabled={capabilities?.spoilersEnabled !== false}
+        originalEnabled={capabilities?.originalFileUploadsEnabled !== false}
+      />
+
+      {voiceOpen && capabilities?.voiceMessagesEnabled && (
+        <div className="mb-2">
+          <VoiceRecorder
+            maxDurationSeconds={capabilities.voiceMaxDurationSeconds}
+            disabled={composerBlocked}
+            onRecorded={(file) => {
+              void attachments.uploadFiles([file], { isVoiceMessage: true });
+              setVoiceOpen(false);
+            }}
+            onCancel={() => setVoiceOpen(false)}
+          />
         </div>
       )}
+
       {showWaitingHint && (
         <p className="mb-2 text-xs text-content-faint">
           {connectionPhase === "offline"
@@ -421,6 +409,7 @@ export function MessageComposer({
             : t("connection.waitingComposer")}
         </p>
       )}
+
       <div className={cn(composerShellClass, dragOver && "ring-2 ring-brand/40")}>
         <input
           ref={fileInputRef}
@@ -430,14 +419,14 @@ export function MessageComposer({
           onChange={(event) => {
             const files = [...(event.target.files ?? [])];
             event.target.value = "";
-            if (files.length) void uploadFiles(files);
+            if (files.length) void attachments.uploadFiles(files);
           }}
         />
         <button
           type="button"
           disabled={composerBlocked}
           onClick={() => fileInputRef.current?.click()}
-          className="app-no-drag rounded-md p-2 text-content-faint hover:bg-bg-hover hover:text-content disabled:opacity-40"
+          className="app-no-drag shrink-0 rounded-md p-2 text-content-faint hover:bg-bg-hover hover:text-content disabled:opacity-40"
           aria-label={t("dm.attachFile")}
         >
           <Icon name="plus" size={16} />
@@ -456,34 +445,70 @@ export function MessageComposer({
             type="button"
             disabled={composerBlocked}
             onClick={() => setEmojiOpen((open) => !open)}
-            className="app-no-drag rounded-md p-2 text-content-faint hover:bg-bg-hover hover:text-content disabled:opacity-40"
+            className="app-no-drag shrink-0 rounded-md p-2 text-content-faint hover:bg-bg-hover hover:text-content disabled:opacity-40"
             aria-label={t("emoji.search")}
             title={t("emoji.search")}
           >
             <Icon name="smile" size={16} />
           </button>
         </EmojiPickerPopover>
-        <button
-          type="button"
-          disabled={composerBlocked || !gifsEnabled}
-          onClick={() => setGifOpen(true)}
-          className={cn(
-            "app-no-drag shrink-0 rounded-md px-2 py-1 text-xs text-content-muted hover:bg-bg-hover hover:text-content disabled:opacity-40",
-          )}
-          title={gifsEnabled ? t("gif.search") : t("gif.unavailable")}
-        >
-          GIF
-        </button>
-        <button
-          type="button"
+        <ComposerMoreMenu
           disabled={composerBlocked}
-          onClick={() => composerRef.current?.wrapSelectionAsSpoiler()}
-          className="app-no-drag rounded-md p-2 text-content-faint hover:bg-bg-hover hover:text-content disabled:opacity-40"
-          title={t("message.spoilerHint")}
-          aria-label={t("message.spoiler")}
+          activeCount={(scheduleFor ? 1 : 0) + (temporary ? 1 : 0) + (voiceOpen ? 1 : 0)}
         >
-          <Icon name="eyeOff" size={16} />
-        </button>
+          {capabilities?.voiceMessagesEnabled && (
+            <ComposerMoreItem
+              icon={<Icon name="volume" size={14} />}
+              label={t("composer.recordVoice", { defaultValue: "Voice message" })}
+              active={voiceOpen}
+              onClick={() => setVoiceOpen((v) => !v)}
+            />
+          )}
+          <ComposerMoreItem
+            icon={<span className="text-[10px] font-bold">GIF</span>}
+            label={t("gif.search", { defaultValue: "GIF" })}
+            disabled={!gifsEnabled}
+            onClick={() => setGifOpen(true)}
+          />
+          <div
+            onMouseDown={(event) => event.preventDefault()}
+          >
+            <ComposerMoreItem
+              icon={<Icon name="eyeOff" size={14} />}
+              label={t("message.spoiler", { defaultValue: "Spoiler" })}
+              onClick={() => composerRef.current?.wrapSelectionAsSpoiler()}
+            />
+          </div>
+          {capabilities?.scheduledMessagesEnabled && (
+            <div className="border-t border-border px-1 pt-1">
+              <p className="px-1 pb-1 text-[10px] font-medium uppercase tracking-wide text-content-faint">
+                {t("composer.schedule", { defaultValue: "Schedule" })}
+              </p>
+              <ScheduleMessagePopover
+                value={scheduleFor}
+                maxDaysAhead={capabilities.scheduledMaxDaysAhead}
+                onChange={(iso, tz) => {
+                  setScheduleFor(iso);
+                  setScheduleTz(tz);
+                }}
+                onClear={() => setScheduleFor(null)}
+              />
+            </div>
+          )}
+          {capabilities?.temporaryMessagesEnabled && (
+            <div className="border-t border-border px-1 pt-1">
+              <p className="px-1 pb-1 text-[10px] font-medium uppercase tracking-wide text-content-faint">
+                {t("composer.temporary", { defaultValue: "Temporary" })}
+              </p>
+              <TemporaryMessagePicker
+                value={temporary}
+                allowedKinds={capabilities?.temporaryAllowedKinds ?? []}
+                enabled
+                onChange={setTemporary}
+              />
+            </div>
+          )}
+        </ComposerMoreMenu>
         <MentionComposer
           key={`${channelId}:${threadRootMessageId ?? "main"}`}
           ref={composerRef}
@@ -508,12 +533,15 @@ export function MessageComposer({
           onClick={() => composerRef.current?.submit()}
           disabled={
             composerBlocked ||
-            (isBlankMessageContent(value) && !pending.some((item) => item.status === "ready")) ||
-            pending.some((item) => item.status === "uploading")
+            (isBlankMessageContent(value) && attachments.readyAttachments.length === 0) ||
+            attachments.hasUploading ||
+            attachments.hasFailed
           }
           className={composerSendButtonClass}
         >
-          {t("composer.send")}
+          {scheduleFor
+            ? t("composer.scheduleSend", { defaultValue: "Schedule" })
+            : t("composer.send")}
         </button>
       </div>
       {activeWorkspaceId && (

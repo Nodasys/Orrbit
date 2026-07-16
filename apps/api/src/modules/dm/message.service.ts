@@ -361,6 +361,14 @@ export async function createDmMessage(
   );
 
   const dto = await toDmMessageDTO(created, userId);
+  if (input.temporary) {
+    const { createTemporaryPolicyForMessage } = await import("../composer/temporary.service.js");
+    dto.temporary = await createTemporaryPolicyForMessage({
+      authorId: userId,
+      dmMessageId: created.id,
+      temporary: input.temporary,
+    });
+  }
 
   if (parentId) {
     const root = await prisma.dmMessage.findUnique({ where: { id: parentId } });

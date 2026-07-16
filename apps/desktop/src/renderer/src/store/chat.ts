@@ -83,6 +83,8 @@ interface ChatState {
       quotedMessageIds?: string[];
       attachmentIds?: string[];
       attachmentSpoilers?: boolean[];
+      captions?: Array<string | null>;
+      temporary?: import("@orrbit/shared").TemporaryPolicyInput;
     },
   ): void;
   sendMessageViaHttp(
@@ -95,6 +97,8 @@ interface ChatState {
       quotedMessageIds?: string[];
       attachmentIds?: string[];
       attachmentSpoilers?: boolean[];
+      captions?: Array<string | null>;
+      temporary?: import("@orrbit/shared").TemporaryPolicyInput;
     },
     clientMessageId: string,
   ): Promise<void>;
@@ -760,6 +764,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
       quotedMessageIds,
       attachmentIds,
       attachmentSpoilers: input.attachmentSpoilers ?? [],
+      captions: input.captions,
+      temporary: input.temporary,
       clientMessageId: tempId,
     };
 
@@ -795,6 +801,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
       quotedMessageIds?: string[];
       attachmentIds?: string[];
       attachmentSpoilers?: boolean[];
+      captions?: Array<string | null>;
+      temporary?: import("@orrbit/shared").TemporaryPolicyInput;
     },
     clientMessageId: string,
   ) {

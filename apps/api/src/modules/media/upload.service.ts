@@ -15,6 +15,7 @@ import { scanBufferForMalware } from "./antivirus.js";
 import { newPublicId, sha256Hex, storeBlob } from "./blob.service.js";
 import {
   categoryFromMimeOrExt,
+  coerceVoiceCategory,
   detectMimeFromBuffer,
   extensionOf,
   isBlockedExtension,
@@ -121,6 +122,7 @@ export async function createUploadSession(
       clientMimeType: input.mimeType ?? null,
       sendAsDocument: input.sendAsDocument,
       spoiler: input.spoiler ?? false,
+      isVoiceMessage: input.isVoiceMessage ?? false,
       expectedSizeBytes: BigInt(input.sizeBytes),
       chunkSizeBytes: chunkSize,
       totalChunks,
@@ -281,6 +283,7 @@ async function finalizeUploadedBuffer(
     clientMimeType: string | null;
     sendAsDocument: boolean;
     spoiler?: boolean;
+    isVoiceMessage?: boolean;
     expectedSizeBytes: bigint;
   },
   buffer: Buffer,
@@ -310,15 +313,13 @@ async function finalizeUploadedBuffer(
     inspectArchive(buffer);
   }
 
-  let category = categoryFromMimeOrExt(detected.mime, detected.ext);
-  // Voice hint via filename prefix or client mime
-  if (
-    category === "audio" &&
-    (sanitized.toLowerCase().startsWith("voice-") ||
-      session.clientMimeType === "audio/webm;codecs=opus")
-  ) {
-    category = "voice";
-  }
+  let category = coerceVoiceCategory(categoryFromMimeOrExt(detected.mime, detected.ext), {
+    isVoiceMessage: session.isVoiceMessage,
+    filename: sanitized,
+    clientMimeType: session.clientMimeType,
+    detectedMime: detected.mime,
+    detectedExt: detected.ext,
+  });
 
   const maxBytes = maxBytesForCategory(category);
   if (buffer.length > maxBytes) throw new BadRequestError("File exceeds category size limit");

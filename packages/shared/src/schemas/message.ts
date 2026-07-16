@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { LIMITS } from "../constants/limits.js";
+import { temporaryPolicyInputSchema } from "./composer.js";
 
 export const createMessageSchema = z.object({
   content: z.string().max(LIMITS.MESSAGE_MAX_LENGTH).default(""),
@@ -19,6 +20,7 @@ export const createMessageSchema = z.object({
     .max(10)
     .optional(),
   attachmentSpoilers: z.array(z.boolean()).max(10).optional(),
+  temporary: temporaryPolicyInputSchema.optional(),
 }).superRefine((data, ctx) => {
   if (data.parentId && data.replyToMessageId) {
     ctx.addIssue({
