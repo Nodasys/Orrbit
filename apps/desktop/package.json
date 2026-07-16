@@ -1,14 +1,21 @@
 {
   "name": "@orrbit/desktop",
+  "productName": "Orrbit",
   "version": "0.1.0",
   "private": true,
+  "description": "Orrbit",
+  "author": "Orrbit",
   "type": "module",
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "start": "electron-vite preview",
-    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json"
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "icons": "node ../../scripts/desktop/generate-icons.mjs",
+    "pack": "npm run build && electron-builder --config electron-builder.yml --dir",
+    "pack:win": "npm run build && electron-builder --config electron-builder.yml --win dir",
+    "dist:win": "npm run build && electron-builder --config electron-builder.yml --win nsis"
   },
   "dependencies": {
     "@emoji-mart/data": "^1.2.1",
@@ -29,6 +36,7 @@
     "@vitejs/plugin-react": "^4.3.3",
     "autoprefixer": "^10.4.20",
     "electron": "^33.2.0",
+    "electron-builder": "^25.1.8",
     "electron-vite": "^2.3.0",
     "postcss": "^8.4.49",
     "react": "^18.3.1",

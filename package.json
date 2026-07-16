@@ -2,7 +2,7 @@
   "name": "orrbit",
   "version": "0.1.0",
   "private": true,
-  "description": "Orrbit - internal desktop collaboration tool for Nodasys",
+  "description": "Orrbit",
   "workspaces": [
     "packages/*",
     "apps/*"
@@ -12,6 +12,8 @@
     "dev:api": "npm run dev --workspace @orrbit/api",
     "dev:desktop": "npm run dev:local",
     "dev:local": "npm run dev --workspace @orrbit/desktop -- --mode development",
+    "desktop:icons": "npm run icons --workspace @orrbit/desktop",
+    "desktop:pack:win": "npm run pack:win --workspace @orrbit/desktop",
     "dev:rpi": "npx dotenv-cli -e .env.raspberry -e .env.raspberry.local -- npm run dev --workspace @orrbit/desktop -- --mode raspberry",
     "dev:updater": "npm run dev --workspace @orrbit/update-worker",
     "update:build": "npx tsx scripts/update/build-package.ts",

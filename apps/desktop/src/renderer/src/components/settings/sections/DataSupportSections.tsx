@@ -224,8 +224,8 @@ export function HelpCenterSection() {
     },
     {
       label: "Community",
-      href: "mailto:support@nodasys.com",
-      description: "Contact the Nodasys team.",
+      href: "#",
+      description: "Support resources coming soon.",
     },
   ];
 
@@ -257,10 +257,8 @@ export function ReportProblemSection() {
   const [sent, setSent] = useState(false);
 
   const submit = () => {
-    const body = encodeURIComponent(details);
-    const mailSubject = encodeURIComponent(subject || "Orrbit desktop issue");
-    window.location.href = `mailto:support@nodasys.com?subject=${mailSubject}&body=${body}`;
-    setSent(true);
+    const text = `${subject.trim() || "Orrbit desktop issue"}\n\n${details.trim()}`;
+    void navigator.clipboard.writeText(text).then(() => setSent(true));
   };
 
   return (
@@ -289,11 +287,11 @@ export function ReportProblemSection() {
         </label>
         <div className="flex items-center gap-3">
           <Button size="sm" onClick={submit} disabled={!details.trim()}>
-            Open email draft
+            Copy report
           </Button>
           {sent && (
             <span className="text-xs text-content-muted">
-              Your email client should open with a pre-filled message.
+              Report copied to the clipboard.
             </span>
           )}
         </div>

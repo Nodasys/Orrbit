@@ -38,11 +38,11 @@
   "auth": {
     "welcome": "Bon retour sur Orrbit",
     "createTitle": "Créer votre compte Orrbit",
-    "tagline": "La collaboration interne de Nodasys",
+    "tagline": "Votre Orrbit, vos règles",
     "displayName": "Nom affiché",
     "displayNamePlaceholder": "Marie Dupont",
     "email": "E-mail",
-    "emailPlaceholder": "vous@nodasys.com",
+    "emailPlaceholder": "vous@exemple.com",
     "password": "Mot de passe",
     "passwordPlaceholder": "••••••••",
     "signIn": "Se connecter",
@@ -59,7 +59,7 @@
     },
     "login": {
       "identifierLabel": "E-mail ou nom d’utilisateur",
-      "identifierPlaceholder": "vous@nodasys.com ou nomutilisateur"
+      "identifierPlaceholder": "vous@exemple.com ou nomutilisateur"
     },
     "password": {
       "title": "Changer le mot de passe",
@@ -912,7 +912,7 @@
       "openLogs": "Ouvrir le dossier des journaux",
       "debugInfo": "Informations de débogage",
       "appVersion": "Orrbit {{version}}",
-      "electronVersion": "Electron {{version}}",
+      "electronVersion": "Runtime bureau {{version}}",
       "hardwareAcceleration": "Accélération matérielle",
       "clearCache": "Vider le cache",
       "clearCacheHint": "Supprime les ressources mises en cache sur cet appareil.",

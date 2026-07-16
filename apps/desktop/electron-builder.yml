@@ -1,0 +1,62 @@
+appId: com.nodasys.orrbit
+productName: Orrbit
+copyright: Copyright © Orrbit
+# Monorepo: electron is hoisted to the repo root.
+electronVersion: 33.4.11
+electronDist: ../../node_modules/electron/dist
+artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+
+directories:
+  output: release
+  buildResources: resources
+
+files:
+  - out/**/*
+  - package.json
+
+extraResources:
+  - from: resources/icon.ico
+    to: icon.ico
+  - from: resources/icon.png
+    to: icon.png
+
+asar: true
+
+win:
+  executableName: Orrbit
+  icon: resources/icon.ico
+  # Unpacked dir is enough for identity smoke tests; NSIS for installers.
+  target:
+    - target: dir
+      arch:
+        - x64
+  # Matches app.setAppUserModelId — groups taskbar / toast / Task Manager.
+  # electron-builder embeds this into the executable metadata on Windows.
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  shortcutName: Orrbit
+  uninstallDisplayName: Orrbit
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  installerIcon: resources/icon.ico
+  uninstallerIcon: resources/icon.ico
+  installerHeaderIcon: resources/icon.ico
+
+mac:
+  icon: resources/icon.png
+  category: public.app-category.business
+  target:
+    - target: dmg
+      arch:
+        - x64
+        - arm64
+
+linux:
+  icon: resources/icons
+  category: Office
+  target:
+    - AppImage
+  synopsis: Orrbit
+  description: Orrbit

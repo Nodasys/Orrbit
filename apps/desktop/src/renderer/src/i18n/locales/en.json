@@ -38,11 +38,11 @@
   "auth": {
     "welcome": "Welcome back to Orrbit",
     "createTitle": "Create your Orrbit account",
-    "tagline": "Internal collaboration for Nodasys",
+    "tagline": "Your Orrbit, your rules",
     "displayName": "Display name",
     "displayNamePlaceholder": "Jane Doe",
     "email": "Email",
-    "emailPlaceholder": "you@nodasys.com",
+    "emailPlaceholder": "you@example.com",
     "password": "Password",
     "passwordPlaceholder": "••••••••",
     "signIn": "Sign in",
@@ -59,7 +59,7 @@
     },
     "login": {
       "identifierLabel": "Email or username",
-      "identifierPlaceholder": "you@nodasys.com or username"
+      "identifierPlaceholder": "you@example.com or username"
     },
     "password": {
       "title": "Change password",
@@ -914,7 +914,7 @@
       "openLogs": "Open logs folder",
       "debugInfo": "Debug information",
       "appVersion": "Orrbit {{version}}",
-      "electronVersion": "Electron {{version}}",
+      "electronVersion": "Desktop runtime {{version}}",
       "hardwareAcceleration": "Hardware acceleration",
       "clearCache": "Clear cache",
       "clearCacheHint": "Remove cached assets from this device.",

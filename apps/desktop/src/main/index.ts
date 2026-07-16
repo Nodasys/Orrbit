@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { existsSync } from "node:fs";
 import { app, BrowserWindow, ipcMain, Menu, nativeImage, powerMonitor, shell } from "electron";
+import { applyAppIdentity, ORRBIT_PRODUCT_NAME } from "./app-identity.js";
 import { registerSessionHandlers } from "./session-store.js";
 import { readMachineSettings, registerMachineSettingsHandlers } from "./machine-settings.js";
 import { registerInstanceConnectionHandlers } from "./instance-connection.js";
@@ -14,6 +15,9 @@ import {
   shouldOpenDevToolsOnStart,
 } from "./devtools.js";
 
+// Before ready: AppUserModelID, product name, stable userData path.
+applyAppIdentity();
+
 function isSafeNavigationUrl(url: string): boolean {
   try {
     const parsed = new URL(url);
@@ -26,7 +30,12 @@ function isSafeNavigationUrl(url: string): boolean {
 const isDev = !app.isPackaged;
 
 function resolveLogoPath(): string | undefined {
+  const resourcesPath = process.resourcesPath;
   const candidates = [
+    // Packaged: electron-builder extraResources
+    ...(resourcesPath
+      ? [join(resourcesPath, "icon.ico"), join(resourcesPath, "icon.png")]
+      : []),
     join(__dirname, "../../resources/icon.ico"),
     join(__dirname, "../../resources/icon.png"),
     join(__dirname, "../../public/images/logo.png"),
@@ -58,7 +67,7 @@ function createWindow(icon: Electron.NativeImage | undefined): void {
     minHeight: 600,
     show: false,
     backgroundColor: "#0b0d12",
-    title: "Orrbit",
+    title: ORRBIT_PRODUCT_NAME,
     ...(icon && !icon.isEmpty() ? { icon } : {}),
     autoHideMenuBar: true,
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",

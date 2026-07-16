@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import {
   app,
   BrowserWindow,
@@ -6,6 +8,7 @@ import {
   nativeImage,
   type NativeImage,
 } from "electron";
+import { ORRBIT_PRODUCT_NAME } from "./app-identity.js";
 
 const BADGE_CHANNELS = {
   SET: "desktop:badge:set",
@@ -14,6 +17,24 @@ const BADGE_CHANNELS = {
 } as const;
 
 const overlayCache = new Map<string, NativeImage>();
+
+function resolveNotificationIcon(): NativeImage | undefined {
+  const resourcesPath = process.resourcesPath;
+  const candidates = [
+    ...(resourcesPath
+      ? [join(resourcesPath, "icon.png"), join(resourcesPath, "icon.ico")]
+      : []),
+    join(__dirname, "../../resources/icon.png"),
+    join(__dirname, "../../resources/icon.ico"),
+    join(process.cwd(), "apps/desktop/resources/icon.png"),
+  ];
+  for (const path of candidates) {
+    if (!existsSync(path)) continue;
+    const icon = nativeImage.createFromPath(path);
+    if (!icon.isEmpty()) return icon;
+  }
+  return undefined;
+}
 
 function formatImportantBadgeCount(count: number): string | null {
   if (count <= 0) return null;
@@ -99,10 +120,12 @@ export function registerDesktopNotificationHandlers(): void {
     ) => {
       if (!Notification.isSupported()) return { ok: false, reason: "unsupported" };
 
+      const icon = resolveNotificationIcon();
       const notification = new Notification({
-        title: payload.title,
+        title: payload.title || ORRBIT_PRODUCT_NAME,
         body: payload.body,
         silent: Boolean(payload.silent),
+        ...(icon ? { icon } : {}),
       });
 
       notification.on("click", () => {
