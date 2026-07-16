@@ -52,6 +52,20 @@ export function emitMessageDeleted(channelId: string, messageId: string): void {
   });
 }
 
+export function emitMessagePinUpdated(
+  channelId: string,
+  payload: { messageId: string; pinned: boolean; pinnedById?: string },
+): void {
+  io?.to(channelRoom(channelId)).emit(SOCKET_EVENTS.MESSAGE_PIN_UPDATED, payload);
+}
+
+export function emitMessageSaveUpdated(
+  userId: string,
+  payload: { messageId: string; saved: boolean },
+): void {
+  io?.to(userRoom(userId)).emit(SOCKET_EVENTS.MESSAGE_SAVE_UPDATED, payload);
+}
+
 export function emitThreadReplyNew(threadRootMessageId: string, message: MessageDTO): void {
   io?.to(threadRoom(threadRootMessageId)).emit(SOCKET_EVENTS.THREAD_REPLY_NEW, message);
 }

@@ -1,29 +1,61 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DmMessageDTO } from "@orrbit/shared";
 import { useAuthStore } from "../../store/auth.js";
 import { useDmStore } from "../../store/dm.js";
+import { useMessageUiStore } from "../../store/messageUi.js";
+import { openContextMenu } from "../context-menu/ContextMenu.js";
+import type { ContextMenuEntry } from "../../store/contextMenu.js";
 import { cn } from "../../lib/cn.js";
 import { Avatar } from "../ui/Avatar.js";
 import { Button } from "../ui/Button.js";
+import { DmMediaAttachments } from "../media/DmMediaAttachments.js";
+import { SpoilerText } from "../media/SpoilerText.js";
+import { QuotationBlock } from "./QuotationBlock.js";
+import { DmRevisionModal } from "./DmRevisionModal.js";
 
 export function DmMessageItem({
   message,
   conversationId,
+  inThread,
 }: {
   message: DmMessageDTO;
   conversationId: string;
+  inThread?: boolean;
 }) {
   const { t } = useTranslation();
   const currentUserId = useAuthStore((s) => s.user?.id);
   const setReplyTarget = useDmStore((s) => s.setReplyTarget);
   const toggleReaction = useDmStore((s) => s.toggleReaction);
   const retryMessage = useDmStore((s) => s.retryMessage);
+  const editMessage = useDmStore((s) => s.editMessage);
+  const deleteMessage = useDmStore((s) => s.deleteMessage);
+  const startEdit = useDmStore((s) => s.startEditingMessage);
+  const editingMessageId = useDmStore((s) => s.editingMessageId);
+  const selectionMode = useDmStore((s) => s.selectionMode);
+  const selectedIds = useDmStore((s) => s.selectedMessageIds);
+  const toggleSelected = useDmStore((s) => s.toggleSelectedMessage);
+  const enterSelectionMode = useDmStore((s) => s.enterSelectionMode);
+  const pinMessage = useDmStore((s) => s.pinMessage);
+  const unpinMessage = useDmStore((s) => s.unpinMessage);
+  const saveMessage = useDmStore((s) => s.saveMessage);
+  const unsaveMessage = useDmStore((s) => s.unsaveMessage);
+  const openThread = useDmStore((s) => s.openThread);
+  const jumpToMessage = useDmStore((s) => s.jumpToMessage);
+  const capabilities = useDmStore((s) => s.capabilities);
+  const setHighlightMessageId = useMessageUiStore((s) => s.setHighlightMessageId);
+  const highlighted = useMessageUiStore((s) => s.highlightMessageId === message.id);
+  const [showRevisions, setShowRevisions] = useState(false);
+  const [editDraft, setEditDraft] = useState(message.content);
+
   const isMine = message.senderId === currentUserId;
   const senderName =
     message.sender?.nickname ||
     message.sender?.displayName ||
     message.sender?.username ||
     t("dm.unknownUser");
+  const selected = selectedIds.includes(message.id);
+  const editing = editingMessageId === message.id;
 
   if (message.type === "system") {
     return (
@@ -37,20 +69,131 @@ export function DmMessageItem({
 
   const deleted = Boolean(message.deletedAt);
 
+  const openMenu = (event: React.MouseEvent) => {
+    event.preventDefault();
+    if (deleted) return;
+    const entries: ContextMenuEntry[] = [
+      {
+        type: "action",
+        label: t("dm.reply"),
+        onClick: () => setReplyTarget(conversationId, message),
+      },
+      {
+        type: "action",
+        label: t("dm.quote"),
+        onClick: () => {
+          useDmStore.getState().setQuoteTargets(conversationId, [message.id]);
+        },
+      },
+    ];
+    if (capabilities?.threadsEnabled !== false && !inThread && !message.parentId) {
+      entries.push({
+        type: "action",
+        label: t("dm.thread"),
+        onClick: () => void openThread(message.id),
+      });
+    }
+    if (isMine && capabilities?.editingEnabled !== false) {
+      entries.push({
+        type: "action",
+        label: t("dm.edit"),
+        onClick: () => {
+          setEditDraft(message.content);
+          startEdit(message.id);
+        },
+      });
+    }
+    entries.push({
+      type: "action",
+      label: t("dm.forward"),
+      onClick: () => {
+        enterSelectionMode([message.id]);
+        useDmStore.getState().openForwardPicker([message.id]);
+      },
+    });
+    entries.push({
+      type: "action",
+      label: message.savedByMe ? t("dm.unfavorite") : t("dm.favorite"),
+      onClick: () =>
+        void (message.savedByMe ? unsaveMessage(message.id) : saveMessage(message.id)),
+    });
+    entries.push({
+      type: "action",
+      label: message.pinnedByMe ? t("dm.unpin") : t("dm.pin"),
+      onClick: () =>
+        void (message.pinnedByMe ? unpinMessage(message.id) : pinMessage(message.id)),
+    });
+    entries.push({
+      type: "action",
+      label: t("dm.copy"),
+      onClick: () => void navigator.clipboard.writeText(message.content),
+    });
+    entries.push({
+      type: "action",
+      label: t("dm.select"),
+      onClick: () => enterSelectionMode([message.id]),
+    });
+    if (isMine) {
+      entries.push({ type: "separator" });
+      entries.push({
+        type: "action",
+        label: t("dm.deleteForEveryone"),
+        danger: true,
+        onClick: () => void deleteMessage(message.id, true),
+      });
+    }
+    entries.push({
+      type: "action",
+      label: t("dm.deleteForMe"),
+      danger: true,
+      onClick: () => void deleteMessage(message.id, false),
+    });
+    openContextMenu(event, entries);
+  };
+
   return (
     <div
       data-message-id={message.id}
-      className={cn("group flex gap-2 px-1 py-1.5", isMine ? "flex-row-reverse" : "flex-row")}
-    >
-      {!isMine && (
-        <Avatar name={senderName} avatarUrl={message.sender?.avatarUrl} size={28} />
+      onContextMenu={openMenu}
+      className={cn(
+        "group flex gap-2 px-1 py-1.5",
+        isMine ? "flex-row-reverse" : "flex-row",
+        highlighted && "rounded-md bg-brand/10",
+        selected && "rounded-md bg-brand/15",
       )}
+    >
+      {selectionMode && (
+        <button
+          type="button"
+          className="mt-1 h-4 w-4 shrink-0 rounded border border-border"
+          aria-pressed={selected}
+          onClick={() => toggleSelected(message.id)}
+        >
+          {selected ? "✓" : ""}
+        </button>
+      )}
+      {!isMine && <Avatar name={senderName} avatarUrl={message.sender?.avatarUrl} size={28} />}
       <div className={cn("min-w-0 max-w-[75%]", isMine && "items-end")}>
         {!isMine && (
           <p className="mb-0.5 text-[11px] font-medium text-content-muted">{senderName}</p>
         )}
+        {message.forward && message.forward.withAttribution && (
+          <p className={cn("mb-1 text-[10px]", isMine ? "text-right text-white/70" : "text-content-faint")}>
+            {t("dm.forwardedFrom", {
+              name: message.forward.fromSenderName ?? t("dm.unknownUser"),
+            })}
+          </p>
+        )}
         {message.replyTo && (
-          <div className="mb-1 rounded-md border-l-2 border-brand/60 bg-bg-raised/70 px-2 py-1">
+          <button
+            type="button"
+            className="mb-1 w-full rounded-md border-l-2 border-brand/60 bg-bg-raised/70 px-2 py-1 text-left"
+            onClick={() => {
+              void jumpToMessage(conversationId, message.replyTo!.id);
+              setHighlightMessageId(message.replyTo!.id);
+              window.setTimeout(() => setHighlightMessageId(null), 1800);
+            }}
+          >
             <p className="text-[10px] text-content-faint">
               {t("dm.replyingTo", { author: message.replyTo.senderName })}
             </p>
@@ -59,8 +202,17 @@ export function DmMessageItem({
                 ? t("dm.messageUnavailable")
                 : message.replyTo.content}
             </p>
-          </div>
+          </button>
         )}
+        <QuotationBlock
+          quotations={message.quotations ?? []}
+          invert={isMine}
+          onJump={(id) => {
+            void jumpToMessage(conversationId, id);
+            setHighlightMessageId(id);
+            window.setTimeout(() => setHighlightMessageId(null), 1800);
+          }}
+        />
         <div
           className={cn(
             "rounded-lg px-3 py-2 text-sm leading-5",
@@ -68,13 +220,65 @@ export function DmMessageItem({
             deleted && "italic opacity-70",
           )}
         >
-          {deleted ? t("dm.messageDeleted") : message.content}
-          {message.editedAt && !deleted && (
-            <span className={cn("ml-2 text-[10px]", isMine ? "text-white/70" : "text-content-faint")}>
-              {t("dm.edited")}
-            </span>
+          {editing ? (
+            <div className="space-y-2">
+              <textarea
+                className="w-full rounded border border-white/30 bg-transparent p-1 text-sm"
+                value={editDraft}
+                onChange={(e) => setEditDraft(e.target.value)}
+                rows={3}
+              />
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    void editMessage(message.id, editDraft).then(() => startEdit(null));
+                  }}
+                >
+                  {t("common.save", { defaultValue: "Save" })}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => startEdit(null)}>
+                  {t("common.cancel", { defaultValue: "Cancel" })}
+                </Button>
+              </div>
+            </div>
+          ) : deleted ? (
+            t("dm.messageDeleted")
+          ) : (
+            <>
+              {message.content ? (
+                <SpoilerText content={message.content} invert={isMine} />
+              ) : null}
+              {!deleted && message.attachments?.length > 0 && (
+                <DmMediaAttachments attachments={message.attachments} invert={isMine} />
+              )}
+              {message.editedAt && (
+                <button
+                  type="button"
+                  className={cn(
+                    "ml-2 text-[10px] underline-offset-2 hover:underline",
+                    isMine ? "text-white/70" : "text-content-faint",
+                  )}
+                  onClick={() => setShowRevisions(true)}
+                >
+                  {t("dm.edited")}
+                </button>
+              )}
+            </>
           )}
         </div>
+        {!inThread && message.thread && message.thread.replyCount > 0 && (
+          <button
+            type="button"
+            className={cn(
+              "mt-1 text-[11px] font-medium",
+              isMine ? "text-brand" : "text-brand",
+            )}
+            onClick={() => void openThread(message.id)}
+          >
+            {t("dm.threadReplies", { count: message.thread.replyCount })}
+          </button>
+        )}
         {message.reactions.length > 0 && (
           <div className={cn("mt-1 flex flex-wrap gap-1", isMine && "justify-end")}>
             {message.reactions.map((reaction) => (
@@ -134,6 +338,9 @@ export function DmMessageItem({
           )}
         </div>
       </div>
+      {showRevisions && (
+        <DmRevisionModal messageId={message.id} onClose={() => setShowRevisions(false)} />
+      )}
     </div>
   );
 }

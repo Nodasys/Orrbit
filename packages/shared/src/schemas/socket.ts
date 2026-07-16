@@ -25,10 +25,16 @@ export const messageSendPayloadSchema = z
     content: z.string().max(LIMITS.MESSAGE_MAX_LENGTH).default(""),
     parentId: z.string().uuid().nullable().optional(),
     replyToMessageId: z.string().uuid().nullable().optional(),
+    quotedMessageIds: z
+      .array(z.string().uuid())
+      .max(LIMITS.MESSAGE_MAX_QUOTATIONS)
+      .optional()
+      .default([]),
     mentionedUserIds: z.array(z.string().uuid()).max(50).optional(),
     mentionedChannelIds: z.array(z.string().uuid()).max(20).optional(),
     clientMessageId: z.string().trim().min(8).max(128).optional(),
     attachmentIds: z.array(z.string().uuid()).max(10).optional().default([]),
+    attachmentSpoilers: z.array(z.boolean()).max(10).optional(),
   })
   .superRefine((data, ctx) => {
     if (data.parentId && data.replyToMessageId) {

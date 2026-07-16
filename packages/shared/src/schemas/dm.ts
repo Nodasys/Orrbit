@@ -32,12 +32,19 @@ export const createDmMessageSchema = z
   .object({
     content: z.string().max(DM_LIMITS.MESSAGE_MAX_LENGTH).default(""),
     replyToMessageId: z.string().uuid().nullable().optional(),
+    parentId: z.string().uuid().nullable().optional(),
+    quotedMessageIds: z
+      .array(z.string().uuid())
+      .max(DM_LIMITS.MAX_QUOTATIONS)
+      .optional()
+      .default([]),
     clientMessageId: z.string().trim().min(8).max(128),
     attachmentIds: z.array(z.string().uuid()).max(10).optional().default([]),
     captions: z
       .array(z.string().trim().max(500).nullable())
       .max(10)
       .optional(),
+    attachmentSpoilers: z.array(z.boolean()).max(10).optional(),
   })
   .superRefine((value, ctx) => {
     const trimmed = value.content.trim();
@@ -57,12 +64,24 @@ export const updateDmMessageSchema = z.object({
 export const listDmMessagesQuerySchema = z.object({
   before: z.string().uuid().optional(),
   after: z.string().uuid().optional(),
+  around: z.string().uuid().optional(),
+  parentId: z.string().uuid().nullable().optional(),
   limit: z.coerce
     .number()
     .int()
     .min(1)
     .max(DM_LIMITS.MESSAGE_PAGE_SIZE_MAX)
     .default(DM_LIMITS.MESSAGE_PAGE_SIZE),
+});
+
+export const forwardDmMessagesSchema = z.object({
+  messageIds: z.array(z.string().uuid()).min(1).max(DM_LIMITS.MULTI_SELECT_LIMIT),
+  destinationConversationIds: z.array(z.string().uuid()).min(1).max(10),
+  withAttribution: z.boolean().optional().default(true),
+});
+
+export const dmThreadFollowSchema = z.object({
+  muted: z.boolean().optional(),
 });
 
 export const listDmConversationsQuerySchema = z.object({
@@ -159,9 +178,10 @@ export const dmMessageIdParamSchema = z.object({
 
 export type ResolveDirectConversationInput = z.infer<typeof resolveDirectConversationSchema>;
 export type CreateGroupConversationInput = z.infer<typeof createGroupConversationSchema>;
-export type CreateDmMessageInput = z.infer<typeof createDmMessageSchema>;
+export type CreateDmMessageInput = z.input<typeof createDmMessageSchema>;
 export type UpdateDmMessageInput = z.infer<typeof updateDmMessageSchema>;
 export type ListDmMessagesQuery = z.infer<typeof listDmMessagesQuerySchema>;
 export type ListDmConversationsQuery = z.infer<typeof listDmConversationsQuerySchema>;
 export type DmSearchQuery = z.infer<typeof dmSearchQuerySchema>;
 export type UpdateGroupConversationInput = z.infer<typeof updateGroupSchema>;
+export type ForwardDmMessagesInput = z.input<typeof forwardDmMessagesSchema>;

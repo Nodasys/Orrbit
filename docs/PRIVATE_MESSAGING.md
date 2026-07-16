@@ -132,6 +132,10 @@ DM messages use the media system documented in [ATTACHMENTS.md](./ATTACHMENTS.md
 
 Realtime updates use `media.attachment.updated`. Optimized media is the default; `sendAsDocument` preserves originals.
 
+## Advanced messaging
+
+Edit history, quotations, threads, forwarding, spoilers, and pin/favorite UI are documented in [DM_ADVANCED_MESSAGING.md](./DM_ADVANCED_MESSAGING.md). Channel advanced messaging is in [CHANNEL_ADVANCED_MESSAGING.md](./CHANNEL_ADVANCED_MESSAGING.md).
+
 ## Security invariants
 
 - Membership required for read/send/search/pin/save.

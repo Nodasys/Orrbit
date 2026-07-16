@@ -160,8 +160,10 @@ class SocketManager {
       mentionedUserIds?: string[];
       mentionedChannelIds?: string[];
       replyToMessageId?: string | null;
+      quotedMessageIds?: string[];
       clientMessageId?: string;
       attachmentIds?: string[];
+      attachmentSpoilers?: boolean[];
     },
     ack?: (response: { ok: boolean; message?: unknown; error?: string }) => void,
   ): void {
@@ -178,8 +180,10 @@ class SocketManager {
         mentionedUserIds: input.mentionedUserIds,
         mentionedChannelIds: input.mentionedChannelIds,
         replyToMessageId: input.replyToMessageId ?? null,
+        quotedMessageIds: input.quotedMessageIds ?? [],
         clientMessageId: input.clientMessageId,
         attachmentIds: input.attachmentIds ?? [],
+        attachmentSpoilers: input.attachmentSpoilers ?? [],
       },
       (response: { ok: boolean; message?: unknown; error?: string }) => {
         window.clearTimeout(timeout);
@@ -319,8 +323,11 @@ class SocketManager {
     input: {
       content: string;
       replyToMessageId?: string | null;
+      parentId?: string | null;
+      quotedMessageIds?: string[];
       clientMessageId: string;
       attachmentIds?: string[];
+      attachmentSpoilers?: boolean[];
     },
     ack?: (response: { ok: boolean; message?: unknown; error?: string }) => void,
   ): void {
@@ -335,8 +342,11 @@ class SocketManager {
         conversationId,
         content: input.content,
         replyToMessageId: input.replyToMessageId ?? null,
+        parentId: input.parentId ?? null,
+        quotedMessageIds: input.quotedMessageIds ?? [],
         clientMessageId: input.clientMessageId,
         attachmentIds: input.attachmentIds ?? [],
+        attachmentSpoilers: input.attachmentSpoilers ?? [],
       },
       (response: { ok: boolean; message?: unknown; error?: string }) => {
         window.clearTimeout(timeout);

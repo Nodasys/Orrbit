@@ -57,7 +57,14 @@ export const DM_LIMITS = {
   NOTE_MAX_LENGTH: 2000,
   REQUEST_COOLDOWN_HOURS: 24,
   TYPING_TTL_SECONDS: 6,
+  MULTI_SELECT_LIMIT: 20,
+  MAX_QUOTATIONS: 20,
+  MAX_REVISIONS: 50,
+  QUOTE_EXCERPT_MAX: 280,
 } as const;
+
+export const DM_EDIT_HISTORY_VISIBILITIES = ["conversation", "author_admins"] as const;
+export type DmEditHistoryVisibility = (typeof DM_EDIT_HISTORY_VISIBILITIES)[number];
 
 export function directParticipantKey(userIdA: string, userIdB: string): string {
   return userIdA < userIdB ? `${userIdA}:${userIdB}` : `${userIdB}:${userIdA}`;

@@ -7,6 +7,10 @@ import { Icon } from "../ui/Icons.js";
 import { Spinner } from "../ui/Spinner.js";
 import { DmComposer } from "./DmComposer.js";
 import { DmMessageList } from "./DmMessageList.js";
+import { DmSelectionBar } from "./DmSelectionBar.js";
+import { DmThreadPanel } from "./DmThreadPanel.js";
+import { DmForwardPicker } from "./DmForwardPicker.js";
+import { DmPinnedPanel, DmFavoritesPanel } from "./DmSidePanels.js";
 
 const EMPTY_TYPING: DmTypingUser[] = [];
 
@@ -21,6 +25,10 @@ export function DmConversationView() {
   );
   const loadingMessages = useDmStore((s) => s.loadingMessages);
   const canSend = useDmStore((s) => s.activeDetail?.canSend !== false);
+  const selectionMode = useDmStore((s) => s.selectionMode);
+  const activeThreadRootId = useDmStore((s) => s.activeThreadRootId);
+  const setPinnedPanelOpen = useDmStore((s) => s.setPinnedPanelOpen);
+  const setFavoritesPanelOpen = useDmStore((s) => s.setFavoritesPanelOpen);
   const [dragOver, setDragOver] = useState(false);
   const [incomingFiles, setIncomingFiles] = useState<File[] | null>(null);
   const dragDepth = useRef(0);
@@ -96,52 +104,73 @@ export function DmConversationView() {
   };
 
   return (
-    <main
-      className="relative flex min-w-0 flex-1 flex-col bg-bg-panel"
-      onDragEnter={onDragEnter}
-      onDragOver={onDragOver}
-      onDragLeave={onDragLeave}
-      onDrop={onDrop}
-    >
-      <header className="flex h-11 shrink-0 items-center gap-2.5 border-b border-border px-4">
-        <Avatar
-          name={title}
-          avatarUrl={activeDetail?.peer?.avatarUrl ?? activeDetail?.iconUrl}
-          size={28}
-        />
-        <div className="min-w-0">
-          <h2 className="truncate text-xs font-semibold text-content">{title}</h2>
-          {subtitle && <p className="truncate text-[10px] text-content-faint">{subtitle}</p>}
-        </div>
-      </header>
-      <DmMessageList conversationId={activeConversationId} />
-      {typingUsers.length > 0 && (
-        <p className="px-4 pb-1 text-[11px] text-content-faint">
-          {t("dm.typing", {
-            name: typingUsers.map((user) => user.displayName).join(", "),
-          })}
-        </p>
-      )}
-      <DmComposer
-        conversationId={activeConversationId}
-        incomingFiles={incomingFiles}
-        onIncomingFilesConsumed={() => setIncomingFiles(null)}
-      />
-
-      {dragOver && canSend && (
-        <div
-          className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-bg-panel/80 backdrop-blur-[2px]"
-          aria-hidden
-        >
-          <div className="flex max-w-sm flex-col items-center gap-2 rounded-xl border-2 border-dashed border-brand/60 bg-bg-raised px-8 py-6 text-center shadow-lg">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand/10 text-brand">
-              <Icon name="plus" size={20} />
-            </div>
-            <p className="text-sm font-semibold text-content">{t("dm.dropFilesTitle")}</p>
-            <p className="text-xs text-content-faint">{t("dm.dropFilesHint")}</p>
+    <div className="flex min-h-0 min-w-0 flex-1">
+      <main
+        className="relative flex min-w-0 flex-1 flex-col bg-bg-panel"
+        onDragEnter={onDragEnter}
+        onDragOver={onDragOver}
+        onDragLeave={onDragLeave}
+        onDrop={onDrop}
+      >
+        <header className="flex h-11 shrink-0 items-center gap-2.5 border-b border-border px-4">
+          <Avatar
+            name={title}
+            avatarUrl={activeDetail?.peer?.avatarUrl ?? activeDetail?.iconUrl}
+            size={28}
+          />
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-xs font-semibold text-content">{title}</h2>
+            {subtitle && <p className="truncate text-[10px] text-content-faint">{subtitle}</p>}
           </div>
-        </div>
-      )}
-    </main>
+          <button
+            type="button"
+            className="rounded-md px-2 py-1 text-[11px] text-content-faint hover:bg-bg-hover hover:text-content"
+            onClick={() => setPinnedPanelOpen(true)}
+          >
+            {t("dm.pins")}
+          </button>
+          <button
+            type="button"
+            className="rounded-md px-2 py-1 text-[11px] text-content-faint hover:bg-bg-hover hover:text-content"
+            onClick={() => setFavoritesPanelOpen(true)}
+          >
+            {t("dm.favorites")}
+          </button>
+        </header>
+        <DmPinnedPanel conversationId={activeConversationId} />
+        <DmFavoritesPanel />
+        <DmMessageList conversationId={activeConversationId} />
+        {typingUsers.length > 0 && (
+          <p className="px-4 pb-1 text-[11px] text-content-faint">
+            {t("dm.typing", {
+              name: typingUsers.map((user) => user.displayName).join(", "),
+            })}
+          </p>
+        )}
+        {selectionMode && <DmSelectionBar conversationId={activeConversationId} />}
+        <DmComposer
+          conversationId={activeConversationId}
+          incomingFiles={incomingFiles}
+          onIncomingFilesConsumed={() => setIncomingFiles(null)}
+        />
+
+        {dragOver && canSend && (
+          <div
+            className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-bg-panel/80 backdrop-blur-[2px]"
+            aria-hidden
+          >
+            <div className="flex max-w-sm flex-col items-center gap-2 rounded-xl border-2 border-dashed border-brand/60 bg-bg-raised px-8 py-6 text-center shadow-lg">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand/10 text-brand">
+                <Icon name="plus" size={20} />
+              </div>
+              <p className="text-sm font-semibold text-content">{t("dm.dropFilesTitle")}</p>
+              <p className="text-xs text-content-faint">{t("dm.dropFilesHint")}</p>
+            </div>
+          </div>
+        )}
+      </main>
+      {activeThreadRootId && <DmThreadPanel />}
+      <DmForwardPicker />
+    </div>
   );
 }

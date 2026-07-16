@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import data from "@emoji-mart/data";
 import { cn } from "../../lib/cn.js";
@@ -129,15 +129,17 @@ export function EmojiPicker({
         </div>
       )}
       {!query && (
-        <div className="flex gap-1 overflow-x-auto border-b border-border px-2 py-1">
+        <div className="flex gap-1 overflow-x-auto border-b border-border px-2 py-1.5">
           {CATEGORY_ORDER.map((id) => (
             <button
               key={id}
               type="button"
               onClick={() => setCategory(id)}
               className={cn(
-                "shrink-0 rounded-md px-2 py-1 text-[10px] text-content-muted hover:bg-bg-hover",
-                category === id && "bg-bg-hover text-content",
+                "shrink-0 rounded-md px-2 py-1 text-[11px]",
+                category === id
+                  ? "bg-brand/15 text-brand"
+                  : "text-content-faint hover:bg-bg-hover hover:text-content",
               )}
             >
               {t(CATEGORY_I18N[id] ?? id)}
@@ -145,16 +147,17 @@ export function EmojiPicker({
           ))}
         </div>
       )}
-      <div className="grid max-h-56 grid-cols-8 gap-1 overflow-y-auto p-2">
+      <div className="grid max-h-56 grid-cols-8 gap-0.5 overflow-y-auto p-2">
         {results.length === 0 ? (
-          <p className="col-span-8 py-6 text-center text-xs text-content-faint">{t("emoji.empty")}</p>
+          <p className="col-span-8 py-6 text-center text-xs text-content-faint">
+            {t("emoji.noResults")}
+          </p>
         ) : (
-          results.map((emoji) => (
+          results.map((emoji, index) => (
             <button
-              key={emoji}
+              key={`${emoji}-${index}`}
               type="button"
               className="rounded-md px-1 py-1 text-lg hover:bg-bg-hover"
-              title={emoji}
               onClick={() => onSelect(emoji)}
             >
               {emoji}
@@ -168,19 +171,50 @@ export function EmojiPicker({
 
 interface EmojiPickerPopoverProps extends EmojiPickerProps {
   open: boolean;
-  anchorClassName?: string;
+  onClose: () => void;
+  children: ReactNode;
+  className?: string;
+  panelClassName?: string;
 }
 
 export function EmojiPickerPopover({
   open,
-  anchorClassName,
   onClose,
+  children,
+  className,
+  panelClassName,
   ...props
 }: EmojiPickerPopoverProps) {
-  if (!open) return null;
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    const onPointer = (event: MouseEvent) => {
+      if (rootRef.current?.contains(event.target as Node)) return;
+      onClose();
+    };
+    const timer = window.setTimeout(() => {
+      window.addEventListener("mousedown", onPointer);
+    }, 0);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("mousedown", onPointer);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open, onClose]);
+
   return (
-    <div className={cn("absolute bottom-full left-0 z-30 mb-2", anchorClassName)}>
-      <EmojiPicker {...props} onClose={onClose} />
+    <div ref={rootRef} className={cn("relative shrink-0", className)}>
+      {children}
+      {open && (
+        <div className={cn("absolute bottom-full left-0 z-30 mb-2", panelClassName)}>
+          <EmojiPicker {...props} onClose={onClose} />
+        </div>
+      )}
     </div>
   );
 }

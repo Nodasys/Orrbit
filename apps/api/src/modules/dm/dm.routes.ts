@@ -10,6 +10,8 @@ import {
   dmNotificationSettingsSchema,
   dmReportSchema,
   dmSearchQuerySchema,
+  dmThreadFollowSchema,
+  forwardDmMessagesSchema,
   groupMemberSchema,
   listDmConversationsQuerySchema,
   listDmMessagesQuerySchema,
@@ -38,11 +40,17 @@ import * as pinService from "./pin.service.js";
 import * as savedService from "./saved.service.js";
 import * as searchService from "./search.service.js";
 import * as profileExtras from "./profile-extras.service.js";
+import * as revisionService from "./revision.service.js";
+import * as forwardService from "./forward.service.js";
+import * as threadService from "./thread.service.js";
+import { getDmCapabilities } from "./capabilities.service.js";
 import { loadDmPrivacy } from "./privacy.resolver.js";
 import { setDmTyping } from "./typing.service.js";
 
 export async function dmRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", authenticate);
+
+  app.get("/dm/capabilities", async () => getDmCapabilities());
 
   app.get("/dm/conversations", async (request) => {
     const query = listDmConversationsQuerySchema.parse(request.query);
@@ -125,6 +133,46 @@ export async function dmRoutes(app: FastifyInstance): Promise<void> {
     const { messageId } = dmMessageIdParamSchema.parse(request.params);
     const body = updateDmMessageSchema.parse(request.body);
     return messageService.updateDmMessage(requireUser(request).id, messageId, body);
+  });
+
+  app.get("/dm/messages/:messageId/revisions", async (request) => {
+    const { messageId } = dmMessageIdParamSchema.parse(request.params);
+    return {
+      revisions: await revisionService.listRevisions(requireUser(request).id, messageId),
+    };
+  });
+
+  app.post("/dm/messages/forward", async (request) => {
+    await enforceRateLimit(rateLimitKey("dm-forward", requireUser(request).id), 20, 60);
+    const body = forwardDmMessagesSchema.parse(request.body);
+    return forwardService.forwardDmMessages(requireUser(request).id, body);
+  });
+
+  app.post("/dm/messages/:messageId/thread", async (request) => {
+    const { messageId } = dmMessageIdParamSchema.parse(request.params);
+    return threadService.ensureThreadRoot(requireUser(request).id, messageId);
+  });
+
+  app.get("/dm/messages/:rootId/thread/replies", async (request) => {
+    const { rootId } = request.params as { rootId: string };
+    const query = listDmMessagesQuerySchema.parse(request.query);
+    return threadService.listThreadReplies(requireUser(request).id, rootId, {
+      before: query.before,
+      after: query.after,
+      limit: query.limit,
+    });
+  });
+
+  app.post("/dm/messages/:rootId/thread/follow", async (request) => {
+    const { rootId } = request.params as { rootId: string };
+    const body = dmThreadFollowSchema.parse(request.body ?? {});
+    return threadService.followThread(requireUser(request).id, rootId, body.muted);
+  });
+
+  app.delete("/dm/messages/:rootId/thread/follow", async (request) => {
+    const { rootId } = request.params as { rootId: string };
+    await threadService.unfollowThread(requireUser(request).id, rootId);
+    return { ok: true };
   });
 
   app.delete("/dm/messages/:messageId/everyone", async (request) => {

@@ -15,7 +15,7 @@ import type {
   UserDTO,
   WorkspaceDTO,
 } from "@orrbit/shared";
-import { excerptMessageContent } from "@orrbit/shared";
+import { excerptForSnapshot, excerptMessageContent, redactSpoilers } from "@orrbit/shared";
 
 import { decryptMessageContent, toEncryptedMessageFields } from "./message-crypto.js";
 import { toMediaAttachmentDTO } from "../modules/media/media-mapper.js";
@@ -170,8 +170,25 @@ type MessageRow = {
   mediaLinks?: Array<{
     sortOrder: number;
     caption: string | null;
+    isSpoiler?: boolean;
     mediaAttachment: import("@prisma/client").MediaAttachment;
   }>;
+  quotations?: Array<{
+    quotedMessageId: string;
+    sortOrder: number;
+    snapshotExcerpt: string;
+    snapshotAuthorId: string;
+    snapshotAuthor?: { id: string; displayName: string | null; username: string | null } | null;
+    quotedMessage?: { deletedAt: Date | null } | null;
+  }>;
+  forwardedFromMessageId?: string | null;
+  forwardAttribution?: boolean;
+  forwardedFrom?: {
+    id: string;
+    deletedAt: Date | null;
+    author?: { id: string; displayName: string | null } | null;
+  } | null;
+  _count?: { revisions?: number };
   reactions?: Array<{
     emoji: string;
     emojiUnified: string;
@@ -240,7 +257,7 @@ function buildReplyPreview(message: NonNullable<MessageRow["replyToMessage"]>): 
   const content =
     message.type === "gif"
       ? message.gifEmbed?.title ?? "GIF"
-      : excerptMessageContent(decryptMessageContent(message));
+      : excerptMessageContent(redactSpoilers(decryptMessageContent(message)));
   return {
     id: message.id,
     author: {
@@ -275,12 +292,34 @@ export function toMessageDTO(
         }
       : null;
 
+  let forward: MessageDTO["forward"] = null;
+  if (message.forwardedFromMessageId) {
+    const unavailable = !message.forwardedFrom || Boolean(message.forwardedFrom.deletedAt);
+    forward = {
+      fromMessageId: unavailable ? null : message.forwardedFromMessageId,
+      fromAuthorName: message.forwardAttribution
+        ? (message.forwardedFrom?.author?.displayName ?? "Unknown")
+        : null,
+      withAttribution: Boolean(message.forwardAttribution),
+    };
+  }
+
   return {
     id: message.id,
     channelId: message.channelId,
     parentId: message.parentId,
     replyToMessageId: message.replyToMessageId,
     replyTo: message.replyToMessage ? buildReplyPreview(message.replyToMessage) : null,
+    quotations: (message.quotations ?? []).map((q) => ({
+      quotedMessageId: q.quotedMessageId,
+      sortOrder: q.sortOrder,
+      snapshotExcerpt: q.snapshotExcerpt,
+      snapshotAuthorId: q.snapshotAuthorId,
+      snapshotAuthorName:
+        q.snapshotAuthor?.displayName ?? q.snapshotAuthor?.username ?? "Unknown",
+      unavailable: Boolean(q.quotedMessage?.deletedAt),
+    })),
+    forward,
     type: message.type ?? "text",
     content: decryptMessageContent(message),
     author: {
@@ -289,6 +328,7 @@ export function toMessageDTO(
       avatarUrl: message.author.avatarUrl,
     },
     isEdited: message.editedAt !== null,
+    revisionCount: message._count?.revisions ?? 0,
     mentions:
       message.mentions?.map((mention) => ({
         userId: mention.mentionedUser.id,
@@ -338,6 +378,7 @@ export function toMessageDTO(
         ...link.mediaAttachment,
         sortOrder: link.sortOrder,
         caption: link.caption,
+        isSpoiler: link.isSpoiler ?? false,
       }),
     ),
     thread,
@@ -345,6 +386,7 @@ export function toMessageDTO(
     updatedAt: message.updatedAt.toISOString(),
   };
 }
+
 
 type ConversationUserRow = {
   id: string;

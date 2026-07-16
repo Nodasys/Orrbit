@@ -37,6 +37,12 @@ interface ChatState {
   loadingMembers: boolean;
   membersError: string | null;
   typingByChannel: Record<string, TypingUser[]>;
+  quoteIdsByChannel: Record<string, string[]>;
+  selectionMode: boolean;
+  selectedMessageIds: string[];
+  forwardMessageIds: string[] | null;
+  pinnedPanelOpen: boolean;
+  favoritesPanelOpen: boolean;
 
   loadingWorkspaces: boolean;
   loadingChannels: boolean;
@@ -67,27 +73,31 @@ interface ChatState {
   removeWorkspaceMember: (memberId: string) => Promise<boolean>;
   getMemberDisplayName: (userId: string, fallback: string) => string;
   loadOlderMessages: (channelId: string) => Promise<void>;
-  sendMessage: (
+  sendMessage(
     channelId: string,
     input: {
       content: string;
       mentionedUserIds?: string[];
       mentionedChannelIds?: string[];
       replyToMessageId?: string | null;
+      quotedMessageIds?: string[];
       attachmentIds?: string[];
+      attachmentSpoilers?: boolean[];
     },
-  ) => void;
-  sendMessageViaHttp: (
+  ): void;
+  sendMessageViaHttp(
     channelId: string,
     input: {
       content: string;
       mentionedUserIds?: string[];
       mentionedChannelIds?: string[];
       replyToMessageId?: string | null;
+      quotedMessageIds?: string[];
       attachmentIds?: string[];
+      attachmentSpoilers?: boolean[];
     },
     clientMessageId: string,
-  ) => Promise<void>;
+  ): Promise<void>;
   toggleReaction: (channelId: string, messageId: string, emoji: string) => Promise<void>;
   retryMessage: (channelId: string, clientTempId: string) => void;
   sendGifMessage: (channelId: string, gif: import("@orrbit/shared").GifItemDTO, parentId?: string | null) => Promise<void>;
@@ -95,6 +105,21 @@ interface ChatState {
   restoreSubscriptions: () => Promise<void>;
   editMessage: (messageId: string, content: string) => Promise<void>;
   deleteMessage: (messageId: string) => Promise<void>;
+  setQuoteTargets: (channelId: string, messageIds: string[]) => void;
+  clearQuoteTargets: (channelId: string) => void;
+  enterSelectionMode: (messageIds?: string[]) => void;
+  exitSelectionMode: () => void;
+  toggleSelectedMessage: (messageId: string) => void;
+  openForwardPicker: (messageIds: string[]) => void;
+  closeForwardPicker: () => void;
+  forwardSelectedMessages: (destinationChannelIds: string[]) => Promise<void>;
+  pinMessage: (messageId: string) => Promise<void>;
+  unpinMessage: (messageId: string) => Promise<void>;
+  saveMessage: (messageId: string) => Promise<void>;
+  unsaveMessage: (messageId: string) => Promise<void>;
+  setPinnedPanelOpen: (open: boolean) => void;
+  setFavoritesPanelOpen: (open: boolean) => void;
+  jumpToMessage: (channelId: string, messageId: string) => Promise<void>;
   createChannel: (input: CreateChannelInput) => Promise<ChannelDTO | null>;
   createWorkspace: (name: string) => Promise<WorkspaceDTO | null>;
   reset: () => void;
@@ -113,6 +138,12 @@ const initialState = {
   loadingMembers: false,
   membersError: null as string | null,
   typingByChannel: {} as Record<string, TypingUser[]>,
+  quoteIdsByChannel: {} as Record<string, string[]>,
+  selectionMode: false,
+  selectedMessageIds: [] as string[],
+  forwardMessageIds: null as string[] | null,
+  pinnedPanelOpen: false,
+  favoritesPanelOpen: false,
   loadingWorkspaces: false,
   loadingChannels: false,
   loadingMessages: false,
@@ -123,6 +154,9 @@ const initialState = {
 function normalizeMessageForStore(message: MessageDTO): MessageDTO {
   return {
     ...message,
+    quotations: message.quotations ?? [],
+    forward: message.forward ?? null,
+    revisionCount: message.revisionCount ?? 0,
     mentions: message.mentions ?? [],
     channelReferences: message.channelReferences ?? [],
     linkPreviews: message.linkPreviews ?? [],
@@ -132,6 +166,20 @@ function normalizeMessageForStore(message: MessageDTO): MessageDTO {
     replyTo: message.replyTo ?? null,
     thread: message.thread ?? null,
   };
+}
+
+function patchMessageFlag(
+  messagesByChannel: Record<string, MessageDTO[]>,
+  messageId: string,
+  patch: Partial<MessageDTO>,
+): Record<string, MessageDTO[]> {
+  const next = { ...messagesByChannel };
+  for (const [channelId, messages] of Object.entries(next)) {
+    next[channelId] = messages.map((item) =>
+      item.id === messageId ? { ...item, ...patch } : item,
+    );
+  }
+  return next;
 }
 
 export const useChatStore = create<ChatState>((set, get) => ({
@@ -332,6 +380,27 @@ export const useChatStore = create<ChatState>((set, get) => ({
       socket.on(SOCKET_EVENTS.WORKSPACE_MEMBER_PRESENCE_UPDATED, onWorkspaceMemberPresence);
       socket.on(SOCKET_EVENTS.MEDIA_ATTACHMENT_UPDATED, onMediaAttachmentUpdated);
 
+      const onPinUpdated = (payload: { messageId: string; pinned: boolean }) => {
+        if (!isActive()) return;
+        set((state) => ({
+          messagesByChannel: patchMessageFlag(state.messagesByChannel, payload.messageId, {
+            pinnedByMe: payload.pinned,
+          }),
+        }));
+      };
+
+      const onSaveUpdated = (payload: { messageId: string; saved: boolean }) => {
+        if (!isActive()) return;
+        set((state) => ({
+          messagesByChannel: patchMessageFlag(state.messagesByChannel, payload.messageId, {
+            savedByMe: payload.saved,
+          }),
+        }));
+      };
+
+      socket.on(SOCKET_EVENTS.MESSAGE_PIN_UPDATED, onPinUpdated);
+      socket.on(SOCKET_EVENTS.MESSAGE_SAVE_UPDATED, onSaveUpdated);
+
       return () => {
         socket.off(SOCKET_EVENTS.MESSAGE_NEW, onNew);
         socket.off(SOCKET_EVENTS.MESSAGE_UPDATED, onUpdated);
@@ -343,6 +412,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
         socket.off(SOCKET_EVENTS.PRESENCE_UPDATED, onPresence);
         socket.off(SOCKET_EVENTS.WORKSPACE_MEMBER_PRESENCE_UPDATED, onWorkspaceMemberPresence);
         socket.off(SOCKET_EVENTS.MEDIA_ATTACHMENT_UPDATED, onMediaAttachmentUpdated);
+        socket.off(SOCKET_EVENTS.MESSAGE_PIN_UPDATED, onPinUpdated);
+        socket.off(SOCKET_EVENTS.MESSAGE_SAVE_UPDATED, onSaveUpdated);
       };
     });
   },
@@ -404,7 +475,14 @@ export const useChatStore = create<ChatState>((set, get) => ({
     if (previous && previous !== channelId) {
       socketManager.leaveChannel(previous);
     }
-    set({ activeChannelId: channelId });
+    set({
+      activeChannelId: channelId,
+      selectionMode: false,
+      selectedMessageIds: [],
+      forwardMessageIds: null,
+      pinnedPanelOpen: false,
+      favoritesPanelOpen: false,
+    });
     socketManager.joinChannel(channelId);
 
     // Load messages only if we have not already cached this channel.
@@ -415,7 +493,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
       const page = await api.listMessages(channelId, { limit: LIMITS.MESSAGE_PAGE_SIZE });
       set((state) => ({
         loadingMessages: false,
-        messagesByChannel: { ...state.messagesByChannel, [channelId]: page.messages },
+        messagesByChannel: {
+          ...state.messagesByChannel,
+          [channelId]: page.messages.map(normalizeMessageForStore),
+        },
         hasMoreByChannel: { ...state.hasMoreByChannel, [channelId]: page.hasMore },
       }));
     } catch (err) {
@@ -607,6 +688,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
       parentId: null,
       replyToMessageId: input.replyToMessageId ?? null,
       replyTo: null,
+      quotations: [],
+      forward: null,
       type: "text",
       content,
       author: {
@@ -615,6 +698,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         avatarUrl: user.avatarUrl ?? null,
       },
       isEdited: false,
+      revisionCount: 0,
       mentions: [],
       channelReferences: [],
       linkPreviews: [],
@@ -666,14 +750,24 @@ export const useChatStore = create<ChatState>((set, get) => ({
       }));
     };
 
+    const quotedMessageIds =
+      input.quotedMessageIds ?? get().quoteIdsByChannel[channelId] ?? [];
     const payload = {
       content,
       mentionedUserIds: input.mentionedUserIds,
       mentionedChannelIds: input.mentionedChannelIds,
       replyToMessageId: input.replyToMessageId ?? null,
+      quotedMessageIds,
       attachmentIds,
+      attachmentSpoilers: input.attachmentSpoilers ?? [],
       clientMessageId: tempId,
     };
+
+    if (quotedMessageIds.length > 0) {
+      set((state) => ({
+        quoteIdsByChannel: { ...state.quoteIdsByChannel, [channelId]: [] },
+      }));
+    }
 
     if (socketManager.connectionState === "connected") {
       socketManager.sendMessage(channelId, payload, (response) => {
@@ -698,7 +792,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
       mentionedUserIds?: string[];
       mentionedChannelIds?: string[];
       replyToMessageId?: string | null;
+      quotedMessageIds?: string[];
       attachmentIds?: string[];
+      attachmentSpoilers?: boolean[];
     },
     clientMessageId: string,
   ) {
@@ -816,6 +912,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
       parentId,
       replyToMessageId: null,
       replyTo: null,
+      quotations: [],
+      forward: null,
       type: "gif",
       content: gif.title ?? "GIF",
       author: {
@@ -824,10 +922,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
         avatarUrl: user?.avatarUrl ?? null,
       },
       isEdited: false,
+      revisionCount: 0,
       mentions: [],
       channelReferences: [],
       gifEmbed: gif,
       reactions: [],
+      attachments: [],
       thread: null,
       deliveryState: "sending",
       clientTempId,
@@ -963,6 +1063,156 @@ export const useChatStore = create<ChatState>((set, get) => ({
     } catch (err) {
       set({ error: toMessage(err) });
     }
+  },
+
+  setQuoteTargets(channelId, messageIds) {
+    set((state) => ({
+      quoteIdsByChannel: {
+        ...state.quoteIdsByChannel,
+        [channelId]: messageIds.slice(0, LIMITS.MESSAGE_MULTI_SELECT_LIMIT),
+      },
+    }));
+  },
+
+  clearQuoteTargets(channelId) {
+    set((state) => ({
+      quoteIdsByChannel: { ...state.quoteIdsByChannel, [channelId]: [] },
+    }));
+  },
+
+  enterSelectionMode(messageIds = []) {
+    set({
+      selectionMode: true,
+      selectedMessageIds: messageIds.slice(0, LIMITS.MESSAGE_MULTI_SELECT_LIMIT),
+    });
+  },
+
+  exitSelectionMode() {
+    set({ selectionMode: false, selectedMessageIds: [] });
+  },
+
+  toggleSelectedMessage(messageId) {
+    set((state) => {
+      const has = state.selectedMessageIds.includes(messageId);
+      const next = has
+        ? state.selectedMessageIds.filter((id) => id !== messageId)
+        : [...state.selectedMessageIds, messageId].slice(0, LIMITS.MESSAGE_MULTI_SELECT_LIMIT);
+      return { selectedMessageIds: next, selectionMode: next.length > 0 };
+    });
+  },
+
+  openForwardPicker(messageIds) {
+    set({ forwardMessageIds: messageIds });
+  },
+
+  closeForwardPicker() {
+    set({ forwardMessageIds: null });
+  },
+
+  async forwardSelectedMessages(destinationChannelIds) {
+    const messageIds = get().forwardMessageIds ?? get().selectedMessageIds;
+    if (messageIds.length === 0 || destinationChannelIds.length === 0) return;
+    try {
+      await api.forwardChannelMessages({
+        messageIds,
+        destinationChannelIds,
+        withAttribution: true,
+      });
+    } catch (err) {
+      set({ error: toMessage(err) });
+    }
+  },
+
+  async pinMessage(messageId) {
+    try {
+      await api.pinChannelMessage(messageId);
+      set((state) => ({
+        messagesByChannel: patchMessageFlag(state.messagesByChannel, messageId, {
+          pinnedByMe: true,
+        }),
+      }));
+    } catch (err) {
+      set({ error: toMessage(err) });
+    }
+  },
+
+  async unpinMessage(messageId) {
+    try {
+      await api.unpinChannelMessage(messageId);
+      set((state) => ({
+        messagesByChannel: patchMessageFlag(state.messagesByChannel, messageId, {
+          pinnedByMe: false,
+        }),
+      }));
+    } catch (err) {
+      set({ error: toMessage(err) });
+    }
+  },
+
+  async saveMessage(messageId) {
+    try {
+      await api.saveChannelMessage(messageId);
+      set((state) => ({
+        messagesByChannel: patchMessageFlag(state.messagesByChannel, messageId, {
+          savedByMe: true,
+        }),
+      }));
+    } catch (err) {
+      set({ error: toMessage(err) });
+    }
+  },
+
+  async unsaveMessage(messageId) {
+    try {
+      await api.unsaveChannelMessage(messageId);
+      set((state) => ({
+        messagesByChannel: patchMessageFlag(state.messagesByChannel, messageId, {
+          savedByMe: false,
+        }),
+      }));
+    } catch (err) {
+      set({ error: toMessage(err) });
+    }
+  },
+
+  setPinnedPanelOpen(open) {
+    set({ pinnedPanelOpen: open, favoritesPanelOpen: open ? false : get().favoritesPanelOpen });
+  },
+
+  setFavoritesPanelOpen(open) {
+    set({ favoritesPanelOpen: open, pinnedPanelOpen: open ? false : get().pinnedPanelOpen });
+  },
+
+  async jumpToMessage(channelId, messageId) {
+    if (get().activeChannelId !== channelId) {
+      await get().selectChannel(channelId);
+    }
+    const existing = (get().messagesByChannel[channelId] ?? []).some(
+      (item) => item.id === messageId,
+    );
+    if (!existing) {
+      try {
+        const page = await api.listMessages(channelId, {
+          around: messageId,
+          limit: LIMITS.MESSAGE_PAGE_SIZE,
+        });
+        set((state) => ({
+          messagesByChannel: {
+            ...state.messagesByChannel,
+            [channelId]: page.messages.map(normalizeMessageForStore),
+          },
+          hasMoreByChannel: { ...state.hasMoreByChannel, [channelId]: page.hasMore },
+        }));
+      } catch (err) {
+        set({ error: toMessage(err) });
+        return;
+      }
+    }
+    requestAnimationFrame(() => {
+      document
+        .querySelector(`[data-message-id="${messageId}"]`)
+        ?.scrollIntoView({ block: "center", behavior: "smooth" });
+    });
   },
 
   async createChannel(input) {

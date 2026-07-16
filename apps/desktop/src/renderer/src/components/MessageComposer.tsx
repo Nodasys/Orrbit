@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { GifItemDTO, MediaAttachmentDTO, WorkspaceGifSettingsDTO } from "@orrbit/shared";
-import { LIMITS, MEDIA_LIMITS } from "@orrbit/shared";
+import type {
+  GifItemDTO,
+  MediaAttachmentDTO,
+  MessageDTO,
+  WorkspaceGifSettingsDTO,
+} from "@orrbit/shared";
+import { LIMITS, MEDIA_LIMITS, isBlankMessageContent } from "@orrbit/shared";
 import { api } from "../lib/api.js";
 import { useChatStore } from "../store/chat.js";
 import { canSendMessages } from "../lib/connection-send-policy.js";
@@ -17,6 +22,9 @@ import { cn } from "../lib/cn.js";
 import { Icon } from "./ui/Icons.js";
 import { filesFromDataTransfer, isFileDrag } from "../lib/file-drag.js";
 
+const EMPTY_QUOTE_IDS: string[] = [];
+const EMPTY_MESSAGES: MessageDTO[] = [];
+
 interface PendingFile {
   localId: string;
   file: File;
@@ -26,6 +34,7 @@ interface PendingFile {
   attachment?: MediaAttachmentDTO;
   sessionId?: string;
   previewUrl?: string;
+  spoiler: boolean;
 }
 
 function formatBytes(bytes: number): string {
@@ -55,6 +64,13 @@ export function MessageComposer({
   const sendMessage = useChatStore((s) => s.sendMessage);
   const sendGifMessage = useChatStore((s) => s.sendGifMessage);
   const sendThreadReply = useThreadStore((s) => s.sendThreadReply);
+  const quoteIds = useChatStore(
+    (s) => s.quoteIdsByChannel[channelId] ?? EMPTY_QUOTE_IDS,
+  );
+  const clearQuoteTargets = useChatStore((s) => s.clearQuoteTargets);
+  const messages = useChatStore(
+    (s) => s.messagesByChannel[channelId] ?? EMPTY_MESSAGES,
+  );
   const replyTarget = useMessageUiStore((s) => s.replyTarget);
   const setReplyTarget = useMessageUiStore((s) => s.setReplyTarget);
   const activeWorkspaceId = useChatStore((s) => s.activeWorkspaceId);
@@ -118,7 +134,7 @@ export function MessageComposer({
       const previewUrl = file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined;
       setPending((list) => [
         ...list,
-        { localId, file, progress: 0, status: "uploading", previewUrl },
+        { localId, file, progress: 0, status: "uploading", previewUrl, spoiler: false },
       ]);
       try {
         const session = await api.createMediaUploadSession({
@@ -209,11 +225,12 @@ export function MessageComposer({
   }) => {
     const trimmed = payload.content.trim();
     const readyAttachments = pending.filter((item) => item.status === "ready" && item.attachment);
-    if ((!trimmed && readyAttachments.length === 0) || composerBlocked) return;
+    if (isBlankMessageContent(trimmed) && readyAttachments.length === 0) return;
+    if (composerBlocked) return;
     if (pending.some((item) => item.status === "uploading")) return;
 
     if (threadRootMessageId) {
-      if (!trimmed) return;
+      if (isBlankMessageContent(trimmed)) return;
       sendThreadReply(channelId, threadRootMessageId, {
         content: trimmed.slice(0, LIMITS.MESSAGE_MAX_LENGTH),
         mentionedUserIds: payload.mentionedUserIds,
@@ -221,13 +238,16 @@ export function MessageComposer({
       });
     } else {
       sendMessage(channelId, {
-        content: trimmed.slice(0, LIMITS.MESSAGE_MAX_LENGTH),
+        content: isBlankMessageContent(trimmed) ? "" : trimmed.slice(0, LIMITS.MESSAGE_MAX_LENGTH),
         mentionedUserIds: payload.mentionedUserIds,
         mentionedChannelIds: payload.mentionedChannelIds,
         replyToMessageId: activeReply?.messageId ?? null,
+        quotedMessageIds: quoteIds,
         attachmentIds: readyAttachments.map((item) => item.attachment!.id),
+        attachmentSpoilers: readyAttachments.map((item) => item.spoiler),
       });
       if (activeReply) setReplyTarget(null);
+      clearQuoteTargets(channelId);
     }
     setValue("");
     setPending((list) => {
@@ -293,6 +313,30 @@ export function MessageComposer({
           </button>
         </div>
       )}
+      {!threadRootMessageId && quoteIds.length > 0 && (
+        <div className="mb-2 flex items-start justify-between gap-2 rounded-md border border-border bg-bg-panel px-3 py-2">
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="text-[11px] text-content-faint">
+              {t("message.quotingCount", { count: quoteIds.length })}
+            </p>
+            {quoteIds.map((id) => {
+              const quoted = messages.find((item) => item.id === id);
+              return (
+                <p key={id} className="truncate text-sm text-content-muted">
+                  {quoted?.content || t("message.originalUnavailable")}
+                </p>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={() => clearQuoteTargets(channelId)}
+            className="shrink-0 rounded-md p-1 text-content-faint hover:bg-bg-hover hover:text-content"
+          >
+            <Icon name="close" size={14} />
+          </button>
+        </div>
+      )}
       {pending.length > 0 && (
         <div className="mb-2 space-y-1">
           {pending.map((item) => (
@@ -304,7 +348,10 @@ export function MessageComposer({
                 <img
                   src={item.previewUrl}
                   alt=""
-                  className="h-10 w-10 shrink-0 rounded object-cover"
+                  className={cn(
+                    "h-10 w-10 shrink-0 rounded object-cover",
+                    item.spoiler && "blur-md",
+                  )}
                 />
               ) : null}
               <div className="min-w-0 flex-1">
@@ -326,6 +373,29 @@ export function MessageComposer({
                   </div>
                 )}
               </div>
+              <button
+                type="button"
+                className={cn(
+                  "rounded p-1.5",
+                  item.spoiler
+                    ? "bg-brand/15 text-brand"
+                    : "text-content-faint hover:bg-bg-hover hover:text-content",
+                )}
+                title={t("message.spoiler")}
+                aria-label={t("message.spoiler")}
+                aria-pressed={item.spoiler}
+                onClick={() =>
+                  setPending((list) =>
+                    list.map((entry) =>
+                      entry.localId === item.localId
+                        ? { ...entry, spoiler: !entry.spoiler }
+                        : entry,
+                    ),
+                  )
+                }
+              >
+                <Icon name="eyeOff" size={14} />
+              </button>
               <button
                 type="button"
                 className="rounded p-1 text-content-faint hover:bg-bg-hover"
@@ -372,26 +442,27 @@ export function MessageComposer({
         >
           <Icon name="plus" size={16} />
         </button>
-        <div className="relative shrink-0">
+        <EmojiPickerPopover
+          open={emojiOpen}
+          onClose={() => setEmojiOpen(false)}
+          mode="insert"
+          recentEmojis={recentEmojis}
+          onSelect={(emoji) => {
+            composerRef.current?.insertAtCaret(emoji);
+            setEmojiOpen(false);
+          }}
+        >
           <button
             type="button"
             disabled={composerBlocked}
             onClick={() => setEmojiOpen((open) => !open)}
-            className="app-no-drag rounded-md px-2 py-1 text-xs text-content-muted hover:bg-bg-hover hover:text-content disabled:opacity-40"
+            className="app-no-drag rounded-md p-2 text-content-faint hover:bg-bg-hover hover:text-content disabled:opacity-40"
+            aria-label={t("emoji.search")}
+            title={t("emoji.search")}
           >
-            🙂
+            <Icon name="smile" size={16} />
           </button>
-          <EmojiPickerPopover
-            open={emojiOpen}
-            mode="insert"
-            recentEmojis={recentEmojis}
-            onSelect={(emoji) => {
-              composerRef.current?.insertAtCaret(emoji);
-              setEmojiOpen(false);
-            }}
-            onClose={() => setEmojiOpen(false)}
-          />
-        </div>
+        </EmojiPickerPopover>
         <button
           type="button"
           disabled={composerBlocked || !gifsEnabled}
@@ -403,7 +474,18 @@ export function MessageComposer({
         >
           GIF
         </button>
+        <button
+          type="button"
+          disabled={composerBlocked}
+          onClick={() => composerRef.current?.wrapSelectionAsSpoiler()}
+          className="app-no-drag rounded-md p-2 text-content-faint hover:bg-bg-hover hover:text-content disabled:opacity-40"
+          title={t("message.spoilerHint")}
+          aria-label={t("message.spoiler")}
+        >
+          <Icon name="eyeOff" size={16} />
+        </button>
         <MentionComposer
+          key={`${channelId}:${threadRootMessageId ?? "main"}`}
           ref={composerRef}
           value={value}
           onChange={(next) => {
@@ -426,7 +508,7 @@ export function MessageComposer({
           onClick={() => composerRef.current?.submit()}
           disabled={
             composerBlocked ||
-            (!value.trim() && !pending.some((item) => item.status === "ready")) ||
+            (isBlankMessageContent(value) && !pending.some((item) => item.status === "ready")) ||
             pending.some((item) => item.status === "uploading")
           }
           className={composerSendButtonClass}

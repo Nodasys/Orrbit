@@ -2,6 +2,7 @@ import type { DmSavedMessageDTO } from "@orrbit/shared";
 import { prisma } from "../../lib/prisma.js";
 import { requireDmMessageAccess } from "./dm-access.js";
 import { previewFromEncrypted } from "./dm-mapper.js";
+import { emitDmSaveUpdated } from "./dm-emitter.js";
 
 export async function saveMessage(
   userId: string,
@@ -14,6 +15,7 @@ export async function saveMessage(
     create: { userId, messageId, note: note ?? null },
     update: { note: note ?? null },
   });
+  emitDmSaveUpdated(userId, { messageId, saved: true });
   return {
     id: row.id,
     messageId: row.messageId,
@@ -26,7 +28,9 @@ export async function saveMessage(
 }
 
 export async function unsaveMessage(userId: string, messageId: string): Promise<void> {
+  await requireDmMessageAccess(userId, messageId);
   await prisma.dmSavedMessage.deleteMany({ where: { userId, messageId } });
+  emitDmSaveUpdated(userId, { messageId, saved: false });
 }
 
 export async function listSavedMessages(userId: string): Promise<DmSavedMessageDTO[]> {

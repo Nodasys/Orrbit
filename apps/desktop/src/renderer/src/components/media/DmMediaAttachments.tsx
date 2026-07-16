@@ -90,6 +90,7 @@ function MediaImageThumb({
   attachment: MediaAttachmentDTO;
   onOpen: () => void;
 }) {
+  const [spoilerRevealed, setSpoilerRevealed] = useState(!attachment.isSpoiler);
   const variant = attachment.urls.preview
     ? "preview"
     : attachment.urls.thumbnail
@@ -115,7 +116,13 @@ function MediaImageThumb({
   return (
     <button
       type="button"
-      onClick={onOpen}
+      onClick={() => {
+        if (attachment.isSpoiler && !spoilerRevealed) {
+          setSpoilerRevealed(true);
+          return;
+        }
+        onOpen();
+      }}
       onContextMenu={(event) => {
         openContextMenu(
           event,
@@ -131,13 +138,27 @@ function MediaImageThumb({
       }}
       className="relative overflow-hidden rounded-md bg-black/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
       style={{ aspectRatio: ratio, maxHeight: 280 }}
+      aria-label={attachment.isSpoiler && !spoilerRevealed ? "Spoiler" : undefined}
     >
       {url ? (
-        <img src={url} alt="" className="h-full w-full object-cover" loading="lazy" />
+        <img
+          src={url}
+          alt=""
+          className={cn(
+            "h-full w-full object-cover",
+            attachment.isSpoiler && !spoilerRevealed && "scale-110 blur-2xl",
+          )}
+          loading="lazy"
+        />
       ) : (
         <div className="flex h-full min-h-[120px] items-center justify-center text-[11px] text-content-faint">
           {loading || !canShow ? "…" : "Image"}
         </div>
+      )}
+      {attachment.isSpoiler && !spoilerRevealed && (
+        <span className="absolute inset-0 flex items-center justify-center bg-black/40 text-[11px] font-medium text-white">
+          {t("dm.spoilerTap", { defaultValue: "Spoiler — tap to reveal" })}
+        </span>
       )}
     </button>
   );

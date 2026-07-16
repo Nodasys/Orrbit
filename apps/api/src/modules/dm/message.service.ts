@@ -1,16 +1,19 @@
 import {
+  DM_LIMITS,
   type CreateDmMessageInput,
   type DmMessageDTO,
   type DmMessagePageDTO,
   type ListDmMessagesQuery,
   type UpdateDmMessageInput,
+  redactSpoilers,
 } from "@orrbit/shared";
+import { env } from "../../config/env.js";
 import { prisma } from "../../lib/prisma.js";
-import { toEncryptedMessageFields } from "../../lib/message-crypto.js";
+import { decryptMessageContent, toEncryptedMessageFields } from "../../lib/message-crypto.js";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { redis } from "../../lib/redis.js";
 import { requireActiveDmMember, requireDmMessageAccess } from "./dm-access.js";
-import { toDmMessageDTO } from "./dm-mapper.js";
+import { snapshotExcerptFromContent, toDmMessageDTO } from "./dm-mapper.js";
 import {
   emitDmMessageCreated,
   emitDmMessageDeleted,
@@ -20,6 +23,14 @@ import { notifyDmRecipients } from "./dm-notification.service.js";
 import { bumpDmUnread, markDmDelivered } from "./read.service.js";
 import { MEDIA_LIMITS } from "@orrbit/shared";
 import { detachMediaFromDmMessage } from "../media/cleanup.service.js";
+import {
+  assertCanEditMessage,
+  createRevisionFromMessage,
+} from "./revision.service.js";
+import {
+  autoFollowThreadParticipants,
+  bumpThreadMeta,
+} from "./thread.service.js";
 
 const IDEMPOTENCY_TTL = 86_400;
 
@@ -27,7 +38,7 @@ function idemKey(userId: string, conversationId: string, clientMessageId: string
   return `idempotency:dm:${userId}:${conversationId}:${clientMessageId}`;
 }
 
-const messageInclude = {
+export const messageInclude = {
   sender: {
     select: {
       id: true,
@@ -56,9 +67,41 @@ const messageInclude = {
     select: { emoji: true, emojiUnified: true, userId: true },
   },
   mediaLinks: {
-    orderBy: { sortOrder: "asc" },
+    orderBy: { sortOrder: "asc" as const },
     include: { mediaAttachment: true },
   },
+  quotations: {
+    orderBy: { sortOrder: "asc" as const },
+    include: {
+      snapshotAuthor: {
+        select: {
+          id: true,
+          username: true,
+          displayName: true,
+          avatarUrl: true,
+          customStatus: true,
+          presenceStatus: true,
+        },
+      },
+      quotedMessage: { select: { deletedAt: true, deletedForEveryone: true } },
+    },
+  },
+  forwardedFrom: {
+    include: {
+      sender: {
+        select: {
+          id: true,
+          username: true,
+          displayName: true,
+          avatarUrl: true,
+          customStatus: true,
+          presenceStatus: true,
+        },
+      },
+    },
+  },
+  threadFollowers: { select: { userId: true } },
+  _count: { select: { revisions: true } },
 } as const;
 
 async function nextSequence(conversationId: string): Promise<bigint> {
@@ -68,6 +111,19 @@ async function nextSequence(conversationId: string): Promise<bigint> {
     select: { sequence: true },
   });
   return (last?.sequence ?? 0n) + 1n;
+}
+
+async function resolveAttachmentSpoilers(
+  attachmentIds: string[],
+  explicit?: boolean[],
+): Promise<boolean[]> {
+  if (explicit && explicit.length === attachmentIds.length) return explicit;
+  const sessions = await prisma.mediaUploadSession.findMany({
+    where: { mediaAttachmentId: { in: attachmentIds } },
+    select: { mediaAttachmentId: true, spoiler: true },
+  });
+  const byId = new Map(sessions.map((s) => [s.mediaAttachmentId!, s.spoiler]));
+  return attachmentIds.map((id) => byId.get(id) ?? false);
 }
 
 export async function createDmMessage(
@@ -85,7 +141,6 @@ export async function createDmMessage(
   });
   if (!conversation) throw new NotFoundError("Conversation not found");
 
-  // Recipient of a pending request cannot send until accept.
   if (conversation.type === "DIRECT" && !member.acceptedAt) {
     throw new ForbiddenError("Accept the message request before replying");
   }
@@ -144,6 +199,43 @@ export async function createDmMessage(
     if (!replyTarget) throw new NotFoundError("Referenced message not found");
   }
 
+  let parentId: string | null = input.parentId ?? null;
+  if (parentId) {
+    if (!env.DM_THREADS_ENABLED) throw new ForbiddenError("Threads are disabled");
+    const parent = await prisma.dmMessage.findFirst({
+      where: { id: parentId, conversationId, deletedForEveryone: false },
+      select: { id: true, parentId: true, type: true, senderId: true },
+    });
+    if (!parent) throw new NotFoundError("Thread root not found");
+    if (parent.type !== "text") throw new BadRequestError("Cannot reply in this thread");
+    if (parent.parentId) {
+      parentId = parent.parentId;
+    }
+  }
+
+  const quotedMessageIds = input.quotedMessageIds ?? [];
+  if (quotedMessageIds.length > env.DM_MULTI_SELECT_LIMIT) {
+    throw new BadRequestError(`Too many quotations (max ${env.DM_MULTI_SELECT_LIMIT})`);
+  }
+  const quoteRows =
+    quotedMessageIds.length > 0
+      ? await prisma.dmMessage.findMany({
+          where: {
+            id: { in: quotedMessageIds },
+            conversationId,
+            deletedForEveryone: false,
+          },
+          include: {
+            sender: {
+              select: { id: true, username: true, displayName: true },
+            },
+          },
+        })
+      : [];
+  if (quoteRows.length !== quotedMessageIds.length) {
+    throw new BadRequestError("One or more quoted messages are invalid");
+  }
+
   const attachmentIds = input.attachmentIds ?? [];
   if (attachmentIds.length > MEDIA_LIMITS.MAX_FILES_PER_MESSAGE) {
     throw new BadRequestError("Too many attachments");
@@ -168,9 +260,11 @@ export async function createDmMessage(
     }
   }
 
+  const spoilers = await resolveAttachmentSpoilers(attachmentIds, input.attachmentSpoilers);
   const content = input.content.trim();
   const encrypted = toEncryptedMessageFields(content);
   const sequence = await nextSequence(conversationId);
+  const quoteById = new Map(quoteRows.map((q) => [q.id, q]));
 
   const created = await prisma.$transaction(async (tx) => {
     const message = await tx.dmMessage.create({
@@ -179,13 +273,29 @@ export async function createDmMessage(
         senderId: userId,
         type: "text",
         ...encrypted,
-        searchText: content.slice(0, 2000) || null,
+        searchText: redactSpoilers(content).slice(0, 2000) || null,
         replyToMessageId: input.replyToMessageId ?? null,
+        parentId,
         clientMessageId: input.clientMessageId,
         sequence,
       },
       include: messageInclude,
     });
+
+    for (let i = 0; i < quotedMessageIds.length; i++) {
+      const quotedId = quotedMessageIds[i]!;
+      const quoted = quoteById.get(quotedId)!;
+      const plain = decryptMessageContent(quoted);
+      await tx.dmMessageQuotation.create({
+        data: {
+          messageId: message.id,
+          quotedMessageId: quotedId,
+          sortOrder: i,
+          snapshotExcerpt: snapshotExcerptFromContent(plain, DM_LIMITS.QUOTE_EXCERPT_MAX),
+          snapshotAuthorId: quoted.senderId,
+        },
+      });
+    }
 
     for (let i = 0; i < attachmentIds.length; i++) {
       const mediaAttachmentId = attachmentIds[i]!;
@@ -195,6 +305,7 @@ export async function createDmMessage(
           dmMessageId: message.id,
           sortOrder: i,
           caption: input.captions?.[i] ?? null,
+          isSpoiler: spoilers[i] ?? false,
         },
       });
       await tx.mediaAttachment.update({
@@ -206,20 +317,20 @@ export async function createDmMessage(
       });
     }
 
-    await tx.dmConversation.update({
-      where: { id: conversationId },
-      data: {
-        lastMessageAt: message.createdAt,
-        lastMessageId: message.id,
-      },
-    });
+    if (!parentId) {
+      await tx.dmConversation.update({
+        where: { id: conversationId },
+        data: {
+          lastMessageAt: message.createdAt,
+          lastMessageId: message.id,
+        },
+      });
+    }
 
-    // Clear draft after successful send
     await tx.dmDraft.deleteMany({
       where: { userId, conversationId },
     });
 
-    // Ensure outbound request exists for first message to non-accepted peer
     if (
       conversation.type === "DIRECT" &&
       peer &&
@@ -250,15 +361,28 @@ export async function createDmMessage(
   );
 
   const dto = await toDmMessageDTO(created, userId);
-  emitDmMessageCreated(conversationId, dto);
 
-  // Broadcast personalized DTOs / unread after commit
-  await bumpDmUnread(conversationId, userId, created.id);
-  await markDmDelivered(created.id, conversationId, userId);
-  const notifyText =
-    content ||
-    (dto.attachments.length > 0 ? `Sent ${dto.attachments.length} attachment(s)` : "");
-  await notifyDmRecipients(conversationId, created.id, userId, notifyText);
+  if (parentId) {
+    const root = await prisma.dmMessage.findUnique({ where: { id: parentId } });
+    if (root) {
+      await autoFollowThreadParticipants(parentId, [userId, root.senderId]);
+      await bumpThreadMeta(parentId, dto);
+      const notifyText =
+        redactSpoilers(content) ||
+        (dto.attachments.length > 0 ? `Sent ${dto.attachments.length} attachment(s)` : "");
+      await notifyDmRecipients(conversationId, created.id, userId, notifyText, {
+        threadRootId: parentId,
+      });
+    }
+  } else {
+    emitDmMessageCreated(conversationId, dto);
+    await bumpDmUnread(conversationId, userId, created.id);
+    await markDmDelivered(created.id, conversationId, userId);
+    const notifyText =
+      redactSpoilers(content) ||
+      (dto.attachments.length > 0 ? `Sent ${dto.attachments.length} attachment(s)` : "");
+    await notifyDmRecipients(conversationId, created.id, userId, notifyText);
+  }
 
   return dto;
 }
@@ -276,13 +400,18 @@ export async function listDmMessages(
   });
   const hiddenIds = new Set(hidden.map((h) => h.messageId));
 
+  if (query.around) {
+    return listAround(userId, conversationId, query.around, query.limit, member.historyCutoffAt, hiddenIds);
+  }
+
   const where: {
     conversationId: string;
+    parentId: string | null;
     id?: { notIn: string[] };
-    createdAt?: { lt?: Date; gt?: Date };
-    OR?: Array<{ createdAt: { gte: Date } } | { createdAt: { lt: Date } }>;
+    createdAt?: { lt?: Date; gt?: Date; gte?: Date };
   } = {
     conversationId,
+    parentId: query.parentId === undefined ? null : query.parentId,
   };
 
   if (hiddenIds.size) {
@@ -290,23 +419,16 @@ export async function listDmMessages(
   }
 
   if (member.historyCutoffAt) {
-    where.createdAt = { ...(where.createdAt ?? {}), gte: member.historyCutoffAt } as {
-      lt?: Date;
-      gt?: Date;
-      gte?: Date;
-    };
+    where.createdAt = { ...(where.createdAt ?? {}), gte: member.historyCutoffAt };
   }
 
   if (query.before) {
     const cursor = await prisma.dmMessage.findUnique({
       where: { id: query.before },
-      select: { createdAt: true, sequence: true },
+      select: { createdAt: true },
     });
     if (cursor) {
-      where.createdAt = { ...(where.createdAt as object), lt: cursor.createdAt } as {
-        lt: Date;
-        gte?: Date;
-      };
+      where.createdAt = { ...(where.createdAt ?? {}), lt: cursor.createdAt };
     }
   }
 
@@ -316,10 +438,7 @@ export async function listDmMessages(
       select: { createdAt: true },
     });
     if (cursor) {
-      where.createdAt = { ...(where.createdAt as object), gt: cursor.createdAt } as {
-        gt: Date;
-        gte?: Date;
-      };
+      where.createdAt = { ...(where.createdAt ?? {}), gt: cursor.createdAt };
     }
   }
 
@@ -340,11 +459,53 @@ export async function listDmMessages(
   return {
     messages,
     hasMore: rows.length > query.limit,
-    nextCursor: page.length
-      ? query.after
-        ? page[page.length - 1]!.id
-        : page[page.length - 1]!.id
-      : null,
+    nextCursor: page.length ? page[page.length - 1]!.id : null,
+  };
+}
+
+async function listAround(
+  userId: string,
+  conversationId: string,
+  aroundId: string,
+  limit: number,
+  historyCutoffAt: Date | null,
+  hiddenIds: Set<string>,
+): Promise<DmMessagePageDTO> {
+  const anchor = await prisma.dmMessage.findFirst({
+    where: { id: aroundId, conversationId, parentId: null },
+    select: { createdAt: true, sequence: true },
+  });
+  if (!anchor) throw new NotFoundError("Message not found");
+
+  const half = Math.max(1, Math.floor(limit / 2));
+  const baseWhere = {
+    conversationId,
+    parentId: null as string | null,
+    ...(hiddenIds.size ? { id: { notIn: [...hiddenIds] } } : {}),
+    ...(historyCutoffAt ? { createdAt: { gte: historyCutoffAt } } : {}),
+  };
+
+  const [before, afterIncl] = await Promise.all([
+    prisma.dmMessage.findMany({
+      where: { ...baseWhere, createdAt: { ...(historyCutoffAt ? { gte: historyCutoffAt } : {}), lt: anchor.createdAt } },
+      orderBy: { sequence: "desc" },
+      take: half,
+      include: messageInclude,
+    }),
+    prisma.dmMessage.findMany({
+      where: { ...baseWhere, createdAt: { ...(historyCutoffAt ? { gte: historyCutoffAt } : {}), gte: anchor.createdAt } },
+      orderBy: { sequence: "asc" },
+      take: half + 1,
+      include: messageInclude,
+    }),
+  ]);
+
+  const ordered = [...before.reverse(), ...afterIncl];
+  const messages = await Promise.all(ordered.map((row) => toDmMessageDTO(row, userId)));
+  return {
+    messages,
+    hasMore: before.length === half,
+    nextCursor: messages[0]?.id ?? null,
   };
 }
 
@@ -354,22 +515,16 @@ export async function updateDmMessage(
   input: UpdateDmMessageInput,
 ): Promise<DmMessageDTO> {
   const { message } = await requireDmMessageAccess(userId, messageId);
-  if (message.senderId !== userId) {
-    throw new ForbiddenError("Only the sender can edit this message");
-  }
-  if (message.type !== "text") {
-    throw new BadRequestError("System messages cannot be edited");
-  }
-  if (message.deletedAt || message.deletedForEveryone) {
-    throw new BadRequestError("Deleted messages cannot be edited");
-  }
+  await assertCanEditMessage(userId, message);
+
+  await createRevisionFromMessage(message, userId);
 
   const encrypted = toEncryptedMessageFields(input.content);
   const updated = await prisma.dmMessage.update({
     where: { id: messageId },
     data: {
       ...encrypted,
-      searchText: input.content.slice(0, 2000),
+      searchText: redactSpoilers(input.content).slice(0, 2000),
       editedAt: new Date(),
     },
     include: messageInclude,

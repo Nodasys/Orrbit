@@ -3,9 +3,11 @@ import {
   channelIdParamSchema,
   createGifMessageSchema,
   createMessageSchema,
+  forwardChannelMessagesSchema,
   listMessagesQuerySchema,
   listThreadRepliesQuerySchema,
   messageIdParamSchema,
+  saveChannelMessageSchema,
   toggleReactionSchema,
   updateMessageSchema,
   workspaceIdParamSchema,
@@ -13,6 +15,10 @@ import {
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import * as messageService from "./message.service.js";
 import * as reactionService from "./reaction.service.js";
+import * as revisionService from "./revision.service.js";
+import * as forwardService from "./forward.service.js";
+import * as pinService from "./pin.service.js";
+import * as savedService from "./saved.service.js";
 import { listUserEmojiUsage } from "./emoji-usage.service.js";
 import { listMentionsForUser } from "./mention.service.js";
 
@@ -43,6 +49,23 @@ export async function messageRoutes(app: FastifyInstance): Promise<void> {
     return reply.status(201).send({ message });
   });
 
+  app.get("/channels/:channelId/pins", async (request, reply) => {
+    const { id } = requireUser(request);
+    const { channelId } = channelIdParamSchema.parse(request.params);
+    return reply.send({ pins: await pinService.listPinnedMessages(id, channelId) });
+  });
+
+  app.post("/messages/forward", async (request, reply) => {
+    const { id } = requireUser(request);
+    const body = forwardChannelMessagesSchema.parse(request.body);
+    return reply.send(await forwardService.forwardChannelMessages(id, body));
+  });
+
+  app.get("/messages/saved", async (request, reply) => {
+    const { id } = requireUser(request);
+    return reply.send({ saved: await savedService.listSavedMessages(id) });
+  });
+
   app.get("/messages/:messageId/replies", async (request, reply) => {
     const { id } = requireUser(request);
     const { messageId } = messageIdParamSchema.parse(request.params);
@@ -58,6 +81,14 @@ export async function messageRoutes(app: FastifyInstance): Promise<void> {
     return reply.send({ message });
   });
 
+  app.get("/messages/:messageId/revisions", async (request, reply) => {
+    const { id } = requireUser(request);
+    const { messageId } = messageIdParamSchema.parse(request.params);
+    return reply.send({
+      revisions: await revisionService.listRevisions(id, messageId),
+    });
+  });
+
   app.get("/messages/:messageId/reactions", async (request, reply) => {
     const { id } = requireUser(request);
     const { messageId } = messageIdParamSchema.parse(request.params);
@@ -71,6 +102,33 @@ export async function messageRoutes(app: FastifyInstance): Promise<void> {
     const input = toggleReactionSchema.parse(request.body);
     const result = await reactionService.toggleMessageReaction(id, messageId, input.emoji);
     return reply.send(result);
+  });
+
+  app.post("/messages/:messageId/pin", async (request, reply) => {
+    const { id } = requireUser(request);
+    const { messageId } = messageIdParamSchema.parse(request.params);
+    return reply.send(await pinService.pinMessage(id, messageId));
+  });
+
+  app.delete("/messages/:messageId/pin", async (request, reply) => {
+    const { id } = requireUser(request);
+    const { messageId } = messageIdParamSchema.parse(request.params);
+    await pinService.unpinMessage(id, messageId);
+    return reply.send({ ok: true });
+  });
+
+  app.post("/messages/:messageId/save", async (request, reply) => {
+    const { id } = requireUser(request);
+    const { messageId } = messageIdParamSchema.parse(request.params);
+    const body = saveChannelMessageSchema.parse(request.body ?? {});
+    return reply.send(await savedService.saveMessage(id, messageId, body.note));
+  });
+
+  app.delete("/messages/:messageId/save", async (request, reply) => {
+    const { id } = requireUser(request);
+    const { messageId } = messageIdParamSchema.parse(request.params);
+    await savedService.unsaveMessage(id, messageId);
+    return reply.send({ ok: true });
   });
 
   app.get("/users/me/emoji-usage", async (request, reply) => {

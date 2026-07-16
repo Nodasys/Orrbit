@@ -1,9 +1,7 @@
 import { useMemo } from "react";
-import type {
-  MessageChannelReferenceDTO,
-  MessageMentionDTO,
-} from "@orrbit/shared";
+import { parseSpoilerSegments, wrapAsSpoiler, type MessageChannelReferenceDTO, type MessageMentionDTO } from "@orrbit/shared";
 import { LinkifiedText } from "./LinkifiedText.js";
+import { SpoilerText } from "../media/SpoilerText.js";
 import { cn } from "../../lib/cn.js";
 import { useChatStore } from "../../store/chat.js";
 import { useUiStore } from "../../store/ui.js";
@@ -97,6 +95,29 @@ function renderTextWithLinks(text: string, keyPrefix: string) {
   return <LinkifiedText text={text} keyPrefix={keyPrefix} />;
 }
 
+function renderTextWithSpoilersAndLinks(text: string, keyPrefix: string) {
+  const segments = parseSpoilerSegments(text);
+  if (!segments.some((segment) => segment.type === "spoiler")) {
+    return renderTextWithLinks(text, keyPrefix);
+  }
+  return (
+    <>
+      {segments.map((segment, index) =>
+        segment.type === "text" ? (
+          <span key={`${keyPrefix}-t-${index}`}>
+            {renderTextWithLinks(segment.value, `${keyPrefix}-${index}`)}
+          </span>
+        ) : (
+          <SpoilerText
+            key={`${keyPrefix}-s-${index}`}
+            content={wrapAsSpoiler(segment.value)}
+          />
+        ),
+      )}
+    </>
+  );
+}
+
 export function MessageContent({
   content,
   mentions = [],
@@ -118,7 +139,9 @@ export function MessageContent({
       {segments.map((segment, index) => {
         if (segment.type === "text") {
           return (
-            <span key={`text-${index}`}>{renderTextWithLinks(segment.value, `text-${index}`)}</span>
+            <span key={`text-${index}`}>
+              {renderTextWithSpoilersAndLinks(segment.value, `text-${index}`)}
+            </span>
           );
         }
         if (segment.type === "mention") {

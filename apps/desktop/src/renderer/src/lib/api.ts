@@ -910,6 +910,7 @@ export class ApiClient {
     const params = new URLSearchParams();
     if (query.before) params.set("before", query.before);
     if (query.after) params.set("after", query.after);
+    if (query.around) params.set("around", query.around);
     if (query.limit) params.set("limit", String(query.limit));
     if (query.search) params.set("search", query.search);
     const qs = params.toString();
@@ -936,6 +937,57 @@ export class ApiClient {
 
   deleteMessage(messageId: string): Promise<void> {
     return this.request<void>(`/messages/${messageId}`, { method: "DELETE" });
+  }
+
+  listMessageRevisions(
+    messageId: string,
+  ): Promise<{ revisions: import("@orrbit/shared").MessageRevisionDTO[] }> {
+    return this.request(`/messages/${messageId}/revisions`);
+  }
+
+  forwardChannelMessages(
+    input: import("@orrbit/shared").ForwardChannelMessagesInput,
+  ): Promise<{ messages: MessageDTO[] }> {
+    return this.request("/messages/forward", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  pinChannelMessage(
+    messageId: string,
+  ): Promise<import("@orrbit/shared").ChannelPinnedMessageDTO> {
+    return this.request(`/messages/${messageId}/pin`, { method: "POST" });
+  }
+
+  unpinChannelMessage(messageId: string): Promise<void> {
+    return this.request(`/messages/${messageId}/pin`, { method: "DELETE" });
+  }
+
+  listChannelPins(
+    channelId: string,
+  ): Promise<{ pins: import("@orrbit/shared").ChannelPinnedMessageDTO[] }> {
+    return this.request(`/channels/${channelId}/pins`);
+  }
+
+  saveChannelMessage(
+    messageId: string,
+    note?: string,
+  ): Promise<import("@orrbit/shared").ChannelSavedMessageDTO> {
+    return this.request(`/messages/${messageId}/save`, {
+      method: "POST",
+      body: JSON.stringify({ note }),
+    });
+  }
+
+  unsaveChannelMessage(messageId: string): Promise<void> {
+    return this.request(`/messages/${messageId}/save`, { method: "DELETE" });
+  }
+
+  listSavedChannelMessages(): Promise<{
+    saved: import("@orrbit/shared").ChannelSavedMessageDTO[];
+  }> {
+    return this.request("/messages/saved");
   }
 
   listThreadReplies(
@@ -1750,6 +1802,52 @@ export class ApiClient {
 
   leaveDmGroup(conversationId: string): Promise<void> {
     return this.request(`/dm/conversations/${conversationId}/leave`, { method: "POST" });
+  }
+
+  getDmCapabilities(): Promise<import("@orrbit/shared").DmCapabilitiesDTO> {
+    return this.request("/dm/capabilities");
+  }
+
+  listDmRevisions(
+    messageId: string,
+  ): Promise<{ revisions: import("@orrbit/shared").DmMessageRevisionDTO[] }> {
+    return this.request(`/dm/messages/${messageId}/revisions`);
+  }
+
+  forwardDmMessages(
+    input: import("@orrbit/shared").ForwardDmMessagesInput,
+  ): Promise<{ messages: import("@orrbit/shared").DmMessageDTO[] }> {
+    return this.request("/dm/messages/forward", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  openDmThread(messageId: string): Promise<{ rootId: string; conversationId: string }> {
+    return this.request(`/dm/messages/${messageId}/thread`, { method: "POST" });
+  }
+
+  listDmThreadReplies(
+    rootId: string,
+    query: Partial<import("@orrbit/shared").ListDmMessagesQuery> = {},
+  ): Promise<import("@orrbit/shared").DmMessagePageDTO> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined) params.set(key, String(value));
+    }
+    const qs = params.toString();
+    return this.request(`/dm/messages/${rootId}/thread/replies${qs ? `?${qs}` : ""}`);
+  }
+
+  followDmThread(rootId: string, muted?: boolean): Promise<{ followed: boolean; muted: boolean }> {
+    return this.request(`/dm/messages/${rootId}/thread/follow`, {
+      method: "POST",
+      body: JSON.stringify({ muted }),
+    });
+  }
+
+  unfollowDmThread(rootId: string): Promise<void> {
+    return this.request(`/dm/messages/${rootId}/thread/follow`, { method: "DELETE" });
   }
 
   pinDmMessage(messageId: string): Promise<import("@orrbit/shared").DmPinnedMessageDTO> {

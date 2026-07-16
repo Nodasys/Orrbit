@@ -23,6 +23,7 @@ export interface MediaAttachmentDTO {
   waveform: number[] | null;
   sortOrder?: number;
   caption?: string | null;
+  isSpoiler?: boolean;
   urls: Partial<Record<MediaVariantKind, string>>;
   createdAt: string;
   updatedAt: string;

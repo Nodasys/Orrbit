@@ -269,6 +269,50 @@ export interface MessageReplyPreviewDTO {
   deleted: boolean;
 }
 
+export interface MessageQuotationDTO {
+  quotedMessageId: string;
+  sortOrder: number;
+  snapshotExcerpt: string;
+  snapshotAuthorId: string;
+  snapshotAuthorName: string;
+  unavailable: boolean;
+}
+
+export interface MessageForwardMetaDTO {
+  fromMessageId: string | null;
+  fromAuthorName: string | null;
+  withAttribution: boolean;
+}
+
+export interface MessageRevisionDTO {
+  id: string;
+  messageId: string;
+  revisionNumber: number;
+  editorId: string;
+  editor: MessageAuthorDTO | null;
+  content: string;
+  createdAt: string;
+}
+
+export interface ChannelPinnedMessageDTO {
+  id: string;
+  messageId: string;
+  channelId: string;
+  pinnedById: string;
+  preview: string;
+  createdAt: string;
+}
+
+export interface ChannelSavedMessageDTO {
+  id: string;
+  messageId: string;
+  channelId: string;
+  note: string | null;
+  preview: string;
+  unavailable: boolean;
+  createdAt: string;
+}
+
 export interface ReactionSummaryDTO {
   emoji: string;
   emojiUnified: string;
@@ -290,10 +334,13 @@ export interface MessageDTO {
   parentId: string | null;
   replyToMessageId: string | null;
   replyTo: MessageReplyPreviewDTO | null;
+  quotations: MessageQuotationDTO[];
+  forward: MessageForwardMetaDTO | null;
   type: MessageContentType;
   content: string;
   author: MessageAuthorDTO;
   isEdited: boolean;
+  revisionCount: number;
   mentions: MessageMentionDTO[];
   channelReferences: MessageChannelReferenceDTO[];
   linkPreviews?: LinkPreviewDTO[];
@@ -301,6 +348,8 @@ export interface MessageDTO {
   reactions: ReactionSummaryDTO[];
   attachments: import("./media-dto.js").MediaAttachmentDTO[];
   thread: ThreadSummaryDTO | null;
+  pinnedByMe?: boolean;
+  savedByMe?: boolean;
   deliveryState?: MessageDeliveryState;
   clientTempId?: string;
   createdAt: string;

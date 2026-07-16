@@ -120,6 +120,7 @@ export async function createUploadSession(
       clientFilename: input.filename,
       clientMimeType: input.mimeType ?? null,
       sendAsDocument: input.sendAsDocument,
+      spoiler: input.spoiler ?? false,
       expectedSizeBytes: BigInt(input.sizeBytes),
       chunkSizeBytes: chunkSize,
       totalChunks,
@@ -279,6 +280,7 @@ async function finalizeUploadedBuffer(
     clientFilename: string;
     clientMimeType: string | null;
     sendAsDocument: boolean;
+    spoiler?: boolean;
     expectedSizeBytes: bigint;
   },
   buffer: Buffer,

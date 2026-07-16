@@ -277,6 +277,13 @@ model User {
   dmDeliveries             DmDelivery[]
   dmPinnedMessages         DmPinnedMessage[]         @relation("DmPinActor")
   dmSavedMessages          DmSavedMessage[]
+  dmMessageRevisions       DmMessageRevision[]       @relation("DmRevisionEditor")
+  dmThreadFollowers        DmThreadFollower[]
+  dmQuotationSnapshots     DmMessageQuotation[]      @relation("DmQuotationAuthor")
+  channelMessageRevisions  MessageRevision[]         @relation("ChannelRevisionEditor")
+  channelQuotationSnapshots MessageQuotation[]       @relation("ChannelQuotationAuthor")
+  channelPinnedMessages    ChannelPinnedMessage[]    @relation("ChannelPinActor")
+  channelSavedMessages     ChannelSavedMessage[]
   nicknamesOwned           UserNickname[]            @relation("NicknameOwner")
   nicknamesAsTarget        UserNickname[]            @relation("NicknameTarget")
   privateNotesOwned        UserPrivateNote[]         @relation("NoteOwner")
@@ -539,6 +546,7 @@ model Channel {
   readStates        ChannelReadState[]
   mediaAttachments  MediaAttachment[]
   mediaUploadSessions MediaUploadSession[]
+  pinnedMessages    ChannelPinnedMessage[]
 
   @@unique([workspaceId, name])
   @@index([workspaceId])
@@ -752,6 +760,10 @@ model Message {
   inlineReplies        Message[]          @relation("MessageInlineReply")
   threadReplyCount     Int                @default(0)
   lastThreadReplyAt    DateTime?
+  forwardedFromMessageId String?          @db.Uuid
+  forwardedFrom        Message?           @relation("ChannelForward", fields: [forwardedFromMessageId], references: [id], onDelete: SetNull)
+  forwards             Message[]          @relation("ChannelForward")
+  forwardAttribution   Boolean            @default(true)
   editedAt             DateTime?
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
@@ -766,11 +778,81 @@ model Message {
   gifEmbed           GifEmbed?
   threadParticipants ThreadParticipant[]
   mediaLinks         MediaMessageLink[]
+  revisions          MessageRevision[]
+  quotations         MessageQuotation[]   @relation("ChannelQuotationHost")
+  quotedBy           MessageQuotation[]   @relation("ChannelQuotationTarget")
+  channelPins        ChannelPinnedMessage[]
+  channelSaves       ChannelSavedMessage[]
 
   @@index([channelId, createdAt])
   @@index([parentId])
   @@index([replyToMessageId])
   @@index([authorId])
+  @@index([forwardedFromMessageId])
+}
+
+model MessageRevision {
+  id                   String    @id @default(uuid()) @db.Uuid
+  messageId            String    @db.Uuid
+  message              Message   @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  revisionNumber       Int
+  editorId             String    @db.Uuid
+  editor               User      @relation("ChannelRevisionEditor", fields: [editorId], references: [id], onDelete: Cascade)
+  encryptedContent     String    @db.Text
+  contentIv            String
+  contentAuthTag       String
+  encryptionKeyVersion Int       @default(1)
+  createdAt            DateTime  @default(now())
+
+  @@unique([messageId, revisionNumber])
+  @@index([messageId, createdAt])
+  @@index([editorId])
+}
+
+model MessageQuotation {
+  id               String    @id @default(uuid()) @db.Uuid
+  messageId        String    @db.Uuid
+  message          Message   @relation("ChannelQuotationHost", fields: [messageId], references: [id], onDelete: Cascade)
+  quotedMessageId  String    @db.Uuid
+  quotedMessage    Message   @relation("ChannelQuotationTarget", fields: [quotedMessageId], references: [id], onDelete: Cascade)
+  sortOrder        Int       @default(0)
+  snapshotExcerpt  String    @db.VarChar(500)
+  snapshotAuthorId String    @db.Uuid
+  snapshotAuthor   User      @relation("ChannelQuotationAuthor", fields: [snapshotAuthorId], references: [id], onDelete: Cascade)
+  createdAt        DateTime  @default(now())
+
+  @@unique([messageId, quotedMessageId])
+  @@index([messageId, sortOrder])
+  @@index([quotedMessageId])
+}
+
+model ChannelPinnedMessage {
+  id          String   @id @default(uuid()) @db.Uuid
+  channelId   String   @db.Uuid
+  channel     Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  messageId   String   @db.Uuid
+  message     Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  pinnedById  String   @db.Uuid
+  pinnedBy    User     @relation("ChannelPinActor", fields: [pinnedById], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@unique([channelId, messageId])
+  @@index([channelId, createdAt])
+  @@index([messageId])
+}
+
+model ChannelSavedMessage {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messageId String   @db.Uuid
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  note      String?  @db.VarChar(2000)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, messageId])
+  @@index([userId, createdAt])
+  @@index([messageId])
 }
 
 model MessageMention {
@@ -1347,6 +1429,16 @@ model DmMessage {
   replyToMessageId     String?        @db.Uuid
   replyToMessage       DmMessage?     @relation("DmInlineReply", fields: [replyToMessageId], references: [id], onDelete: SetNull)
   inlineReplies        DmMessage[]    @relation("DmInlineReply")
+  /// Thread root (null = main timeline / thread root message).
+  parentId             String?        @db.Uuid
+  parent               DmMessage?     @relation("DmThread", fields: [parentId], references: [id], onDelete: Cascade)
+  threadReplies        DmMessage[]    @relation("DmThread")
+  threadReplyCount     Int            @default(0)
+  lastThreadReplyAt    DateTime?
+  forwardedFromMessageId String?      @db.Uuid
+  forwardedFrom        DmMessage?     @relation("DmForward", fields: [forwardedFromMessageId], references: [id], onDelete: SetNull)
+  forwards             DmMessage[]    @relation("DmForward")
+  forwardAttribution   Boolean        @default(true)
   editedAt             DateTime?
   deletedAt            DateTime?
   deletedForEveryone   Boolean        @default(false)
@@ -1355,18 +1447,74 @@ model DmMessage {
   createdAt            DateTime       @default(now())
   updatedAt            DateTime       @updatedAt
 
-  hides      DmMessageHide[]
-  reactions  DmMessageReaction[]
-  deliveries DmDelivery[]
-  pins       DmPinnedMessage[]
-  saves      DmSavedMessage[]
-  mediaLinks MediaMessageLink[]
+  hides        DmMessageHide[]
+  reactions    DmMessageReaction[]
+  deliveries   DmDelivery[]
+  pins         DmPinnedMessage[]
+  saves        DmSavedMessage[]
+  mediaLinks   MediaMessageLink[]
+  revisions    DmMessageRevision[]
+  quotations   DmMessageQuotation[] @relation("DmQuotationHost")
+  quotedBy     DmMessageQuotation[] @relation("DmQuotationTarget")
+  threadFollowers DmThreadFollower[]
 
   @@unique([senderId, conversationId, clientMessageId])
   @@index([conversationId, sequence])
   @@index([conversationId, createdAt])
+  @@index([conversationId, parentId, createdAt])
   @@index([senderId, createdAt])
   @@index([replyToMessageId])
+  @@index([parentId])
+  @@index([forwardedFromMessageId])
+}
+
+model DmMessageRevision {
+  id                   String    @id @default(uuid()) @db.Uuid
+  messageId            String    @db.Uuid
+  message              DmMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  revisionNumber       Int
+  editorId             String    @db.Uuid
+  editor               User      @relation("DmRevisionEditor", fields: [editorId], references: [id], onDelete: Cascade)
+  encryptedContent     String    @db.Text
+  contentIv            String
+  contentAuthTag       String
+  encryptionKeyVersion Int       @default(1)
+  searchTextPrevious   String?   @db.Text
+  createdAt            DateTime  @default(now())
+
+  @@unique([messageId, revisionNumber])
+  @@index([messageId, createdAt])
+  @@index([editorId])
+}
+
+model DmMessageQuotation {
+  id               String    @id @default(uuid()) @db.Uuid
+  messageId        String    @db.Uuid
+  message          DmMessage @relation("DmQuotationHost", fields: [messageId], references: [id], onDelete: Cascade)
+  quotedMessageId  String    @db.Uuid
+  quotedMessage    DmMessage @relation("DmQuotationTarget", fields: [quotedMessageId], references: [id], onDelete: Cascade)
+  sortOrder        Int       @default(0)
+  snapshotExcerpt  String    @db.VarChar(500)
+  snapshotAuthorId String    @db.Uuid
+  snapshotAuthor   User      @relation("DmQuotationAuthor", fields: [snapshotAuthorId], references: [id], onDelete: Cascade)
+  createdAt        DateTime  @default(now())
+
+  @@unique([messageId, quotedMessageId])
+  @@index([messageId, sortOrder])
+  @@index([quotedMessageId])
+}
+
+model DmThreadFollower {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @db.Uuid
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rootMessageId String    @db.Uuid
+  rootMessage   DmMessage @relation(fields: [rootMessageId], references: [id], onDelete: Cascade)
+  createdAt     DateTime  @default(now())
+  mutedAt       DateTime?
+
+  @@unique([userId, rootMessageId])
+  @@index([rootMessageId])
 }
 
 model DmMessageHide {
@@ -1692,6 +1840,7 @@ model MediaMessageLink {
   channelMessage    Message?        @relation(fields: [channelMessageId], references: [id], onDelete: Cascade)
   sortOrder         Int             @default(0)
   caption           String?         @db.VarChar(500)
+  isSpoiler         Boolean         @default(false)
   createdAt         DateTime        @default(now())
 
   @@unique([mediaAttachmentId, dmMessageId])
@@ -1713,6 +1862,7 @@ model MediaUploadSession {
   clientFilename       String
   clientMimeType       String?
   sendAsDocument       Boolean               @default(false)
+  spoiler              Boolean               @default(false)
   expectedSizeBytes    BigInt
   receivedSizeBytes    BigInt                @default(0)
   chunkSizeBytes       Int?

@@ -8,6 +8,7 @@ export const createMediaUploadSessionSchema = z.object({
   mimeType: z.string().trim().max(200).optional(),
   sizeBytes: z.number().int().positive().max(MEDIA_LIMITS.DEFAULT_MAX_VIDEO_BYTES),
   sendAsDocument: z.boolean().optional().default(false),
+  spoiler: z.boolean().optional().default(false),
   idempotencyKey: z.string().trim().min(8).max(128),
   chunked: z.boolean().optional().default(false),
   chunkSizeBytes: z
@@ -26,7 +27,7 @@ export const createMediaUploadSessionSchema = z.object({
   }
 });
 
-export type CreateMediaUploadSessionInput = z.infer<typeof createMediaUploadSessionSchema>;
+export type CreateMediaUploadSessionInput = z.input<typeof createMediaUploadSessionSchema>;
 
 export const completeChunkedUploadSchema = z.object({
   checksumSha256: z

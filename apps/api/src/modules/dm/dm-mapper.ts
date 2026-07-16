@@ -1,10 +1,14 @@
 import type {
   DmConversationListItemDTO,
+  DmForwardMetaDTO,
   DmMessageDTO,
+  DmQuotationDTO,
   DmReactionDTO,
   DmReplyPreviewDTO,
+  DmThreadSummaryDTO,
   DmUserSummaryDTO,
 } from "@orrbit/shared";
+import { excerptForSnapshot, redactSpoilers } from "@orrbit/shared";
 import { decryptMessageContent } from "../../lib/message-crypto.js";
 import { prisma } from "../../lib/prisma.js";
 import { toMediaAttachmentDTO } from "../media/media-mapper.js";
@@ -47,7 +51,7 @@ export async function loadNicknames(
 }
 
 function excerpt(content: string, max = 120): string {
-  const trimmed = content.replace(/\s+/g, " ").trim();
+  const trimmed = redactSpoilers(content).replace(/\s+/g, " ").trim();
   return trimmed.length <= max ? trimmed : `${trimmed.slice(0, max)}…`;
 }
 
@@ -75,50 +79,79 @@ export function mapDmReactions(
   return [...byEmoji.values()];
 }
 
-export async function toDmMessageDTO(
-  row: {
+export type DmMessageRow = {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  type: "text" | "system";
+  systemKind: string | null;
+  encryptedContent: string;
+  contentIv: string;
+  contentAuthTag: string;
+  encryptionKeyVersion: number;
+  replyToMessageId: string | null;
+  parentId?: string | null;
+  threadReplyCount?: number;
+  lastThreadReplyAt?: Date | null;
+  forwardedFromMessageId?: string | null;
+  forwardAttribution?: boolean;
+  editedAt: Date | null;
+  deletedAt: Date | null;
+  deletedForEveryone: boolean;
+  clientMessageId: string | null;
+  sequence: bigint;
+  createdAt: Date;
+  sender?: UserRow | null;
+  replyToMessage?: {
     id: string;
-    conversationId: string;
     senderId: string;
-    type: "text" | "system";
-    systemKind: string | null;
+    deletedAt: Date | null;
+    deletedForEveryone: boolean;
     encryptedContent: string;
     contentIv: string;
     contentAuthTag: string;
     encryptionKeyVersion: number;
-    replyToMessageId: string | null;
-    editedAt: Date | null;
+    sender?: UserRow | null;
+  } | null;
+  reactions?: Array<{ emoji: string; emojiUnified: string; userId: string }>;
+  mediaLinks?: Array<{
+    sortOrder: number;
+    caption: string | null;
+    isSpoiler?: boolean;
+    mediaAttachment: MediaAttachment;
+  }>;
+  quotations?: Array<{
+    quotedMessageId: string;
+    sortOrder: number;
+    snapshotExcerpt: string;
+    snapshotAuthorId: string;
+    snapshotAuthor?: UserRow | null;
+    quotedMessage?: { deletedAt: Date | null; deletedForEveryone: boolean } | null;
+  }>;
+  forwardedFrom?: {
+    id: string;
+    senderId: string;
     deletedAt: Date | null;
     deletedForEveryone: boolean;
-    clientMessageId: string | null;
-    sequence: bigint;
-    createdAt: Date;
     sender?: UserRow | null;
-    replyToMessage?: {
-      id: string;
-      senderId: string;
-      deletedAt: Date | null;
-      deletedForEveryone: boolean;
-      encryptedContent: string;
-      contentIv: string;
-      contentAuthTag: string;
-      encryptionKeyVersion: number;
-      sender?: UserRow | null;
-    } | null;
-    reactions?: Array<{ emoji: string; emojiUnified: string; userId: string }>;
-    mediaLinks?: Array<{
-      sortOrder: number;
-      caption: string | null;
-      mediaAttachment: MediaAttachment;
-    }>;
-  },
+  } | null;
+  _count?: { revisions?: number };
+  threadFollowers?: Array<{ userId: string }>;
+};
+
+export async function toDmMessageDTO(
+  row: DmMessageRow,
   viewerId: string,
-  options?: { hiddenForMe?: boolean; nickname?: string | null },
+  options?: {
+    hiddenForMe?: boolean;
+    nickname?: string | null;
+    pinnedByMe?: boolean;
+    savedByMe?: boolean;
+    followedByMe?: boolean;
+  },
 ): Promise<DmMessageDTO> {
   const deleted = Boolean(row.deletedAt) || row.deletedForEveryone;
-  const content = deleted
-    ? ""
-    : decryptMessageContent(row);
+  const content = deleted ? "" : decryptMessageContent(row);
 
   let replyTo: DmReplyPreviewDTO | null = null;
   if (row.replyToMessageId) {
@@ -150,26 +183,80 @@ export async function toDmMessageDTO(
       ...link.mediaAttachment,
       sortOrder: link.sortOrder,
       caption: link.caption,
+      isSpoiler: link.isSpoiler ?? false,
     }),
   );
+
+  const quotations: DmQuotationDTO[] = (row.quotations ?? []).map((q) => ({
+    quotedMessageId: q.quotedMessageId,
+    sortOrder: q.sortOrder,
+    snapshotExcerpt: q.snapshotExcerpt,
+    snapshotAuthorId: q.snapshotAuthorId,
+    snapshotAuthorName:
+      q.snapshotAuthor?.displayName ?? q.snapshotAuthor?.username ?? "Unknown",
+    unavailable: Boolean(
+      q.quotedMessage?.deletedAt || q.quotedMessage?.deletedForEveryone,
+    ),
+  }));
+
+  let thread: DmThreadSummaryDTO | null = null;
+  if (!row.parentId && (row.threadReplyCount ?? 0) > 0) {
+    const followedByMe =
+      options?.followedByMe ??
+      Boolean(row.threadFollowers?.some((f) => f.userId === viewerId));
+    thread = {
+      replyCount: row.threadReplyCount ?? 0,
+      lastReplyAt: row.lastThreadReplyAt?.toISOString() ?? null,
+      followedByMe,
+    };
+  } else if (!row.parentId && row.threadReplyCount === 0) {
+    thread = {
+      replyCount: 0,
+      lastReplyAt: null,
+      followedByMe:
+        options?.followedByMe ??
+        Boolean(row.threadFollowers?.some((f) => f.userId === viewerId)),
+    };
+  }
+
+  let forward: DmForwardMetaDTO | null = null;
+  if (row.forwardedFromMessageId) {
+    const fromSender = row.forwardedFrom?.sender;
+    const unavailable =
+      !row.forwardedFrom ||
+      row.forwardedFrom.deletedAt ||
+      row.forwardedFrom.deletedForEveryone;
+    forward = {
+      fromMessageId: unavailable ? null : row.forwardedFromMessageId,
+      fromSenderName: row.forwardAttribution
+        ? (fromSender?.displayName ?? fromSender?.username ?? "Unknown")
+        : null,
+      withAttribution: Boolean(row.forwardAttribution),
+    };
+  }
 
   return {
     id: row.id,
     conversationId: row.conversationId,
     senderId: row.senderId,
-    sender: row.sender
-      ? toDmUserSummary(row.sender, options?.nickname ?? null)
-      : null,
+    sender: row.sender ? toDmUserSummary(row.sender, options?.nickname ?? null) : null,
     type: row.type,
     systemKind: row.systemKind as DmMessageDTO["systemKind"],
     content: content.trim() === "" && attachments.length > 0 ? "" : content,
     replyTo,
+    parentId: row.parentId ?? null,
+    quotations,
+    thread: row.parentId ? null : thread,
+    forward,
     reactions: mapDmReactions(row.reactions ?? [], viewerId),
     attachments: deleted ? [] : attachments,
     editedAt: row.editedAt?.toISOString() ?? null,
+    revisionCount: row._count?.revisions ?? 0,
     deletedAt: row.deletedAt?.toISOString() ?? null,
     deletedForEveryone: row.deletedForEveryone,
     hiddenForMe: Boolean(options?.hiddenForMe),
+    pinnedByMe: options?.pinnedByMe,
+    savedByMe: options?.savedByMe,
     clientMessageId: row.clientMessageId,
     sequence: row.sequence.toString(),
     createdAt: row.createdAt.toISOString(),
@@ -193,6 +280,10 @@ export function previewFromEncrypted(row: {
   } catch {
     return "";
   }
+}
+
+export function snapshotExcerptFromContent(content: string, max = 280): string {
+  return excerptForSnapshot(content, max);
 }
 
 export function toConversationListItem(input: {

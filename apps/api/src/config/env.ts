@@ -136,6 +136,57 @@ const envSchema = z.object({
     .default("false")
     .transform((value) => value === "true" || value === "1"),
   ANTIVIRUS_COMMAND: z.string().optional(),
+
+  // DM advanced messaging
+  DM_EDITING_ENABLED: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
+  DM_EDIT_WINDOW_SECONDS: z.coerce.number().int().min(0).default(0),
+  DM_EDIT_HISTORY_ENABLED: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
+  DM_EDIT_HISTORY_VISIBILITY: z.enum(["conversation", "author_admins"]).default("conversation"),
+  DM_MAX_REVISIONS: z.coerce.number().int().positive().default(50),
+  DM_THREADS_ENABLED: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
+  DM_FORWARDING_ENABLED: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
+  DM_MULTI_SELECT_LIMIT: z.coerce.number().int().positive().default(20),
+  DM_SPOILERS_ENABLED: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
+
+  // Channel advanced messaging
+  CHANNEL_EDIT_HISTORY_ENABLED: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
+  CHANNEL_EDIT_WINDOW_SECONDS: z.coerce.number().int().min(0).default(0),
+  CHANNEL_MAX_REVISIONS: z.coerce.number().int().positive().default(50),
+  CHANNEL_FORWARDING_ENABLED: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
+  CHANNEL_MULTI_SELECT_LIMIT: z.coerce.number().int().positive().default(20),
+  CHANNEL_SPOILERS_ENABLED: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
 });
 
 const parsed = envSchema.safeParse(process.env);

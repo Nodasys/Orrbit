@@ -118,3 +118,35 @@ export function emitDmGroupMemberAdded(conversationId: string, payload: unknown)
 export function emitDmGroupMemberRemoved(conversationId: string, payload: unknown): void {
   emitToDm(conversationId, SOCKET_EVENTS.DM_GROUP_MEMBER_REMOVED, payload);
 }
+
+export function emitDmPinUpdated(
+  conversationId: string,
+  payload: { messageId: string; pinned: boolean; pinnedById?: string },
+): void {
+  emitToDm(conversationId, SOCKET_EVENTS.DM_PIN_UPDATED, payload);
+}
+
+export function emitDmSaveUpdated(
+  userId: string,
+  payload: { messageId: string; saved: boolean },
+): void {
+  emitToUser(userId, SOCKET_EVENTS.DM_SAVE_UPDATED, payload);
+}
+
+export function emitDmThreadSummaryUpdated(
+  conversationId: string,
+  payload: {
+    rootMessageId: string;
+    replyCount: number;
+    lastReplyAt: string | null;
+  },
+): void {
+  emitToDm(conversationId, SOCKET_EVENTS.DM_THREAD_SUMMARY_UPDATED, payload);
+}
+
+export function emitDmThreadReplyCreated(
+  conversationId: string,
+  payload: { rootMessageId: string; message: DmMessageDTO },
+): void {
+  emitToDm(conversationId, SOCKET_EVENTS.DM_THREAD_REPLY_CREATED, payload);
+}

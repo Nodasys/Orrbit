@@ -15,6 +15,10 @@ import { MessageLinkPreviews } from "./messages/MessageLinkPreviews.js";
 import { InlineReplyQuote } from "./messages/InlineReplyQuote.js";
 import { ThreadSummary } from "./messages/ThreadSummary.js";
 import { MessageReactions } from "./messages/MessageReactions.js";
+import { QuotationBlock } from "./dm/QuotationBlock.js";
+import { ChannelRevisionModal } from "./messages/ChannelRevisionModal.js";
+import { openContextMenu } from "./context-menu/ContextMenu.js";
+import type { ContextMenuEntry } from "../store/contextMenu.js";
 import { textareaClass } from "../lib/fieldStyles.js";
 import { cn } from "../lib/cn.js";
 import { useSettingsStore } from "../store/settings.js";
@@ -44,6 +48,17 @@ export function MessageItem({
   const retryMessage = useChatStore((s) => s.retryMessage);
   const toggleReaction = useChatStore((s) => s.toggleReaction);
   const getMemberDisplayName = useChatStore((s) => s.getMemberDisplayName);
+  const selectionMode = useChatStore((s) => s.selectionMode);
+  const selectedIds = useChatStore((s) => s.selectedMessageIds);
+  const toggleSelected = useChatStore((s) => s.toggleSelectedMessage);
+  const enterSelectionMode = useChatStore((s) => s.enterSelectionMode);
+  const setQuoteTargets = useChatStore((s) => s.setQuoteTargets);
+  const pinMessage = useChatStore((s) => s.pinMessage);
+  const unpinMessage = useChatStore((s) => s.unpinMessage);
+  const saveMessage = useChatStore((s) => s.saveMessage);
+  const unsaveMessage = useChatStore((s) => s.unsaveMessage);
+  const jumpToMessage = useChatStore((s) => s.jumpToMessage);
+  const openForwardPicker = useChatStore((s) => s.openForwardPicker);
   const openProfile = useUserProfileStore((s) => s.openProfile);
   const setReplyTarget = useMessageUiStore((s) => s.setReplyTarget);
   const setHighlightMessageId = useMessageUiStore((s) => s.setHighlightMessageId);
@@ -56,7 +71,9 @@ export function MessageItem({
   const authorName = getMemberDisplayName(message.author.id, message.author.displayName);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(message.content);
+  const [showRevisions, setShowRevisions] = useState(false);
   const highlighted = useMessageUiStore((s) => s.highlightMessageId === message.id);
+  const selected = selectedIds.includes(message.id);
 
   const openAuthorProfile = (event: React.MouseEvent) => {
     openProfile(message.author.id, profileAnchorFromEvent(event));
@@ -72,22 +89,105 @@ export function MessageItem({
 
   const jumpToReferenced = () => {
     if (!message.replyTo) return;
+    void jumpToMessage(message.channelId, message.replyTo.id);
     setHighlightMessageId(message.replyTo.id);
-    document
-      .querySelector(`[data-message-id="${message.replyTo.id}"]`)
-      ?.scrollIntoView({ behavior: "smooth", block: "center" });
     window.setTimeout(() => setHighlightMessageId(null), 1800);
+  };
+
+  const openMenu = (event: React.MouseEvent) => {
+    event.preventDefault();
+    const entries: ContextMenuEntry[] = [
+      {
+        type: "action",
+        label: t("message.reply"),
+        onClick: () => setReplyTarget(buildReplyTarget(message, authorName)),
+      },
+      {
+        type: "action",
+        label: t("message.quote"),
+        onClick: () => setQuoteTargets(message.channelId, [message.id]),
+      },
+    ];
+    if (!inThread && !message.parentId) {
+      entries.push({
+        type: "action",
+        label: t("message.replyInThread"),
+        onClick: () => void openThread(message.id),
+      });
+    }
+    if (isOwn && !editing) {
+      entries.push({
+        type: "action",
+        label: t("message.edit"),
+        onClick: () => {
+          setDraft(message.content);
+          setEditing(true);
+        },
+      });
+    }
+    entries.push({
+      type: "action",
+      label: t("message.forward"),
+      onClick: () => {
+        enterSelectionMode([message.id]);
+        openForwardPicker([message.id]);
+      },
+    });
+    entries.push({
+      type: "action",
+      label: message.savedByMe ? t("message.unfavorite") : t("message.favorite"),
+      onClick: () =>
+        void (message.savedByMe ? unsaveMessage(message.id) : saveMessage(message.id)),
+    });
+    entries.push({
+      type: "action",
+      label: message.pinnedByMe ? t("message.unpin") : t("message.pin"),
+      onClick: () =>
+        void (message.pinnedByMe ? unpinMessage(message.id) : pinMessage(message.id)),
+    });
+    entries.push({
+      type: "action",
+      label: t("message.copy"),
+      onClick: () => void navigator.clipboard.writeText(message.content),
+    });
+    entries.push({
+      type: "action",
+      label: t("message.select"),
+      onClick: () => enterSelectionMode([message.id]),
+    });
+    if (isOwn) {
+      entries.push({ type: "separator" });
+      entries.push({
+        type: "action",
+        label: t("message.delete"),
+        danger: true,
+        onClick: () => void deleteMessage(message.id),
+      });
+    }
+    openContextMenu(event, entries);
   };
 
   return (
     <div
       data-message-id={message.id}
+      onContextMenu={openMenu}
       className={cn(
         "group relative flex gap-3 px-3 hover:bg-bg-raised/60",
         groupStart ? "mt-4 pt-0.5 first:mt-0" : "mt-1 py-0.5",
         highlighted && "bg-brand/10 ring-1 ring-brand/30",
+        selected && "bg-brand/15",
       )}
     >
+      {selectionMode && (
+        <button
+          type="button"
+          className="mt-2 h-4 w-4 shrink-0 rounded border border-border"
+          aria-pressed={selected}
+          onClick={() => toggleSelected(message.id)}
+        >
+          {selected ? "✓" : ""}
+        </button>
+      )}
       <div className="w-9 shrink-0">
         {showHeader ? (
           <button type="button" onClick={openAuthorProfile} className="rounded-full">
@@ -114,9 +214,26 @@ export function MessageItem({
           </div>
         )}
 
+        {message.forward?.withAttribution && (
+          <p className="mb-1 text-[10px] text-content-faint">
+            {t("message.forwardedFrom", {
+              name: message.forward.fromAuthorName ?? t("message.unknownUser"),
+            })}
+          </p>
+        )}
+
         {message.replyTo && (
           <InlineReplyQuote replyTo={message.replyTo} onJump={jumpToReferenced} />
         )}
+
+        <QuotationBlock
+          quotations={message.quotations ?? []}
+          onJump={(id) => {
+            void jumpToMessage(message.channelId, id);
+            setHighlightMessageId(id);
+            window.setTimeout(() => setHighlightMessageId(null), 1800);
+          }}
+        />
 
         {editing ? (
           <div className="mt-1 flex flex-col gap-2">
@@ -136,10 +253,10 @@ export function MessageItem({
             />
             <div className="flex gap-2">
               <Button size="sm" onClick={() => void submitEdit()}>
-                Save
+                {t("common.save", { defaultValue: "Save" })}
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
-                Cancel
+                {t("common.cancel", { defaultValue: "Cancel" })}
               </Button>
             </div>
           </div>
@@ -167,7 +284,13 @@ export function MessageItem({
                 />
               ) : null}
               {message.isEdited && (
-                <span className="ml-1 text-xs text-content-faint">(edited)</span>
+                <button
+                  type="button"
+                  className="ml-1 text-xs text-content-faint underline-offset-2 hover:underline"
+                  onClick={() => setShowRevisions(true)}
+                >
+                  ({t("message.edited")})
+                </button>
               )}
             </p>
             {(message.attachments?.length ?? 0) > 0 && (
@@ -212,52 +335,39 @@ export function MessageItem({
         )}
       </div>
 
-      <div className="absolute right-3 top-0 hidden gap-1 rounded-md border border-border bg-bg-panel p-0.5 group-hover:flex">
-        <button
-          type="button"
-          onClick={() => void toggleReaction(message.channelId, message.id, "👍")}
-          className="rounded px-2 py-1 text-xs text-content-muted hover:bg-bg-hover hover:text-content"
-        >
-          👍
-        </button>
-        {!inThread && (
-          <>
-            <button
-              type="button"
-              onClick={() => setReplyTarget(buildReplyTarget(message, authorName))}
-              className="rounded px-2 py-1 text-xs text-content-muted hover:bg-bg-hover hover:text-content"
-            >
-              {t("message.reply")}
-            </button>
-            <button
-              type="button"
-              onClick={() => void openThread(message.id)}
-              className="rounded px-2 py-1 text-xs text-content-muted hover:bg-bg-hover hover:text-content"
-            >
-              {t("message.replyInThread")}
-            </button>
-          </>
-        )}
-        {isOwn && !editing && (
-          <>
-            <button
-              onClick={() => {
-                setDraft(message.content);
-                setEditing(true);
-              }}
-              className="rounded px-2 py-1 text-xs text-content-muted hover:bg-bg-hover hover:text-content"
-            >
-              Edit
-            </button>
-            <button
-              onClick={() => void deleteMessage(message.id)}
-              className="rounded px-2 py-1 text-xs text-danger hover:bg-danger/10"
-            >
-              Delete
-            </button>
-          </>
-        )}
-      </div>
+      {!selectionMode && (
+        <div className="absolute right-3 top-0 hidden gap-1 rounded-md border border-border bg-bg-panel p-0.5 group-hover:flex">
+          <button
+            type="button"
+            onClick={() => void toggleReaction(message.channelId, message.id, "👍")}
+            className="rounded px-2 py-1 text-xs text-content-muted hover:bg-bg-hover hover:text-content"
+          >
+            👍
+          </button>
+          {!inThread && (
+            <>
+              <button
+                type="button"
+                onClick={() => setReplyTarget(buildReplyTarget(message, authorName))}
+                className="rounded px-2 py-1 text-xs text-content-muted hover:bg-bg-hover hover:text-content"
+              >
+                {t("message.reply")}
+              </button>
+              <button
+                type="button"
+                onClick={() => void openThread(message.id)}
+                className="rounded px-2 py-1 text-xs text-content-muted hover:bg-bg-hover hover:text-content"
+              >
+                {t("message.replyInThread")}
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
+      {showRevisions && (
+        <ChannelRevisionModal messageId={message.id} onClose={() => setShowRevisions(false)} />
+      )}
     </div>
   );
 }

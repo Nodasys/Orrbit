@@ -2,6 +2,7 @@ import { create } from "zustand";
 import {
   DM_LIMITS,
   SOCKET_EVENTS,
+  type DmCapabilitiesDTO,
   type DmConversationDetailDTO,
   type DmConversationListItemDTO,
   type DmMessageDTO,
@@ -27,8 +28,11 @@ interface QueuedDmSend {
   conversationId: string;
   content: string;
   replyToMessageId: string | null;
+  parentId: string | null;
+  quotedMessageIds: string[];
   clientMessageId: string;
   attachmentIds: string[];
+  attachmentSpoilers: boolean[];
 }
 
 interface DmState {
@@ -40,12 +44,24 @@ interface DmState {
   filter: DmFilter;
   draftsByConversation: Record<string, { content: string; replyToMessageId: string | null }>;
   replyTargetByConversation: Record<string, DmMessageDTO | null>;
+  quoteIdsByConversation: Record<string, string[]>;
   typingByConversation: Record<string, DmTypingUser[]>;
   sendQueueByUserId: Record<string, QueuedDmSend[]>;
   loadingConversations: boolean;
   loadingMessages: boolean;
   loadingOlder: boolean;
   error: string | null;
+  capabilities: DmCapabilitiesDTO | null;
+  selectionMode: boolean;
+  selectedMessageIds: string[];
+  editingMessageId: string | null;
+  activeThreadRootId: string | null;
+  activeThreadRoot: DmMessageDTO | null;
+  threadRepliesByRoot: Record<string, DmMessageDTO[]>;
+  loadingThread: boolean;
+  forwardMessageIds: string[] | null;
+  pinnedPanelOpen: boolean;
+  favoritesPanelOpen: boolean;
 
   attachRealtime: () => () => void;
   loadConversations: (filter?: DmFilter) => Promise<void>;
@@ -57,7 +73,10 @@ interface DmState {
     input: {
       content: string;
       replyToMessageId?: string | null;
+      parentId?: string | null;
+      quotedMessageIds?: string[];
       attachmentIds?: string[];
+      attachmentSpoilers?: boolean[];
     },
   ) => void;
   retryMessage: (conversationId: string, clientMessageId: string) => void;
@@ -69,6 +88,8 @@ interface DmState {
     replyToMessageId?: string | null,
   ) => void;
   setReplyTarget: (conversationId: string, message: DmMessageDTO | null) => void;
+  setQuoteTargets: (conversationId: string, messageIds: string[]) => void;
+  clearQuoteTargets: (conversationId: string) => void;
   typingStart: (conversationId: string) => void;
   typingStop: (conversationId: string) => void;
   markRead: (conversationId: string, lastReadMessageId: string) => Promise<void>;
@@ -76,6 +97,23 @@ interface DmState {
   toggleReaction: (conversationId: string, messageId: string, emoji: string) => Promise<void>;
   editMessage: (messageId: string, content: string) => Promise<void>;
   deleteMessage: (messageId: string, forEveryone?: boolean) => Promise<void>;
+  startEditingMessage: (messageId: string | null) => void;
+  enterSelectionMode: (messageIds?: string[]) => void;
+  exitSelectionMode: () => void;
+  toggleSelectedMessage: (messageId: string) => void;
+  openForwardPicker: (messageIds: string[]) => void;
+  closeForwardPicker: () => void;
+  forwardSelectedMessages: (destinationConversationIds: string[]) => Promise<void>;
+  pinMessage: (messageId: string) => Promise<void>;
+  unpinMessage: (messageId: string) => Promise<void>;
+  saveMessage: (messageId: string) => Promise<void>;
+  unsaveMessage: (messageId: string) => Promise<void>;
+  setPinnedPanelOpen: (open: boolean) => void;
+  setFavoritesPanelOpen: (open: boolean) => void;
+  openThread: (messageId: string) => Promise<void>;
+  closeThread: () => void;
+  jumpToMessage: (conversationId: string, messageId: string) => Promise<void>;
+  loadCapabilities: () => Promise<void>;
   flushSendQueue: () => void;
   reset: () => void;
 }
@@ -93,12 +131,24 @@ const initialState = {
   filter: "all" as DmFilter,
   draftsByConversation: {} as Record<string, { content: string; replyToMessageId: string | null }>,
   replyTargetByConversation: {} as Record<string, DmMessageDTO | null>,
+  quoteIdsByConversation: {} as Record<string, string[]>,
   typingByConversation: {} as Record<string, DmTypingUser[]>,
   sendQueueByUserId: {} as Record<string, QueuedDmSend[]>,
   loadingConversations: false,
   loadingMessages: false,
   loadingOlder: false,
   error: null as string | null,
+  capabilities: null as DmCapabilitiesDTO | null,
+  selectionMode: false,
+  selectedMessageIds: [] as string[],
+  editingMessageId: null as string | null,
+  activeThreadRootId: null as string | null,
+  activeThreadRoot: null as DmMessageDTO | null,
+  threadRepliesByRoot: {} as Record<string, DmMessageDTO[]>,
+  loadingThread: false,
+  forwardMessageIds: null as string[] | null,
+  pinnedPanelOpen: false,
+  favoritesPanelOpen: false,
 };
 
 function accountUserId(): string | null {
@@ -120,6 +170,11 @@ function normalizeDmMessage(message: DmMessageDTO): DmMessageDTO {
     attachments: message.attachments ?? [],
     replyTo: message.replyTo ?? null,
     sender: message.sender ?? null,
+    parentId: message.parentId ?? null,
+    quotations: message.quotations ?? [],
+    thread: message.thread ?? null,
+    forward: message.forward ?? null,
+    revisionCount: message.revisionCount ?? 0,
   };
 }
 
@@ -153,6 +208,19 @@ export const useDmStore = create<DmState>((set, get) => ({
 
       const upsertMessage = (message: DmMessageDTO) => {
         const normalized = normalizeDmMessage(message);
+        if (normalized.parentId) {
+          set((state) => {
+            const rootId = normalized.parentId!;
+            const existing = state.threadRepliesByRoot[rootId] ?? [];
+            const next = existing.some((item) => item.id === normalized.id)
+              ? existing.map((item) => (item.id === normalized.id ? normalized : item))
+              : [...existing, normalized];
+            return {
+              threadRepliesByRoot: { ...state.threadRepliesByRoot, [rootId]: next },
+            };
+          });
+          return;
+        }
         set((state) => {
           const existing = state.messagesByConversation[normalized.conversationId] ?? [];
           if (existing.some((item) => item.id === normalized.id)) {
@@ -408,6 +476,84 @@ export const useDmStore = create<DmState>((set, get) => ({
       socket.on(SOCKET_EVENTS.DM_GROUP_MEMBER_REMOVED, onConversationUpdated);
       socket.on(SOCKET_EVENTS.MEDIA_ATTACHMENT_UPDATED, onMediaAttachmentUpdated);
 
+      const onPinUpdated = (payload: {
+        messageId: string;
+        pinned: boolean;
+      }) => {
+        if (!isActive()) return;
+        set((state) => {
+          const next = { ...state.messagesByConversation };
+          for (const [cid, messages] of Object.entries(next)) {
+            next[cid] = messages.map((item) =>
+              item.id === payload.messageId
+                ? { ...item, pinnedByMe: payload.pinned ? true : false }
+                : item,
+            );
+          }
+          return { messagesByConversation: next };
+        });
+      };
+
+      const onSaveUpdated = (payload: { messageId: string; saved: boolean }) => {
+        if (!isActive()) return;
+        set((state) => {
+          const next = { ...state.messagesByConversation };
+          for (const [cid, messages] of Object.entries(next)) {
+            next[cid] = messages.map((item) =>
+              item.id === payload.messageId ? { ...item, savedByMe: payload.saved } : item,
+            );
+          }
+          return { messagesByConversation: next };
+        });
+      };
+
+      const onThreadSummary = (payload: {
+        rootMessageId: string;
+        replyCount: number;
+        lastReplyAt: string | null;
+      }) => {
+        if (!isActive()) return;
+        set((state) => {
+          const next = { ...state.messagesByConversation };
+          for (const [cid, messages] of Object.entries(next)) {
+            next[cid] = messages.map((item) =>
+              item.id === payload.rootMessageId
+                ? {
+                    ...item,
+                    thread: {
+                      replyCount: payload.replyCount,
+                      lastReplyAt: payload.lastReplyAt,
+                      followedByMe: item.thread?.followedByMe ?? true,
+                    },
+                  }
+                : item,
+            );
+          }
+          const root =
+            state.activeThreadRoot?.id === payload.rootMessageId
+              ? {
+                  ...state.activeThreadRoot,
+                  thread: {
+                    replyCount: payload.replyCount,
+                    lastReplyAt: payload.lastReplyAt,
+                    followedByMe: state.activeThreadRoot.thread?.followedByMe ?? true,
+                  },
+                }
+              : state.activeThreadRoot;
+          return { messagesByConversation: next, activeThreadRoot: root };
+        });
+      };
+
+      const onThreadReply = (payload: { rootMessageId: string; message: DmMessageDTO }) => {
+        if (!isActive()) return;
+        upsertMessage({ ...payload.message, parentId: payload.rootMessageId });
+      };
+
+      socket.on(SOCKET_EVENTS.DM_PIN_UPDATED, onPinUpdated);
+      socket.on(SOCKET_EVENTS.DM_SAVE_UPDATED, onSaveUpdated);
+      socket.on(SOCKET_EVENTS.DM_THREAD_SUMMARY_UPDATED, onThreadSummary);
+      socket.on(SOCKET_EVENTS.DM_THREAD_REPLY_CREATED, onThreadReply);
+
       return () => {
         socket.off(SOCKET_EVENTS.DM_CONVERSATION_CREATED, onConversationCreated);
         socket.off(SOCKET_EVENTS.DM_CONVERSATION_UPDATED, onConversationUpdated);
@@ -425,14 +571,28 @@ export const useDmStore = create<DmState>((set, get) => ({
         socket.off(SOCKET_EVENTS.DM_GROUP_MEMBER_ADDED, onConversationUpdated);
         socket.off(SOCKET_EVENTS.DM_GROUP_MEMBER_REMOVED, onConversationUpdated);
         socket.off(SOCKET_EVENTS.MEDIA_ATTACHMENT_UPDATED, onMediaAttachmentUpdated);
+        socket.off(SOCKET_EVENTS.DM_PIN_UPDATED, onPinUpdated);
+        socket.off(SOCKET_EVENTS.DM_SAVE_UPDATED, onSaveUpdated);
+        socket.off(SOCKET_EVENTS.DM_THREAD_SUMMARY_UPDATED, onThreadSummary);
+        socket.off(SOCKET_EVENTS.DM_THREAD_REPLY_CREATED, onThreadReply);
       };
     });
+  },
+
+  async loadCapabilities() {
+    try {
+      const capabilities = await api.getDmCapabilities();
+      set({ capabilities });
+    } catch {
+      /* optional */
+    }
   },
 
   async loadConversations(filter) {
     const nextFilter = filter ?? get().filter;
     set({ loadingConversations: true, error: null, filter: nextFilter });
     try {
+      if (!get().capabilities) void get().loadCapabilities();
       const page = await api.listDmConversations({ filter: nextFilter });
       set({ conversations: page.conversations, loadingConversations: false });
     } catch (err) {
@@ -528,10 +688,14 @@ export const useDmStore = create<DmState>((set, get) => ({
 
     const content = input.content.trim().slice(0, DM_LIMITS.MESSAGE_MAX_LENGTH);
     const attachmentIds = input.attachmentIds ?? [];
+    const attachmentSpoilers = input.attachmentSpoilers ?? [];
     if (!content && attachmentIds.length === 0) return;
 
     const clientMessageId = `temp-${crypto.randomUUID()}`;
     const replyToMessageId = input.replyToMessageId ?? null;
+    const parentId = input.parentId ?? null;
+    const quotedMessageIds =
+      input.quotedMessageIds ?? get().quoteIdsByConversation[conversationId] ?? [];
     const replySource =
       replyToMessageId != null
         ? (get().messagesByConversation[conversationId] ?? []).find((item) => item.id === replyToMessageId)
@@ -566,9 +730,14 @@ export const useDmStore = create<DmState>((set, get) => ({
             unavailable: Boolean(replySource.deletedAt),
           }
         : null,
+      parentId,
+      quotations: [],
+      thread: null,
+      forward: null,
       reactions: [],
       attachments: [],
       editedAt: null,
+      revisionCount: 0,
       deletedAt: null,
       deletedForEveryone: false,
       hiddenForMe: false,
@@ -581,11 +750,22 @@ export const useDmStore = create<DmState>((set, get) => ({
     set((state) => {
       const existing = state.messagesByConversation[conversationId] ?? [];
       const queue = state.sendQueueByUserId[user.id] ?? [];
+      const threadPatch =
+        parentId != null
+          ? {
+              threadRepliesByRoot: {
+                ...state.threadRepliesByRoot,
+                [parentId]: [...(state.threadRepliesByRoot[parentId] ?? []), optimistic],
+              },
+            }
+          : {
+              messagesByConversation: {
+                ...state.messagesByConversation,
+                [conversationId]: [...existing, optimistic],
+              },
+            };
       return {
-        messagesByConversation: {
-          ...state.messagesByConversation,
-          [conversationId]: [...existing, optimistic],
-        },
+        ...threadPatch,
         draftsByConversation: {
           ...state.draftsByConversation,
           [conversationId]: { content: "", replyToMessageId: null },
@@ -594,11 +774,24 @@ export const useDmStore = create<DmState>((set, get) => ({
           ...state.replyTargetByConversation,
           [conversationId]: null,
         },
+        quoteIdsByConversation: {
+          ...state.quoteIdsByConversation,
+          [conversationId]: [],
+        },
         sendQueueByUserId: {
           ...state.sendQueueByUserId,
           [user.id]: [
             ...queue,
-            { conversationId, content, replyToMessageId, clientMessageId, attachmentIds },
+            {
+              conversationId,
+              content,
+              replyToMessageId,
+              parentId,
+              quotedMessageIds,
+              clientMessageId,
+              attachmentIds,
+              attachmentSpoilers,
+            },
           ],
         },
       };
@@ -608,48 +801,79 @@ export const useDmStore = create<DmState>((set, get) => ({
 
     const confirmPersisted = (persisted: DmMessageDTO) => {
       const uid = accountUserId();
+      const normalized = { ...normalizeDmMessage(persisted), deliveryState: "sent" as const };
       set((state) => {
-        const existing = state.messagesByConversation[conversationId] ?? [];
-        const withoutTemp = existing.filter((item) => item.clientMessageId !== clientMessageId);
-        const withoutDuplicate = withoutTemp.filter((item) => item.id !== persisted.id);
-        return {
-          messagesByConversation: {
-            ...state.messagesByConversation,
-            [conversationId]: [
-              ...withoutDuplicate,
-              { ...normalizeDmMessage(persisted), deliveryState: "sent" as const },
-            ],
-          },
-          sendQueueByUserId: uid
-            ? {
+        const queuePatch = uid
+          ? {
+              sendQueueByUserId: {
                 ...state.sendQueueByUserId,
                 [uid]: (state.sendQueueByUserId[uid] ?? []).filter(
                   (item) => item.clientMessageId !== clientMessageId,
                 ),
-              }
-            : state.sendQueueByUserId,
+              },
+            }
+          : {};
+        if (normalized.parentId) {
+          const rootId = normalized.parentId;
+          const existing = state.threadRepliesByRoot[rootId] ?? [];
+          const withoutTemp = existing.filter((item) => item.clientMessageId !== clientMessageId);
+          const withoutDuplicate = withoutTemp.filter((item) => item.id !== normalized.id);
+          return {
+            ...queuePatch,
+            threadRepliesByRoot: {
+              ...state.threadRepliesByRoot,
+              [rootId]: [...withoutDuplicate, normalized],
+            },
+          };
+        }
+        const existing = state.messagesByConversation[conversationId] ?? [];
+        const withoutTemp = existing.filter((item) => item.clientMessageId !== clientMessageId);
+        const withoutDuplicate = withoutTemp.filter((item) => item.id !== persisted.id);
+        return {
+          ...queuePatch,
+          messagesByConversation: {
+            ...state.messagesByConversation,
+            [conversationId]: [...withoutDuplicate, normalized],
+          },
         };
       });
     };
 
     const markFailed = () => {
-      set((state) => ({
-        messagesByConversation: {
-          ...state.messagesByConversation,
-          [conversationId]: (state.messagesByConversation[conversationId] ?? []).map((item) =>
-            item.clientMessageId === clientMessageId
-              ? { ...item, deliveryState: "failed" as const }
-              : item,
-          ),
-        },
-      }));
+      set((state) => {
+        if (parentId) {
+          return {
+            threadRepliesByRoot: {
+              ...state.threadRepliesByRoot,
+              [parentId]: (state.threadRepliesByRoot[parentId] ?? []).map((item) =>
+                item.clientMessageId === clientMessageId
+                  ? { ...item, deliveryState: "failed" as const }
+                  : item,
+              ),
+            },
+          };
+        }
+        return {
+          messagesByConversation: {
+            ...state.messagesByConversation,
+            [conversationId]: (state.messagesByConversation[conversationId] ?? []).map((item) =>
+              item.clientMessageId === clientMessageId
+                ? { ...item, deliveryState: "failed" as const }
+                : item,
+            ),
+          },
+        };
+      });
     };
 
     const payload = {
       content,
       replyToMessageId,
+      parentId,
+      quotedMessageIds,
       clientMessageId,
       attachmentIds,
+      attachmentSpoilers,
     };
 
     const sendViaHttp = async () => {
@@ -694,9 +918,12 @@ export const useDmStore = create<DmState>((set, get) => ({
     const input = {
       content: message.content,
       replyToMessageId: message.replyTo?.id ?? null,
+      parentId: queued?.parentId ?? message.parentId ?? null,
+      quotedMessageIds: queued?.quotedMessageIds ?? [],
       attachmentIds:
         queued?.attachmentIds ??
         (message.attachments ?? []).map((attachment) => attachment.id),
+      attachmentSpoilers: queued?.attachmentSpoilers ?? [],
     };
 
     const confirmPersisted = (persisted: DmMessageDTO) => {
@@ -956,6 +1183,205 @@ export const useDmStore = create<DmState>((set, get) => ({
     } catch (err) {
       set({ error: toMessage(err) });
     }
+  },
+
+  startEditingMessage(messageId) {
+    set({ editingMessageId: messageId });
+  },
+
+  setQuoteTargets(conversationId, messageIds) {
+    set((state) => ({
+      quoteIdsByConversation: {
+        ...state.quoteIdsByConversation,
+        [conversationId]: messageIds.slice(0, DM_LIMITS.MULTI_SELECT_LIMIT),
+      },
+    }));
+  },
+
+  clearQuoteTargets(conversationId) {
+    set((state) => ({
+      quoteIdsByConversation: { ...state.quoteIdsByConversation, [conversationId]: [] },
+    }));
+  },
+
+  enterSelectionMode(messageIds = []) {
+    set({
+      selectionMode: true,
+      selectedMessageIds: messageIds.slice(0, DM_LIMITS.MULTI_SELECT_LIMIT),
+    });
+  },
+
+  exitSelectionMode() {
+    set({ selectionMode: false, selectedMessageIds: [] });
+  },
+
+  toggleSelectedMessage(messageId) {
+    set((state) => {
+      const has = state.selectedMessageIds.includes(messageId);
+      const next = has
+        ? state.selectedMessageIds.filter((id) => id !== messageId)
+        : [...state.selectedMessageIds, messageId].slice(0, DM_LIMITS.MULTI_SELECT_LIMIT);
+      return { selectedMessageIds: next, selectionMode: next.length > 0 };
+    });
+  },
+
+  openForwardPicker(messageIds) {
+    set({ forwardMessageIds: messageIds });
+  },
+
+  closeForwardPicker() {
+    set({ forwardMessageIds: null });
+  },
+
+  async forwardSelectedMessages(destinationConversationIds) {
+    const messageIds = get().forwardMessageIds ?? get().selectedMessageIds;
+    if (messageIds.length === 0) return;
+    try {
+      await api.forwardDmMessages({
+        messageIds,
+        destinationConversationIds,
+        withAttribution: true,
+      });
+    } catch (err) {
+      set({ error: toMessage(err) });
+    }
+  },
+
+  async pinMessage(messageId) {
+    try {
+      await api.pinDmMessage(messageId);
+      set((state) => {
+        const next = { ...state.messagesByConversation };
+        for (const [cid, messages] of Object.entries(next)) {
+          next[cid] = messages.map((item) =>
+            item.id === messageId ? { ...item, pinnedByMe: true } : item,
+          );
+        }
+        return { messagesByConversation: next };
+      });
+    } catch (err) {
+      set({ error: toMessage(err) });
+    }
+  },
+
+  async unpinMessage(messageId) {
+    try {
+      await api.unpinDmMessage(messageId);
+      set((state) => {
+        const next = { ...state.messagesByConversation };
+        for (const [cid, messages] of Object.entries(next)) {
+          next[cid] = messages.map((item) =>
+            item.id === messageId ? { ...item, pinnedByMe: false } : item,
+          );
+        }
+        return { messagesByConversation: next };
+      });
+    } catch (err) {
+      set({ error: toMessage(err) });
+    }
+  },
+
+  async saveMessage(messageId) {
+    try {
+      await api.saveDmMessage(messageId);
+      set((state) => {
+        const next = { ...state.messagesByConversation };
+        for (const [cid, messages] of Object.entries(next)) {
+          next[cid] = messages.map((item) =>
+            item.id === messageId ? { ...item, savedByMe: true } : item,
+          );
+        }
+        return { messagesByConversation: next };
+      });
+    } catch (err) {
+      set({ error: toMessage(err) });
+    }
+  },
+
+  async unsaveMessage(messageId) {
+    try {
+      await api.unsaveDmMessage(messageId);
+      set((state) => {
+        const next = { ...state.messagesByConversation };
+        for (const [cid, messages] of Object.entries(next)) {
+          next[cid] = messages.map((item) =>
+            item.id === messageId ? { ...item, savedByMe: false } : item,
+          );
+        }
+        return { messagesByConversation: next };
+      });
+    } catch (err) {
+      set({ error: toMessage(err) });
+    }
+  },
+
+  setPinnedPanelOpen(open) {
+    set({ pinnedPanelOpen: open, favoritesPanelOpen: open ? false : get().favoritesPanelOpen });
+  },
+
+  setFavoritesPanelOpen(open) {
+    set({ favoritesPanelOpen: open, pinnedPanelOpen: open ? false : get().pinnedPanelOpen });
+  },
+
+  async openThread(messageId) {
+    set({ loadingThread: true, error: null });
+    try {
+      const { rootId } = await api.openDmThread(messageId);
+      const [page, rootFromList] = await Promise.all([
+        api.listDmThreadReplies(rootId, { limit: DM_LIMITS.MESSAGE_PAGE_SIZE }),
+        Promise.resolve(
+          (get().messagesByConversation[get().activeConversationId ?? ""] ?? []).find(
+            (item) => item.id === rootId,
+          ) ?? null,
+        ),
+      ]);
+      set({
+        activeThreadRootId: rootId,
+        activeThreadRoot: rootFromList,
+        threadRepliesByRoot: {
+          ...get().threadRepliesByRoot,
+          [rootId]: page.messages.map(normalizeDmMessage),
+        },
+        loadingThread: false,
+      });
+    } catch (err) {
+      set({ loadingThread: false, error: toMessage(err) });
+    }
+  },
+
+  closeThread() {
+    set({ activeThreadRootId: null, activeThreadRoot: null, loadingThread: false });
+  },
+
+  async jumpToMessage(conversationId, messageId) {
+    if (get().activeConversationId !== conversationId) {
+      await get().openConversation(conversationId);
+    }
+    const existing = (get().messagesByConversation[conversationId] ?? []).some(
+      (item) => item.id === messageId,
+    );
+    if (!existing) {
+      try {
+        const page = await api.listDmMessages(conversationId, {
+          around: messageId,
+          limit: DM_LIMITS.MESSAGE_PAGE_SIZE,
+        });
+        set((state) => ({
+          messagesByConversation: {
+            ...state.messagesByConversation,
+            [conversationId]: page.messages.map(normalizeDmMessage),
+          },
+        }));
+      } catch (err) {
+        set({ error: toMessage(err) });
+        return;
+      }
+    }
+    requestAnimationFrame(() => {
+      document
+        .querySelector(`[data-message-id="${messageId}"]`)
+        ?.scrollIntoView({ block: "center", behavior: "smooth" });
+    });
   },
 
   flushSendQueue() {

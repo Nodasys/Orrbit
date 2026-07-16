@@ -6,12 +6,19 @@ import { ChatHeader } from "./ChatHeader.js";
 import { MessageList } from "./MessageList.js";
 import { MessageComposer } from "./MessageComposer.js";
 import { TypingIndicator } from "./TypingIndicator.js";
+import { ChannelSelectionBar } from "./messages/ChannelSelectionBar.js";
+import { ChannelForwardPicker } from "./messages/ChannelForwardPicker.js";
+import {
+  ChannelFavoritesPanel,
+  ChannelPinnedPanel,
+} from "./messages/ChannelSidePanels.js";
 import { Icon } from "./ui/Icons.js";
 
 export function ChatArea() {
   const { t } = useTranslation();
   const channels = useChatStore((s) => s.channels);
   const activeChannelId = useChatStore((s) => s.activeChannelId);
+  const selectionMode = useChatStore((s) => s.selectionMode);
   const channel = channels.find((c) => c.id === activeChannelId) ?? null;
   const [dragOver, setDragOver] = useState(false);
   const [incomingFiles, setIncomingFiles] = useState<File[] | null>(null);
@@ -76,8 +83,11 @@ export function ChatArea() {
       onDrop={onDrop}
     >
       <ChatHeader channel={channel} />
+      <ChannelPinnedPanel channelId={channel.id} />
+      <ChannelFavoritesPanel />
       <MessageList channelId={channel.id} />
       <TypingIndicator channelId={channel.id} />
+      {selectionMode && <ChannelSelectionBar channelId={channel.id} />}
       <div className="shrink-0">
         <MessageComposer
           channelId={channel.id}
@@ -86,6 +96,7 @@ export function ChatArea() {
           onIncomingFilesConsumed={() => setIncomingFiles(null)}
         />
       </div>
+      <ChannelForwardPicker />
       {dragOver && (
         <div
           className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-bg-panel/80 backdrop-blur-[2px]"

@@ -1,11 +1,27 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ChannelDTO, DisplayPresenceStatus, WorkspaceMemberDTO } from "@orrbit/shared";
-import { isValidWorkspaceMember, resolveWorkspaceMemberName } from "@orrbit/shared";
+import { isValidWorkspaceMember, resolveWorkspaceMemberName, applySpoilerRanges } from "@orrbit/shared";
 import { cn } from "../../lib/cn.js";
 import { composerInputClass } from "../../lib/fieldStyles.js";
 import { Avatar } from "../ui/Avatar.js";
 import { PresenceDot } from "../presence/PresenceDot.js";
+import { Icon } from "../ui/Icons.js";
+
+type SpoilerRange = { id: string; start: number; end: number; text: string };
+
+function remapSpoilerRanges(ranges: SpoilerRange[], nextValue: string): SpoilerRange[] {
+  return ranges.flatMap((range) => {
+    if (nextValue.slice(range.start, range.end) === range.text) return [range];
+    const nearby = nextValue.indexOf(range.text, Math.max(0, range.start - 32));
+    if (nearby !== -1) {
+      return [{ ...range, start: nearby, end: nearby + range.text.length }];
+    }
+    const anywhere = nextValue.indexOf(range.text);
+    if (anywhere === -1) return [];
+    return [{ ...range, start: anywhere, end: anywhere + range.text.length }];
+  });
+}
 
 export interface MentionComposerSubmit {
   content: string;
@@ -16,6 +32,7 @@ export interface MentionComposerSubmit {
 export interface MentionComposerHandle {
   submit: () => void;
   insertAtCaret: (text: string) => void;
+  wrapSelectionAsSpoiler: () => void;
 }
 
 interface MentionComposerProps {
@@ -86,6 +103,7 @@ export const MentionComposer = forwardRef<MentionComposerHandle, MentionComposer
     const [menuDismissed, setMenuDismissed] = useState(false);
     const [mentionedUserIds, setMentionedUserIds] = useState<string[]>([]);
     const [mentionedChannelIds, setMentionedChannelIds] = useState<string[]>([]);
+    const [spoilerRanges, setSpoilerRanges] = useState<SpoilerRange[]>([]);
 
     const trigger = menuDismissed ? null : getTrigger(value, cursor);
 
@@ -184,22 +202,42 @@ export const MentionComposer = forwardRef<MentionComposerHandle, MentionComposer
       });
     };
 
+    const wrapSelectionAsSpoiler = () => {
+      const textarea = textareaRef.current;
+      const start = textarea?.selectionStart ?? value.length;
+      const end = textarea?.selectionEnd ?? value.length;
+      if (start === end) return;
+      const text = value.slice(start, end);
+      if (!text.trim()) return;
+      setSpoilerRanges((prev) => {
+        const withoutOverlap = prev.filter((range) => range.end <= start || range.start >= end);
+        return [...withoutOverlap, { id: crypto.randomUUID(), start, end, text }];
+      });
+      requestAnimationFrame(() => {
+        textarea?.focus();
+        textarea?.setSelectionRange(end, end);
+        setCursor(end);
+      });
+    };
+
     const submit = () => {
       if (disabled) return;
       onSubmit({
-        content: value.trim(),
+        content: applySpoilerRanges(value, spoilerRanges).trim(),
         mentionedUserIds,
         mentionedChannelIds,
       });
       setMentionedUserIds([]);
       setMentionedChannelIds([]);
+      setSpoilerRanges([]);
     };
 
-    useImperativeHandle(ref, () => ({ submit, insertAtCaret }), [
+    useImperativeHandle(ref, () => ({ submit, insertAtCaret, wrapSelectionAsSpoiler }), [
       value,
       disabled,
       mentionedUserIds,
       mentionedChannelIds,
+      spoilerRanges,
       onSubmit,
       onChange,
     ]);
@@ -207,7 +245,31 @@ export const MentionComposer = forwardRef<MentionComposerHandle, MentionComposer
     const menuOpen = Boolean(trigger);
 
     return (
-      <div className={cn("relative flex min-w-0 flex-1 items-center", className)}>
+      <div className={cn("relative flex min-w-0 flex-1 flex-col", className)}>
+        {spoilerRanges.length > 0 && (
+          <div className="mb-1 flex flex-wrap gap-1">
+            {spoilerRanges.map((range) => (
+              <span
+                key={range.id}
+                className="inline-flex max-w-full items-center gap-1 rounded-md border border-border bg-bg-raised px-2 py-0.5 text-[11px] text-content-muted"
+              >
+                <Icon name="eyeOff" size={12} className="shrink-0 text-content-faint" />
+                <span className="truncate">{range.text}</span>
+                <button
+                  type="button"
+                  className="shrink-0 rounded p-0.5 text-content-faint hover:bg-bg-hover hover:text-content"
+                  aria-label={t("common.close", { defaultValue: "Remove" })}
+                  onClick={() =>
+                    setSpoilerRanges((prev) => prev.filter((item) => item.id !== range.id))
+                  }
+                >
+                  <Icon name="close" size={10} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+        <div className="relative flex min-w-0 flex-1 items-center">
         <textarea
           ref={textareaRef}
           value={value}
@@ -215,8 +277,10 @@ export const MentionComposer = forwardRef<MentionComposerHandle, MentionComposer
           disabled={disabled}
           placeholder={placeholder}
           onChange={(event) => {
-            onChange(event.target.value);
-            setCursor(event.target.selectionStart ?? event.target.value.length);
+            const next = event.target.value;
+            setSpoilerRanges((prev) => remapSpoilerRanges(prev, next));
+            onChange(next);
+            setCursor(event.target.selectionStart ?? next.length);
             onKeyActivity?.();
           }}
           onClick={(event) =>
@@ -315,6 +379,7 @@ export const MentionComposer = forwardRef<MentionComposerHandle, MentionComposer
             )}
           </div>
         )}
+        </div>
       </div>
     );
   },

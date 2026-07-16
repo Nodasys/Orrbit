@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { DM_LIMITS, MEDIA_LIMITS, type MediaAttachmentDTO } from "@orrbit/shared";
+import {
+  DM_LIMITS,
+  MEDIA_LIMITS,
+  applySpoilerRanges,
+  isBlankMessageContent,
+  type DmMessageDTO,
+  type MediaAttachmentDTO,
+} from "@orrbit/shared";
 import { useDmStore } from "../../store/dm.js";
 import { canSendMessages } from "../../lib/connection-send-policy.js";
 import { useConnectionStore } from "../../store/connection.js";
@@ -9,6 +16,9 @@ import { cn } from "../../lib/cn.js";
 import { Icon } from "../ui/Icons.js";
 import { api } from "../../lib/api.js";
 import { filesFromDataTransfer, isFileDrag } from "../../lib/file-drag.js";
+
+const EMPTY_QUOTE_IDS: string[] = [];
+const EMPTY_MESSAGES: DmMessageDTO[] = [];
 
 interface PendingFile {
   localId: string;
@@ -19,6 +29,7 @@ interface PendingFile {
   attachment?: MediaAttachmentDTO;
   sessionId?: string;
   sendAsDocument: boolean;
+  spoiler: boolean;
   previewUrl?: string;
 }
 
@@ -32,10 +43,12 @@ export function DmComposer({
   conversationId,
   incomingFiles,
   onIncomingFilesConsumed,
+  threadRootId,
 }: {
   conversationId: string;
   incomingFiles?: File[] | null;
   onIncomingFilesConsumed?: () => void;
+  threadRootId?: string | null;
 }) {
   const { t } = useTranslation();
   const sendMessage = useDmStore((s) => s.sendMessage);
@@ -45,6 +58,13 @@ export function DmComposer({
   const draft = useDmStore((s) => s.draftsByConversation[conversationId]);
   const replyTarget = useDmStore((s) => s.replyTargetByConversation[conversationId] ?? null);
   const setReplyTarget = useDmStore((s) => s.setReplyTarget);
+  const quoteIds = useDmStore(
+    (s) => s.quoteIdsByConversation[conversationId] ?? EMPTY_QUOTE_IDS,
+  );
+  const clearQuoteTargets = useDmStore((s) => s.clearQuoteTargets);
+  const messages = useDmStore(
+    (s) => s.messagesByConversation[conversationId] ?? EMPTY_MESSAGES,
+  );
   const canSendDetail = useDmStore((s) => s.activeDetail?.canSend !== false);
   const sendBlockedReason = useDmStore((s) => s.activeDetail?.sendBlockedReason);
   const connectionPhase = useConnectionStore((s) => s.phase);
@@ -52,6 +72,9 @@ export function DmComposer({
   const canSend = canSendMessages(connectionPhase, apiReachable) && canSendDetail;
   const [value, setValue] = useState(draft?.content ?? "");
   const [pending, setPending] = useState<PendingFile[]>([]);
+  const [spoilerRanges, setSpoilerRanges] = useState<
+    Array<{ id: string; start: number; end: number; text: string }>
+  >([]);
   const [dragOver, setDragOver] = useState(false);
   const dragDepth = useRef(0);
   const typingRef = useRef(false);
@@ -66,6 +89,7 @@ export function DmComposer({
 
   useEffect(() => {
     setValue(draft?.content ?? "");
+    setSpoilerRanges([]);
     setPending((list) => {
       for (const item of list) {
         if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
@@ -102,6 +126,7 @@ export function DmComposer({
           progress: 0,
           status: "uploading",
           sendAsDocument,
+          spoiler: false,
           previewUrl,
         },
       ]);
@@ -112,6 +137,7 @@ export function DmComposer({
           mimeType: file.type || undefined,
           sizeBytes: file.size,
           sendAsDocument,
+          spoiler: false,
           idempotencyKey: `dm-${conversationId}-${localId}`,
           chunked: false,
         });
@@ -180,17 +206,24 @@ export function DmComposer({
   };
 
   const submit = () => {
-    const trimmed = value.trim();
+    const content = applySpoilerRanges(value, spoilerRanges).trim();
     const readyAttachments = pending.filter((item) => item.status === "ready" && item.attachment);
-    if ((!trimmed && readyAttachments.length === 0) || !canSend) return;
+    if ((isBlankMessageContent(content) && readyAttachments.length === 0) || !canSend) return;
     if (pending.some((item) => item.status === "uploading")) return;
 
     sendMessage(conversationId, {
-      content: trimmed.slice(0, DM_LIMITS.MESSAGE_MAX_LENGTH),
+      content: isBlankMessageContent(content)
+        ? ""
+        : content.slice(0, DM_LIMITS.MESSAGE_MAX_LENGTH),
       replyToMessageId: replyTarget?.id ?? draft?.replyToMessageId ?? null,
+      parentId: threadRootId ?? null,
+      quotedMessageIds: quoteIds,
       attachmentIds: readyAttachments.map((item) => item.attachment!.id),
+      attachmentSpoilers: readyAttachments.map((item) => item.spoiler),
     });
     setValue("");
+    setSpoilerRanges([]);
+    clearQuoteTargets(conversationId);
     setPending((list) => {
       for (const item of list) {
         if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
@@ -200,6 +233,24 @@ export function DmComposer({
     pendingCountRef.current = 0;
     stopTyping();
     textareaRef.current?.focus();
+  };
+
+  const wrapSelectionAsSpoiler = () => {
+    const el = textareaRef.current;
+    if (!el) return;
+    const start = el.selectionStart;
+    const end = el.selectionEnd;
+    if (start === end) return;
+    const text = value.slice(start, end);
+    if (!text.trim()) return;
+    setSpoilerRanges((prev) => {
+      const withoutOverlap = prev.filter((range) => range.end <= start || range.start >= end);
+      return [...withoutOverlap, { id: crypto.randomUUID(), start, end, text }];
+    });
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(end, end);
+    });
   };
 
   const onPaste = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
@@ -275,6 +326,53 @@ export function DmComposer({
           </button>
         </div>
       )}
+      {quoteIds.length > 0 && (
+        <div className="mb-2 flex flex-wrap items-center gap-2 rounded-md border border-border bg-bg-panel px-3 py-2">
+          <p className="text-[11px] text-content-faint">
+            {t("dm.quotingCount", { count: quoteIds.length })}
+          </p>
+          {quoteIds.map((id) => {
+            const msg = messages.find((m) => m.id === id);
+            return (
+              <span
+                key={id}
+                className="max-w-[140px] truncate rounded bg-bg-raised px-2 py-0.5 text-[11px] text-content-muted"
+              >
+                {msg?.content?.slice(0, 40) || id.slice(0, 8)}
+              </span>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => clearQuoteTargets(conversationId)}
+            className="ml-auto text-[11px] text-content-faint hover:text-content"
+          >
+            {t("common.clear", { defaultValue: "Clear" })}
+          </button>
+        </div>
+      )}
+      {spoilerRanges.length > 0 && (
+        <div className="mb-2 flex flex-wrap gap-1">
+          {spoilerRanges.map((range) => (
+            <span
+              key={range.id}
+              className="inline-flex max-w-full items-center gap-1 rounded-md border border-border bg-bg-raised px-2 py-0.5 text-[11px] text-content-muted"
+            >
+              <Icon name="eyeOff" size={12} className="shrink-0 text-content-faint" />
+              <span className="truncate">{range.text}</span>
+              <button
+                type="button"
+                className="shrink-0 rounded p-0.5 text-content-faint hover:bg-bg-hover hover:text-content"
+                onClick={() =>
+                  setSpoilerRanges((prev) => prev.filter((item) => item.id !== range.id))
+                }
+              >
+                <Icon name="close" size={10} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
       {pending.length > 0 && (
         <div className="mb-2 space-y-1">
           {pending.map((item) => (
@@ -286,7 +384,10 @@ export function DmComposer({
                 <img
                   src={item.previewUrl}
                   alt=""
-                  className="h-10 w-10 shrink-0 rounded object-cover"
+                  className={cn(
+                    "h-10 w-10 shrink-0 rounded object-cover",
+                    item.spoiler && "blur-sm",
+                  )}
                 />
               ) : null}
               <div className="min-w-0 flex-1">
@@ -308,6 +409,29 @@ export function DmComposer({
                   </div>
                 )}
               </div>
+              <button
+                type="button"
+                className={cn(
+                  "rounded p-1.5",
+                  item.spoiler
+                    ? "bg-brand/20 text-brand"
+                    : "text-content-faint hover:bg-bg-hover hover:text-content",
+                )}
+                title={t("dm.spoiler")}
+                aria-label={t("dm.spoiler")}
+                aria-pressed={item.spoiler}
+                onClick={() =>
+                  setPending((list) =>
+                    list.map((entry) =>
+                      entry.localId === item.localId
+                        ? { ...entry, spoiler: !entry.spoiler }
+                        : entry,
+                    ),
+                  )
+                }
+              >
+                <Icon name="eyeOff" size={14} />
+              </button>
               <button
                 type="button"
                 className="rounded p-1 text-content-faint hover:bg-bg-hover"
@@ -356,6 +480,16 @@ export function DmComposer({
         >
           <Icon name="plus" size={16} />
         </button>
+        <button
+          type="button"
+          disabled={!canSend}
+          onClick={wrapSelectionAsSpoiler}
+          className="rounded-md p-2 text-content-faint hover:bg-bg-hover hover:text-content"
+          title={t("dm.spoilerHint")}
+          aria-label={t("dm.spoiler")}
+        >
+          <Icon name="eyeOff" size={16} />
+        </button>
         <textarea
           ref={textareaRef}
           rows={1}
@@ -365,6 +499,18 @@ export function DmComposer({
           onPaste={onPaste}
           onChange={(event) => {
             const next = event.target.value.slice(0, DM_LIMITS.MESSAGE_MAX_LENGTH);
+            setSpoilerRanges((prev) =>
+              prev.flatMap((range) => {
+                if (next.slice(range.start, range.end) === range.text) return [range];
+                const nearby = next.indexOf(range.text, Math.max(0, range.start - 32));
+                if (nearby !== -1) {
+                  return [{ ...range, start: nearby, end: nearby + range.text.length }];
+                }
+                const anywhere = next.indexOf(range.text);
+                if (anywhere === -1) return [];
+                return [{ ...range, start: anywhere, end: anywhere + range.text.length }];
+              }),
+            );
             setValue(next);
             setDraft(conversationId, next, replyTarget?.id ?? null);
             if (next.trim()) startTyping();
@@ -382,7 +528,9 @@ export function DmComposer({
           type="button"
           disabled={
             !canSend ||
-            (!value.trim() && !pending.some((item) => item.status === "ready")) ||
+            (isBlankMessageContent(value) &&
+              spoilerRanges.length === 0 &&
+              !pending.some((item) => item.status === "ready")) ||
             pending.some((item) => item.status === "uploading")
           }
           onClick={submit}

@@ -67,6 +67,23 @@ const mentionMessageSelect = {
     orderBy: { sortOrder: "asc" },
     include: { mediaAttachment: true },
   },
+  quotations: {
+    orderBy: { sortOrder: "asc" },
+    include: {
+      snapshotAuthor: { select: { id: true, displayName: true, username: true } },
+      quotedMessage: { select: { deletedAt: true } },
+    },
+  },
+  forwardedFrom: {
+    select: {
+      id: true,
+      deletedAt: true,
+      author: { select: { id: true, displayName: true } },
+    },
+  },
+  forwardAttribution: true,
+  forwardedFromMessageId: true,
+  _count: { select: { revisions: true } },
   reactions: {
     select: {
       emoji: true,

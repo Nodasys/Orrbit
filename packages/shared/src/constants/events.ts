@@ -40,6 +40,8 @@ export const SOCKET_EVENTS = {
   MESSAGE_NEW: "message:new",
   MESSAGE_UPDATED: "message:updated",
   MESSAGE_DELETED: "message:deleted",
+  MESSAGE_PIN_UPDATED: "message.pin.updated",
+  MESSAGE_SAVE_UPDATED: "message.save.updated",
   THREAD_REPLY_NEW: "thread:reply:new",
   THREAD_REPLY_UPDATED: "thread:reply:updated",
   THREAD_REPLY_DELETED: "thread:reply:deleted",
@@ -89,6 +91,10 @@ export const SOCKET_EVENTS = {
   DM_GROUP_MEMBER_ADDED: "dm.group.member_added",
   DM_GROUP_MEMBER_REMOVED: "dm.group.member_removed",
   DM_GROUP_UPDATED: "dm.group.updated",
+  DM_PIN_UPDATED: "dm.pin.updated",
+  DM_SAVE_UPDATED: "dm.save.updated",
+  DM_THREAD_SUMMARY_UPDATED: "dm.thread.summary_updated",
+  DM_THREAD_REPLY_CREATED: "dm.thread.reply_created",
 
   // media processing
   MEDIA_ATTACHMENT_UPDATED: "media.attachment.updated",

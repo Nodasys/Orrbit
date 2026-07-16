@@ -1,6 +1,7 @@
 import type { Notification, NotificationPriority } from "@prisma/client";
 import {
   NOTIFICATION_TYPE_REGISTRY,
+  redactSpoilers,
   type NotificationDTO,
   type NotificationType,
 } from "@orrbit/shared";
@@ -28,7 +29,7 @@ export function toNotificationDTO(row: Notification): NotificationDTO {
 }
 
 export function previewFromContent(content: string, max = 160): string {
-  const normalized = content.replace(/\s+/g, " ").trim();
+  const normalized = redactSpoilers(content).replace(/\s+/g, " ").trim();
   if (normalized.length <= max) return normalized;
   return `${normalized.slice(0, max - 1)}…`;
 }

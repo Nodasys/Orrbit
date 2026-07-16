@@ -5,6 +5,7 @@ import { publicBaseUrl } from "../../config/env.js";
 type AttachmentRow = MediaAttachment & {
   sortOrder?: number;
   caption?: string | null;
+  isSpoiler?: boolean;
 };
 
 export function toMediaAttachmentDTO(row: AttachmentRow): MediaAttachmentDTO {
@@ -41,6 +42,7 @@ export function toMediaAttachmentDTO(row: AttachmentRow): MediaAttachmentDTO {
     progress: row.progress,
     processingError: row.processingError,
     sendAsDocument: row.sendAsDocument,
+    isSpoiler: Boolean(row.isSpoiler),
     pageCount: row.pageCount,
     hasMacros: row.hasMacros,
     waveform,

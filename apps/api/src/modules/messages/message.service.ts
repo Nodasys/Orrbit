@@ -1,6 +1,9 @@
 import {
+  LIMITS,
   WORKSPACE_PERMISSIONS,
   roleAtLeast,
+  excerptForSnapshot,
+  redactSpoilers,
   type CreateMessageInput,
   type ListMessagesQuery,
   type MessageDTO,
@@ -14,8 +17,13 @@ import {
 } from "../../lib/message-idempotency.js";
 import { prisma } from "../../lib/prisma.js";
 import { toMessageDTO } from "../../lib/mappers.js";
-import { toEncryptedMessageFields } from "../../lib/message-crypto.js";
+import { decryptMessageContent, toEncryptedMessageFields } from "../../lib/message-crypto.js";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { env } from "../../config/env.js";
+import {
+  assertCanEditChannelMessage,
+  createRevisionFromChannelMessage,
+} from "./revision.service.js";
 import {
   requireChannelAccess,
   requireWorkspaceMembership,
@@ -128,10 +136,25 @@ async function mapMessagesForUser(
   workspaceId: string,
   rows: MentionMessageRow[],
 ) {
-  const [accessibleChannelIds, memberDisplayNames] = await Promise.all([
+  const messageIds = rows.map((row) => row.id);
+  const [accessibleChannelIds, memberDisplayNames, pinRows, saveRows] = await Promise.all([
     getAccessibleChannelIds(userId, workspaceId),
     getMemberDisplayNames(workspaceId),
+    messageIds.length === 0
+      ? Promise.resolve([] as { messageId: string }[])
+      : prisma.channelPinnedMessage.findMany({
+          where: { messageId: { in: messageIds } },
+          select: { messageId: true },
+        }),
+    messageIds.length === 0
+      ? Promise.resolve([] as { messageId: string }[])
+      : prisma.channelSavedMessage.findMany({
+          where: { userId, messageId: { in: messageIds } },
+          select: { messageId: true },
+        }),
   ]);
+  const pinnedIds = new Set(pinRows.map((row) => row.messageId));
+  const savedIds = new Set(saveRows.map((row) => row.messageId));
 
   const rootIds = rows
     .filter((row) => row.parentId === null && (row.threadReplyCount ?? 0) > 0)
@@ -155,15 +178,17 @@ async function mapMessagesForUser(
     }),
   );
 
-  return rows.map((row) =>
-    toMessageDTO(row, {
+  return rows.map((row) => ({
+    ...toMessageDTO(row, {
       accessibleChannelIds,
       memberDisplayNames,
       currentUserId: userId,
       threadParticipants: participantsByRoot.get(row.id),
       threadUnreadCount: unreadByRoot.get(row.id),
     }),
-  );
+    pinnedByMe: pinnedIds.has(row.id),
+    savedByMe: savedIds.has(row.id),
+  }));
 }
 
 export async function listMessages(
@@ -172,6 +197,32 @@ export async function listMessages(
   query: ListMessagesQuery,
 ): Promise<MessagePageDTO> {
   const access = await requireChannelAccess(userId, channelId);
+
+  if (query.around) {
+    const anchor = await prisma.message.findFirst({
+      where: { id: query.around, channelId, parentId: null, deletedAt: null },
+      select: { createdAt: true },
+    });
+    if (!anchor) throw new NotFoundError("Message not found");
+    const half = Math.max(1, Math.floor(query.limit / 2));
+    const [before, afterIncl] = await Promise.all([
+      prisma.message.findMany({
+        where: { channelId, deletedAt: null, parentId: null, createdAt: { lt: anchor.createdAt } },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: half,
+        select: mentionMessageSelect,
+      }),
+      prisma.message.findMany({
+        where: { channelId, deletedAt: null, parentId: null, createdAt: { gte: anchor.createdAt } },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        take: half + 1,
+        select: mentionMessageSelect,
+      }),
+    ]);
+    const ordered = [...before.reverse(), ...afterIncl];
+    const messages = await mapMessagesForUser(userId, access.workspaceId, ordered);
+    return { messages, hasMore: before.length === half, nextCursor: messages[0]?.id ?? null };
+  }
 
   let cursorDate: Date | undefined;
   let afterDate: Date | undefined;
@@ -308,13 +359,26 @@ async function emitThreadSummary(
   });
 }
 
-async function finalizeMessageDto(
+export async function finalizeMessageDto(
   userId: string,
   workspaceId: string,
   message: MentionMessageRow,
 ): Promise<MessageDTO> {
   const [dto] = await mapMessagesForUser(userId, workspaceId, [message]);
   return dto!;
+}
+
+async function resolveAttachmentSpoilers(
+  attachmentIds: string[],
+  explicit?: boolean[],
+): Promise<boolean[]> {
+  if (explicit && explicit.length === attachmentIds.length) return explicit;
+  const sessions = await prisma.mediaUploadSession.findMany({
+    where: { mediaAttachmentId: { in: attachmentIds } },
+    select: { mediaAttachmentId: true, spoiler: true },
+  });
+  const byId = new Map(sessions.map((s) => [s.mediaAttachmentId!, s.spoiler]));
+  return attachmentIds.map((id) => byId.get(id) ?? false);
 }
 
 export async function createThreadReply(
@@ -457,7 +521,35 @@ export async function createMessage(
     }
   }
 
-  const content = input.content.trim();
+  const content = (input.content ?? "").trim();
+  const quotedMessageIds = input.quotedMessageIds ?? [];
+  if (quotedMessageIds.length > env.CHANNEL_MULTI_SELECT_LIMIT) {
+    throw new BadRequestError(`Too many quotations (max ${env.CHANNEL_MULTI_SELECT_LIMIT})`);
+  }
+  const quoteRows =
+    quotedMessageIds.length > 0
+      ? await prisma.message.findMany({
+          where: {
+            id: { in: quotedMessageIds },
+            channelId,
+            deletedAt: null,
+          },
+          select: {
+            id: true,
+            authorId: true,
+            encryptedContent: true,
+            contentIv: true,
+            contentAuthTag: true,
+            encryptionKeyVersion: true,
+          },
+        })
+      : [];
+  if (quoteRows.length !== quotedMessageIds.length) {
+    throw new BadRequestError("One or more quoted messages are invalid");
+  }
+  const quoteById = new Map(quoteRows.map((q) => [q.id, q]));
+  const spoilers = await resolveAttachmentSpoilers(attachmentIds, input.attachmentSpoilers);
+
   const message = await prisma.$transaction(async (tx) => {
     const created = await tx.message.create({
       data: {
@@ -491,6 +583,21 @@ export async function createMessage(
       select: { id: true },
     });
 
+    for (let i = 0; i < quotedMessageIds.length; i++) {
+      const quotedId = quotedMessageIds[i]!;
+      const quoted = quoteById.get(quotedId)!;
+      const plain = decryptMessageContent(quoted);
+      await tx.messageQuotation.create({
+        data: {
+          messageId: created.id,
+          quotedMessageId: quotedId,
+          sortOrder: i,
+          snapshotExcerpt: excerptForSnapshot(plain, LIMITS.MESSAGE_QUOTE_EXCERPT_MAX),
+          snapshotAuthorId: quoted.authorId,
+        },
+      });
+    }
+
     for (let i = 0; i < attachmentIds.length; i++) {
       const mediaAttachmentId = attachmentIds[i]!;
       await tx.mediaMessageLink.create({
@@ -499,6 +606,7 @@ export async function createMessage(
           channelMessageId: created.id,
           sortOrder: i,
           caption: input.captions?.[i] ?? null,
+          isSpoiler: spoilers[i] ?? false,
         },
       });
       await tx.mediaAttachment.update({
@@ -570,7 +678,9 @@ export async function createMessage(
         workspaceId: access.workspaceId,
         channelId,
         messageId: message.id,
-        content: content || (attachmentIds.length > 0 ? `Sent ${attachmentIds.length} attachment(s)` : ""),
+        content:
+          redactSpoilers(content) ||
+          (attachmentIds.length > 0 ? `Sent ${attachmentIds.length} attachment(s)` : ""),
         mentionedUserIds,
         replyToAuthorId,
         parentId: input.parentId ?? null,
@@ -588,16 +698,26 @@ export async function updateMessage(
 ): Promise<MessageDTO> {
   const existing = await prisma.message.findFirst({
     where: { id: messageId, deletedAt: null },
-    select: { id: true, authorId: true, channelId: true },
+    select: {
+      id: true,
+      authorId: true,
+      channelId: true,
+      type: true,
+      deletedAt: true,
+      createdAt: true,
+      encryptedContent: true,
+      contentIv: true,
+      contentAuthTag: true,
+      encryptionKeyVersion: true,
+    },
   });
   if (!existing) {
     throw new NotFoundError("Message not found");
   }
 
   const access = await requireChannelAccess(userId, existing.channelId);
-  if (existing.authorId !== userId) {
-    throw new ForbiddenError("You can only edit your own messages");
-  }
+  await assertCanEditChannelMessage(userId, existing);
+  await createRevisionFromChannelMessage(existing, userId);
 
   const updated = await prisma.message.update({
     where: { id: messageId },
@@ -610,7 +730,11 @@ export async function updateMessage(
     getMemberDisplayNames(access.workspaceId),
   ]);
 
-  const dto = toMessageDTO(updated, { accessibleChannelIds, memberDisplayNames });
+  const dto = toMessageDTO(updated, {
+    accessibleChannelIds,
+    memberDisplayNames,
+    currentUserId: userId,
+  });
   emitMessageUpdated(existing.channelId, dto);
   return dto;
 }

@@ -9,6 +9,7 @@ export type IconName =
   | "close"
   | "download"
   | "expand"
+  | "eyeOff"
   | "fill"
   | "filter"
   | "fit"
@@ -26,6 +27,7 @@ export type IconName =
   | "search"
   | "send"
   | "settings"
+  | "smile"
   | "spark"
   | "team"
   | "user"
@@ -71,6 +73,14 @@ const paths: Record<IconName, React.ReactNode> = {
   expand: (
     <>
       <path d="M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5" />
+    </>
+  ),
+  eyeOff: (
+    <>
+      <path d="M3 3l18 18" />
+      <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
+      <path d="M9.9 5.1A10 10 0 0 1 12 5c5 0 8.5 4 10 7-0.5 1-1.4 2.4-2.7 3.6" />
+      <path d="M6.1 6.1C4.4 7.4 3.2 9.1 2 12c1.5 3 5 7 10 7a9.7 9.7 0 0 0 4.3-1" />
     </>
   ),
   fill: (
@@ -133,6 +143,13 @@ const paths: Record<IconName, React.ReactNode> = {
     <>
       <circle cx="12" cy="12" r="3" />
       <path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.4-2.3 1A8 8 0 0 0 15 6l-.3-2.5h-4L10.4 6a8 8 0 0 0-1.7 1L6.5 6 4.5 9.5 6.6 11a7 7 0 0 0 0 2l-2 1.5 2 3.4 2.2-1A8 8 0 0 0 10.4 18l.3 2.5h4L15 18a8 8 0 0 0 1.7-1l2.2 1 2-3.5-2-1.5a7 7 0 0 0 .1-1Z" />
+    </>
+  ),
+  smile: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+      <path d="M9 9h.01M15 9h.01" />
     </>
   ),
   spark: <path d="m12 2 2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z" />,

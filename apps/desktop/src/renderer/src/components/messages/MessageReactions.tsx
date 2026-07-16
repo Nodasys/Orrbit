@@ -49,28 +49,28 @@ export function MessageReactions({
       ))}
       <div
         className={cn(
-          "relative",
           pickerOpen ? "flex" : "hidden group-hover:flex",
         )}
       >
-        <button
-          type="button"
-          onClick={() => setPickerOpen((open) => !open)}
-          className="rounded-full border border-border px-2 py-0.5 text-xs text-content-faint hover:bg-bg-hover hover:text-content"
-          aria-label={t("message.addReaction")}
-        >
-          {t("message.addReaction")}
-        </button>
         <EmojiPickerPopover
           open={pickerOpen}
+          onClose={() => setPickerOpen(false)}
           mode="react"
           recentEmojis={recentEmojis}
           onSelect={(emoji) => {
             onToggle(emoji);
             setPickerOpen(false);
           }}
-          onClose={() => setPickerOpen(false)}
-        />
+        >
+          <button
+            type="button"
+            onClick={() => setPickerOpen((open) => !open)}
+            className="rounded-full border border-border px-2 py-0.5 text-xs text-content-faint hover:bg-bg-hover hover:text-content"
+            aria-label={t("message.addReaction")}
+          >
+            {t("message.addReaction")}
+          </button>
+        </EmojiPickerPopover>
       </div>
     </div>
   );

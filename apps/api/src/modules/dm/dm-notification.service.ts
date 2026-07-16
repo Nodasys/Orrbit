@@ -1,4 +1,4 @@
-import { NOTIFICATION_TYPES } from "@orrbit/shared";
+import { NOTIFICATION_TYPES, redactSpoilers } from "@orrbit/shared";
 import { prisma } from "../../lib/prisma.js";
 import { createNotification } from "../notifications/notification.service.js";
 
@@ -7,6 +7,7 @@ export async function notifyDmRecipients(
   messageId: string,
   senderId: string,
   preview: string,
+  meta?: { threadRootId?: string },
 ): Promise<void> {
   const conversation = await prisma.dmConversation.findUnique({
     where: { id: conversationId },
@@ -22,7 +23,7 @@ export async function notifyDmRecipients(
     select: { displayName: true, username: true },
   });
   const actorName = sender?.displayName || sender?.username || "Someone";
-  const truncated = preview.slice(0, 180);
+  const truncated = redactSpoilers(preview).slice(0, 180);
 
   for (const member of conversation.members) {
     if (member.userId === senderId) continue;
@@ -48,12 +49,25 @@ export async function notifyDmRecipients(
         metadata: {
           dmConversationId: conversationId,
           messageId,
+          ...(meta?.threadRootId ? { threadRootId: meta.threadRootId } : {}),
         },
       });
       continue;
     }
 
     if (!member.acceptedAt && conversation.type === "DIRECT") continue;
+
+    if (meta?.threadRootId) {
+      const follower = await prisma.dmThreadFollower.findUnique({
+        where: {
+          userId_rootMessageId: {
+            userId: member.userId,
+            rootMessageId: meta.threadRootId,
+          },
+        },
+      });
+      if (!follower || follower.mutedAt) continue;
+    }
 
     await createNotification({
       userId: member.userId,
@@ -68,6 +82,7 @@ export async function notifyDmRecipients(
       metadata: {
         dmConversationId: conversationId,
         messageId,
+        ...(meta?.threadRootId ? { threadRootId: meta.threadRootId } : {}),
       },
     });
   }

@@ -36,6 +36,49 @@ export interface DmReplyPreviewDTO {
   unavailable: boolean;
 }
 
+export interface DmQuotationDTO {
+  quotedMessageId: string;
+  sortOrder: number;
+  snapshotExcerpt: string;
+  snapshotAuthorId: string;
+  snapshotAuthorName: string;
+  unavailable: boolean;
+}
+
+export interface DmThreadSummaryDTO {
+  replyCount: number;
+  lastReplyAt: string | null;
+  followedByMe: boolean;
+}
+
+export interface DmForwardMetaDTO {
+  fromMessageId: string | null;
+  fromSenderName: string | null;
+  withAttribution: boolean;
+}
+
+export interface DmMessageRevisionDTO {
+  id: string;
+  messageId: string;
+  revisionNumber: number;
+  editorId: string;
+  editor: DmUserSummaryDTO | null;
+  content: string;
+  createdAt: string;
+}
+
+export interface DmCapabilitiesDTO {
+  editingEnabled: boolean;
+  editWindowSeconds: number;
+  editHistoryEnabled: boolean;
+  editHistoryVisibility: "conversation" | "author_admins";
+  threadsEnabled: boolean;
+  forwardingEnabled: boolean;
+  multiSelectLimit: number;
+  spoilersEnabled: boolean;
+  maxRevisions: number;
+}
+
 export interface DmMessageDTO {
   id: string;
   conversationId: string;
@@ -45,12 +88,19 @@ export interface DmMessageDTO {
   systemKind: DmSystemKind | null;
   content: string;
   replyTo: DmReplyPreviewDTO | null;
+  parentId: string | null;
+  quotations: DmQuotationDTO[];
+  thread: DmThreadSummaryDTO | null;
+  forward: DmForwardMetaDTO | null;
   reactions: DmReactionDTO[];
   attachments: MediaAttachmentDTO[];
   editedAt: string | null;
+  revisionCount: number;
   deletedAt: string | null;
   deletedForEveryone: boolean;
   hiddenForMe: boolean;
+  pinnedByMe?: boolean;
+  savedByMe?: boolean;
   clientMessageId: string | null;
   sequence: string;
   createdAt: string;
