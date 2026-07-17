@@ -13,7 +13,11 @@ type ModalRequest =
   | { type: "workspace-profile" }
   | { type: "confirm-delete-workspace" }
   | { type: "confirm-delete-channel"; channelId: string }
-  | { type: "confirm-remove-member"; memberId: string };
+  | { type: "confirm-remove-member"; memberId: string }
+  | { type: "confirm-delete-channel-message"; messageId: string }
+  | { type: "confirm-delete-dm-message"; messageId: string; forEveryone: boolean };
+
+export type { ModalRequest };
 
 let requestModal: ((request: ModalRequest) => void) | null = null;
 
@@ -21,7 +25,7 @@ export function registerModalRequestHandler(handler: (request: ModalRequest) => 
   requestModal = handler;
 }
 
-function openModal(request: ModalRequest): void {
+export function openModal(request: ModalRequest): void {
   requestModal?.(request);
 }
 
@@ -152,6 +156,86 @@ export function buildChannelContextMenu(channel: ChannelDTO): ContextMenuEntry[]
   ];
 }
 
+/** Right-click on the Channels section header / empty area. */
+export function buildChannelsSectionContextMenu(): ContextMenuEntry[] {
+  const canManage = canManageWorkspace();
+  const openWorkspaceSettings = useWorkspaceSettingsStore.getState().openWorkspaceSettings;
+
+  return [
+    {
+      type: "action",
+      label: t("contextMenus.createChannel"),
+      onClick: () => useUiStore.getState().setCreateChannelOpen(true),
+    },
+    {
+      type: "action",
+      label: t("contextMenus.manageChannels"),
+      disabled: !canManage,
+      onClick: () => openWorkspaceSettings("channels"),
+    },
+    { type: "separator" },
+    {
+      type: "action",
+      label: t("contextMenus.inviteMembers"),
+      disabled: !canManage,
+      onClick: () => openWorkspaceSettings("invitations"),
+    },
+  ];
+}
+
+/** Right-click on the Folders section (create-folder API not shipped yet). */
+export function buildFoldersSectionContextMenu(): ContextMenuEntry[] {
+  const canManage = canManageWorkspace();
+  const openWorkspaceSettings = useWorkspaceSettingsStore.getState().openWorkspaceSettings;
+
+  return [
+    {
+      type: "action",
+      label: t("contextMenus.createChannel"),
+      onClick: () => useUiStore.getState().setCreateChannelOpen(true),
+    },
+    {
+      type: "action",
+      label: t("contextMenus.inviteMembers"),
+      disabled: !canManage,
+      onClick: () => openWorkspaceSettings("invitations"),
+    },
+    { type: "separator" },
+    {
+      type: "action",
+      label: t("workspaceSettings.openWorkspaceSettings"),
+      onClick: () => openWorkspaceSettings("features"),
+    },
+  ];
+}
+
+/** Right-click on the Conversations filters section. */
+export function buildConversationsSectionContextMenu(): ContextMenuEntry[] {
+  const canManage = canManageWorkspace();
+  const openWorkspaceSettings = useWorkspaceSettingsStore.getState().openWorkspaceSettings;
+
+  return [
+    {
+      type: "action",
+      label: t("contextMenus.inviteMembers"),
+      disabled: !canManage,
+      onClick: () => openWorkspaceSettings("invitations"),
+    },
+    {
+      type: "action",
+      label: t("contextMenus.manageMembers"),
+      disabled: !canManage,
+      onClick: () => openWorkspaceSettings("members"),
+    },
+    { type: "separator" },
+    {
+      type: "action",
+      label: t("workspaceSettings.openWorkspaceSettings"),
+      onClick: () => openWorkspaceSettings("overview"),
+    },
+  ];
+}
+
 export function buildMemberContextMenu(member: WorkspaceMemberDTO): ContextMenuEntry[] {
   const currentUserId = useAuthStore.getState().user?.id;
   const isSelf = member.user.id === currentUserId;
@@ -228,5 +312,3 @@ export function buildPersonalContextMenu(): ContextMenuEntry[] {
     },
   ];
 }
-
-export type { ModalRequest };

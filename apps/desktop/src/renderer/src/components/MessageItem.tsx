@@ -20,6 +20,7 @@ import { EmojiPickerPopover } from "./messages/EmojiPicker.js";
 import { QuotationBlock } from "./dm/QuotationBlock.js";
 import { ChannelRevisionModal } from "./messages/ChannelRevisionModal.js";
 import { openContextMenu } from "./context-menu/ContextMenu.js";
+import { openModal } from "../lib/contextMenus.js";
 import type { ContextMenuEntry } from "../store/contextMenu.js";
 import { textareaClass } from "../lib/fieldStyles.js";
 import { cn } from "../lib/cn.js";
@@ -46,7 +47,6 @@ export function MessageItem({
 }: MessageItemProps) {
   const { t } = useTranslation();
   const editMessage = useChatStore((s) => s.editMessage);
-  const deleteMessage = useChatStore((s) => s.deleteMessage);
   const retryMessage = useChatStore((s) => s.retryMessage);
   const toggleReaction = useChatStore((s) => s.toggleReaction);
   const getMemberDisplayName = useChatStore((s) => s.getMemberDisplayName);
@@ -119,11 +119,10 @@ export function MessageItem({
       });
     }
     entries.push({
-      type: "group",
+      type: "reactions",
       label: t("message.addReaction"),
-      items: QUICK_REACTION_EMOJIS.map((emoji) => ({
-        type: "action" as const,
-        label: emoji,
+      emojis: QUICK_REACTION_EMOJIS.map((emoji) => ({
+        emoji,
         onClick: () => void toggleReaction(message.channelId, message.id, emoji),
       })),
     });
@@ -173,7 +172,8 @@ export function MessageItem({
         type: "action",
         label: t("message.delete"),
         danger: true,
-        onClick: () => void deleteMessage(message.id),
+        onClick: () =>
+          openModal({ type: "confirm-delete-channel-message", messageId: message.id }),
       });
     }
     openContextMenu(event, entries);

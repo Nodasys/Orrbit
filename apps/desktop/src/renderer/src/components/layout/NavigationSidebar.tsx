@@ -14,7 +14,13 @@ import { Spinner } from "../ui/Spinner.js";
 import { UserStatusMenu } from "../presence/UserStatusMenu.js";
 import { CreateChannelModal } from "../modals/CreateChannelModal.js";
 import { openContextMenu } from "../context-menu/ContextMenu.js";
-import { buildChannelContextMenu, buildWorkspaceContextMenu } from "../../lib/contextMenus.js";
+import {
+  buildChannelContextMenu,
+  buildChannelsSectionContextMenu,
+  buildConversationsSectionContextMenu,
+  buildFoldersSectionContextMenu,
+  buildWorkspaceContextMenu,
+} from "../../lib/contextMenus.js";
 
 const filters: Array<{ value: ConversationFilter; labelKey: string; icon: IconName }> = [
   { value: "all", labelKey: "navigation.allConversations", icon: "message" },
@@ -165,7 +171,12 @@ export function NavigationSidebar() {
             />
 
             {filteredFilters.length > 0 && (
-              <NavSection title={t("navigation.conversations")}>
+              <NavSection
+                title={t("navigation.conversations")}
+                onContextMenu={(event) =>
+                  openContextMenu(event, buildConversationsSectionContextMenu())
+                }
+              >
                 {filteredFilters.map((item) => (
                   <NavButton
                     key={item.value}
@@ -181,7 +192,12 @@ export function NavigationSidebar() {
         )}
 
         {conversationsEnabled && foldersEnabled && (
-          <NavSection title={t("navigation.folders")}>
+          <NavSection
+            title={t("navigation.folders")}
+            onContextMenu={(event) =>
+              openContextMenu(event, buildFoldersSectionContextMenu())
+            }
+          >
             {filteredFolders.length ? (
               filteredFolders.map((folder) => (
                 <NavButton
@@ -203,6 +219,9 @@ export function NavigationSidebar() {
 
         <NavSection
           title={t("navigation.channels")}
+          onContextMenu={(event) =>
+            openContextMenu(event, buildChannelsSectionContextMenu())
+          }
           action={
             <button
               title={t("navigation.createChannel")}
@@ -254,14 +273,16 @@ export function NavigationSidebar() {
 function NavSection({
   title,
   action,
+  onContextMenu,
   children,
 }: {
   title: string;
   action?: React.ReactNode;
+  onContextMenu?: (event: React.MouseEvent) => void;
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-4">
+    <section className="mt-4" onContextMenu={onContextMenu}>
       <div className="mb-1 flex h-5 items-center justify-between px-2">
         <h2 className="text-[10px] font-bold uppercase tracking-[0.14em] text-content-faint">{title}</h2>
         {action}

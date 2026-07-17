@@ -263,6 +263,7 @@
     "channelsDescription": "Create and manage channels in this workspace.",
     "createChannel": "Create channel",
     "deleteChannel": "Delete channel",
+    "deleteChannelConfirm": "Delete this channel and all of its messages? This cannot be undone.",
     "newChannelName": "New channel name",
     "auditLog": "Audit log",
     "auditDescription": "Recent workspace administration activity.",
@@ -270,6 +271,7 @@
     "dangerZone": "Danger zone",
     "dangerDescription": "Leave or permanently delete this workspace.",
     "leaveWorkspace": "Leave workspace",
+    "leaveWorkspaceConfirm": "Leave this workspace? You will lose access to its channels and conversations.",
     "deleteWorkspace": "Delete workspace",
     "deleteWorkspaceConfirm": "This will permanently delete the workspace and all of its data.",
     "workspaceIcon": "Workspace icon",
@@ -283,6 +285,7 @@
     "noResults": "No results",
     "typeToSearch": "Type to search",
     "removeMember": "Remove",
+    "removeMemberConfirm": "Remove this member from the workspace?",
     "adminOnly": "You need admin permissions to manage this section."
   },
   "navigation": {
@@ -359,6 +362,8 @@
     "threadReplies": "{{count}} replies",
     "deleteForEveryone": "Delete for everyone",
     "deleteForMe": "Delete for me",
+    "deleteForEveryoneConfirm": "Delete this message for everyone? This cannot be undone.",
+    "deleteForMeConfirm": "Remove this message from your view?",
     "spoiler": "Spoiler",
     "spoilerHint": "Select text, then hide it until someone clicks",
     "spoilerTap": "Spoiler — tap to reveal"
@@ -503,6 +508,7 @@
     "editHistory": "Edit history",
     "noRevisions": "No previous versions",
     "delete": "Delete",
+    "deleteConfirm": "Delete this message? This cannot be undone.",
     "quote": "Quote",
     "quotingCount": "Quoting {{count}} message(s)",
     "forward": "Forward",

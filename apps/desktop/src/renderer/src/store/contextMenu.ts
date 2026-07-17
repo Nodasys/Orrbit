@@ -16,7 +16,18 @@ export type ContextMenuGroup = {
   items: ContextMenuEntry[];
 };
 
-export type ContextMenuEntry = ContextMenuAction | ContextMenuSeparator | ContextMenuGroup;
+/** Compact horizontal emoji strip (message reactions). */
+export type ContextMenuReactions = {
+  type: "reactions";
+  label?: string;
+  emojis: Array<{ emoji: string; onClick: () => void }>;
+};
+
+export type ContextMenuEntry =
+  | ContextMenuAction
+  | ContextMenuSeparator
+  | ContextMenuGroup
+  | ContextMenuReactions;
 
 interface ContextMenuState {
   menu: { x: number; y: number; items: ContextMenuEntry[] } | null;

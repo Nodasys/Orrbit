@@ -328,6 +328,8 @@ function MembersSection() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
 
   useEffect(() => {
     if (!workspaceId) return;
@@ -388,9 +390,7 @@ function MembersSection() {
                   <Button
                     size="sm"
                     variant="ghost"
-                    onClick={() => void removeWorkspaceMember(member.id).then(() => {
-                      setMembers((current) => current.filter((item) => item.id !== member.id));
-                    })}
+                    onClick={() => setPendingRemoveId(member.id)}
                   >
                     {t("workspaceSettings.removeMember")}
                   </Button>
@@ -400,6 +400,25 @@ function MembersSection() {
           ))}
         </div>
       )}
+      <ConfirmDialog
+        open={pendingRemoveId !== null}
+        title={t("workspaceSettings.removeMember")}
+        description={t("workspaceSettings.removeMemberConfirm")}
+        confirmLabel={t("workspaceSettings.removeMember")}
+        destructive
+        loading={removing}
+        onClose={() => setPendingRemoveId(null)}
+        onConfirm={async () => {
+          if (!pendingRemoveId) return;
+          setRemoving(true);
+          const ok = await removeWorkspaceMember(pendingRemoveId);
+          setRemoving(false);
+          if (ok) {
+            setMembers((current) => current.filter((item) => item.id !== pendingRemoveId));
+            setPendingRemoveId(null);
+          }
+        }}
+      />
     </div>
   );
 }
@@ -590,6 +609,8 @@ function ChannelsSection() {
   const deleteChannelById = useChatStore((s) => s.deleteChannelById);
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const canManage = workspace ? roleAtLeast(workspace.role, "admin") : false;
 
@@ -636,7 +657,7 @@ function ChannelsSection() {
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={() => void deleteChannelById(channel.id)}
+                onClick={() => setPendingDeleteId(channel.id)}
               >
                 {t("workspaceSettings.deleteChannel")}
               </Button>
@@ -644,6 +665,22 @@ function ChannelsSection() {
           </div>
         ))}
       </div>
+      <ConfirmDialog
+        open={pendingDeleteId !== null}
+        title={t("workspaceSettings.deleteChannel")}
+        description={t("workspaceSettings.deleteChannelConfirm")}
+        confirmLabel={t("workspaceSettings.deleteChannel")}
+        destructive
+        loading={deleting}
+        onClose={() => setPendingDeleteId(null)}
+        onConfirm={async () => {
+          if (!pendingDeleteId) return;
+          setDeleting(true);
+          const ok = await deleteChannelById(pendingDeleteId);
+          setDeleting(false);
+          if (ok) setPendingDeleteId(null);
+        }}
+      />
     </div>
   );
 }
@@ -660,6 +697,7 @@ function DangerSection() {
   const deleteWorkspaceById = useChatStore((s) => s.deleteWorkspaceById);
   const closeWorkspaceSettings = useWorkspaceSettingsStore((s) => s.closeWorkspaceSettings);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const leave = async () => {
@@ -667,6 +705,7 @@ function DangerSection() {
     setLoading(true);
     try {
       await api.leaveWorkspace(workspace.id);
+      setConfirmLeave(false);
       closeWorkspaceSettings();
     } finally {
       setLoading(false);
@@ -680,7 +719,7 @@ function DangerSection() {
         <p className="mt-1 text-sm text-content-muted">{t("workspaceSettings.dangerDescription")}</p>
       </div>
       {workspace?.role !== "owner" && (
-        <Button variant="ghost" loading={loading} onClick={() => void leave()}>
+        <Button variant="ghost" loading={loading} onClick={() => setConfirmLeave(true)}>
           {t("workspaceSettings.leaveWorkspace")}
         </Button>
       )}
@@ -689,6 +728,16 @@ function DangerSection() {
           {t("workspaceSettings.deleteWorkspace")}
         </Button>
       )}
+      <ConfirmDialog
+        open={confirmLeave}
+        title={t("workspaceSettings.leaveWorkspace")}
+        description={t("workspaceSettings.leaveWorkspaceConfirm")}
+        confirmLabel={t("workspaceSettings.leaveWorkspace")}
+        destructive
+        loading={loading}
+        onClose={() => setConfirmLeave(false)}
+        onConfirm={() => void leave()}
+      />
       <ConfirmDialog
         open={confirmDelete}
         title={t("workspaceSettings.deleteWorkspace")}

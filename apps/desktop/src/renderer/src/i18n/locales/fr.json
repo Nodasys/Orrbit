@@ -263,6 +263,7 @@
     "channelsDescription": "Créez et gérez les salons de ce workspace.",
     "createChannel": "Créer un salon",
     "deleteChannel": "Supprimer le salon",
+    "deleteChannelConfirm": "Supprimer ce salon et tous ses messages ? Cette action est irréversible.",
     "newChannelName": "Nom du nouveau salon",
     "auditLog": "Journal d'audit",
     "auditDescription": "Activité récente d'administration du workspace.",
@@ -270,6 +271,7 @@
     "dangerZone": "Zone dangereuse",
     "dangerDescription": "Quittez ou supprimez définitivement ce workspace.",
     "leaveWorkspace": "Quitter le workspace",
+    "leaveWorkspaceConfirm": "Quitter ce workspace ? Vous perdrez l'accès à ses salons et conversations.",
     "deleteWorkspace": "Supprimer le workspace",
     "deleteWorkspaceConfirm": "Cela supprimera définitivement le workspace et toutes ses données.",
     "workspaceIcon": "Icône du workspace",
@@ -283,6 +285,7 @@
     "noResults": "Aucun résultat",
     "typeToSearch": "Tapez pour rechercher",
     "removeMember": "Retirer",
+    "removeMemberConfirm": "Retirer ce membre du workspace ?",
     "adminOnly": "Vous avez besoin des permissions administrateur pour gérer cette section."
   },
   "navigation": {
@@ -359,6 +362,8 @@
     "threadReplies": "{{count}} réponses",
     "deleteForEveryone": "Supprimer pour tous",
     "deleteForMe": "Supprimer pour moi",
+    "deleteForEveryoneConfirm": "Supprimer ce message pour tout le monde ? Cette action est irréversible.",
+    "deleteForMeConfirm": "Retirer ce message de votre vue ?",
     "spoiler": "Spoiler",
     "spoilerHint": "Sélectionnez du texte, puis masquez-le jusqu'à un clic",
     "spoilerTap": "Spoiler — appuyer pour révéler"
@@ -501,6 +506,7 @@
     "editHistory": "Historique des modifications",
     "noRevisions": "Aucune version précédente",
     "delete": "Supprimer",
+    "deleteConfirm": "Supprimer ce message ? Cette action est irréversible.",
     "quote": "Citer",
     "quotingCount": "Citation de {{count}} message(s)",
     "forward": "Transférer",

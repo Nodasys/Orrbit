@@ -48,10 +48,15 @@ export function ContextMenuRoot() {
 
   if (!menu) return null;
 
+  const hasReactions = menu.items.some((item) => item.type === "reactions");
+
   return createPortal(
     <div
       ref={ref}
-      className="fixed z-[120] min-w-[180px] max-w-[240px] rounded-md border border-border bg-bg-panel p-1 shadow-2xl"
+      className={cn(
+        "fixed z-[120] min-w-[180px] rounded-md border border-border bg-bg-panel p-1 shadow-2xl",
+        hasReactions ? "max-w-[280px]" : "max-w-[240px]",
+      )}
       style={{ left: position.x, top: position.y }}
       role="menu"
       onContextMenu={(event) => event.preventDefault()}
@@ -73,6 +78,35 @@ function ContextMenuRow({
 }) {
   if (item.type === "separator") {
     return <div className="my-1 border-t border-border" role="separator" />;
+  }
+
+  if (item.type === "reactions") {
+    return (
+      <div className="px-1.5 py-1">
+        {item.label && (
+          <p className="mb-1 px-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-content-faint">
+            {item.label}
+          </p>
+        )}
+        <div className="flex items-center gap-0.5" role="group" aria-label={item.label}>
+          {item.emojis.map((entry) => (
+            <button
+              key={entry.emoji}
+              type="button"
+              role="menuitem"
+              title={entry.emoji}
+              onClick={() => {
+                entry.onClick();
+                onClose();
+              }}
+              className="flex h-8 w-8 items-center justify-center rounded-md text-base transition-colors hover:bg-bg-hover"
+            >
+              {entry.emoji}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
   }
 
   if (item.type === "group") {

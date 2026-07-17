@@ -11,6 +11,7 @@ import {
   EditWorkspaceProfileModal,
 } from "../modals/ContextModals.js";
 import { useWorkspaceSettingsStore } from "../../store/workspaceSettings.js";
+import { useDmStore } from "../../store/dm.js";
 
 const WorkspaceSettingsPanel = lazy(() =>
   import("../workspace-settings/WorkspaceSettingsPanel.js").then((m) => ({
@@ -28,8 +29,10 @@ export function LayoutOverlays() {
   const updateChannelDetails = useChatStore((state) => state.updateChannelDetails);
   const deleteWorkspaceById = useChatStore((state) => state.deleteWorkspaceById);
   const deleteChannelById = useChatStore((state) => state.deleteChannelById);
+  const deleteChannelMessage = useChatStore((state) => state.deleteMessage);
   const updateMyWorkspaceProfile = useChatStore((state) => state.updateMyWorkspaceProfile);
   const removeWorkspaceMember = useChatStore((state) => state.removeWorkspaceMember);
+  const deleteDmMessage = useDmStore((state) => state.deleteMessage);
 
   const workspace = workspaces.find((item) => item.id === activeWorkspaceId) ?? null;
   const workspaceSettingsOpen = useWorkspaceSettingsStore((s) => s.open);
@@ -126,6 +129,52 @@ export function LayoutOverlays() {
           const ok = await removeWorkspaceMember(modal.memberId);
           setConfirmLoading(false);
           if (ok) closeModal();
+        }}
+      />
+
+      <ConfirmDialog
+        open={modal?.type === "confirm-delete-channel-message"}
+        title={t("message.delete")}
+        description={t("message.deleteConfirm")}
+        confirmLabel={t("message.delete")}
+        destructive
+        loading={confirmLoading}
+        onClose={closeModal}
+        onConfirm={async () => {
+          if (modal?.type !== "confirm-delete-channel-message") return;
+          setConfirmLoading(true);
+          await deleteChannelMessage(modal.messageId);
+          setConfirmLoading(false);
+          closeModal();
+        }}
+      />
+
+      <ConfirmDialog
+        open={modal?.type === "confirm-delete-dm-message"}
+        title={
+          modal?.type === "confirm-delete-dm-message" && modal.forEveryone
+            ? t("dm.deleteForEveryone")
+            : t("dm.deleteForMe")
+        }
+        description={
+          modal?.type === "confirm-delete-dm-message" && modal.forEveryone
+            ? t("dm.deleteForEveryoneConfirm")
+            : t("dm.deleteForMeConfirm")
+        }
+        confirmLabel={
+          modal?.type === "confirm-delete-dm-message" && modal.forEveryone
+            ? t("dm.deleteForEveryone")
+            : t("dm.deleteForMe")
+        }
+        destructive
+        loading={confirmLoading}
+        onClose={closeModal}
+        onConfirm={async () => {
+          if (modal?.type !== "confirm-delete-dm-message") return;
+          setConfirmLoading(true);
+          await deleteDmMessage(modal.messageId, modal.forEveryone);
+          setConfirmLoading(false);
+          closeModal();
         }}
       />
     </>

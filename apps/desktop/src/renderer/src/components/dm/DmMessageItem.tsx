@@ -5,6 +5,7 @@ import { useAuthStore } from "../../store/auth.js";
 import { useDmStore } from "../../store/dm.js";
 import { useMessageUiStore } from "../../store/messageUi.js";
 import { openContextMenu } from "../context-menu/ContextMenu.js";
+import { openModal } from "../../lib/contextMenus.js";
 import type { ContextMenuEntry } from "../../store/contextMenu.js";
 import { cn } from "../../lib/cn.js";
 import { Avatar } from "../ui/Avatar.js";
@@ -31,7 +32,6 @@ export function DmMessageItem({
   const toggleReaction = useDmStore((s) => s.toggleReaction);
   const retryMessage = useDmStore((s) => s.retryMessage);
   const editMessage = useDmStore((s) => s.editMessage);
-  const deleteMessage = useDmStore((s) => s.deleteMessage);
   const startEdit = useDmStore((s) => s.startEditingMessage);
   const editingMessageId = useDmStore((s) => s.editingMessageId);
   const selectionMode = useDmStore((s) => s.selectionMode);
@@ -97,11 +97,10 @@ export function DmMessageItem({
       });
     }
     entries.push({
-      type: "group",
+      type: "reactions",
       label: t("message.addReaction"),
-      items: QUICK_REACTION_EMOJIS.map((emoji) => ({
-        type: "action" as const,
-        label: emoji,
+      emojis: QUICK_REACTION_EMOJIS.map((emoji) => ({
+        emoji,
         onClick: () => void toggleReaction(conversationId, message.id, emoji),
       })),
     });
@@ -151,14 +150,24 @@ export function DmMessageItem({
         type: "action",
         label: t("dm.deleteForEveryone"),
         danger: true,
-        onClick: () => void deleteMessage(message.id, true),
+        onClick: () =>
+          openModal({
+            type: "confirm-delete-dm-message",
+            messageId: message.id,
+            forEveryone: true,
+          }),
       });
     }
     entries.push({
       type: "action",
       label: t("dm.deleteForMe"),
       danger: true,
-      onClick: () => void deleteMessage(message.id, false),
+      onClick: () =>
+        openModal({
+          type: "confirm-delete-dm-message",
+          messageId: message.id,
+          forEveryone: false,
+        }),
     });
     openContextMenu(event, entries);
   };
