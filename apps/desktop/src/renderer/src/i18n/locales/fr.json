@@ -192,7 +192,11 @@
   },
   "layout": {
     "showConversations": "Afficher les conversations",
-    "hideConversations": "Masquer les conversations"
+    "hideConversations": "Masquer les conversations",
+    "showOperationsDesk": "Afficher le bureau opérations",
+    "hideOperationsDesk": "Masquer le bureau opérations",
+    "showMembers": "Afficher les membres",
+    "hideMembers": "Masquer les membres"
   },
   "contextMenus": {
     "editWorkspace": "Modifier le workspace",
@@ -911,6 +915,9 @@
       "reloadApp": "Recharger l’application",
       "openLogs": "Ouvrir le dossier des journaux",
       "debugInfo": "Informations de débogage",
+      "backendTarget": "Cible backend",
+      "backendLocal": "Local",
+      "backendRaspberry": "Raspberry Pi",
       "appVersion": "Orrbit {{version}}",
       "electronVersion": "Runtime bureau {{version}}",
       "hardwareAcceleration": "Accélération matérielle",

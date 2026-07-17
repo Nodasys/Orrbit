@@ -5,6 +5,7 @@ import { useChatStore } from "../../store/chat.js";
 import { useConversationStore } from "../../store/conversations.js";
 import { useDmStore } from "../../store/dm.js";
 import { useNotificationStore } from "../../store/notifications.js";
+import { useSettingsStore } from "../../store/settings.js";
 import { useUiStore } from "../../store/ui.js";
 import { cn } from "../../lib/cn.js";
 import { fieldClass } from "../../lib/fieldStyles.js";
@@ -104,13 +105,22 @@ export function NavigationSidebar() {
   return (
     <aside className="flex h-full w-[214px] shrink-0 flex-col border-r border-border bg-bg-raised">
       <div
-        className="app-drag flex h-11 shrink-0 items-center border-b border-border px-3"
+        className="app-drag flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3"
         onContextMenu={(event) => openContextMenu(event, buildWorkspaceContextMenu())}
       >
         <div className="min-w-0">
           <p className="truncate text-xs font-semibold text-content">{workspace?.name ?? "Orrbit"}</p>
           <p className="text-[10px] uppercase tracking-[0.16em] text-content-faint">{t("navigation.operationsDesk")}</p>
         </div>
+        <button
+          type="button"
+          title={t("layout.hideOperationsDesk")}
+          aria-label={t("layout.hideOperationsDesk")}
+          onClick={() => void useSettingsStore.getState().updateMachine({ operationsDeskCollapsed: true })}
+          className="app-no-drag shrink-0 rounded-md border border-border p-1.5 text-content-faint hover:bg-bg-hover hover:text-content"
+        >
+          <Icon name="chevron" size={13} className="rotate-180" />
+        </button>
       </div>
 
       <div className="px-2 pb-1 pt-2">

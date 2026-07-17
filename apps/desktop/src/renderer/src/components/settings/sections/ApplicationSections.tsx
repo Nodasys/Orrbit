@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { playTestSound } from "../../../lib/sound.js";
+import { config } from "../../../lib/config.js";
 import { useDataSaver } from "../../../hooks/useDataSaver.js";
 import { useSettingsStore } from "../../../store/settings.js";
 import { Button } from "../../ui/Button.js";
@@ -116,6 +117,11 @@ export function AppearanceSection() {
         label="Show timestamps"
         checked={machine.showTimestamps}
         onChange={(showTimestamps) => void updateMachine({ showTimestamps })}
+      />
+      <ToggleRow
+        label={t("layout.showOperationsDesk")}
+        checked={!machine.operationsDeskCollapsed}
+        onChange={(visible) => void updateMachine({ operationsDeskCollapsed: !visible })}
       />
       <ToggleRow
         label="Show member list"
@@ -989,6 +995,18 @@ export function AdvancedSection() {
               </p>
               <p>{metadata.platform}</p>
             </div>
+          </SettingsRow>
+        )}
+        {machine.developerMode && (
+          <SettingsRow
+            label={t("settings.advanced.backendTarget")}
+            description={config.apiUrl}
+          >
+            <span className="text-xs text-content-muted">
+              {config.backend === "raspberry"
+                ? t("settings.advanced.backendRaspberry")
+                : t("settings.advanced.backendLocal")}
+            </span>
           </SettingsRow>
         )}
         <ToggleRow

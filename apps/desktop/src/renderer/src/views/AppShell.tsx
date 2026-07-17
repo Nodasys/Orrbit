@@ -23,7 +23,7 @@ import { CreateWorkspaceModal } from "../components/modals/CreateWorkspaceModal.
 import { ContextMenuRoot } from "../components/context-menu/ContextMenu.js";
 import { LayoutOverlays } from "../components/layout/LayoutOverlays.js";
 import { ConnectionBanner } from "../components/layout/ConnectionBanner.js";
-import { BackendIndicator } from "../components/layout/BackendIndicator.js";
+import { LayoutPanelControls } from "../components/layout/LayoutPanelControls.js";
 import { GlobalSearchBar } from "../components/search/GlobalSearchBar.js";
 import { NotificationBell } from "../components/notifications/NotificationCenter.js";
 import { ToastHost } from "../components/ui/ToastHost.js";
@@ -49,6 +49,7 @@ export function AppShell() {
   const activeView = useUiStore((s) => s.activeView);
   const selectUiChannel = useUiStore((s) => s.selectChannel);
   const collapsed = useUiStore((s) => s.conversationsPanelCollapsed);
+  const operationsDeskCollapsed = useUiStore((s) => s.operationsDeskCollapsed);
   const toggleConversationsPanel = useUiStore((s) => s.toggleConversationsPanel);
   const clearSelection = useUiStore((s) => s.clearSelection);
   const hydrateConversationsPanel = useUiStore((s) => s.hydrateConversationsPanel);
@@ -171,10 +172,11 @@ export function AppShell() {
   return (
     <div className="relative flex h-full min-w-[860px] w-full overflow-hidden bg-bg">
       <WorkspaceRail />
-      <NavigationSidebar />
+      {!operationsDeskCollapsed && <NavigationSidebar />}
       {dmView ? (
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="app-no-drag flex shrink-0 items-center gap-3 border-b border-border bg-bg-panel px-3 py-2">
+            {operationsDeskCollapsed && <LayoutPanelControls />}
             <div className="min-w-0 flex-1">
               <GlobalSearchBar />
             </div>
@@ -188,6 +190,9 @@ export function AppShell() {
           {conversationsEnabled && <ConversationList />}
           <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
             <div className="app-no-drag flex shrink-0 items-center gap-3 border-b border-border bg-bg-panel px-3 py-2">
+              {operationsDeskCollapsed && activeSelection?.kind !== "channel" && (
+                <LayoutPanelControls />
+              )}
               <div className="min-w-0 flex-1">
                 <GlobalSearchBar />
               </div>
@@ -222,7 +227,6 @@ export function AppShell() {
       <ContextMenuRoot />
       <LayoutOverlays />
       <ToastHost />
-      <BackendIndicator />
     </div>
   );
 }

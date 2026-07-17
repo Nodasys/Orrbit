@@ -11,7 +11,6 @@ import { AppShell } from "./views/AppShell.js";
 import { SetupWizardView } from "./views/SetupWizardView.js";
 import { CenteredSpinner } from "./components/ui/Spinner.js";
 import { ErrorBoundary } from "./components/ErrorBoundary.js";
-import { DevActivityDiagnostics } from "./components/layout/DevActivityDiagnostics.js";
 import { WelcomeView } from "./views/startup/WelcomeView.js";
 import { ConnectView } from "./views/startup/ConnectView.js";
 import { LoginView } from "./views/startup/LoginView.js";
@@ -116,7 +115,6 @@ function AuthenticatedApp() {
       ) : (
         <AppShell />
       )}
-      {import.meta.env.DEV ? <DevActivityDiagnostics /> : null}
     </ErrorBoundary>
   );
 }

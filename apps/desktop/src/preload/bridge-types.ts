@@ -20,6 +20,7 @@ export interface MachineSettings {
   showAvatars: boolean;
   showTimestamps: boolean;
   showMemberList: boolean;
+  operationsDeskCollapsed: boolean;
   conversationsPanelCollapsed: boolean;
   conversationsPanelPreferenceSet: boolean;
   reducedMotion: boolean;

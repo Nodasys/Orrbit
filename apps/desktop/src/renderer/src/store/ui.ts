@@ -19,6 +19,7 @@ interface UiState {
   isFilterPanelOpen: boolean;
   isRightPanelOpen: boolean;
   rightPanelView: RightPanelView;
+  operationsDeskCollapsed: boolean;
   conversationsPanelCollapsed: boolean;
   conversationsPanelPreferenceSet: boolean;
   createChannelOpen: boolean;
@@ -37,6 +38,8 @@ interface UiState {
   setRightPanelOpen: (open: boolean) => void;
   setRightPanelView: (view: RightPanelView) => void;
   hydrateConversationsPanel: (machine: MachineSettings) => void;
+  setOperationsDeskCollapsed: (collapsed: boolean, persist?: boolean) => Promise<void>;
+  toggleOperationsDesk: () => Promise<void>;
   setConversationsPanelCollapsed: (collapsed: boolean, persist?: boolean) => Promise<void>;
   toggleConversationsPanel: () => Promise<void>;
   applySelectionPanelDefault: (selection: ActiveSelection | null) => Promise<void>;
@@ -54,6 +57,7 @@ const initialState = {
   isFilterPanelOpen: false,
   isRightPanelOpen: false,
   rightPanelView: "details" as RightPanelView,
+  operationsDeskCollapsed: false,
   conversationsPanelCollapsed: false,
   conversationsPanelPreferenceSet: false,
   createChannelOpen: false,
@@ -132,9 +136,22 @@ export const useUiStore = create<UiState>((set, get) => ({
 
   hydrateConversationsPanel(machine) {
     set({
+      operationsDeskCollapsed: machine.operationsDeskCollapsed,
       conversationsPanelCollapsed: machine.conversationsPanelCollapsed,
       conversationsPanelPreferenceSet: machine.conversationsPanelPreferenceSet,
     });
+  },
+
+  async setOperationsDeskCollapsed(collapsed, persist = true) {
+    set({ operationsDeskCollapsed: collapsed });
+    if (persist && window.orrbit?.settings) {
+      await window.orrbit.settings.set({ operationsDeskCollapsed: collapsed });
+    }
+  },
+
+  async toggleOperationsDesk() {
+    const next = !get().operationsDeskCollapsed;
+    await get().setOperationsDeskCollapsed(next, true);
   },
 
   async setConversationsPanelCollapsed(collapsed, persist = true) {

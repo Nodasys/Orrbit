@@ -2,17 +2,19 @@ import type { ChannelDTO } from "@orrbit/shared";
 import { useTranslation } from "react-i18next";
 import { useUiStore } from "../store/ui.js";
 import { useChatStore } from "../store/chat.js";
+import { useSettingsStore } from "../store/settings.js";
 import { Icon } from "./ui/Icons.js";
 import { CollapsiblePanelToggle } from "./layout/CollapsiblePanelToggle.js";
+import { LayoutPanelControls } from "./layout/LayoutPanelControls.js";
 
 export function ChatHeader({ channel }: { channel: ChannelDTO }) {
   const { t } = useTranslation();
-  const rightPanelOpen = useUiStore((state) => state.isRightPanelOpen);
-  const setRightPanelOpen = useUiStore((state) => state.setRightPanelOpen);
   const collapsed = useUiStore((state) => state.conversationsPanelCollapsed);
   const toggleConversationsPanel = useUiStore((state) => state.toggleConversationsPanel);
   const setPinnedPanelOpen = useChatStore((s) => s.setPinnedPanelOpen);
   const setFavoritesPanelOpen = useChatStore((s) => s.setFavoritesPanelOpen);
+  const showMemberList = useSettingsStore((s) => s.machine?.showMemberList ?? true);
+  const updateMachine = useSettingsStore((s) => s.updateMachine);
 
   return (
     <div className="app-drag flex h-11 shrink-0 items-center gap-3 border-b border-border px-3">
@@ -36,6 +38,7 @@ export function ChatHeader({ channel }: { channel: ChannelDTO }) {
         </>
       )}
       <div className="app-no-drag ml-auto flex shrink-0 items-center gap-1">
+        <LayoutPanelControls showMembersToggle />
         <button
           type="button"
           title={t("message.pins")}
@@ -53,8 +56,10 @@ export function ChatHeader({ channel }: { channel: ChannelDTO }) {
           {t("message.favorites")}
         </button>
         <button
-          title={rightPanelOpen ? "Hide details" : "Show details"}
-          onClick={() => setRightPanelOpen(!rightPanelOpen)}
+          type="button"
+          title={showMemberList ? t("layout.hideMembers") : t("layout.showMembers")}
+          aria-label={showMemberList ? t("layout.hideMembers") : t("layout.showMembers")}
+          onClick={() => void updateMachine({ showMemberList: !showMemberList })}
           className="rounded-md border border-border p-1.5 text-content-faint hover:bg-bg-hover hover:text-content xl:hidden"
         >
           <Icon name="menu" size={14} />

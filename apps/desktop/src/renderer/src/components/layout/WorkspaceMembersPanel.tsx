@@ -8,7 +8,9 @@ import {
   type WorkspaceMemberDTO,
 } from "@orrbit/shared";
 import { useChatStore } from "../../store/chat.js";
+import { useSettingsStore } from "../../store/settings.js";
 import { Spinner } from "../ui/Spinner.js";
+import { Icon } from "../ui/Icons.js";
 import { WorkspaceMemberItem } from "./WorkspaceMemberItem.js";
 import { openContextMenu } from "../context-menu/ContextMenu.js";
 import { buildMemberContextMenu } from "../../lib/contextMenus.js";
@@ -33,6 +35,8 @@ export function WorkspaceMembersPanel() {
   const members = useChatStore((state) => state.workspaceMembers);
   const loadingMembers = useChatStore((state) => state.loadingMembers);
   const membersError = useChatStore((state) => state.membersError);
+  const showMemberList = useSettingsStore((state) => state.machine?.showMemberList ?? true);
+  const updateMachine = useSettingsStore((state) => state.updateMachine);
 
   const normalizedMembers = useMemo(
     () => members.map(normalizeMember),
@@ -56,6 +60,8 @@ export function WorkspaceMembersPanel() {
     return groups.length > 0 ? groups : [{ status: "offline" as const, members: sorted }];
   }, [normalizedMembers]);
 
+  if (!showMemberList) return null;
+
   return (
     <aside className="flex h-full min-h-0 w-[272px] shrink-0 flex-col border-l border-border bg-bg-raised">
       <header className="app-drag flex h-11 shrink-0 items-center justify-between border-b border-border px-3">
@@ -65,6 +71,15 @@ export function WorkspaceMembersPanel() {
             {t("members.count", { count: normalizedMembers.length })}
           </p>
         </div>
+        <button
+          type="button"
+          title={t("layout.hideMembers")}
+          aria-label={t("layout.hideMembers")}
+          onClick={() => void updateMachine({ showMemberList: false })}
+          className="app-no-drag rounded-md border border-border p-1.5 text-content-faint hover:bg-bg-hover hover:text-content"
+        >
+          <Icon name="chevron" size={13} />
+        </button>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-2">

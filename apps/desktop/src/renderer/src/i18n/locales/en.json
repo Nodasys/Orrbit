@@ -192,7 +192,11 @@
   },
   "layout": {
     "showConversations": "Show conversations",
-    "hideConversations": "Hide conversations"
+    "hideConversations": "Hide conversations",
+    "showOperationsDesk": "Show Operations desk",
+    "hideOperationsDesk": "Hide Operations desk",
+    "showMembers": "Show members",
+    "hideMembers": "Hide members"
   },
   "contextMenus": {
     "editWorkspace": "Edit workspace",
@@ -913,6 +917,9 @@
       "reloadApp": "Reload application",
       "openLogs": "Open logs folder",
       "debugInfo": "Debug information",
+      "backendTarget": "Backend target",
+      "backendLocal": "Local",
+      "backendRaspberry": "Raspberry Pi",
       "appVersion": "Orrbit {{version}}",
       "electronVersion": "Desktop runtime {{version}}",
       "hardwareAcceleration": "Hardware acceleration",

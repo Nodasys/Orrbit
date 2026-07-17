@@ -7,6 +7,8 @@ import {
 import { DEVTOOLS_CHANNELS } from "./devtools-channels.js";
 import {
   canOpenDevTools,
+  canUseDeveloperReload,
+  classifyReloadShortcut,
   isDevToolsShortcut,
   shouldOpenDevToolsOnStart,
 } from "./devtools-policy.js";
@@ -47,6 +49,19 @@ export function closeAllDevTools(): void {
 
 function attachGuards(contents: WebContents): void {
   contents.on("before-input-event", (event, input) => {
+    const reloadKind = classifyReloadShortcut(input);
+    if (reloadKind) {
+      // Always consume: app menu is null, so Chromium defaults are unreliable in packaged builds.
+      event.preventDefault();
+      if (!getCachedDeveloperMode()) return;
+      if (reloadKind === "force-reload") {
+        contents.reloadIgnoringCache();
+      } else {
+        contents.reload();
+      }
+      return;
+    }
+
     if (!isDevToolsShortcut(input)) return;
     if (!getCachedDeveloperMode()) {
       event.preventDefault();
@@ -103,14 +118,18 @@ export function registerDevToolsHandlers(ipcMain: IpcMain): void {
     return { open: Boolean(win && !win.isDestroyed() && win.webContents.isDevToolsOpened()) };
   });
 
-  ipcMain.handle(DEVTOOLS_CHANNELS.RELOAD, async (event) => {
+  ipcMain.handle(DEVTOOLS_CHANNELS.RELOAD, async (event, options?: { ignoreCache?: boolean }) => {
     const settings = await readMachineSettings();
-    if (!canOpenDevTools(settings.developerMode)) {
+    if (!canUseDeveloperReload(settings.developerMode)) {
       return { ok: false, reason: "developer_mode_disabled" };
     }
     const win = windowFromEvent(event);
     if (!win || win.isDestroyed()) return { ok: false, reason: "no_window" };
-    win.webContents.reload();
+    if (options?.ignoreCache) {
+      win.webContents.reloadIgnoringCache();
+    } else {
+      win.webContents.reload();
+    }
     return { ok: true };
   });
 

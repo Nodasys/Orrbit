@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
   canOpenDevTools,
+  canUseDeveloperReload,
+  classifyReloadShortcut,
   isDevToolsShortcut,
   shouldOpenDevToolsOnStart,
 } from "./devtools-policy.js";
@@ -26,5 +28,37 @@ describe("devtools policy", () => {
   test("open gate requires developer mode", () => {
     assert.equal(canOpenDevTools(false), false);
     assert.equal(canOpenDevTools(true), true);
+    assert.equal(canUseDeveloperReload(false), false);
+    assert.equal(canUseDeveloperReload(true), true);
+  });
+
+  test("reload shortcuts are classified", () => {
+    assert.equal(
+      classifyReloadShortcut({ type: "keyDown", key: "r", control: true }),
+      "reload",
+    );
+    assert.equal(
+      classifyReloadShortcut({ type: "keyDown", key: "R", control: true, shift: true }),
+      "force-reload",
+    );
+    assert.equal(
+      classifyReloadShortcut({ type: "keyDown", key: "r", meta: true }),
+      "reload",
+    );
+    assert.equal(classifyReloadShortcut({ type: "keyDown", key: "F5" }), "reload");
+    assert.equal(
+      classifyReloadShortcut({ type: "keyDown", key: "F5", control: true }),
+      "force-reload",
+    );
+    assert.equal(
+      classifyReloadShortcut({ type: "keyDown", key: "F5", shift: true }),
+      "force-reload",
+    );
+    assert.equal(classifyReloadShortcut({ type: "keyDown", key: "r" }), null);
+    assert.equal(
+      classifyReloadShortcut({ type: "keyDown", key: "r", control: true, alt: true }),
+      null,
+    );
+    assert.equal(classifyReloadShortcut({ type: "keyUp", key: "r", control: true }), null);
   });
 });
