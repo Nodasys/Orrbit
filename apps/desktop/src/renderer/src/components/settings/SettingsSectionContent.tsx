@@ -17,6 +17,7 @@ import {
   VoiceVideoSection,
 } from "./sections/ApplicationSections.js";
 import { ApplicationUpdatesSection } from "./sections/ApplicationUpdatesSection.js";
+import { KeyboardShortcutsSection } from "./sections/KeyboardShortcutsSection.js";
 import {
   AboutSection,
   ActivityHistorySection,
@@ -28,7 +29,6 @@ import {
   FeatureRequestsSection,
   HelpCenterSection,
   IntegrationsUnavailableSection,
-  KeyboardShortcutsSection,
   LegalInformationSection,
   OpenSourceLicensesSection,
   PrivacyPolicySection,

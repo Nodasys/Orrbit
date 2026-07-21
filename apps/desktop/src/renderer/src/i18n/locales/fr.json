@@ -27,7 +27,8 @@
     "send": "Envoyer",
     "sending": "Envoi…",
     "download": "Télécharger",
-    "downloadOriginal": "Télécharger l’original"
+    "downloadOriginal": "Télécharger l’original",
+    "edit": "Modifier"
   },
   "errors": {
     "boundaryTitle": "Une erreur est survenue",
@@ -1336,6 +1337,342 @@
       "audio": "Audio",
       "pdf": "PDF",
       "archives": "Archives"
+    }
+  },
+  "commands": {
+    "categories": {
+      "application": "Application",
+      "navigation": "Navigation",
+      "search": "Search",
+      "conversation": "Conversation",
+      "composer": "Composer",
+      "message": "Messages",
+      "view": "View",
+      "status": "Status",
+      "call": "Calls",
+      "developer": "Developer",
+      "settings": "Settings"
+    },
+    "palette": {
+      "title": "Command palette",
+      "placeholder": "Search commands, channels, settings…",
+      "empty": "No matches",
+      "channels": "Channels",
+      "workspaces": "Workspaces"
+    },
+    "recorder": {
+      "label": "Shortcut recorder",
+      "prompt": "Press a key combination… (Esc cancel, Backspace clear)",
+      "dangerous": "This combination is reserved by the operating system."
+    },
+    "settings": {
+      "description": "Customize shortcuts for Orrbit. Changes apply immediately.",
+      "search": "Search shortcuts…",
+      "category": "Category",
+      "allCategories": "All",
+      "resetAll": "Reset all",
+      "resetCategory": "Reset category",
+      "export": "Export",
+      "import": "Import",
+      "imported": "Shortcuts imported.",
+      "importFailed": "Import failed.",
+      "saved": "Shortcut updated.",
+      "conflict": "This shortcut is already used by \"{{label}}\".",
+      "replace": "Replace",
+      "keepBoth": "Keep both",
+      "keptBoth": "Kept both — contexts do not overlap.",
+      "cannotKeepBoth": "Contexts overlap; choose Replace or Cancel.",
+      "unassigned": "Unassigned",
+      "default": "Default",
+      "reset": "Reset",
+      "resetOne": "Shortcut reset.",
+      "electronManaged": "Managed by Electron",
+      "navHint": "View and customize keyboard shortcuts."
+    },
+    "unavailable": {
+      "notSupported": "Not supported in the current editor.",
+      "notImplemented": "Not available yet.",
+      "callFeature": "Available when calls ship."
+    },
+    "app": {
+      "openCommandPalette": {
+        "label": "Open command palette",
+        "description": "Search and run commands"
+      },
+      "openSettings": {
+        "label": "Open Settings",
+        "description": "Open application settings"
+      },
+      "openKeyboardShortcuts": {
+        "label": "Open Keyboard shortcuts",
+        "description": "Customize shortcuts"
+      },
+      "toggleFullscreen": {
+        "label": "Toggle fullscreen"
+      },
+      "zoomIn": {
+        "label": "Zoom in"
+      },
+      "zoomOut": {
+        "label": "Zoom out"
+      },
+      "zoomReset": {
+        "label": "Reset zoom"
+      },
+      "dismiss": {
+        "label": "Dismiss",
+        "description": "Close modal, cancel reply, or clear selection"
+      }
+    },
+    "navigation": {
+      "goBack": {
+        "label": "Go back"
+      },
+      "goForward": {
+        "label": "Go forward"
+      },
+      "goToConversation": {
+        "label": "Go to conversation or channel"
+      },
+      "previousChannel": {
+        "label": "Previous channel"
+      },
+      "nextChannel": {
+        "label": "Next channel"
+      },
+      "previousUnread": {
+        "label": "Previous unread"
+      },
+      "nextUnread": {
+        "label": "Next unread"
+      },
+      "workspaceSlot": {
+        "label": "Switch workspace {{n}}"
+      }
+    },
+    "search": {
+      "currentView": {
+        "label": "Search current view"
+      },
+      "mentions": {
+        "label": "Open mentions"
+      },
+      "notifications": {
+        "label": "Open notification settings"
+      },
+      "inbox": {
+        "label": "Open inbox"
+      }
+    },
+    "conversation": {
+      "search": {
+        "label": "Search conversation"
+      }
+    },
+    "read": {
+      "markConversationRead": {
+        "label": "Mark conversation as read"
+      },
+      "markWorkspaceRead": {
+        "label": "Mark workspace as read"
+      },
+      "markEverythingRead": {
+        "label": "Mark everything as read"
+      },
+      "jumpFirstUnread": {
+        "label": "Jump to first unread"
+      }
+    },
+    "dm": {
+      "open": {
+        "label": "Open direct messages"
+      },
+      "new": {
+        "label": "New private conversation"
+      },
+      "unread": {
+        "label": "Unread private messages"
+      },
+      "requests": {
+        "label": "Message requests"
+      },
+      "contacts": {
+        "label": "Contacts"
+      }
+    },
+    "composer": {
+      "send": {
+        "label": "Send message"
+      },
+      "newline": {
+        "label": "Insert line break"
+      },
+      "cancel": {
+        "label": "Cancel reply or edit"
+      },
+      "formatBold": {
+        "label": "Bold"
+      },
+      "formatItalic": {
+        "label": "Italic"
+      },
+      "formatUnderline": {
+        "label": "Underline"
+      },
+      "formatStrike": {
+        "label": "Strikethrough"
+      },
+      "formatCode": {
+        "label": "Inline code"
+      },
+      "formatCodeBlock": {
+        "label": "Code block"
+      },
+      "formatOrderedList": {
+        "label": "Numbered list"
+      },
+      "formatBulletList": {
+        "label": "Bulleted list"
+      },
+      "formatQuote": {
+        "label": "Quote"
+      },
+      "undo": {
+        "label": "Undo"
+      },
+      "redo": {
+        "label": "Redo"
+      }
+    },
+    "message": {
+      "reply": {
+        "label": "Reply to selected message"
+      },
+      "edit": {
+        "label": "Edit selected message"
+      },
+      "editLastOwn": {
+        "label": "Edit last own message"
+      },
+      "delete": {
+        "label": "Delete selected message"
+      },
+      "pin": {
+        "label": "Pin or unpin message"
+      },
+      "save": {
+        "label": "Save or unsave message"
+      },
+      "copy": {
+        "label": "Copy message text"
+      },
+      "copyLink": {
+        "label": "Copy message link"
+      },
+      "forward": {
+        "label": "Forward message"
+      },
+      "react": {
+        "label": "Add reaction"
+      },
+      "selectNext": {
+        "label": "Select next message"
+      },
+      "selectPrevious": {
+        "label": "Select previous message"
+      },
+      "openActions": {
+        "label": "Open message actions"
+      }
+    },
+    "view": {
+      "toggleSidebar": {
+        "label": "Toggle main sidebar"
+      },
+      "toggleMemberList": {
+        "label": "Toggle member list"
+      },
+      "toggleOperationsDesk": {
+        "label": "Toggle Operations Desk"
+      },
+      "toggleConversationList": {
+        "label": "Toggle conversation list"
+      },
+      "toggleDensity": {
+        "label": "Toggle message density"
+      },
+      "openPinned": {
+        "label": "Open pinned messages"
+      },
+      "openFavorites": {
+        "label": "Open favorites"
+      },
+      "openNotificationCenter": {
+        "label": "Open notification center"
+      },
+      "openWorkspaceSettings": {
+        "label": "Open workspace settings"
+      }
+    },
+    "status": {
+      "online": {
+        "label": "Set status: Online"
+      },
+      "away": {
+        "label": "Set status: Away"
+      },
+      "dnd": {
+        "label": "Set status: Do not disturb"
+      },
+      "invisible": {
+        "label": "Set status: Invisible"
+      },
+      "muteSounds": {
+        "label": "Mute notification sounds"
+      },
+      "muteNotifications": {
+        "label": "Notification preferences"
+      }
+    },
+    "call": {
+      "toggleMic": {
+        "label": "Toggle microphone"
+      },
+      "toggleCamera": {
+        "label": "Toggle camera"
+      },
+      "toggleDeafen": {
+        "label": "Toggle deafen"
+      },
+      "shareScreen": {
+        "label": "Share screen"
+      },
+      "hangUp": {
+        "label": "Hang up"
+      },
+      "pushToTalk": {
+        "label": "Push to talk"
+      }
+    },
+    "developer": {
+      "openDevTools": {
+        "label": "Open DevTools"
+      },
+      "reload": {
+        "label": "Reload application"
+      },
+      "forceReload": {
+        "label": "Force reload"
+      },
+      "connectionDiagnostics": {
+        "label": "Connection diagnostics"
+      },
+      "updateDiagnostics": {
+        "label": "Update diagnostics"
+      },
+      "appDiagnostics": {
+        "label": "Application diagnostics"
+      }
     }
   }
 }

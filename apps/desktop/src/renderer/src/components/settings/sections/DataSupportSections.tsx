@@ -334,7 +334,9 @@ export function HelpCenterSection() {
       </SettingsRow>
       <SectionNavLink
         label={t("settings.nav.keyboardShortcuts", { defaultValue: "Keyboard shortcuts" })}
-        description={featureReason("keyboardShortcuts")}
+        description={t("commands.settings.navHint", {
+          defaultValue: "View and customize keyboard shortcuts.",
+        })}
         onClick={() => setSettingsSection("help.shortcuts")}
       />
       <SectionNavLink
@@ -345,13 +347,7 @@ export function HelpCenterSection() {
   );
 }
 
-export function KeyboardShortcutsSection() {
-  return (
-    <SettingsSection title="Keyboard shortcuts" description="Reference for desktop shortcuts.">
-      <ComingLaterRow label="Shortcuts reference" reason={featureReason("keyboardShortcuts")} />
-    </SettingsSection>
-  );
-}
+export { KeyboardShortcutsSection } from "./KeyboardShortcutsSection.js";
 
 export function FeatureRequestsSection() {
   return (

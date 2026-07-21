@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useEffect } from "react";
+import { pushDismissHandler } from "../../commands/dismiss.js";
 import { Button } from "./Button.js";
 
 interface ModalProps {
@@ -13,11 +14,10 @@ interface ModalProps {
 export function Modal({ open, title, onClose, children, footer }: ModalProps) {
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return pushDismissHandler(() => {
+      onClose();
+      return true;
+    });
   }, [open, onClose]);
 
   if (!open) return null;
@@ -25,10 +25,15 @@ export function Modal({ open, title, onClose, children, footer }: ModalProps) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4"
+      data-orrbit-modal
+      role="presentation"
       onMouseDown={onClose}
     >
       <div
         className="w-full max-w-md rounded-lg border border-border bg-bg-panel shadow-2xl"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-border px-5 py-4">

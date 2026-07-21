@@ -7,6 +7,11 @@ import { composerInputClass } from "../../lib/fieldStyles.js";
 import { Avatar } from "../ui/Avatar.js";
 import { PresenceDot } from "../presence/PresenceDot.js";
 import { Icon } from "../ui/Icons.js";
+import {
+  COMPOSER_COMMAND_EVENT,
+  type ComposerCommandName,
+  wrapMarkdown,
+} from "../../commands/composer-bridge.js";
 
 type SpoilerRange = { id: string; start: number; end: number; text: string };
 
@@ -252,6 +257,45 @@ export const MentionComposer = forwardRef<MentionComposerHandle, MentionComposer
       onSubmit,
       onChange,
     ]);
+
+    useEffect(() => {
+      const onCommand = (event: Event) => {
+        const textarea = textareaRef.current;
+        if (!textarea || document.activeElement !== textarea) return;
+        const name = (event as CustomEvent<{ name: ComposerCommandName }>).detail?.name;
+        if (!name) return;
+        if (name === "send") {
+          submit();
+          return;
+        }
+        if (name === "editLastOwn" && value.trim().length === 0) {
+          window.dispatchEvent(new CustomEvent("orrbit:composer-edit-last-own"));
+          return;
+        }
+        const wraps: Partial<Record<ComposerCommandName, [string, string?]>> = {
+          formatBold: ["**"],
+          formatItalic: ["*"],
+          formatStrike: ["~~"],
+          formatCode: ["`"],
+          formatCodeBlock: ["```\n", "\n```"],
+          formatQuote: ["> ", ""],
+          formatOrderedList: ["1. ", ""],
+          formatBulletList: ["- ", ""],
+        };
+        const wrap = wraps[name];
+        if (!wrap) return;
+        const start = textarea.selectionStart ?? 0;
+        const end = textarea.selectionEnd ?? 0;
+        const next = wrapMarkdown(value, start, end, wrap[0]!, wrap[1]);
+        onChange(next.value);
+        requestAnimationFrame(() => {
+          textarea.focus();
+          textarea.setSelectionRange(next.selectionStart, next.selectionEnd);
+        });
+      };
+      window.addEventListener(COMPOSER_COMMAND_EVENT, onCommand);
+      return () => window.removeEventListener(COMPOSER_COMMAND_EVENT, onCommand);
+    }, [value, onChange, submit]);
 
     const menuOpen = Boolean(trigger);
 

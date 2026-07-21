@@ -16,6 +16,7 @@ import { Avatar } from "../components/ui/Avatar.js";
 import { Button } from "../components/ui/Button.js";
 import { Icon } from "../components/ui/Icons.js";
 import { renderSettingsSection } from "../components/settings/SettingsSectionContent.js";
+import { pushDismissHandler } from "../commands/dismiss.js";
 
 export function SettingsPage() {
   const { t } = useTranslation();
@@ -75,11 +76,10 @@ export function SettingsPage() {
   }, [hydrateMachine, hydrateAccount]);
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeSettings();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return pushDismissHandler(() => {
+      closeSettings();
+      return true;
+    });
   }, [closeSettings]);
 
   const selectSection = (sectionId: string) => {

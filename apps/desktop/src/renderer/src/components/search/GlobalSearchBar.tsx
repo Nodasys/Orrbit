@@ -9,6 +9,8 @@ import { useConversationStore } from "../../store/conversations.js";
 import { useUiStore } from "../../store/ui.js";
 import { Icon } from "../ui/Icons.js";
 import { Spinner } from "../ui/Spinner.js";
+import { pushDismissHandler } from "../../commands/dismiss.js";
+import { useShortcutLabel } from "../../commands/search.js";
 
 const RECENT_KEY = "orrbit:recent-searches";
 
@@ -42,15 +44,15 @@ export function GlobalSearchBar() {
   const [recent, setRecent] = useState<string[]>(loadRecent);
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const paletteShortcut = useShortcutLabel("app.openCommandPalette");
 
   useEffect(() => {
     if (!open) return;
     inputRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return pushDismissHandler(() => {
+      setOpen(false);
+      return true;
+    });
   }, [open]);
 
   useEffect(() => {
@@ -121,6 +123,7 @@ export function GlobalSearchBar() {
       <button
         type="button"
         onClick={() => setOpen(true)}
+        title={paletteShortcut ? `${t("search.placeholder")} · ${paletteShortcut}` : t("search.placeholder")}
         className={cn(
           fieldClass,
           "app-no-drag flex h-8 w-full max-w-md items-center gap-2 bg-bg-raised px-3 text-left text-xs text-content-faint",
@@ -130,6 +133,11 @@ export function GlobalSearchBar() {
         <span className="truncate">
           {workspace ? t("search.placeholderNamed", { workspace: workspace.name }) : t("search.placeholder")}
         </span>
+        {paletteShortcut && (
+          <kbd className="ml-auto shrink-0 rounded border border-border px-1.5 py-0.5 text-[10px] text-content-faint">
+            {paletteShortcut}
+          </kbd>
+        )}
       </button>
 
       {open && (
