@@ -38,8 +38,8 @@ export function ConnectionBanner() {
       className={cn(
         "app-no-drag flex shrink-0 items-center justify-between gap-3 border-b px-4 py-2 text-xs",
         phase === "offline" || phase === "failed"
-          ? "border-danger/30 bg-[#241419] text-red-100"
-          : "border-brand/30 bg-brand/10 text-content",
+          ? "border-danger/30 bg-danger-muted text-danger-fg"
+          : "border-brand/30 bg-brand-muted/60 text-content",
       )}
     >
       <span>{label}</span>

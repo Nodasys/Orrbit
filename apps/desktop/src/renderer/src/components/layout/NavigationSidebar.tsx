@@ -109,7 +109,7 @@ export function NavigationSidebar() {
   };
 
   return (
-    <aside className="flex h-full w-[214px] shrink-0 flex-col border-r border-border bg-bg-raised">
+    <aside className="flex h-full w-[214px] shrink-0 flex-col border-r border-border bg-bg-sidebar">
       <div
         className="app-drag flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3"
         onContextMenu={(event) => openContextMenu(event, buildWorkspaceContextMenu())}
@@ -319,7 +319,7 @@ function NavButton({
       className={cn(
         "flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-xs transition-colors",
         active
-          ? "bg-brand-muted text-content"
+          ? "bg-selected text-selected-fg"
           : hasUnread || mentionLabel
             ? "font-medium text-content hover:bg-bg-hover"
             : "text-content-muted hover:bg-bg-hover hover:text-content",
@@ -328,11 +328,11 @@ function NavButton({
       <Icon name={icon} size={13} className={active ? "text-brand" : "text-content-faint"} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {mentionLabel ? (
-        <span className="min-w-[16px] rounded-full bg-danger px-1 text-center text-[10px] font-semibold text-white">
+        <span className="min-w-[16px] rounded-full bg-danger px-1 text-center text-[10px] font-semibold text-brand-fg">
           {mentionLabel}
         </span>
       ) : hasUnread ? (
-        <span className="h-2 w-2 rounded-full bg-danger" aria-hidden />
+        <span className="h-2 w-2 rounded-full bg-unread" aria-hidden />
       ) : count !== undefined ? (
         <span className="text-[10px] text-content-faint">{count}</span>
       ) : null}

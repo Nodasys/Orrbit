@@ -196,12 +196,12 @@ export function SettingsPage() {
 
         <main
           className={cn(
-            "min-h-0 flex-1 overflow-y-auto bg-bg",
+            "min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-bg",
             showNav && "hidden md:block",
             showContent && "block",
           )}
         >
-          <div className="mx-auto max-w-3xl px-4 py-6 md:px-8 md:py-8">
+          <div className="mx-auto w-full max-w-3xl px-4 py-6 md:px-8 md:py-8">
             <div className="mb-6">
               <h2 className="text-xl font-semibold text-content">
                 {activeItem

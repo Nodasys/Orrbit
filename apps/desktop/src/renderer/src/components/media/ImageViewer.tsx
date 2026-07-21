@@ -209,7 +209,7 @@ export function ImageViewer({
 
   return (
     <div
-      className="image-viewer-overlay fixed inset-0 z-[80] flex flex-col bg-black/55 backdrop-blur-xl"
+      className="image-viewer-overlay fixed inset-0 z-[80] flex flex-col bg-overlay/55 backdrop-blur-xl"
       role="dialog"
       aria-modal="true"
       aria-label={attachment.originalFilename}
@@ -221,7 +221,7 @@ export function ImageViewer({
         className="image-viewer-chrome flex items-start gap-3 px-4 py-3 text-white"
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <div className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/35 px-3 py-2 shadow-lg backdrop-blur-md">
+        <div className="min-w-0 flex-1 rounded-xl border border-white/10 bg-overlay/35 px-3 py-2 shadow-lg backdrop-blur-md">
           <p className="truncate text-sm font-medium tracking-tight">
             {attachment.originalFilename}
           </p>
@@ -249,7 +249,7 @@ export function ImageViewer({
             )}
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1 rounded-xl border border-white/10 bg-black/35 px-1.5 py-1 backdrop-blur-md">
+        <div className="flex shrink-0 items-center gap-1 rounded-xl border border-white/10 bg-overlay/35 px-1.5 py-1 backdrop-blur-md">
           <ToolbarButton
             label={t("media.download")}
             onClick={() => void onDownload("optimized")}

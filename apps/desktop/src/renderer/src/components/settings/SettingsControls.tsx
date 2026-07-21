@@ -24,16 +24,18 @@ export function SettingsSection({
 }) {
   return (
     <section className="flex flex-col gap-4">
-      <div className="flex items-start justify-between gap-4">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
           <h2 className="text-base font-semibold text-content">{title}</h2>
           {description && (
-            <p className="mt-1 text-sm text-content-muted">{description}</p>
+            <p className="mt-1 text-sm text-content-muted [overflow-wrap:anywhere]">
+              {description}
+            </p>
           )}
         </div>
-        {action}
+        {action ? <div className="shrink-0">{action}</div> : null}
       </div>
-      <div className="overflow-hidden rounded-lg border border-border bg-bg-panel">
+      <div className="settings-section-card rounded-lg border border-border bg-bg-panel">
         {children}
       </div>
     </section>
@@ -46,32 +48,32 @@ export function SettingsRow({
   htmlFor,
   children,
   className,
+  controlCompact,
 }: {
   label: string;
   description?: string;
   htmlFor?: string;
   children: ReactNode;
   className?: string;
+  /** Use for toggles / small controls that should not stretch. */
+  controlCompact?: boolean;
 }) {
   return (
-    <div
-      className={cn(
-        "flex flex-col gap-3 border-b border-border px-4 py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between",
-        className,
-      )}
-    >
-      <div className="min-w-0 flex-1">
-        <label
-          htmlFor={htmlFor}
-          className="block text-sm font-medium text-content"
-        >
+    <div className={cn("settings-row", className)}>
+      <div className="settings-row__label">
+        <label htmlFor={htmlFor} className="settings-row__label-text text-sm font-medium text-content">
           {label}
         </label>
         {description && (
-          <p className="mt-0.5 text-xs text-content-muted">{description}</p>
+          <p className="settings-row__description text-xs text-content-muted">{description}</p>
         )}
       </div>
-      <div className="shrink-0 sm:max-w-[min(100%,18rem)] sm:w-auto w-full">
+      <div
+        className={cn(
+          "settings-row__control",
+          controlCompact && "settings-row__control--compact",
+        )}
+      >
         {children}
       </div>
     </div>
@@ -93,7 +95,7 @@ export function ToggleRow({
 }) {
   const id = useId();
   return (
-    <SettingsRow label={label} description={description} htmlFor={id}>
+    <SettingsRow label={label} description={description} htmlFor={id} controlCompact>
       <button
         id={id}
         type="button"
@@ -143,7 +145,10 @@ export function SelectRow({
         value={value}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
-        className={cn(selectFieldClass, "h-9 px-2 disabled:opacity-50")}
+        className={cn(
+          selectFieldClass,
+          "min-h-9 w-full max-w-full min-w-0 truncate py-1.5 text-sm leading-5 disabled:opacity-50",
+        )}
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -180,7 +185,7 @@ export function SliderRow({
   const display = formatValue ? formatValue(value) : String(value);
   return (
     <SettingsRow label={label} description={description} htmlFor={id}>
-      <div className="flex w-full items-center gap-3">
+      <div className="flex min-w-0 w-full items-center gap-3">
         <input
           id={id}
           type="range"
@@ -190,9 +195,9 @@ export function SliderRow({
           value={value}
           disabled={disabled}
           onChange={(event) => onChange(Number(event.target.value))}
-          className="h-2 w-full flex-1 accent-brand disabled:opacity-50"
+          className="h-2 min-w-0 w-full flex-1 accent-brand disabled:opacity-50"
         />
-        <span className="w-12 text-right text-xs tabular-nums text-content-muted">
+        <span className="w-12 shrink-0 text-right text-xs tabular-nums text-content-muted">
           {display}
         </span>
       </div>
@@ -234,7 +239,7 @@ export function TextFieldRow({
           placeholder={placeholder}
           onChange={(event) => onChange(event.target.value)}
           onBlur={onBlur}
-          className={cn(fieldClass, "resize-y min-h-[4.5rem] disabled:opacity-50")}
+          className={cn(fieldClass, "min-h-[4.5rem] w-full max-w-full resize-y disabled:opacity-50")}
         />
       ) : (
         <input
@@ -245,7 +250,7 @@ export function TextFieldRow({
           placeholder={placeholder}
           onChange={(event) => onChange(event.target.value)}
           onBlur={onBlur}
-          className={cn(fieldClass, "h-9 disabled:opacity-50")}
+          className={cn(fieldClass, "min-h-9 w-full max-w-full disabled:opacity-50")}
         />
       )}
     </SettingsRow>
@@ -352,7 +357,7 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-overlay/60 p-4"
       onMouseDown={onCancel}
       role="presentation"
     >

@@ -171,7 +171,7 @@ function FilterOption({
       onClick={onClick}
       className={cn(
         "flex w-full items-center rounded px-2 py-1 text-left text-[11px]",
-        active ? "bg-brand-muted font-medium text-content" : "text-content-muted hover:bg-bg-hover",
+        active ? "bg-selected font-medium text-selected-fg" : "text-content-muted hover:bg-bg-hover",
       )}
     >
       {label}

@@ -89,7 +89,7 @@ export function ConversationList() {
           >
             <Icon name="filter" size={13} />
             {activeFilterCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-brand px-0.5 text-[9px] font-semibold text-white">
+              <span className="absolute -right-1 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-brand px-0.5 text-[9px] font-semibold text-brand-fg">
                 {activeFilterCount}
               </span>
             )}

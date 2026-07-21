@@ -219,7 +219,7 @@ export function AppShell() {
       )}
       {(chatError || conversationError || dmError) && (
         <div className="pointer-events-none absolute bottom-3 left-[566px] right-3 z-40 flex justify-center">
-          <div className="max-w-xl rounded-md border border-danger/30 bg-[#241419] px-3 py-2 text-[11px] text-red-200 shadow-xl">
+          <div className="max-w-xl rounded-md border border-danger/30 bg-danger-muted px-3 py-2 text-[11px] text-danger-fg shadow-theme">
             {chatError ?? conversationError ?? dmError}
           </div>
         </div>

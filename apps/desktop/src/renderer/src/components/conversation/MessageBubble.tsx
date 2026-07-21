@@ -35,7 +35,7 @@ export function MessageBubble({
             note
               ? "border-amber-500/35 bg-amber-500/10 text-amber-50"
               : outgoing
-                ? "rounded-br-sm border-brand/40 bg-brand text-white"
+                ? "rounded-br-sm border-brand/40 bg-brand text-brand-fg"
                 : "rounded-bl-sm border-border bg-bg-raised text-content-muted",
           )}
         >

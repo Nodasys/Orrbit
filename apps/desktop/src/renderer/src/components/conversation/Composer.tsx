@@ -64,7 +64,7 @@ export function Composer({
               mode === value
                 ? value === "private_note"
                   ? "bg-amber-500/15 text-amber-300"
-                  : "bg-brand-muted text-brand"
+                  : "bg-selected text-selected-fg"
                 : "text-content-faint hover:bg-bg-hover hover:text-content",
             )}
           >
@@ -109,7 +109,7 @@ export function Composer({
             onClick={() => void submit()}
             disabled={disabled || sending || invalid}
             className={cn(
-              "flex h-7 items-center gap-1.5 rounded-md px-3 text-[11px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45",
+              "flex h-7 items-center gap-1.5 rounded-md px-3 text-[11px] font-semibold text-brand-fg disabled:cursor-not-allowed disabled:opacity-45",
               mode === "private_note" ? "bg-amber-600" : "bg-brand",
             )}
           >

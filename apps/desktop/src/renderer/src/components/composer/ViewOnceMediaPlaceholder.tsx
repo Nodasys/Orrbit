@@ -46,7 +46,7 @@ export function ViewOnceMediaPlaceholder({
         <button
           type="button"
           disabled={busy}
-          className="mt-3 rounded-md bg-brand px-3 py-1.5 text-[12px] font-medium text-white disabled:opacity-50"
+          className="mt-3 rounded-md bg-brand px-3 py-1.5 text-[12px] font-medium text-brand-fg disabled:opacity-50"
           onClick={() => {
             setBusy(true);
             setError(null);

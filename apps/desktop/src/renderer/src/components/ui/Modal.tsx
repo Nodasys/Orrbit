@@ -24,7 +24,7 @@ export function Modal({ open, title, onClose, children, footer }: ModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4"
       onMouseDown={onClose}
     >
       <div

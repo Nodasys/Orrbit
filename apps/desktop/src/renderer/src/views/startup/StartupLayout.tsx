@@ -23,7 +23,7 @@ export function StartupLayout({ title, description, instanceLabel, children }: S
             {description && <p className="mt-2 text-sm text-content-muted">{description}</p>}
           </div>
         </div>
-        <div className="rounded-2xl border border-border bg-bg-raised/60 p-6 shadow-lg shadow-black/10">
+        <div className="rounded-2xl border border-border bg-bg-raised/60 p-6 shadow-theme">
           {children}
         </div>
       </div>

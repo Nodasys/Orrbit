@@ -49,7 +49,7 @@ export function ConversationHeader({ conversation }: { conversation: Conversatio
             disabled={busy}
             onClick={() => void setStatus(status)}
             aria-pressed={conversation.status === status}
-            className={`rounded px-2 py-1 text-[10px] font-medium capitalize ${conversation.status === status ? "bg-brand-muted text-brand" : "text-content-faint hover:bg-bg-hover hover:text-content"}`}
+            className={`rounded px-2 py-1 text-[10px] font-medium capitalize ${conversation.status === status ? "bg-selected text-selected-fg" : "text-content-faint hover:bg-bg-hover hover:text-content"}`}
           >
             {t(`status.${status}`)}
           </button>

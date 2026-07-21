@@ -75,7 +75,7 @@ export function ProgressiveImage({
           {active && !forceFull && (
             <button
               type="button"
-              className="absolute bottom-1 right-1 rounded bg-black/55 px-1.5 py-0.5 text-[10px] text-white"
+              className="absolute bottom-1 right-1 rounded bg-overlay/55 px-1.5 py-0.5 text-[10px] text-white"
               onClick={(e) => {
                 e.stopPropagation();
                 setForceFull(true);

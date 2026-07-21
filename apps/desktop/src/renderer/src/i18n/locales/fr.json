@@ -907,7 +907,32 @@
       "accentColor": "Couleur d’accent",
       "messageDensity": "Densité des messages",
       "sidebarSize": "Taille de la barre latérale",
-      "showAvatars": "Afficher les avatars"
+      "showAvatars": "Afficher les avatars",
+      "themeHint": "S’applique immédiatement sur cet appareil. Système suit l’apparence du système d’exploitation.",
+      "borderIntensity": "Intensité des bordures",
+      "borderSubtle": "Subtile",
+      "borderNormal": "Normale",
+      "borderStrong": "Forte",
+      "densityComfortable": "Confortable",
+      "densityCompact": "Compacte",
+      "reducedTransparency": "Transparence réduite"
+    },
+    "themes": {
+      "system": "Système",
+      "dark": "Sombre",
+      "light": "Clair",
+      "midnight": "Minuit",
+      "oled": "Noir OLED",
+      "softDark": "Sombre doux",
+      "dimmed": "Atténué",
+      "warmDark": "Sombre chaud",
+      "highContrastDark": "Contraste élevé sombre",
+      "highContrastLight": "Contraste élevé clair",
+      "ocean": "Océan",
+      "forest": "Forêt",
+      "purple": "Violet",
+      "rose": "Rose",
+      "amber": "Ambre"
     },
     "region": {
       "spellcheckLanguage": "Langue de correction",

@@ -198,7 +198,7 @@ export function OrrbitVideoPlayer({ attachment }: { attachment: MediaAttachmentD
 
   if (!canPlay) {
     return (
-      <div className="rounded-md bg-black/30 px-3 py-8 text-center text-[11px] text-content-faint">
+      <div className="rounded-md bg-overlay/30 px-3 py-8 text-center text-[11px] text-content-faint">
         {processing ? t("media.videoProcessing") : t("media.videoError")}
       </div>
     );
@@ -315,7 +315,7 @@ export function OrrbitVideoPlayer({ attachment }: { attachment: MediaAttachmentD
       </div>
 
       {(mediaError || error) && (
-        <div className="absolute inset-0 flex items-center justify-center bg-black/60 px-3 text-center text-xs text-white">
+        <div className="absolute inset-0 flex items-center justify-center bg-overlay/60 px-3 text-center text-xs text-white">
           {t("media.videoError")}
         </div>
       )}
@@ -400,7 +400,7 @@ export function OrrbitVideoPlayer({ attachment }: { attachment: MediaAttachmentD
               <span className="text-[11px] tabular-nums">{speed}×</span>
             </ControlButton>
             {speedOpen && (
-              <div className="absolute bottom-8 right-0 z-10 min-w-[4.5rem] rounded-md border border-white/15 bg-black/90 py-1 shadow-lg">
+              <div className="absolute bottom-8 right-0 z-10 min-w-[4.5rem] rounded-md border border-white/15 bg-overlay/90 py-1 shadow-lg">
                 {SPEEDS.map((value) => (
                   <button
                     key={value}

@@ -15,7 +15,12 @@ import type {
 } from "@orrbit/shared";
 import type { MachineSettings } from "../../../preload/bridge-types.js";
 import { api, ApiError } from "../lib/api.js";
-import { applyAppearance } from "../lib/appearance.js";
+import {
+  applyAppearance,
+  persistAppearanceLocal,
+  withCoalescedAppearance,
+} from "../lib/appearance.js";
+import { isThemeId } from "../lib/themes.js";
 import i18n from "../i18n/index.js";
 import {
   normalizePreferenceDocument,
@@ -105,9 +110,10 @@ function message(error: unknown): string {
 }
 
 function applyMachine(settings: MachineSettings): void {
-  applyAppearance(settings);
-  document.documentElement.lang = settings.language;
-  void i18n.changeLanguage(settings.language);
+  const resolved = withCoalescedAppearance(settings);
+  applyAppearance(resolved);
+  document.documentElement.lang = resolved.language;
+  void i18n.changeLanguage(resolved.language);
 }
 
 export const useSettingsStore = create<SettingsState>((set, get) => ({
@@ -133,9 +139,14 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
   async hydrateMachine() {
     try {
-      const machine = await window.orrbit.settings.get();
+      const loaded = await window.orrbit.settings.get();
+      const machine = withCoalescedAppearance(loaded);
       applyMachine(machine);
       set({ machine, hydrated: true });
+      // Re-persist extended themes if main still strips them (stale Electron process).
+      if (machine.appearance !== loaded.appearance) {
+        void window.orrbit.settings.set({ appearance: machine.appearance });
+      }
     } catch (error) {
       set({ hydrated: true, error: message(error) });
     }
@@ -192,14 +203,25 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     const previous = get().machine;
     if (!previous) return false;
     const optimistic = { ...previous, ...patch };
+    if (patch.appearance && isThemeId(patch.appearance)) {
+      persistAppearanceLocal(patch.appearance);
+    }
     applyMachine(optimistic);
     set({ machine: optimistic, saveState: "saving", error: null });
     try {
-      const machine = await window.orrbit.settings.set(patch);
+      const saved = await window.orrbit.settings.set(patch);
+      // Stale main may only accept light/dark/system — keep a valid requested theme.
+      const machine =
+        patch.appearance &&
+        isThemeId(patch.appearance) &&
+        saved.appearance !== patch.appearance
+          ? { ...saved, appearance: patch.appearance }
+          : withCoalescedAppearance(saved);
       applyMachine(machine);
       set({ machine, saveState: "saved" });
       return true;
     } catch (error) {
+      if (previous.appearance) persistAppearanceLocal(previous.appearance);
       applyMachine(previous);
       set({ machine: previous, saveState: "error", error: message(error) });
       return false;
@@ -207,6 +229,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
 
   async resetMachine() {
+    persistAppearanceLocal("system");
     const machine = await window.orrbit.settings.reset();
     applyMachine(machine);
     set({ machine, saveState: "saved", error: null });

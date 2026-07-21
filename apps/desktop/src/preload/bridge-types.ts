@@ -1,7 +1,23 @@
-export type AppearanceMode = "system" | "light" | "dark";
+export type AppearanceMode =
+  | "system"
+  | "dark"
+  | "light"
+  | "midnight"
+  | "oled"
+  | "soft-dark"
+  | "dimmed"
+  | "warm-dark"
+  | "high-contrast-dark"
+  | "high-contrast-light"
+  | "ocean"
+  | "forest"
+  | "purple"
+  | "rose"
+  | "amber";
 export type AppLanguage = "en" | "fr";
 export type MessageDensity = "compact" | "comfortable";
 export type SidebarSize = "compact" | "default" | "wide";
+export type BorderIntensity = "subtle" | "normal" | "strong";
 export type ColorBlindFilter = "none" | "protanopia" | "deuteranopia" | "tritanopia";
 export type DateFormat = "mdy" | "dmy" | "ymd";
 export type TimeFormat = "12h" | "24h";
@@ -15,6 +31,7 @@ export interface MachineSettings {
   interfaceZoom: number;
   messageDensity: MessageDensity;
   sidebarSize: SidebarSize;
+  borderIntensity: BorderIntensity;
   roundedCorners: boolean;
   reducedTransparency: boolean;
   showAvatars: boolean;

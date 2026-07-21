@@ -134,7 +134,7 @@ export function AttachmentRichCard({
             <pre
               className={cn(
                 "mt-2 max-h-40 overflow-auto whitespace-pre-wrap rounded px-2 py-1 text-[11px]",
-                invert ? "bg-black/20" : "bg-bg-raised",
+                invert ? "bg-overlay/20" : "bg-bg-raised",
               )}
             >
               {excerpt}

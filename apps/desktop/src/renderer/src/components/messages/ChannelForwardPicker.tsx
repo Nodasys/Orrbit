@@ -16,7 +16,7 @@ export function ChannelForwardPicker() {
   const destinations = channels.filter((channel) => channel.id !== activeChannelId);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/40 p-4">
       <div className="flex max-h-[70vh] w-full max-w-sm flex-col rounded-lg border border-border bg-bg-panel shadow-xl">
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <h2 className="text-sm font-semibold text-content">{t("message.forwardTo")}</h2>

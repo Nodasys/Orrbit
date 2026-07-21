@@ -199,7 +199,7 @@ export function DmMessageItem({
           <p className="mb-0.5 text-[11px] font-medium text-content-muted">{senderName}</p>
         )}
         {message.forward && message.forward.withAttribution && (
-          <p className={cn("mb-1 text-[10px]", isMine ? "text-right text-white/70" : "text-content-faint")}>
+          <p className={cn("mb-1 text-[10px]", isMine ? "text-right text-brand-fg/70" : "text-content-faint")}>
             {t("dm.forwardedFrom", {
               name: message.forward.fromSenderName ?? t("dm.unknownUser"),
             })}
@@ -237,7 +237,7 @@ export function DmMessageItem({
         <div
           className={cn(
             "rounded-lg px-3 py-2 text-sm leading-5",
-            isMine ? "bg-brand text-white" : "bg-bg-raised text-content",
+            isMine ? "bg-brand text-brand-fg" : "bg-bg-raised text-content",
             deleted && "italic opacity-70",
           )}
         >
@@ -282,7 +282,7 @@ export function DmMessageItem({
                   type="button"
                   className={cn(
                     "ml-2 text-[10px] underline-offset-2 hover:underline",
-                    isMine ? "text-white/70" : "text-content-faint",
+                    isMine ? "text-brand-fg/70" : "text-content-faint",
                   )}
                   onClick={() => setShowRevisions(true)}
                 >

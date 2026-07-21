@@ -40,7 +40,7 @@ export function ThreadSummary({ summary, onOpen, className }: ThreadSummaryProps
       </div>
       <span>{label}</span>
       {summary.unreadCount > 0 && (
-        <span className="rounded-full bg-brand px-1.5 py-0.5 text-[10px] text-white">
+        <span className="rounded-full bg-brand px-1.5 py-0.5 text-[10px] text-brand-fg">
           {summary.unreadCount}
         </span>
       )}

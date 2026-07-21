@@ -32,7 +32,7 @@ export function ConversationListItem({
       }}
       className={cn(
         "group relative w-full cursor-pointer border-b border-border-subtle px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brand",
-        active ? "bg-brand-muted/70" : "hover:bg-bg-hover/70",
+        active ? "bg-selected/70" : "hover:bg-bg-hover/70",
       )}
     >
       {active && <span className="absolute inset-y-2 left-0 w-0.5 rounded-r bg-brand" />}
@@ -64,7 +64,7 @@ export function ConversationListItem({
               <LabelBadge key={label.id} label={label} />
             ))}
             {conversation.unreadCount > 0 && (
-              <span className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[9px] font-bold text-white">
+              <span className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[9px] font-bold text-brand-fg">
                 {conversation.unreadCount > 99 ? "99+" : conversation.unreadCount}
               </span>
             )}

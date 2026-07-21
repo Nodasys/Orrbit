@@ -909,7 +909,32 @@
       "accentColor": "Accent color",
       "messageDensity": "Message density",
       "sidebarSize": "Sidebar size",
-      "showAvatars": "Show avatars"
+      "showAvatars": "Show avatars",
+      "themeHint": "Applies instantly on this device. System follows your OS appearance.",
+      "borderIntensity": "Border intensity",
+      "borderSubtle": "Subtle",
+      "borderNormal": "Normal",
+      "borderStrong": "Strong",
+      "densityComfortable": "Comfortable",
+      "densityCompact": "Compact",
+      "reducedTransparency": "Reduced transparency"
+    },
+    "themes": {
+      "system": "System",
+      "dark": "Dark",
+      "light": "Light",
+      "midnight": "Midnight",
+      "oled": "OLED Black",
+      "softDark": "Soft Dark",
+      "dimmed": "Dimmed",
+      "warmDark": "Warm Dark",
+      "highContrastDark": "High Contrast Dark",
+      "highContrastLight": "High Contrast Light",
+      "ocean": "Ocean",
+      "forest": "Forest",
+      "purple": "Purple",
+      "rose": "Rose",
+      "amber": "Amber"
     },
     "region": {
       "spellcheckLanguage": "Spellcheck language",

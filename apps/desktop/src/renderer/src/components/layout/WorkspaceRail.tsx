@@ -26,7 +26,7 @@ export function WorkspaceRail() {
   };
 
   return (
-    <aside className="flex h-full w-[52px] shrink-0 flex-col items-center border-r border-border bg-bg py-2">
+    <aside className="flex h-full w-[52px] shrink-0 flex-col items-center border-r border-border bg-bg-sidebar py-2">
       <div className="app-drag flex h-8 w-full items-center justify-center">
         <OrrbitLogo size={28} className="rounded-md" />
       </div>
@@ -70,7 +70,7 @@ export function WorkspaceRail() {
               )}
               {active && <span className="absolute -left-[11px] h-4 w-0.5 rounded-r bg-brand" />}
               {mentionLabel ? (
-                <span className="absolute -bottom-1 -right-1 min-w-[14px] rounded-full bg-danger px-0.5 text-center text-[9px] font-semibold leading-4 text-white">
+                <span className="absolute -bottom-1 -right-1 min-w-[14px] rounded-full bg-danger px-0.5 text-center text-[9px] font-semibold leading-4 text-brand-fg">
                   {mentionLabel}
                 </span>
               ) : badge?.hasUnread ? (

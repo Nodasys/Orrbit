@@ -397,7 +397,7 @@ export function VoiceMessagePlayer({
         disabled={!ready}
         className={cn(
           "flex h-9 w-9 shrink-0 items-center justify-center rounded-full active:scale-95 disabled:opacity-40",
-          invert ? "bg-white text-brand" : "bg-brand text-white hover:bg-brand-hover",
+          invert ? "bg-white text-brand" : "bg-brand text-brand-fg hover:bg-brand-hover",
         )}
         aria-label={
           playing

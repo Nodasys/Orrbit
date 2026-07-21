@@ -22,6 +22,7 @@ export const DEFAULT_MACHINE_SETTINGS: MachineSettings = {
   interfaceZoom: 1,
   messageDensity: "comfortable",
   sidebarSize: "default",
+  borderIntensity: "normal",
   roundedCorners: true,
   reducedTransparency: false,
   showAvatars: true,
@@ -91,9 +92,41 @@ function asNullableString(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value : null;
 }
 
+const APPEARANCE_MODES = new Set([
+  "system",
+  "dark",
+  "light",
+  "midnight",
+  "oled",
+  "soft-dark",
+  "dimmed",
+  "warm-dark",
+  "high-contrast-dark",
+  "high-contrast-light",
+  "ocean",
+  "forest",
+  "purple",
+  "rose",
+  "amber",
+]);
+
+const SAFE_ACCENTS = new Set([
+  "#f97316",
+  "#5b7cfa",
+  "#22c55e",
+  "#e0407e",
+  "#8b5cf6",
+  "#0ea5e9",
+  "#f59e0b",
+]);
+
+function isAppearance(value: unknown): value is MachineSettings["appearance"] {
+  return typeof value === "string" && APPEARANCE_MODES.has(value);
+}
+
 function asAccent(value: unknown): string {
-  const candidate = asString(value, DEFAULT_MACHINE_SETTINGS.accentColor);
-  return /^#[0-9a-fA-F]{6}$/.test(candidate) ? candidate : DEFAULT_MACHINE_SETTINGS.accentColor;
+  const candidate = asString(value, DEFAULT_MACHINE_SETTINGS.accentColor).toLowerCase();
+  return SAFE_ACCENTS.has(candidate) ? candidate : DEFAULT_MACHINE_SETTINGS.accentColor;
 }
 
 export function sanitizeMachineSettings(value: unknown): MachineSettings {
@@ -101,10 +134,7 @@ export function sanitizeMachineSettings(value: unknown): MachineSettings {
   const candidate = value as Partial<MachineSettings>;
   const defaults = DEFAULT_MACHINE_SETTINGS;
   return {
-    appearance:
-      candidate.appearance === "light" || candidate.appearance === "dark"
-        ? candidate.appearance
-        : "system",
+    appearance: isAppearance(candidate.appearance) ? candidate.appearance : "system",
     language: candidate.language === "fr" ? "fr" : "en",
     accentColor: asAccent(candidate.accentColor),
     fontScale: clamp(Number(candidate.fontScale) || defaults.fontScale, 0.8, 1.5),
@@ -114,6 +144,10 @@ export function sanitizeMachineSettings(value: unknown): MachineSettings {
       candidate.sidebarSize === "compact" || candidate.sidebarSize === "wide"
         ? candidate.sidebarSize
         : "default",
+    borderIntensity:
+      candidate.borderIntensity === "subtle" || candidate.borderIntensity === "strong"
+        ? candidate.borderIntensity
+        : "normal",
     roundedCorners: asBool(candidate.roundedCorners, defaults.roundedCorners),
     reducedTransparency: asBool(candidate.reducedTransparency, defaults.reducedTransparency),
     showAvatars: asBool(candidate.showAvatars, defaults.showAvatars),

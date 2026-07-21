@@ -83,7 +83,7 @@ function GalleryThumb({
         </div>
       )}
       {overlay && (
-        <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-lg font-semibold text-white">
+        <span className="absolute inset-0 flex items-center justify-center bg-overlay/45 text-lg font-semibold text-white">
           {overlay}
         </span>
       )}
@@ -118,7 +118,7 @@ export function SmartImageGallery({
           attachment={item}
           objectFit="contain"
           className={cn(
-            "block bg-black/10",
+            "block bg-overlay/10",
             item.isSpoiler
               ? undefined
               : wide

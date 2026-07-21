@@ -134,7 +134,7 @@ export function GlobalSearchBar() {
 
       {open && (
         <div
-          className="fixed inset-0 z-[70] flex items-start justify-center bg-black/50 p-6 pt-16"
+          className="fixed inset-0 z-[70] flex items-start justify-center bg-overlay/50 p-6 pt-16"
           onMouseDown={() => setOpen(false)}
         >
           <div

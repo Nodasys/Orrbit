@@ -14,8 +14,8 @@ export function ToastHost() {
           key={toast.id}
           className={cn(
             "pointer-events-auto rounded-md border px-3 py-2 text-sm shadow-lg",
-            toast.tone === "error" && "border-danger/40 bg-[#241419] text-red-100",
-            toast.tone === "success" && "border-brand/40 bg-bg-panel text-content",
+            toast.tone === "error" && "border-danger/40 bg-danger-muted text-danger-fg",
+            toast.tone === "success" && "border-success/40 bg-bg-panel text-content",
             toast.tone === "info" && "border-border bg-bg-panel text-content",
           )}
         >

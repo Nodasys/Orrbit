@@ -208,7 +208,7 @@ export function VoiceRecorder({
           type="button"
           disabled={disabled}
           onClick={() => void start()}
-          className="inline-flex h-9 items-center gap-2 rounded-full bg-brand px-3 text-[12px] font-medium text-white hover:bg-brand-hover disabled:opacity-50"
+          className="inline-flex h-9 items-center gap-2 rounded-full bg-brand px-3 text-[12px] font-medium text-brand-fg hover:bg-brand-hover disabled:opacity-50"
           aria-label={t("composer.recordVoice", { defaultValue: "Record voice message" })}
         >
           <Icon name="volume" size={14} />
@@ -236,7 +236,7 @@ export function VoiceRecorder({
           <button
             type="button"
             onClick={stop}
-            className="rounded-full bg-brand px-3 py-1.5 text-[12px] font-medium text-white"
+            className="rounded-full bg-brand px-3 py-1.5 text-[12px] font-medium text-brand-fg"
           >
             {t("composer.stop", { defaultValue: "Stop" })}
           </button>
@@ -262,7 +262,7 @@ export function VoiceRecorder({
           <button
             type="button"
             onClick={() => void togglePreview()}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-white"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-brand-fg"
             aria-label={
               previewPlaying
                 ? t("composer.pause", { defaultValue: "Pause" })
@@ -289,7 +289,7 @@ export function VoiceRecorder({
           <button
             type="button"
             onClick={send}
-            className="rounded-full bg-brand px-3 py-1.5 text-[12px] font-medium text-white"
+            className="rounded-full bg-brand px-3 py-1.5 text-[12px] font-medium text-brand-fg"
           >
             {t("composer.useRecording", { defaultValue: "Use recording" })}
           </button>

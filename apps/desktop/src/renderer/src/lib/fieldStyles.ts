@@ -37,7 +37,7 @@ export const composerInputClass = cn(
 );
 
 export const composerSendButtonClass = cn(
-  "composer-send-btn shrink-0 self-center rounded-md bg-brand px-3 py-1.5 text-sm font-medium leading-none text-white",
+  "composer-send-btn shrink-0 self-center rounded-md bg-brand px-3 py-1.5 text-sm font-medium leading-none text-brand-fg",
   "transition-colors hover:bg-brand-hover disabled:opacity-40",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg-raised",
 );

@@ -141,7 +141,7 @@ export function ConversationContentPanel({ conversationId }: { conversationId: s
             className={cn(
               "shrink-0 rounded-md px-2 py-1 text-[11px]",
               tab === item
-                ? "bg-brand text-white"
+                ? "bg-brand text-brand-fg"
                 : "text-content-faint hover:bg-bg-hover hover:text-content",
             )}
             onClick={() => setTab(item)}

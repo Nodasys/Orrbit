@@ -20,7 +20,7 @@ export function ChannelSidebar() {
   );
 
   return (
-    <div className="flex h-full w-60 flex-col border-r border-border bg-bg-raised">
+    <div className="flex h-full w-60 flex-col border-r border-border bg-bg-sidebar">
       <div className="app-drag flex h-12 items-center border-b border-border px-4">
         <h1 className="truncate text-sm font-semibold text-content">
           {workspace?.name ?? "Orrbit"}
@@ -58,7 +58,7 @@ export function ChannelSidebar() {
                     className={cn(
                       "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors",
                       active
-                        ? "bg-brand-muted text-content"
+                        ? "bg-selected text-selected-fg"
                         : "text-content-muted hover:bg-bg-hover hover:text-content",
                     )}
                   >

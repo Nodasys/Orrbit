@@ -16,6 +16,8 @@ import {
   SliderRow,
   ToggleRow,
 } from "../SettingsControls.js";
+import { ThemePicker } from "../ThemePicker.js";
+import { SAFE_ACCENT_OPTIONS } from "../../../lib/themes.js";
 
 const ACCENT_COLORS = [
   { value: "#f97316", label: "Orange" },
@@ -23,7 +25,9 @@ const ACCENT_COLORS = [
   { value: "#22c55e", label: "Green" },
   { value: "#e0407e", label: "Pink" },
   { value: "#8b5cf6", label: "Purple" },
-];
+  { value: "#0ea5e9", label: "Sky" },
+  { value: "#f59e0b", label: "Amber" },
+].filter((option) => SAFE_ACCENT_OPTIONS.includes(option.value));
 
 export function AppearanceSection() {
   const { t } = useTranslation();
@@ -39,17 +43,9 @@ export function AppearanceSection() {
       description={t("settings.appearance.description")}
       action={<SaveFeedback state={saveState} />}
     >
-      <SelectRow
-        label={t("settings.theme", { defaultValue: "Theme" })}
+      <ThemePicker
         value={machine.appearance}
-        options={[
-          { value: "system", label: t("settings.themeSystem", { defaultValue: "System" }) },
-          { value: "light", label: t("settings.themeLight", { defaultValue: "Light" }) },
-          { value: "dark", label: t("settings.themeDark", { defaultValue: "Dark" }) },
-        ]}
-        onChange={(appearance) =>
-          void updateMachine({ appearance: appearance as typeof machine.appearance })
-        }
+        onChange={(appearance) => void updateMachine({ appearance })}
       />
       <SelectRow
         label={t("settings.appearance.accentColor")}
@@ -61,11 +57,23 @@ export function AppearanceSection() {
         label={t("settings.appearance.messageDensity")}
         value={machine.messageDensity}
         options={[
-          { value: "comfortable", label: "Comfortable" },
-          { value: "compact", label: "Compact" },
+          { value: "comfortable", label: t("settings.appearance.densityComfortable", { defaultValue: "Comfortable" }) },
+          { value: "compact", label: t("settings.appearance.densityCompact", { defaultValue: "Compact" }) },
         ]}
         onChange={(messageDensity) =>
           void updateMachine({ messageDensity: messageDensity as typeof machine.messageDensity })
+        }
+      />
+      <SelectRow
+        label={t("settings.appearance.borderIntensity", { defaultValue: "Border intensity" })}
+        value={machine.borderIntensity}
+        options={[
+          { value: "subtle", label: t("settings.appearance.borderSubtle", { defaultValue: "Subtle" }) },
+          { value: "normal", label: t("settings.appearance.borderNormal", { defaultValue: "Normal" }) },
+          { value: "strong", label: t("settings.appearance.borderStrong", { defaultValue: "Strong" }) },
+        ]}
+        onChange={(borderIntensity) =>
+          void updateMachine({ borderIntensity: borderIntensity as typeof machine.borderIntensity })
         }
       />
       <SelectRow
@@ -104,7 +112,7 @@ export function AppearanceSection() {
         onChange={(roundedCorners) => void updateMachine({ roundedCorners })}
       />
       <ToggleRow
-        label="Reduced transparency"
+        label={t("settings.appearance.reducedTransparency", { defaultValue: "Reduced transparency" })}
         checked={machine.reducedTransparency}
         onChange={(reducedTransparency) => void updateMachine({ reducedTransparency })}
       />

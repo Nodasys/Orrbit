@@ -95,7 +95,7 @@ export function CreateChannelModal({
                 className={cn(
                   "rounded-md border px-3 py-2 text-left text-sm transition-colors",
                   type === option
-                    ? "border-brand bg-brand-muted text-content"
+                    ? "border-brand bg-selected text-selected-fg"
                     : "border-border text-content-muted hover:border-content-faint",
                 )}
               >

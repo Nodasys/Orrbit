@@ -298,7 +298,7 @@ export function ImageEditorModal({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-3 sm:p-4"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-overlay/70 p-3 sm:p-4"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !uploading) onClose();
@@ -502,7 +502,7 @@ export function ImageEditorModal({
                   </div>
                 )}
                 {previewUpdating && previewUrl && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/25">
+                  <div className="absolute inset-0 flex items-center justify-center bg-overlay/25">
                     <Spinner className="h-4 w-4" />
                   </div>
                 )}

@@ -251,7 +251,7 @@ export function GifPicker({ open, workspaceId, settings, onClose, onSelect }: Gi
 
   return (
     <div
-      className="fixed inset-0 z-[75] flex items-end justify-center bg-black/40 p-4 sm:items-center"
+      className="fixed inset-0 z-[75] flex items-end justify-center bg-overlay/40 p-4 sm:items-center"
       onMouseDown={onClose}
     >
       <div

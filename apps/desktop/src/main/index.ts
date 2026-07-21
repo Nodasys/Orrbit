@@ -18,6 +18,7 @@ import {
 
 // Before ready: AppUserModelID, product name, stable userData path.
 applyAppIdentity();
+// Theme expand: main sanitize must accept midnight/oled/… (restart picks this up).
 
 function isSafeNavigationUrl(url: string): boolean {
   try {
