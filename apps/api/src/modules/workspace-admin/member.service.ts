@@ -19,7 +19,7 @@ import {
 } from "../../lib/permissions.js";
 import { recordAuditEvent } from "../settings/audit.service.js";
 import * as redisPresence from "../../websocket/presence.js";
-import { resolveVisibleEmail, canSeeJoinedAt, canSeeLastActive } from "../dm/privacy.resolver.js";
+import { resolveVisibleEmail, canSeeJoinedAt, canSeeLastActive, canSeePresence } from "../dm/privacy.resolver.js";
 
 async function toMemberDTO(
   viewerId: string,
@@ -36,11 +36,13 @@ async function toMemberDTO(
     };
   },
 ): Promise<WorkspaceMemberDTO> {
-  const isConnected = await redisPresence.isConnected(member.user.id);
+  const showPresence = await canSeePresence(viewerId, member.user.id);
+  const isConnected = showPresence ? await redisPresence.isConnected(member.user.id) : false;
   const manualStatus = normalizeManualPresence(member.user.presenceStatus);
-  const activityState = isConnected
-    ? await redisPresence.getActivityState(member.user.id)
-    : "disconnected";
+  const activityState =
+    showPresence && isConnected
+      ? await redisPresence.getActivityState(member.user.id)
+      : "disconnected";
   const email = await resolveVisibleEmail(viewerId, member.user.id, member.user.email);
   const showJoinedAt = await canSeeJoinedAt(viewerId, member.user.id);
   const showLastActive = await canSeeLastActive(viewerId, member.user.id);
@@ -50,11 +52,13 @@ async function toMemberDTO(
     customRoleId: member.customRoleId,
     user: toUserDTO(member.user, { email }),
     workspaceDisplayName: member.workspaceDisplayName,
-    presenceStatus: computeEffectivePresence({
-      manualStatus,
-      activityState,
-      isConnected,
-    }),
+    presenceStatus: showPresence
+      ? computeEffectivePresence({
+          manualStatus,
+          activityState,
+          isConnected,
+        })
+      : "offline",
     isConnected,
     lastSeenAt: showLastActive ? member.user.lastSeenAt?.toISOString() ?? null : null,
     createdAt: showJoinedAt ? member.createdAt.toISOString() : null,

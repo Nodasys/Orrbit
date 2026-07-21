@@ -345,6 +345,39 @@ export const useChatStore = create<ChatState>((set, get) => ({
         onPresence(payload);
       };
 
+      const onProfileUpdated = (payload: {
+        userId: string;
+        displayName?: string;
+        avatarUrl?: string | null;
+        username?: string | null;
+      }) => {
+        if (!isActive()) return;
+        set((state) => ({
+          workspaceMembers: state.workspaceMembers.map((member) =>
+            member.user.id === payload.userId
+              ? {
+                  ...member,
+                  user: {
+                    ...member.user,
+                    displayName: payload.displayName ?? member.user.displayName,
+                    avatarUrl:
+                      payload.avatarUrl !== undefined ? payload.avatarUrl : member.user.avatarUrl,
+                    username:
+                      payload.username !== undefined ? payload.username : member.user.username,
+                  },
+                }
+              : member,
+          ),
+        }));
+        void import("./userProfile.js").then(({ useUserProfileStore }) => {
+          const store = useUserProfileStore.getState();
+          if (store.userId === payload.userId) {
+            void store.refreshCompact();
+            void store.refreshFull();
+          }
+        });
+      };
+
       const onMediaAttachmentUpdated = (payload: {
         attachment: import("@orrbit/shared").MediaAttachmentDTO;
         channelId: string | null;
@@ -382,6 +415,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       socket.on(SOCKET_EVENTS.TYPING_UPDATE, onTyping);
       socket.on(SOCKET_EVENTS.PRESENCE_UPDATED, onPresence);
       socket.on(SOCKET_EVENTS.WORKSPACE_MEMBER_PRESENCE_UPDATED, onWorkspaceMemberPresence);
+      socket.on(SOCKET_EVENTS.PROFILE_UPDATED, onProfileUpdated);
       socket.on(SOCKET_EVENTS.MEDIA_ATTACHMENT_UPDATED, onMediaAttachmentUpdated);
 
       const onPinUpdated = (payload: { messageId: string; pinned: boolean }) => {
@@ -415,6 +449,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         socket.off(SOCKET_EVENTS.TYPING_UPDATE, onTyping);
         socket.off(SOCKET_EVENTS.PRESENCE_UPDATED, onPresence);
         socket.off(SOCKET_EVENTS.WORKSPACE_MEMBER_PRESENCE_UPDATED, onWorkspaceMemberPresence);
+        socket.off(SOCKET_EVENTS.PROFILE_UPDATED, onProfileUpdated);
         socket.off(SOCKET_EVENTS.MEDIA_ATTACHMENT_UPDATED, onMediaAttachmentUpdated);
         socket.off(SOCKET_EVENTS.MESSAGE_PIN_UPDATED, onPinUpdated);
         socket.off(SOCKET_EVENTS.MESSAGE_SAVE_UPDATED, onSaveUpdated);

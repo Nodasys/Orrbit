@@ -50,8 +50,7 @@ export * from "./utils/image-crop-math.js";
 export * from "./utils/spoilers.js";
 
 export * from "./types/instance-bootstrap-dto.js";
-export * from "./types/dto.js";
-export * from "./types/dm-dto.js";
+export * from "./types/profile-dto.js";
 export * from "./types/media-dto.js";
 export * from "./types/composer-dto.js";
 export * from "./types/discovery-dto.js";

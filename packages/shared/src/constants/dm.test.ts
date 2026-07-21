@@ -18,11 +18,12 @@ describe("dm participant key uniqueness", () => {
 });
 
 describe("dm privacy schema", () => {
-  test("defaults to shared_workspace requests", () => {
+  test("defaults to shared_workspace requests and private email", () => {
     const parsed = dmPrivacySettingsSchema.parse({});
     assert.equal(parsed.whoCanMessageRequest, "shared_workspace");
-    assert.equal(parsed.whoCanSeeEmail, "shared_workspace");
+    assert.equal(parsed.whoCanSeeEmail, "nobody");
     assert.equal(parsed.whoCanSeeJoinedAt, "shared_workspace");
+    assert.equal(parsed.whoCanSeeBiography, "shared_workspace");
     assert.equal(parsed.sendReadReceipts, true);
     assert.equal(parsed.sendTypingIndicators, true);
   });

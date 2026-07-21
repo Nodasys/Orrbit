@@ -174,6 +174,7 @@ export interface DmRequestDTO {
 }
 
 export interface ContactDTO {
+  id: string;
   userId: string;
   user: DmUserSummaryDTO;
   status: ContactStatus;

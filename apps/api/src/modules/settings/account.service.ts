@@ -14,6 +14,7 @@ import {
 import { hashPassword, verifyPassword } from "../../lib/password.js";
 import { toUserDTO } from "../../lib/mappers.js";
 import { recordAuditEvent } from "./audit.service.js";
+import { emitProfileUpdated } from "../../websocket/emitter.js";
 
 export function toProfileDTO(user: {
   id: string;
@@ -97,6 +98,12 @@ export async function updateProfile(
       targetType: "user",
       targetId: userId,
       metadata: { fields: Object.keys(input) },
+    });
+    emitProfileUpdated({
+      userId,
+      displayName: user.displayName,
+      avatarUrl: user.avatarUrl,
+      username: user.username,
     });
     return toProfileDTO(user);
   } catch (error) {

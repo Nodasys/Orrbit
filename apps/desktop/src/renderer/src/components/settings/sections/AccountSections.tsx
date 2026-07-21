@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { useTranslation } from "react-i18next";
-import { LIMITS } from "@orrbit/shared";
+import { LIMITS, decodeProfileBanner, encodeProfileBanner, PROFILE_GRADIENTS } from "@orrbit/shared";
 import { useAuthStore } from "../../../store/auth.js";
 import { useSettingsStore } from "../../../store/settings.js";
 import { useUiStore } from "../../../store/ui.js";
 import { api } from "../../../lib/api.js";
+import { cn } from "../../../lib/cn.js";
 import { Avatar } from "../../ui/Avatar.js";
 import { Button } from "../../ui/Button.js";
 import { AvatarUploader } from "../AvatarUploader.js";
 import { PasswordStrengthField } from "../PasswordStrengthField.js";
 import { UsernameField } from "../UsernameField.js";
+import { ProfileBanner } from "../../profile/ProfileBanner.js";
 import {
   ComingLaterRow,
   ConfirmDialog,
@@ -95,20 +97,60 @@ export function ProfileSection() {
   const avatarError = useSettingsStore((s) => s.avatarError);
   const saveState = useSettingsStore((s) => s.saveState);
   const loading = useSettingsStore((s) => s.loading);
+  const setSettingsSection = useUiStore((s) => s.setSettingsSection);
 
   const [displayName, setDisplayName] = useState(profile?.displayName ?? "");
+  const [biography, setBiography] = useState(profile?.biography ?? "");
+  const [customStatus, setCustomStatus] = useState(profile?.customStatus ?? "");
+  const [websiteUrl, setWebsiteUrl] = useState(profile?.websiteUrl ?? "");
+  const [location, setLocation] = useState(profile?.location ?? "");
+  const [bannerKind, setBannerKind] = useState<"none" | "color" | "gradient" | "image">("none");
+  const [bannerValue, setBannerValue] = useState("");
   const [saving, setSaving] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!profile) return;
     setDisplayName(profile.displayName);
+    setBiography(profile.biography ?? "");
+    setCustomStatus(profile.customStatus ?? "");
+    setWebsiteUrl(profile.websiteUrl ?? "");
+    setLocation(profile.location ?? "");
+    const decoded = decodeProfileBanner(profile.profileBannerUrl);
+    setBannerKind(decoded.kind === "image" ? "image" : decoded.kind);
+    setBannerValue(decoded.value ?? "");
   }, [profile]);
 
   const handleSave = async () => {
     if (!profile) return;
+    setValidationError(null);
+    if (websiteUrl.trim()) {
+      try {
+        const parsed = new URL(websiteUrl.trim());
+        if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+          setValidationError(t("profile.invalidUrl", { defaultValue: "Links must use http(s)." }));
+          return;
+        }
+      } catch {
+        setValidationError(t("profile.invalidUrl", { defaultValue: "Invalid website URL." }));
+        return;
+      }
+    }
     setSaving(true);
+    const banner =
+      bannerKind === "none"
+        ? null
+        : encodeProfileBanner({
+            kind: bannerKind,
+            value: bannerValue || (bannerKind === "color" ? "#1e293b" : "slate"),
+          });
     await updateProfile({
       displayName: displayName.trim() || profile.displayName,
+      biography: biography.trim() || null,
+      customStatus: customStatus.trim() || null,
+      websiteUrl: websiteUrl.trim() || null,
+      location: location.trim() || null,
+      profileBannerUrl: banner,
     });
     setSaving(false);
   };
@@ -117,11 +159,7 @@ export function ProfileSection() {
     return <p className="text-sm text-content-muted">{t("common.loading")}</p>;
   }
   if (!profile) {
-    return (
-      <p className="text-sm text-content-muted">
-        {t("profile.loadError")}
-      </p>
-    );
+    return <p className="text-sm text-content-muted">{t("profile.loadError")}</p>;
   }
 
   return (
@@ -138,6 +176,66 @@ export function ProfileSection() {
         onUpload={uploadAvatar}
         onRemove={removeAvatar}
       />
+
+      <div className="border-b border-border px-4 py-3">
+        <p className="mb-2 text-xs font-medium text-content">{t("profile.banner", { defaultValue: "Banner" })}</p>
+        <div className="mb-2 overflow-hidden rounded-md">
+          <ProfileBanner
+            banner={
+              bannerKind === "none"
+                ? { kind: "none", value: null }
+                : { kind: bannerKind, value: bannerValue || (bannerKind === "color" ? "#1e293b" : "slate") }
+            }
+            heightClass="h-16"
+          />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {(["none", "color", "gradient"] as const).map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              className={cn(
+                "rounded px-2 py-1 text-[11px]",
+                bannerKind === kind ? "bg-selected text-selected-fg" : "bg-bg-hover text-content-muted",
+              )}
+              onClick={() => {
+                setBannerKind(kind);
+                if (kind === "color" && !bannerValue.startsWith("#")) setBannerValue("#1e293b");
+                if (kind === "gradient") setBannerValue("slate");
+              }}
+            >
+              {kind}
+            </button>
+          ))}
+        </div>
+        {bannerKind === "color" && (
+          <input
+            type="color"
+            value={bannerValue || "#1e293b"}
+            onChange={(e) => setBannerValue(e.target.value)}
+            className="mt-2 h-8 w-16 cursor-pointer rounded border border-border bg-transparent"
+          />
+        )}
+        {bannerKind === "gradient" && (
+          <select
+            value={bannerValue || "slate"}
+            onChange={(e) => setBannerValue(e.target.value)}
+            className="mt-2 rounded border border-border bg-bg px-2 py-1 text-xs text-content"
+          >
+            {PROFILE_GRADIENTS.map((g) => (
+              <option key={g.id} value={g.id}>
+                {t(g.labelKey, { defaultValue: g.id })}
+              </option>
+            ))}
+          </select>
+        )}
+        {bannerKind === "image" && profile.profileBannerUrl && !profile.profileBannerUrl.startsWith("orrbit:") && (
+          <p className="mt-1 text-[11px] text-content-faint">
+            {t("profile.bannerImageHint", { defaultValue: "Image banner URL is set. Clear via None to remove." })}
+          </p>
+        )}
+      </div>
+
       <TextFieldRow
         label={t("profile.displayName")}
         value={displayName}
@@ -150,13 +248,40 @@ export function ProfileSection() {
         disabled
         onChange={() => {}}
       />
+      <div className="border-b border-border px-4 py-3">
+        <label className="text-sm text-content">{t("profile.biography", { defaultValue: "Biography" })}</label>
+        <textarea
+          value={biography}
+          onChange={(e) => setBiography(e.target.value.slice(0, 500))}
+          rows={4}
+          className="mt-1 w-full rounded-md border border-border bg-bg px-3 py-2 text-sm text-content"
+          maxLength={500}
+        />
+        <p className="mt-1 text-[10px] text-content-faint">{biography.length}/500</p>
+      </div>
       <TextFieldRow
-        label={t("profile.email")}
-        description={t("profile.emailReadOnly")}
-        value={profile.email}
-        disabled
-        onChange={() => {}}
+        label={t("profile.customStatus", { defaultValue: "Custom status" })}
+        value={customStatus}
+        onChange={(v) => setCustomStatus(v.slice(0, 128))}
       />
+      <TextFieldRow
+        label={t("profile.website", { defaultValue: "Website" })}
+        value={websiteUrl}
+        onChange={setWebsiteUrl}
+      />
+      <TextFieldRow
+        label={t("profile.location", { defaultValue: "Location" })}
+        value={location}
+        onChange={setLocation}
+      />
+      <SectionNavLink
+        label={t("settings.nav.privacy")}
+        description={t("profile.privacyShortcut", {
+          defaultValue: "Control who can see your email, status, and mutual workspaces.",
+        })}
+        onClick={() => setSettingsSection("account.privacy")}
+      />
+      {validationError && <p className="px-4 text-xs text-danger">{validationError}</p>}
       <div className="border-t border-border px-4 py-4">
         <Button
           size="sm"
@@ -848,6 +973,26 @@ export function PrivacySection() {
         onChange={(whoCanSeeJoinedAt) =>
           void updatePreferenceSection("privacy", {
             whoCanSeeJoinedAt: whoCanSeeJoinedAt as typeof privacy.whoCanSeeJoinedAt,
+          })
+        }
+      />
+      <SelectRow
+        label={t("dm.privacy.whoCanSeeBiography", { defaultValue: "Who can see my biography" })}
+        value={privacy.whoCanSeeBiography ?? "shared_workspace"}
+        options={dmAudienceOptions}
+        onChange={(whoCanSeeBiography) =>
+          void updatePreferenceSection("privacy", {
+            whoCanSeeBiography: whoCanSeeBiography as typeof privacy.whoCanSeeBiography,
+          })
+        }
+      />
+      <SelectRow
+        label={t("dm.privacy.whoCanSeeLinks", { defaultValue: "Who can see my links" })}
+        value={privacy.whoCanSeeLinks ?? "shared_workspace"}
+        options={dmAudienceOptions}
+        onChange={(whoCanSeeLinks) =>
+          void updatePreferenceSection("privacy", {
+            whoCanSeeLinks: whoCanSeeLinks as typeof privacy.whoCanSeeLinks,
           })
         }
       />

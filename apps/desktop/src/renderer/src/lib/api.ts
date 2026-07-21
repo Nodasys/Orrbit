@@ -1949,6 +1949,59 @@ export class ApiClient {
     return this.request(`/dm/blocks/${userId}`, { method: "POST" });
   }
 
+  getCompactProfile(
+    userId: string,
+    workspaceId?: string | null,
+  ): Promise<import("@orrbit/shared").CompactProfileDTO> {
+    const qs = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
+    return this.request<{ profile: import("@orrbit/shared").CompactProfileDTO }>(
+      `/users/${userId}/profile${qs}`,
+    ).then((r) => r.profile);
+  }
+
+  getFullProfile(
+    userId: string,
+    workspaceId?: string | null,
+  ): Promise<import("@orrbit/shared").FullProfileDTO> {
+    const qs = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
+    return this.request<{ profile: import("@orrbit/shared").FullProfileDTO }>(
+      `/users/${userId}/profile/full${qs}`,
+    ).then((r) => r.profile);
+  }
+
+  setUserNickname(userId: string, nickname: string): Promise<{ targetId: string; nickname: string }> {
+    return this.request(`/dm/users/${userId}/nickname`, {
+      method: "PUT",
+      body: JSON.stringify({ nickname }),
+    });
+  }
+
+  clearUserNickname(userId: string): Promise<void> {
+    return this.request(`/dm/users/${userId}/nickname`, { method: "DELETE" });
+  }
+
+  getUserPrivateNote(userId: string): Promise<{ note: string | null }> {
+    return this.request(`/dm/users/${userId}/note`);
+  }
+
+  setUserPrivateNote(userId: string, note: string): Promise<{ targetId: string; note: string }> {
+    return this.request(`/dm/users/${userId}/note`, {
+      method: "PUT",
+      body: JSON.stringify({ note }),
+    });
+  }
+
+  reportDmUser(userId: string, reason = "other"): Promise<{ id: string }> {
+    return this.request("/dm/reports", {
+      method: "POST",
+      body: JSON.stringify({
+        reason,
+        destination: "local_instance",
+        targetUserId: userId,
+      }),
+    });
+  }
+
   unblockDmUser(userId: string): Promise<void> {
     return this.request(`/dm/blocks/${userId}`, { method: "DELETE" });
   }

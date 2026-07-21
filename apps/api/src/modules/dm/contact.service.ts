@@ -42,6 +42,7 @@ export async function listContacts(userId: string): Promise<{
     const isOwner = row.ownerId === userId;
     const other = isOwner ? row.peer : row.owner;
     const dto: ContactDTO = {
+      id: row.id,
       userId: other.id,
       user: toDmUserSummary(other),
       status: row.status,
@@ -109,6 +110,7 @@ export async function sendContactRequest(userId: string, peerId: string): Promis
   });
 
   const dto: ContactDTO = {
+    id: row.id,
     userId: peerId,
     user: toDmUserSummary(peer),
     status: "pending",
@@ -151,6 +153,7 @@ export async function acceptContactRequest(
   ]);
 
   const dto: ContactDTO = {
+    id: row.id,
     userId: row.ownerId,
     user: toDmUserSummary(row.owner),
     status: "accepted",

@@ -25,6 +25,7 @@ import { installationSetupGuard } from "../middlewares/installation-guard.js";
 import { notificationRoutes } from "../modules/notifications/notification.routes.js";
 import { dmRoutes } from "../modules/dm/dm.routes.js";
 import { composerRoutes } from "../modules/composer/composer.routes.js";
+import { profileRoutes } from "../modules/profile/profile.routes.js";
 
 /** Register all HTTP routes under the /api prefix. */
 export async function registerRoutes(app: FastifyInstance): Promise<void> {
@@ -42,6 +43,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       await api.register(messageRoutes);
       await api.register(composerRoutes);
       await api.register(dmRoutes);
+      await api.register(profileRoutes);
       await api.register(notificationRoutes);
       await api.register(conversationRoutes);
       await api.register(labelRoutes);

@@ -179,3 +179,18 @@ export function emitPresenceUpdated(payload: {
       .emit(SOCKET_EVENTS.WORKSPACE_MEMBER_PRESENCE_UPDATED, { workspaceId, ...event });
   }
 }
+
+/** Public profile fields changed — clients refetch compact/full cards. Never includes email/notes. */
+export function emitProfileUpdated(payload: {
+  userId: string;
+  displayName?: string;
+  avatarUrl?: string | null;
+  username?: string | null;
+}): void {
+  io?.emit(SOCKET_EVENTS.PROFILE_UPDATED, {
+    userId: payload.userId,
+    displayName: payload.displayName,
+    avatarUrl: payload.avatarUrl,
+    username: payload.username,
+  });
+}

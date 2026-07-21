@@ -21,8 +21,10 @@ export function parseDmPrivacy(preferences: unknown): DmPrivacySettings {
       privacy.whoCanSeeOnlineStatus ??
       (privacy.showOnlineStatus === false ? "nobody" : "shared_workspace"),
     whoCanSeeLastActive: privacy.whoCanSeeLastActive ?? "contacts",
-    whoCanSeeEmail: privacy.whoCanSeeEmail ?? "shared_workspace",
+    whoCanSeeEmail: privacy.whoCanSeeEmail ?? "nobody",
     whoCanSeeJoinedAt: privacy.whoCanSeeJoinedAt ?? "shared_workspace",
+    whoCanSeeBiography: privacy.whoCanSeeBiography ?? "shared_workspace",
+    whoCanSeeLinks: privacy.whoCanSeeLinks ?? "shared_workspace",
     sendReadReceipts:
       typeof privacy.sendReadReceipts === "boolean"
         ? privacy.sendReadReceipts
@@ -170,6 +172,24 @@ export async function canSeeLastActive(
   return audienceAllows(privacy.whoCanSeeLastActive, viewerId, subjectId);
 }
 
+export async function canSeeBiography(
+  viewerId: string,
+  subjectId: string,
+): Promise<boolean> {
+  if (viewerId === subjectId) return true;
+  const privacy = await loadDmPrivacy(subjectId);
+  return audienceAllows(privacy.whoCanSeeBiography, viewerId, subjectId);
+}
+
+export async function canSeeLinks(
+  viewerId: string,
+  subjectId: string,
+): Promise<boolean> {
+  if (viewerId === subjectId) return true;
+  const privacy = await loadDmPrivacy(subjectId);
+  return audienceAllows(privacy.whoCanSeeLinks, viewerId, subjectId);
+}
+
 export async function resolveVisibleEmail(
   viewerId: string,
   subjectId: string,
@@ -188,16 +208,40 @@ export async function shouldSendReadReceipts(userId: string): Promise<boolean> {
   return privacy.sendReadReceipts;
 }
 
+/**
+ * Mutual workspaces visible to the viewer.
+ * Requires both users' `showSharedWorkspaces` preference (when either is not self).
+ */
 export async function listSharedWorkspaces(
-  userA: string,
-  userB: string,
-): Promise<Array<{ id: string; name: string }>> {
+  viewerId: string,
+  subjectId: string,
+): Promise<Array<{ id: string; name: string; iconUrl: string | null }>> {
+  if (viewerId === subjectId) {
+    const memberships = await prisma.workspaceMember.findMany({
+      where: { userId: viewerId, workspace: { deletedAt: null } },
+      select: { workspace: { select: { id: true, name: true, iconUrl: true } } },
+      take: 50,
+    });
+    return memberships.map((m) => m.workspace);
+  }
+
+  const [viewerPrivacy, subjectPrivacy] = await Promise.all([
+    loadDmPrivacy(viewerId),
+    loadDmPrivacy(subjectId),
+  ]);
+  if (!viewerPrivacy.showSharedWorkspaces || !subjectPrivacy.showSharedWorkspaces) {
+    return [];
+  }
+
   const memberships = await prisma.workspaceMember.findMany({
     where: {
-      userId: userA,
-      workspace: { members: { some: { userId: userB } } },
+      userId: viewerId,
+      workspace: {
+        deletedAt: null,
+        members: { some: { userId: subjectId } },
+      },
     },
-    select: { workspace: { select: { id: true, name: true } } },
+    select: { workspace: { select: { id: true, name: true, iconUrl: true } } },
     take: 20,
   });
   return memberships.map((m) => m.workspace);
