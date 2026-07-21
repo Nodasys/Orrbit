@@ -4,6 +4,8 @@ import {
   SETTINGS_CATEGORIES,
   filterSettingsNav,
   findSettingsNavItem,
+  isNavItemInteractive,
+  resolveSettingsSectionId,
 } from "../settings/navigation.js";
 import { api } from "../lib/api.js";
 import { useAuthStore } from "../store/auth.js";
@@ -31,15 +33,16 @@ export function SettingsPage() {
   const [query, setQuery] = useState("");
   const [updatesAllowed, setUpdatesAllowed] = useState(false);
   const [instanceAdminAllowed, setInstanceAdminAllowed] = useState(false);
+  const resolvedSection = resolveSettingsSectionId(settingsSection);
   const filteredNav = useMemo(() => {
     const items = filterSettingsNav(query);
     return items.filter((item) => {
-      if (item.id === "application.updates") return updatesAllowed;
+      if (item.id === "management.updates") return updatesAllowed;
       if (item.id === "instance.membersRoles") return instanceAdminAllowed;
       return true;
     });
   }, [query, updatesAllowed, instanceAdminAllowed]);
-  const activeItem = findSettingsNavItem(settingsSection);
+  const activeItem = findSettingsNavItem(resolvedSection);
 
   useEffect(() => {
     void api
@@ -60,6 +63,11 @@ export function SettingsPage() {
       })
       .catch(() => setInstanceAdminAllowed(false));
   }, []);
+
+  useEffect(() => {
+    const resolved = resolveSettingsSectionId(settingsSection);
+    if (resolved !== settingsSection) setSettingsSection(resolved);
+  }, [settingsSection, setSettingsSection]);
 
   useEffect(() => {
     void hydrateMachine();
@@ -162,7 +170,9 @@ export function SettingsPage() {
                     })}
                   </p>
                   <ul className="flex flex-col gap-0.5">
-                    {items.map((item) => (
+                    {items.map((item) => {
+                      const interactive = isNavItemInteractive(item);
+                      return (
                       <li key={item.id}>
                         <button
                           type="button"
@@ -170,14 +180,20 @@ export function SettingsPage() {
                           className={cn(
                             "flex w-full flex-col rounded-md px-2 py-2 text-left transition-colors",
                             "hover:bg-bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/60",
-                            settingsSection === item.id && "bg-brand/10 text-content",
+                            resolvedSection === item.id && "bg-brand/10 text-content",
+                            !interactive && "opacity-70",
                           )}
-                          aria-current={settingsSection === item.id ? "page" : undefined}
+                          aria-current={resolvedSection === item.id ? "page" : undefined}
                         >
-                          <span className="text-sm font-medium">
+                          <span className="flex items-center gap-2 text-sm font-medium">
                             {t(item.labelKey, {
                               defaultValue: item.id.split(".").pop() ?? item.id,
                             })}
+                            {!interactive && (
+                              <span className="rounded border border-border px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-content-faint">
+                                Later
+                              </span>
+                            )}
                           </span>
                           {item.descriptionKey && (
                             <span className="text-xs text-content-muted">
@@ -186,7 +202,8 @@ export function SettingsPage() {
                           )}
                         </button>
                       </li>
-                    ))}
+                      );
+                    })}
                   </ul>
                 </div>
               );
@@ -216,7 +233,7 @@ export function SettingsPage() {
                 </p>
               )}
             </div>
-            {renderSettingsSection(settingsSection)}
+            {renderSettingsSection(resolvedSection)}
           </div>
         </main>
       </div>

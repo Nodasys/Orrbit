@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { findSettingsNavItem } from "../../settings/navigation.js";
+import { findSettingsNavItem, resolveSettingsSectionId } from "../../settings/navigation.js";
 import {
   MyAccountSection,
   PrivacySection,
@@ -10,7 +10,6 @@ import {
   AccessibilitySection,
   AdvancedSection,
   AppearanceSection,
-  DevicesSection,
   LanguageSection,
   NotificationsSection,
   SoundsSection,
@@ -21,14 +20,24 @@ import { ApplicationUpdatesSection } from "./sections/ApplicationUpdatesSection.
 import {
   AboutSection,
   ActivityHistorySection,
+  BackupsSection,
+  ConnectionsSection,
   DataStorageSection,
+  DiagnosticsSection,
   ExportDataSection,
+  FeatureRequestsSection,
   HelpCenterSection,
+  IntegrationsUnavailableSection,
+  KeyboardShortcutsSection,
+  LegalInformationSection,
+  OpenSourceLicensesSection,
+  PrivacyPolicySection,
   ReportProblemSection,
+  SystemStatusSection,
+  TermsOfServiceSection,
+  ThirdPartyNoticesSection,
 } from "./sections/DataSupportSections.js";
-import {
-  WorkspacesSection,
-} from "./sections/WorkspaceSections.js";
+import { WorkspacesSection } from "./sections/WorkspaceSections.js";
 import { InstanceMembersRolesSection } from "./sections/InstanceMembersRolesSection.js";
 
 function UnknownSection({ sectionId }: { sectionId: string }) {
@@ -41,7 +50,8 @@ function UnknownSection({ sectionId }: { sectionId: string }) {
 }
 
 export function renderSettingsSection(sectionId: string): ReactNode {
-  switch (sectionId) {
+  const id = resolveSettingsSectionId(sectionId);
+  switch (id) {
     case "account.myAccount":
       return <MyAccountSection />;
     case "account.profile":
@@ -50,6 +60,8 @@ export function renderSettingsSection(sectionId: string): ReactNode {
       return <SecuritySection />;
     case "account.privacy":
       return <PrivacySection />;
+    case "account.connections":
+      return <ConnectionsSection />;
     case "application.appearance":
       return <AppearanceSection />;
     case "application.accessibility":
@@ -60,33 +72,53 @@ export function renderSettingsSection(sectionId: string): ReactNode {
       return <NotificationsSection />;
     case "application.sounds":
       return <SoundsSection />;
-    case "application.devices":
-      return <DevicesSection />;
     case "application.voiceVideo":
       return <VoiceVideoSection />;
     case "application.textMedia":
       return <TextMediaSection />;
     case "application.advanced":
       return <AdvancedSection />;
-    case "application.updates":
+    case "management.updates":
       return <ApplicationUpdatesSection />;
     case "workspace.workspaces":
       return <WorkspacesSection />;
     case "instance.membersRoles":
       return <InstanceMembersRolesSection />;
+    case "workspace.integrations":
+      return <IntegrationsUnavailableSection />;
     case "data.storage":
       return <DataStorageSection />;
+    case "data.backups":
+      return <BackupsSection />;
     case "data.activity":
       return <ActivityHistorySection />;
     case "data.export":
       return <ExportDataSection />;
-    case "support.help":
-      return <HelpCenterSection />;
-    case "support.report":
-      return <ReportProblemSection />;
-    case "support.about":
+    case "management.diagnostics":
+      return <DiagnosticsSection />;
+    case "management.about":
       return <AboutSection />;
+    case "help.center":
+      return <HelpCenterSection />;
+    case "help.shortcuts":
+      return <KeyboardShortcutsSection />;
+    case "help.report":
+      return <ReportProblemSection />;
+    case "help.featureRequests":
+      return <FeatureRequestsSection />;
+    case "help.status":
+      return <SystemStatusSection />;
+    case "legal.privacy":
+      return <PrivacyPolicySection />;
+    case "legal.terms":
+      return <TermsOfServiceSection />;
+    case "legal.licenses":
+      return <OpenSourceLicensesSection />;
+    case "legal.notices":
+      return <ThirdPartyNoticesSection />;
+    case "legal.information":
+      return <LegalInformationSection />;
     default:
-      return <UnknownSection sectionId={sectionId} />;
+      return <UnknownSection sectionId={id} />;
   }
 }

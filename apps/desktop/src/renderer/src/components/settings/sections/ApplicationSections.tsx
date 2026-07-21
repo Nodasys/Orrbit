@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { playTestSound } from "../../../lib/sound.js";
 import { config } from "../../../lib/config.js";
@@ -8,16 +8,19 @@ import { Button } from "../../ui/Button.js";
 import { LanguageSelect } from "../LanguageSelect.js";
 import {
   ConfirmDialog,
-  DeviceCard,
   SaveFeedback,
   SelectRow,
   SettingsRow,
   SettingsSection,
   SliderRow,
   ToggleRow,
+  ComingLaterRow,
+  SectionNavLink,
 } from "../SettingsControls.js";
 import { ThemePicker } from "../ThemePicker.js";
 import { SAFE_ACCENT_OPTIONS } from "../../../lib/themes.js";
+import { featureReason, isFeatureEnabled } from "../../../lib/feature-flags.js";
+import { useUiStore } from "../../../store/ui.js";
 
 const ACCENT_COLORS = [
   { value: "#f97316", label: "Orange" },
@@ -156,8 +159,11 @@ export function AccessibilitySection() {
     >
       <ToggleRow
         label={t("settings.reducedMotion", { defaultValue: "Reduce motion" })}
-        checked={machine.reducedMotion}
-        onChange={(reducedMotion) => void updateMachine({ reducedMotion })}
+        description="Also disables non-essential animations."
+        checked={machine.reducedMotion || machine.disableAnimations}
+        onChange={(reducedMotion) =>
+          void updateMachine({ reducedMotion, disableAnimations: reducedMotion })
+        }
       />
       <ToggleRow
         label={t("settings.highContrast", { defaultValue: "High contrast" })}
@@ -174,11 +180,6 @@ export function AccessibilitySection() {
         checked={machine.dyslexiaFont}
         onChange={(dyslexiaFont) => void updateMachine({ dyslexiaFont })}
       />
-      <ToggleRow
-        label="Disable animations"
-        checked={machine.disableAnimations}
-        onChange={(disableAnimations) => void updateMachine({ disableAnimations })}
-      />
       <SelectRow
         label="Color blind filter"
         value={machine.colorBlindFilter}
@@ -194,15 +195,10 @@ export function AccessibilitySection() {
           })
         }
       />
-      <ToggleRow
-        label="Captions"
-        checked={machine.captionsEnabled}
-        onChange={(captionsEnabled) => void updateMachine({ captionsEnabled })}
-      />
-      <ToggleRow
+      <ComingLaterRow label="Captions" reason="Captions require media playback support that is not ready yet." />
+      <ComingLaterRow
         label="Autoplay media"
-        checked={machine.autoplayMedia}
-        onChange={(autoplayMedia) => void updateMachine({ autoplayMedia })}
+        reason="Use Messages and media / Data saver for playback preferences."
       />
     </SettingsSection>
   );
@@ -306,6 +302,7 @@ export function NotificationsSection() {
   const updateNotifications = useSettingsStore((s) => s.updateNotifications);
   const saveState = useSettingsStore((s) => s.saveState);
   const loading = useSettingsStore((s) => s.loading);
+  const setSettingsSection = useUiStore((s) => s.setSettingsSection);
 
   if (loading && !notifications) {
     return <p className="text-sm text-content-muted">Loading notification settings…</p>;
@@ -321,7 +318,7 @@ export function NotificationsSection() {
   return (
     <SettingsSection
       title={t("settings.nav.notifications", { defaultValue: "Notifications" })}
-      description="Choose how and when Orrbit alerts you."
+      description="Choose how and when Orrbit alerts you. Sound volume is under Sounds."
       action={<SaveFeedback state={saveState} />}
     >
       <ToggleRow
@@ -331,8 +328,14 @@ export function NotificationsSection() {
       />
       <ToggleRow
         label="Notification sounds"
+        description="Server preference for whether alerts may play sound. Device mute/volume is under Sounds."
         checked={notifications.sounds}
         onChange={(sounds) => void updateNotifications({ sounds })}
+      />
+      <SectionNavLink
+        label={t("settings.nav.sounds", { defaultValue: "Sounds" })}
+        description="Master mute, volume, and test tone for this device."
+        onClick={() => setSettingsSection("application.sounds")}
       />
       <ToggleRow
         label="Personal mentions"
@@ -411,29 +414,25 @@ export function SoundsSection() {
   const machine = useSettingsStore((s) => s.machine);
   const updateMachine = useSettingsStore((s) => s.updateMachine);
   const saveState = useSettingsStore((s) => s.saveState);
+  const setSettingsSection = useUiStore((s) => s.setSettingsSection);
 
   if (!machine) return null;
 
   return (
     <SettingsSection
       title={t("settings.nav.sounds", { defaultValue: "Sounds" })}
-      description="Notification sounds and volume on this device."
+      description="Device-level sound mute and volume. Delivery rules live under Notifications."
       action={<SaveFeedback state={saveState} />}
     >
       <ToggleRow
         label="Master sound"
+        description="When off, desktop notifications play silently on this device."
         checked={machine.masterSoundEnabled}
         onChange={(masterSoundEnabled) => void updateMachine({ masterSoundEnabled })}
       />
-      <ToggleRow
-        label="Message sounds"
-        checked={machine.messageSoundEnabled}
-        onChange={(messageSoundEnabled) => void updateMachine({ messageSoundEnabled })}
-      />
-      <ToggleRow
-        label="Mention sounds"
-        checked={machine.mentionSoundEnabled}
-        onChange={(mentionSoundEnabled) => void updateMachine({ mentionSoundEnabled })}
+      <ComingLaterRow
+        label="Message / mention sound split"
+        reason="Per-event device tones are not wired yet; use Notifications for delivery rules."
       />
       <SliderRow
         label="Notification volume"
@@ -443,15 +442,6 @@ export function SoundsSection() {
         step={0.05}
         formatValue={(value) => `${Math.round(value * 100)}%`}
         onChange={(notificationVolume) => void updateMachine({ notificationVolume })}
-      />
-      <SliderRow
-        label="Output volume"
-        value={machine.outputVolume}
-        min={0}
-        max={1}
-        step={0.05}
-        formatValue={(value) => `${Math.round(value * 100)}%`}
-        onChange={(outputVolume) => void updateMachine({ outputVolume })}
       />
       <SelectRow
         label="Sound preset"
@@ -467,238 +457,59 @@ export function SoundsSection() {
         <Button
           size="sm"
           variant="subtle"
-          onClick={() =>
-            playTestSound(machine.notificationVolume, machine.soundPreset)
-          }
+          onClick={() => playTestSound(machine.notificationVolume, machine.soundPreset)}
         >
           Play test
         </Button>
       </SettingsRow>
+      <SectionNavLink
+        label={t("settings.nav.notifications", { defaultValue: "Notifications" })}
+        description="Canonical delivery preferences."
+        onClick={() => setSettingsSection("application.notifications")}
+      />
     </SettingsSection>
   );
 }
 
 export function DevicesSection() {
-  const { t } = useTranslation();
-  const sessions = useSettingsStore((s) => s.sessions);
-  const refreshSessions = useSettingsStore((s) => s.refreshSessions);
-
-  useEffect(() => {
-    void refreshSessions();
-  }, [refreshSessions]);
-
+  const setSettingsSection = useUiStore((s) => s.setSettingsSection);
   return (
     <SettingsSection
-      title={t("settings.nav.devices", { defaultValue: "Devices" })}
-      description="Browsers and platforms where you are signed in."
-      action={
-        <Button size="sm" variant="subtle" onClick={() => void refreshSessions()}>
-          Refresh
-        </Button>
-      }
+      title="Devices"
+      description="Signed-in devices are managed under Security."
     >
-      {sessions.length === 0 ? (
-        <p className="px-4 py-4 text-sm text-content-muted">No devices found.</p>
-      ) : (
-        sessions.map((session) => (
-          <DeviceCard
-            key={session.id}
-            title={session.name}
-            subtitle={session.platform ?? "Unknown platform"}
-            meta={session.userAgent ?? undefined}
-            trusted={session.trusted}
-          />
-        ))
-      )}
+      <SectionNavLink
+        label="Security and sessions"
+        description="Rename, trust, or revoke devices."
+        onClick={() => setSettingsSection("account.security")}
+      />
     </SettingsSection>
-  );
-}
-
-function MicLevelMeter({ deviceId }: { deviceId: string | null }) {
-  const [level, setLevel] = useState(0);
-  const [active, setActive] = useState(false);
-  const streamRef = useRef<MediaStream | null>(null);
-  const rafRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      streamRef.current?.getTracks().forEach((track) => track.stop());
-    };
-  }, []);
-
-  const start = async () => {
-    streamRef.current?.getTracks().forEach((track) => track.stop());
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: deviceId ? { deviceId: { exact: deviceId } } : true,
-      });
-      streamRef.current = stream;
-      const context = new AudioContext();
-      const source = context.createMediaStreamSource(stream);
-      const analyser = context.createAnalyser();
-      analyser.fftSize = 256;
-      source.connect(analyser);
-      const data = new Uint8Array(analyser.frequencyBinCount);
-      setActive(true);
-
-      const tick = () => {
-        analyser.getByteFrequencyData(data);
-        const avg = data.reduce((sum, value) => sum + value, 0) / data.length;
-        setLevel(Math.min(100, Math.round((avg / 255) * 100)));
-        rafRef.current = requestAnimationFrame(tick);
-      };
-      tick();
-    } catch {
-      setActive(false);
-      setLevel(0);
-    }
-  };
-
-  const stop = () => {
-    if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    streamRef.current?.getTracks().forEach((track) => track.stop());
-    streamRef.current = null;
-    setActive(false);
-    setLevel(0);
-  };
-
-  return (
-    <div className="flex w-full flex-col gap-2">
-      <div
-        className="h-2 w-full overflow-hidden rounded-full bg-border"
-        role="meter"
-        aria-valuenow={level}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-label="Microphone input level"
-      >
-        <div
-          className="h-full rounded-full bg-brand transition-[width] duration-75"
-          style={{ width: `${level}%` }}
-        />
-      </div>
-      <Button size="sm" variant="subtle" onClick={() => (active ? stop() : void start())}>
-        {active ? "Stop mic test" : "Test microphone"}
-      </Button>
-    </div>
   );
 }
 
 export function VoiceVideoSection() {
   const { t } = useTranslation();
-  const machine = useSettingsStore((s) => s.machine);
-  const devices = useSettingsStore((s) => s.devices);
-  const updateMachine = useSettingsStore((s) => s.updateMachine);
-  const enumerateDevices = useSettingsStore((s) => s.enumerateDevices);
-  const saveState = useSettingsStore((s) => s.saveState);
-
-  useEffect(() => {
-    void enumerateDevices();
-  }, [enumerateDevices]);
-
-  if (!machine) return null;
-
-  const deviceOptions = (
-    list: MediaDeviceInfo[],
-    noneLabel = "System default",
-  ) => [
-    { value: "", label: noneLabel },
-    ...list.map((device) => ({
-      value: device.deviceId,
-      label: device.label || `${device.kind} (${device.deviceId.slice(0, 8)})`,
-    })),
-  ];
-
+  const calls = isFeatureEnabled("voiceCalls") || isFeatureEnabled("videoCalls");
   return (
     <SettingsSection
       title={t("settings.nav.voiceVideo", { defaultValue: "Voice and video" })}
-      description="Microphone, speaker, and camera settings."
-      action={<SaveFeedback state={saveState} />}
+      description="Call device preferences."
     >
-      <SelectRow
-        label="Microphone"
-        value={machine.inputDeviceId ?? ""}
-        options={deviceOptions(devices.audioInputs)}
-        onChange={(inputDeviceId) =>
-          void updateMachine({ inputDeviceId: inputDeviceId || null })
-        }
-      />
-      <SettingsRow label="Microphone level">
-        <MicLevelMeter deviceId={machine.inputDeviceId} />
-      </SettingsRow>
-      <SelectRow
-        label="Speaker"
-        value={machine.outputDeviceId ?? ""}
-        options={deviceOptions(devices.audioOutputs)}
-        onChange={(outputDeviceId) =>
-          void updateMachine({ outputDeviceId: outputDeviceId || null })
-        }
-      />
-      <SelectRow
-        label="Camera"
-        value={machine.videoDeviceId ?? ""}
-        options={deviceOptions(devices.videoInputs)}
-        onChange={(videoDeviceId) =>
-          void updateMachine({ videoDeviceId: videoDeviceId || null })
-        }
-      />
-      <SliderRow
-        label="Input volume"
-        value={machine.inputVolume}
-        min={0}
-        max={1}
-        step={0.05}
-        formatValue={(value) => `${Math.round(value * 100)}%`}
-        onChange={(inputVolume) => void updateMachine({ inputVolume })}
-      />
-      <ToggleRow
-        label="Noise suppression"
-        checked={machine.noiseSuppression}
-        onChange={(noiseSuppression) => void updateMachine({ noiseSuppression })}
-      />
-      <ToggleRow
-        label="Echo cancellation"
-        checked={machine.echoCancellation}
-        onChange={(echoCancellation) => void updateMachine({ echoCancellation })}
-      />
-      <ToggleRow
-        label="Automatic gain control"
-        checked={machine.autoGainControl}
-        onChange={(autoGainControl) => void updateMachine({ autoGainControl })}
-      />
-      <ToggleRow
-        label="Push to talk"
-        checked={machine.pushToTalk}
-        onChange={(pushToTalk) => void updateMachine({ pushToTalk })}
-      />
-      <ToggleRow
-        label="Voice activity detection"
-        checked={machine.voiceActivityDetection}
-        onChange={(voiceActivityDetection) => void updateMachine({ voiceActivityDetection })}
-      />
-      <ToggleRow
-        label="Background blur"
-        checked={machine.backgroundBlur}
-        onChange={(backgroundBlur) => void updateMachine({ backgroundBlur })}
-      />
-      <SelectRow
-        label="Video quality"
-        value={machine.videoQuality}
-        options={[
-          { value: "auto", label: "Auto" },
-          { value: "720p", label: "720p" },
-          { value: "1080p", label: "1080p" },
-        ]}
-        onChange={(videoQuality) =>
-          void updateMachine({ videoQuality: videoQuality as typeof machine.videoQuality })
-        }
-      />
-      <div className="border-t border-border px-4 py-3">
-        <Button size="sm" variant="subtle" onClick={() => void enumerateDevices()}>
-          Refresh devices
-        </Button>
-      </div>
+      {!calls ? (
+        <>
+          <ComingLaterRow label="Microphone" reason={featureReason("voiceCalls")} />
+          <ComingLaterRow label="Speaker" reason={featureReason("voiceCalls")} />
+          <ComingLaterRow label="Camera" reason={featureReason("videoCalls")} />
+          <ComingLaterRow
+            label="Call quality and processing"
+            reason={featureReason("voiceCalls")}
+          />
+        </>
+      ) : (
+        <p className="px-4 py-4 text-sm text-content-muted">
+          Voice and video settings will appear here.
+        </p>
+      )}
     </SettingsSection>
   );
 }
@@ -896,10 +707,7 @@ export function AdvancedSection() {
   const machine = useSettingsStore((s) => s.machine);
   const updateMachine = useSettingsStore((s) => s.updateMachine);
   const resetMachine = useSettingsStore((s) => s.resetMachine);
-  const apiState = useSettingsStore((s) => s.apiState);
-  const socketState = useSettingsStore((s) => s.socketState);
   const saveState = useSettingsStore((s) => s.saveState);
-  const [cacheMessage, setCacheMessage] = useState<string | null>(null);
   const [devMessage, setDevMessage] = useState<string | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
   const [metadata, setMetadata] = useState<{
@@ -919,15 +727,6 @@ export function AdvancedSection() {
   }, []);
 
   if (!machine) return null;
-
-  const clearCache = async () => {
-    try {
-      await window.orrbit.app.clearCache();
-      setCacheMessage(t("settings.advanced.cacheCleared"));
-    } catch {
-      setCacheMessage(t("settings.advanced.cacheFailed"));
-    }
-  };
 
   const openDevTools = async () => {
     const result = await window.orrbit.developer.openDevTools();
@@ -1019,34 +818,15 @@ export function AdvancedSection() {
         )}
         <ToggleRow
           label={t("settings.advanced.hardwareAcceleration")}
+          description="Applies on next Orrbit restart (Chromium requires startup timing)."
           checked={machine.hardwareAcceleration}
           onChange={(hardwareAcceleration) => void updateMachine({ hardwareAcceleration })}
         />
-        <SettingsRow label={t("settings.connection", { defaultValue: "Connection" })}>
-          <div className="text-right text-xs text-content-muted">
-            <p>
-              {apiState === "offline"
-                ? t("settings.apiOffline", { defaultValue: "API offline" })
-                : t("settings.apiOnline", { defaultValue: "API online" })}
-            </p>
-            <p>
-              {t("settings.socket", { defaultValue: "Real-time" })}: {socketState}
-            </p>
-          </div>
-        </SettingsRow>
-        <SettingsRow
-          label={t("settings.advanced.clearCache")}
-          description={t("settings.advanced.clearCacheHint")}
-        >
-          <div className="flex items-center gap-2">
-            <Button size="sm" variant="subtle" onClick={() => void clearCache()}>
-              {t("settings.advanced.clearCache")}
-            </Button>
-            {cacheMessage && (
-              <span className="text-xs text-content-muted">{cacheMessage}</span>
-            )}
-          </div>
-        </SettingsRow>
+        <SectionNavLink
+          label={t("settings.nav.diagnostics", { defaultValue: "Diagnostics" })}
+          description="Connection status and clear cache live on the Diagnostics page."
+          onClick={() => useUiStore.getState().setSettingsSection("management.diagnostics")}
+        />
         <SettingsRow
           label={t("settings.advanced.resetMachine")}
           description={t("settings.advanced.resetMachineHint")}

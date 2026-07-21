@@ -109,7 +109,7 @@ export function NavigationSidebar() {
   };
 
   return (
-    <aside className="flex h-full w-[214px] shrink-0 flex-col border-r border-border bg-bg-sidebar">
+    <aside className="ops-desk flex h-full w-[214px] shrink-0 flex-col border-r border-border bg-bg-sidebar">
       <div
         className="app-drag flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3"
         onContextMenu={(event) => openContextMenu(event, buildWorkspaceContextMenu())}

@@ -1,66 +1,161 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AppMetadata } from "../../../../../preload/bridge-types.js";
+import { featureReason, isFeatureEnabled } from "../../../lib/feature-flags.js";
+import {
+  PUBLISHER_PLACEHOLDERS,
+  detectHostingMode,
+  hostingResponsibilityCopy,
+} from "../../../settings/hosting-legal.js";
 import { useSettingsStore } from "../../../store/settings.js";
+import { useStartupStore } from "../../../store/startup.js";
+import { useUiStore } from "../../../store/ui.js";
 import { Button } from "../../ui/Button.js";
+import { OrrbitLogo } from "../../ui/OrrbitLogo.js";
 import { Spinner } from "../../ui/Spinner.js";
 import {
+  ComingLaterRow,
   SaveFeedback,
+  SectionNavLink,
   SettingsRow,
   SettingsSection,
-  SliderRow,
   ToggleRow,
 } from "../SettingsControls.js";
-
-const EXPORT_SECTIONS = [
-  { value: "account", label: "Account" },
-  { value: "profile", label: "Profile" },
-  { value: "messages", label: "Messages" },
-  { value: "files", label: "Files" },
-  { value: "workspaces", label: "Workspaces" },
-  { value: "loginHistory", label: "Login history" },
-] as const;
 
 export function DataStorageSection() {
   const { t } = useTranslation();
   const storage = useSettingsStore((s) => s.preferenceDocument.storage);
   const updatePreferenceSection = useSettingsStore((s) => s.updatePreferenceSection);
   const saveState = useSettingsStore((s) => s.saveState);
+  const setSettingsSection = useUiStore((s) => s.setSettingsSection);
 
   return (
     <SettingsSection
       title={t("settings.nav.dataStorage", { defaultValue: "Data and storage" })}
-      description="Control downloads and local cache usage."
+      description="Local download preferences. Data saver lives under Messages and media."
       action={<SaveFeedback state={saveState} />}
     >
-      <ToggleRow
+      <ComingLaterRow
         label="Auto-download images"
-        checked={storage.autoDownloadImages}
-        onChange={(autoDownloadImages) =>
-          void updatePreferenceSection("storage", { autoDownloadImages })
-        }
+        reason="Automatic media download policy is not applied yet."
       />
-      <ToggleRow
+      <ComingLaterRow
         label="Auto-download files"
-        checked={storage.autoDownloadFiles}
-        onChange={(autoDownloadFiles) =>
-          void updatePreferenceSection("storage", { autoDownloadFiles })
-        }
+        reason="Automatic file download policy is not applied yet."
       />
-      <ToggleRow
-        label="Data saver"
-        description="Reduce bandwidth by limiting automatic downloads."
-        checked={storage.dataSaver}
-        onChange={(dataSaver) => void updatePreferenceSection("storage", { dataSaver })}
-      />
-      <SliderRow
+      <ComingLaterRow
         label="Max cache size"
-        value={storage.maxCacheMb}
-        min={128}
-        max={2048}
-        step={128}
-        formatValue={(value) => `${value} MB`}
-        onChange={(maxCacheMb) => void updatePreferenceSection("storage", { maxCacheMb })}
+        reason="Electron cache size limits are not configurable yet. Use Advanced → Clear cache."
+      />
+      <SectionNavLink
+        label="Data saver"
+        description="Canonical control is in Messages and media."
+        onClick={() => setSettingsSection("application.textMedia")}
+      />
+      <SectionNavLink
+        label={t("settings.nav.backups", { defaultValue: "Backups" })}
+        description="Instance backups are managed during setup and updates."
+        onClick={() => setSettingsSection("data.backups")}
+      />
+      {/* Keep unused storage.dataSaver from being a second source of truth */}
+      {storage.dataSaver ? (
+        <ToggleRow
+          label="Legacy storage data-saver flag"
+          description="Deprecated. Turn off; use Messages and media → Data saver."
+          checked={storage.dataSaver}
+          onChange={(dataSaver) => void updatePreferenceSection("storage", { dataSaver })}
+        />
+      ) : null}
+    </SettingsSection>
+  );
+}
+
+export function BackupsSection() {
+  const { t } = useTranslation();
+  const setSettingsSection = useUiStore((s) => s.setSettingsSection);
+
+  return (
+    <SettingsSection
+      title={t("settings.nav.backups", { defaultValue: "Backups" })}
+      description="Canonical home for instance backup controls."
+    >
+      <ComingLaterRow
+        label="Backup schedule"
+        reason={featureReason("backupsUi")}
+      />
+      <ComingLaterRow
+        label="Restore from backup"
+        reason="Restore remains available in the setup wizard for authorized operators."
+      />
+      <SectionNavLink
+        label={t("settings.nav.updates", { defaultValue: "Updates" })}
+        description="Update installs may create a backup when your instance supports it."
+        onClick={() => setSettingsSection("management.updates")}
+      />
+    </SettingsSection>
+  );
+}
+
+export function DiagnosticsSection() {
+  const { t } = useTranslation();
+  const apiState = useSettingsStore((s) => s.apiState);
+  const socketState = useSettingsStore((s) => s.socketState);
+  const setSettingsSection = useUiStore((s) => s.setSettingsSection);
+  const [metadata, setMetadata] = useState<AppMetadata | null>(null);
+  const [cacheMessage, setCacheMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    void window.orrbit.app.metadata().then(setMetadata);
+  }, []);
+
+  const copyTech = async () => {
+    if (!metadata) return;
+    const text = [
+      `Orrbit ${metadata.version}`,
+      `Electron ${metadata.electronVersion}`,
+      `Platform ${metadata.platform}`,
+      `Packaged ${metadata.isPackaged}`,
+      `User data ${metadata.userDataPath}`,
+      `API ${apiState}`,
+      `Socket ${socketState}`,
+    ].join("\n");
+    await navigator.clipboard.writeText(text);
+  };
+
+  return (
+    <SettingsSection
+      title={t("settings.nav.diagnostics", { defaultValue: "Diagnostics" })}
+      description="Connection health and technical details for support."
+    >
+      <SettingsRow label="API">{apiState}</SettingsRow>
+      <SettingsRow label="Real-time">{socketState}</SettingsRow>
+      <SettingsRow label="Clear cache" description="Clears the Chromium session cache for this app.">
+        <Button
+          size="sm"
+          variant="subtle"
+          onClick={() => {
+            void window.orrbit.app.clearCache().then(() => setCacheMessage("Cache cleared."));
+          }}
+        >
+          Clear cache
+        </Button>
+      </SettingsRow>
+      {cacheMessage && (
+        <p className="border-t border-border px-4 py-2 text-xs text-content-muted">{cacheMessage}</p>
+      )}
+      <SettingsRow label="Copy technical information">
+        <Button size="sm" variant="subtle" onClick={() => void copyTech()} disabled={!metadata}>
+          Copy
+        </Button>
+      </SettingsRow>
+      <SectionNavLink
+        label={t("settings.nav.advanced", { defaultValue: "Advanced" })}
+        description="Developer mode and machine reset."
+        onClick={() => setSettingsSection("application.advanced")}
+      />
+      <SectionNavLink
+        label={t("settings.nav.reportProblem", { defaultValue: "Report a problem" })}
+        onClick={() => setSettingsSection("help.report")}
       />
     </SettingsSection>
   );
@@ -77,12 +172,6 @@ export function ActivityHistorySection() {
     void loadActivity(true);
   }, [loadActivity]);
 
-  const loadMore = async () => {
-    setLoading(true);
-    await loadActivity(false);
-    setLoading(false);
-  };
-
   return (
     <SettingsSection
       title={t("settings.nav.activityHistory", { defaultValue: "Activity history" })}
@@ -97,15 +186,21 @@ export function ActivityHistorySection() {
             label={event.action}
             description={new Date(event.createdAt).toLocaleString()}
           >
-            <span className="text-xs text-content-faint">
-              {event.targetType ?? "account"}
-            </span>
+            <span className="text-xs text-content-faint">{event.targetType ?? "account"}</span>
           </SettingsRow>
         ))
       )}
       {activityCursor && (
         <div className="border-t border-border px-4 py-3">
-          <Button size="sm" variant="subtle" loading={loading} onClick={() => void loadMore()}>
+          <Button
+            size="sm"
+            variant="subtle"
+            loading={loading}
+            onClick={() => {
+              setLoading(true);
+              void loadActivity(false).finally(() => setLoading(false));
+            }}
+          >
             Load more
           </Button>
         </div>
@@ -128,13 +223,14 @@ export function ExportDataSection() {
     void refreshExports();
   }, [refreshExports]);
 
-  const toggleSection = (section: string) => {
-    setSelected((current) =>
-      current.includes(section)
-        ? current.filter((item) => item !== section)
-        : [...current, section],
-    );
-  };
+  const sections = [
+    { value: "account", label: "Account" },
+    { value: "profile", label: "Profile" },
+    { value: "messages", label: "Messages" },
+    { value: "files", label: "Files" },
+    { value: "workspaces", label: "Workspaces" },
+    { value: "loginHistory", label: "Login history" },
+  ] as const;
 
   const localExportAvailable = capabilities?.available.localJsonExport ?? true;
 
@@ -155,7 +251,7 @@ export function ExportDataSection() {
           Sections to include
         </p>
         <div className="flex flex-wrap gap-2">
-          {EXPORT_SECTIONS.map((section) => (
+          {sections.map((section) => (
             <label
               key={section.value}
               className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border px-2 py-1 text-xs text-content-muted"
@@ -163,7 +259,13 @@ export function ExportDataSection() {
               <input
                 type="checkbox"
                 checked={selected.includes(section.value)}
-                onChange={() => toggleSection(section.value)}
+                onChange={() =>
+                  setSelected((current) =>
+                    current.includes(section.value)
+                      ? current.filter((item) => item !== section.value)
+                      : [...current, section.value],
+                  )
+                }
                 className="accent-brand"
               />
               {section.label}
@@ -204,67 +306,80 @@ export function ExportDataSection() {
           </SettingsRow>
         ))
       )}
+      {!isFeatureEnabled("advancedExport") && (
+        <ComingLaterRow label="Advanced export formats" reason={featureReason("advancedExport")} />
+      )}
     </SettingsSection>
   );
 }
 
 export function HelpCenterSection() {
   const { t } = useTranslation();
-
-  const links = [
-    {
-      label: "Documentation",
-      href: "https://github.com/nodasys/orrbit",
-      description: "Guides and API reference.",
-    },
-    {
-      label: "Keyboard shortcuts",
-      href: "#",
-      description: "Coming soon in the desktop app.",
-    },
-    {
-      label: "Community",
-      href: "#",
-      description: "Support resources coming soon.",
-    },
-  ];
+  const setSettingsSection = useUiStore((s) => s.setSettingsSection);
 
   return (
     <SettingsSection
       title={t("settings.nav.helpCenter", { defaultValue: "Help center" })}
       description="Documentation and support resources."
     >
-      {links.map((link) => (
-        <SettingsRow key={link.label} label={link.label} description={link.description}>
-          <a
-            href={link.href}
-            className="text-sm text-brand hover:underline"
-            target={link.href.startsWith("http") ? "_blank" : undefined}
-            rel={link.href.startsWith("http") ? "noreferrer" : undefined}
-          >
-            Open
-          </a>
-        </SettingsRow>
-      ))}
+      <SettingsRow label="Documentation" description="Guides and repository.">
+        <a
+          href="https://github.com/nodasys/orrbit"
+          className="text-sm text-brand hover:underline"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Open
+        </a>
+      </SettingsRow>
+      <SectionNavLink
+        label={t("settings.nav.keyboardShortcuts", { defaultValue: "Keyboard shortcuts" })}
+        description={featureReason("keyboardShortcuts")}
+        onClick={() => setSettingsSection("help.shortcuts")}
+      />
+      <SectionNavLink
+        label={t("settings.nav.reportProblem", { defaultValue: "Report a problem" })}
+        onClick={() => setSettingsSection("help.report")}
+      />
+    </SettingsSection>
+  );
+}
+
+export function KeyboardShortcutsSection() {
+  return (
+    <SettingsSection title="Keyboard shortcuts" description="Reference for desktop shortcuts.">
+      <ComingLaterRow label="Shortcuts reference" reason={featureReason("keyboardShortcuts")} />
+    </SettingsSection>
+  );
+}
+
+export function FeatureRequestsSection() {
+  return (
+    <SettingsSection title="Feature requests" description="Suggest improvements.">
+      <ComingLaterRow label="Submit a request" reason={featureReason("featureRequests")} />
+    </SettingsSection>
+  );
+}
+
+export function SystemStatusSection() {
+  return (
+    <SettingsSection title="System status" description="Service availability.">
+      <ComingLaterRow label="Status page" reason={featureReason("systemStatus")} />
     </SettingsSection>
   );
 }
 
 export function ReportProblemSection() {
   const { t } = useTranslation();
+  const setSettingsSection = useUiStore((s) => s.setSettingsSection);
   const [subject, setSubject] = useState("");
   const [details, setDetails] = useState("");
   const [sent, setSent] = useState(false);
 
-  const submit = () => {
-    const text = `${subject.trim() || "Orrbit desktop issue"}\n\n${details.trim()}`;
-    void navigator.clipboard.writeText(text).then(() => setSent(true));
-  };
-
   return (
     <SettingsSection
       title={t("settings.nav.reportProblem", { defaultValue: "Report a problem" })}
-      description="Describe what happened so we can investigate."
+      description="Copy a report to share with support. Ticket submission is not available yet."
     >
       <div className="flex flex-col gap-3 px-4 py-4">
         <label className="flex flex-col gap-1.5">
@@ -281,29 +396,40 @@ export function ReportProblemSection() {
             rows={5}
             value={details}
             onChange={(event) => setDetails(event.target.value)}
-            placeholder="Steps to reproduce, expected behavior, and screenshots if helpful."
-            className="rounded-md border border-border bg-bg px-3 py-2 text-sm text-content placeholder:text-content-faint focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+            className="rounded-md border border-border bg-bg px-3 py-2 text-sm text-content focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
           />
         </label>
-        <div className="flex items-center gap-3">
-          <Button size="sm" onClick={submit} disabled={!details.trim()}>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            size="sm"
+            onClick={() => {
+              const text = `${subject.trim() || "Orrbit desktop issue"}\n\n${details.trim()}`;
+              void navigator.clipboard.writeText(text).then(() => setSent(true));
+            }}
+            disabled={!details.trim()}
+          >
             Copy report
           </Button>
-          {sent && (
-            <span className="text-xs text-content-muted">
-              Report copied to the clipboard.
-            </span>
-          )}
+          {sent && <span className="text-xs text-content-muted">Report copied to the clipboard.</span>}
         </div>
       </div>
+      <SectionNavLink
+        label={t("settings.nav.diagnostics", { defaultValue: "Diagnostics" })}
+        description="Attach connection and version details from Diagnostics."
+        onClick={() => setSettingsSection("management.diagnostics")}
+      />
     </SettingsSection>
   );
 }
 
 export function AboutSection() {
   const { t } = useTranslation();
+  const setSettingsSection = useUiStore((s) => s.setSettingsSection);
   const [metadata, setMetadata] = useState<AppMetadata | null>(null);
   const [loading, setLoading] = useState(true);
+  const [techOpen, setTechOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const activeConnection = useStartupStore((s) => s.activeConnection);
 
   useEffect(() => {
     void window.orrbit.app
@@ -312,30 +438,285 @@ export function AboutSection() {
       .finally(() => setLoading(false));
   }, []);
 
+  const hostingMode = detectHostingMode({
+    isLocal: activeConnection?.isLocal,
+    cloudHostingEnabled: isFeatureEnabled("cloudHosting"),
+  });
+
+  const copyTech = async () => {
+    if (!metadata) return;
+    const text = [
+      `Orrbit ${metadata.version}`,
+      `Electron ${metadata.electronVersion}`,
+      `Platform ${metadata.platform}`,
+      `Channel ${metadata.isPackaged ? "production" : "development"}`,
+      `User data ${metadata.userDataPath}`,
+      activeConnection?.baseUrl ? `Instance ${activeConnection.baseUrl}` : null,
+    ]
+      .filter(Boolean)
+      .join("\n");
+    await navigator.clipboard.writeText(text);
+    setCopied(true);
+  };
+
   return (
-    <SettingsSection
-      title={t("settings.nav.about", { defaultValue: "About Orrbit" })}
-      description="Application version and environment details."
+    <div className="flex flex-col gap-6">
+      <section className="rounded-lg border border-border bg-bg-panel px-5 py-6">
+        {loading ? (
+          <div className="flex justify-center py-6">
+            <Spinner />
+          </div>
+        ) : (
+          <div className="flex flex-col items-center gap-3 text-center">
+            <OrrbitLogo size={56} className="rounded-xl" />
+            <div>
+              <h2 className="text-lg font-semibold text-content">
+                {metadata?.name ?? "Orrbit"}
+              </h2>
+              <p className="mt-1 max-w-md text-sm text-content-muted">
+                Team messaging for workspaces you host or join — channels, DMs, and operations in
+                one desktop app.
+              </p>
+            </div>
+            <p className="text-xs text-content-faint">
+              Version {metadata?.version ?? "—"} ·{" "}
+              {metadata?.isPackaged ? "Production" : "Development"} · {metadata?.platform}
+            </p>
+            <p className="text-xs text-content-muted">{hostingResponsibilityCopy(hostingMode)}</p>
+            <div className="mt-2 flex flex-wrap justify-center gap-2">
+              <Button size="sm" onClick={() => setSettingsSection("management.updates")}>
+                {t("settings.nav.updates", { defaultValue: "Updates" })}
+              </Button>
+              <Button size="sm" variant="subtle" onClick={() => setSettingsSection("help.center")}>
+                Documentation
+              </Button>
+              <Button size="sm" variant="subtle" onClick={() => setSettingsSection("help.report")}>
+                Support
+              </Button>
+            </div>
+            <p className="mt-3 text-[11px] text-content-faint">{PUBLISHER_PLACEHOLDERS.copyright}</p>
+          </div>
+        )}
+      </section>
+
+      <SettingsSection title="Technical information" description="Safe details for support — no secrets.">
+        <SettingsRow label="Details">
+          <Button size="sm" variant="ghost" onClick={() => setTechOpen((open) => !open)}>
+            {techOpen ? "Hide" : "Show"}
+          </Button>
+        </SettingsRow>
+        {techOpen && metadata && (
+          <>
+            <SettingsRow label="Electron">{metadata.electronVersion}</SettingsRow>
+            <SettingsRow label="User data folder">{metadata.userDataPath}</SettingsRow>
+            {activeConnection?.baseUrl && (
+              <SettingsRow label="Instance">{activeConnection.baseUrl}</SettingsRow>
+            )}
+            <SettingsRow label="Copy technical information">
+              <Button
+                size="sm"
+                variant="subtle"
+                onClick={() => void copyTech().then(() => setCopied(true))}
+              >
+                {copied ? "Copied" : "Copy"}
+              </Button>
+            </SettingsRow>
+            <SectionNavLink
+              label={t("settings.nav.diagnostics", { defaultValue: "Diagnostics" })}
+              onClick={() => setSettingsSection("management.diagnostics")}
+            />
+            <SectionNavLink
+              label={t("settings.nav.legalInformation", { defaultValue: "Legal information" })}
+              onClick={() => setSettingsSection("legal.information")}
+            />
+          </>
+        )}
+      </SettingsSection>
+    </div>
+  );
+}
+
+function LegalPageShell({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <SettingsSection title={title} description={description}>
+      <div className="space-y-3 px-4 py-4 text-sm leading-relaxed text-content-muted">
+        {children}
+      </div>
+    </SettingsSection>
+  );
+}
+
+export function PrivacyPolicySection() {
+  const activeConnection = useStartupStore((s) => s.activeConnection);
+  const mode = detectHostingMode({
+    isLocal: activeConnection?.isLocal,
+    cloudHostingEnabled: isFeatureEnabled("cloudHosting"),
+  });
+
+  return (
+    <LegalPageShell
+      title="Privacy policy"
+      description="How responsibilities are shared for personal and instance data."
     >
-      {loading ? (
-        <div className="flex justify-center px-4 py-6">
-          <Spinner />
-        </div>
-      ) : metadata ? (
-        <>
-          <SettingsRow label="Application">{metadata.name}</SettingsRow>
-          <SettingsRow label="Version">{metadata.version}</SettingsRow>
-          <SettingsRow label="Platform">{metadata.platform}</SettingsRow>
-          <SettingsRow label="Build">
-            {metadata.isPackaged ? "Production" : "Development"}
-          </SettingsRow>
-          <SettingsRow label="User data">{metadata.userDataPath}</SettingsRow>
-        </>
-      ) : (
-        <p className="px-4 py-4 text-sm text-content-muted">
-          Could not load application metadata.
+      <p>
+        <strong className="text-content">Orrbit software publisher</strong> provides the
+        application. {PUBLISHER_PLACEHOLDERS.name}
+      </p>
+      <p>
+        <strong className="text-content">Central hosting</strong> (when used) handles service
+        infrastructure and service-level data under that provider’s policy.
+      </p>
+      <p>
+        <strong className="text-content">Self-hosted operators</strong> control retention,
+        moderation, and instance-specific policies for data on their servers.
+      </p>
+      <p>
+        <strong className="text-content">You</strong> control your account preferences, privacy
+        settings, and content you post.
+      </p>
+      <p className="rounded-md border border-border bg-bg px-3 py-2 text-xs">
+        {hostingResponsibilityCopy(mode, activeConnection?.instanceName)}
+      </p>
+      <p className="text-xs text-content-faint">
+        This text is a product placeholder for professional legal review — not final counsel advice.
+      </p>
+    </LegalPageShell>
+  );
+}
+
+export function TermsOfServiceSection() {
+  return (
+    <LegalPageShell
+      title="Terms of service"
+      description="Software use, hosted service, and instance rules."
+    >
+      <p>
+        Use of the Orrbit software is governed by the software license and any publisher terms once
+        configured.
+      </p>
+      <p>
+        Use of a centrally hosted Orrbit service is governed by that service’s terms when provided.
+      </p>
+      <p>
+        Self-hosted instances may define additional acceptable-use and membership rules set by the
+        instance operator.
+      </p>
+      <p className="text-xs text-content-faint">
+        Placeholder — replace with reviewed terms before production launch.
+      </p>
+    </LegalPageShell>
+  );
+}
+
+export function OpenSourceLicensesSection() {
+  const deps = useMemo(
+    () => [
+      { name: "Electron", license: "MIT" },
+      { name: "React", license: "MIT" },
+      { name: "Zustand", license: "MIT" },
+      { name: "i18next", license: "MIT" },
+      { name: "socket.io-client", license: "MIT" },
+      { name: "Tailwind CSS", license: "MIT" },
+    ],
+    [],
+  );
+
+  return (
+    <LegalPageShell
+      title="Open-source licenses"
+      description="Selected bundled dependencies. Full lockfile attribution ships with releases."
+    >
+      <ul className="space-y-2">
+        {deps.map((dep) => (
+          <li key={dep.name} className="flex justify-between gap-3 border-b border-border-subtle pb-2">
+            <span className="text-content">{dep.name}</span>
+            <span className="text-xs text-content-faint">{dep.license}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-content-faint">
+        Automated generation from package manifests can replace this curated list at release time.
+      </p>
+    </LegalPageShell>
+  );
+}
+
+export function ThirdPartyNoticesSection() {
+  return (
+    <LegalPageShell
+      title="Third-party notices"
+      description="Bundled assets, fonts, and services."
+    >
+      <p>UI fonts and icon assets are used under their respective licenses.</p>
+      <p>Emoji data may include third-party emoji datasets where bundled.</p>
+      <p className="text-xs text-content-faint">
+        Expand this list when shipping proprietary or attribution-required assets.
+      </p>
+    </LegalPageShell>
+  );
+}
+
+export function LegalInformationSection() {
+  const activeConnection = useStartupStore((s) => s.activeConnection);
+  const mode = detectHostingMode({
+    isLocal: activeConnection?.isLocal,
+    cloudHostingEnabled: isFeatureEnabled("cloudHosting"),
+  });
+
+  return (
+    <LegalPageShell
+      title="Legal information"
+      description="Publisher placeholders and hosting responsibility."
+    >
+      <p>
+        <strong className="text-content">Publisher:</strong> {PUBLISHER_PLACEHOLDERS.name}
+      </p>
+      <p>
+        <strong className="text-content">Contact:</strong> {PUBLISHER_PLACEHOLDERS.contact}
+      </p>
+      <p>
+        <strong className="text-content">Copyright:</strong> {PUBLISHER_PLACEHOLDERS.copyright}
+      </p>
+      <p>
+        <strong className="text-content">Software license:</strong>{" "}
+        {PUBLISHER_PLACEHOLDERS.softwareLicense}
+      </p>
+      <p className="rounded-md border border-border bg-bg px-3 py-2 text-xs">
+        {hostingResponsibilityCopy(mode, activeConnection?.instanceName)}
+      </p>
+      {mode === "self-hosted" && (
+        <p className="text-xs">
+          Instance operators can later configure their own privacy, terms, and contact links (URL
+          validation required; no arbitrary HTML).
         </p>
       )}
+    </LegalPageShell>
+  );
+}
+
+export function ConnectionsSection() {
+  return (
+    <SettingsSection
+      title="Connections"
+      description="Third-party apps linked to your account."
+    >
+      <ComingLaterRow label="Connected apps" reason={featureReason("connectedApps")} />
+    </SettingsSection>
+  );
+}
+
+export function IntegrationsUnavailableSection() {
+  return (
+    <SettingsSection title="Integrations" description="Workspace integrations.">
+      <ComingLaterRow label="Integrations" reason={featureReason("integrations")} />
     </SettingsSection>
   );
 }

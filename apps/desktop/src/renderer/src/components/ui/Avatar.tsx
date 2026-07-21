@@ -18,7 +18,7 @@ const statusColor: Record<DisplayPresenceStatus, string> = {
 
 export function Avatar({ name, avatarUrl, size = 36, status, className }: AvatarProps) {
   return (
-    <div className={cn("relative shrink-0", className)} style={{ width: size, height: size }}>
+    <div className={cn("orrbit-avatar relative shrink-0", className)} style={{ width: size, height: size }}>
       {avatarUrl ? (
         <img
           src={avatarUrl}

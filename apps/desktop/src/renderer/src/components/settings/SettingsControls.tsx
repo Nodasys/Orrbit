@@ -101,6 +101,7 @@ export function ToggleRow({
         type="button"
         role="switch"
         aria-checked={checked}
+        aria-disabled={disabled}
         disabled={disabled}
         onClick={() => onChange(!checked)}
         className={cn(
@@ -118,6 +119,47 @@ export function ToggleRow({
         />
         <span className="sr-only">{label}</span>
       </button>
+    </SettingsRow>
+  );
+}
+
+/** Consistent presentation for planned-but-unavailable settings. */
+export function ComingLaterRow({
+  label,
+  reason,
+}: {
+  label: string;
+  reason: string;
+}) {
+  return (
+    <div className="settings-row opacity-80">
+      <div className="settings-row__label">
+        <p className="settings-row__label-text text-sm font-medium text-content-muted">{label}</p>
+        <p className="settings-row__description text-xs text-content-faint">{reason}</p>
+      </div>
+      <div className="settings-row__control settings-row__control--compact">
+        <span className="rounded border border-border px-2 py-1 text-[10px] font-medium uppercase tracking-wide text-content-faint">
+          Coming later
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export function SectionNavLink({
+  label,
+  description,
+  onClick,
+}: {
+  label: string;
+  description?: string;
+  onClick: () => void;
+}) {
+  return (
+    <SettingsRow label={label} description={description}>
+      <Button size="sm" variant="subtle" onClick={onClick}>
+        Open
+      </Button>
     </SettingsRow>
   );
 }

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { LIMITS } from "@orrbit/shared";
 import { useAuthStore } from "../../../store/auth.js";
 import { useSettingsStore } from "../../../store/settings.js";
+import { useUiStore } from "../../../store/ui.js";
 import { api } from "../../../lib/api.js";
 import { Avatar } from "../../ui/Avatar.js";
 import { Button } from "../../ui/Button.js";
@@ -11,16 +12,19 @@ import { AvatarUploader } from "../AvatarUploader.js";
 import { PasswordStrengthField } from "../PasswordStrengthField.js";
 import { UsernameField } from "../UsernameField.js";
 import {
+  ComingLaterRow,
   ConfirmDialog,
   DangerZone,
   DeviceCard,
   SaveFeedback,
+  SectionNavLink,
   SettingsRow,
   SettingsSection,
   TextFieldRow,
   ToggleRow,
   SelectRow,
 } from "../SettingsControls.js";
+import { featureReason } from "../../../lib/feature-flags.js";
 
 export function MyAccountSection() {
   const { t, i18n } = useTranslation();
@@ -361,13 +365,10 @@ export function SecuritySection() {
         description={t("security.sectionDescription")}
         action={<SaveFeedback state={saveState} />}
       >
-        <ToggleRow
+        <SectionNavLink
           label={t("security.alerts.label")}
-          description={t("security.alerts.description")}
-          checked={preferenceDocument.security.securityAlerts}
-          onChange={(securityAlerts) =>
-            void updatePreferenceSection("security", { securityAlerts })
-          }
+          description="Canonical control: Notifications → Security alerts."
+          onClick={() => useUiStore.getState().setSettingsSection("application.notifications")}
         />
         <div className="border-t border-border px-4 py-4">
           <h3 className="text-sm font-medium text-content">{t("security.password.title")}</h3>
@@ -783,12 +784,6 @@ export function PrivacySection() {
   const saveState = useSettingsStore((s) => s.saveState);
   const privacy = preferenceDocument.privacy;
 
-  const visibilityOptions = [
-    { value: "everyone", label: "Everyone" },
-    { value: "workspace", label: "Workspace members" },
-    { value: "nobody", label: "Nobody" },
-  ];
-
   const dmAudienceOptions = [
     { value: "everyone", label: t("dm.privacy.everyone") },
     { value: "shared_workspace", label: t("dm.privacy.sharedWorkspace") },
@@ -893,57 +888,29 @@ export function PrivacySection() {
           void updatePreferenceSection("privacy", { showSharedWorkspaces })
         }
       />
-      <ToggleRow
+      <ComingLaterRow
         label="Show activity status"
-        checked={privacy.showActivityStatus}
-        onChange={(showActivityStatus) =>
-          void updatePreferenceSection("privacy", { showActivityStatus })
-        }
+        reason="Activity status visibility is not enforced by the API yet."
       />
-      <SelectRow
+      <ComingLaterRow
         label="Profile visibility"
-        value={privacy.profileVisibility}
-        options={visibilityOptions}
-        onChange={(profileVisibility) =>
-          void updatePreferenceSection("privacy", {
-            profileVisibility: profileVisibility as typeof privacy.profileVisibility,
-          })
-        }
+        reason={featureReason("profileDiscovery")}
       />
-      <SelectRow
+      <ComingLaterRow
         label="Search visibility"
-        value={privacy.searchVisibility}
-        options={visibilityOptions}
-        onChange={(searchVisibility) =>
-          void updatePreferenceSection("privacy", {
-            searchVisibility: searchVisibility as typeof privacy.searchVisibility,
-          })
-        }
+        reason={featureReason("profileDiscovery")}
       />
-      <SelectRow
+      <ComingLaterRow
         label="Who can add me to groups"
-        value={privacy.whoCanAddToGroups}
-        options={visibilityOptions}
-        onChange={(whoCanAddToGroups) =>
-          void updatePreferenceSection("privacy", {
-            whoCanAddToGroups: whoCanAddToGroups as typeof privacy.whoCanAddToGroups,
-          })
-        }
+        reason="Group invitation policy is not enforced yet."
       />
-      <ToggleRow
+      <ComingLaterRow
         label="Personalized recommendations"
-        checked={privacy.personalizedRecommendations}
-        onChange={(personalizedRecommendations) =>
-          void updatePreferenceSection("privacy", { personalizedRecommendations })
-        }
+        reason="Recommendations are not implemented."
       />
-      <ToggleRow
+      <ComingLaterRow
         label="Usage analytics"
-        description="Help improve Orrbit by sharing anonymous usage data."
-        checked={privacy.dataCollection}
-        onChange={(dataCollection) =>
-          void updatePreferenceSection("privacy", { dataCollection })
-        }
+        reason={featureReason("usageAnalytics")}
       />
     </SettingsSection>
   );

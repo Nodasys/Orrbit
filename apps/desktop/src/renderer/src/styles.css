@@ -116,9 +116,20 @@
     background: transparent;
   }
 
-  :root.message-density-compact .message-row {
-    padding-top: 0.25rem;
-    padding-bottom: 0.25rem;
+  :root.hide-avatars .orrbit-avatar {
+    display: none !important;
+  }
+
+  :root.hide-timestamps .orrbit-timestamp {
+    display: none !important;
+  }
+
+  :root.sidebar-compact .ops-desk {
+    width: 11.5rem;
+  }
+
+  :root.sidebar-wide .ops-desk {
+    width: 16rem;
   }
 }
 

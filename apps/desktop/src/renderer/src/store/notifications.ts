@@ -9,6 +9,7 @@ import { api } from "../lib/api.js";
 import { socketManager } from "../lib/socket.js";
 import { useChatStore } from "./chat.js";
 import { useDmStore } from "./dm.js";
+import { useSettingsStore } from "./settings.js";
 import { useUiStore } from "./ui.js";
 import { useMessageUiStore } from "./messageUi.js";
 
@@ -93,12 +94,14 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
         void get().refreshSummary();
 
         if (notification.desktop && !shouldSuppressDesktop(notification)) {
+          const machine = useSettingsStore.getState().machine;
+          const masterOn = machine?.masterSoundEnabled !== false;
           const { title, body } = localizeNotification(notification);
           void window.orrbit.notifications?.showDesktop({
             title,
             body,
             notificationId: notification.id,
-            silent: !notification.sound,
+            silent: !notification.sound || !masterOn,
           });
         }
       };

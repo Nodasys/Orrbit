@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { app, BrowserWindow, ipcMain, Menu, nativeImage, powerMonitor, shell } from "electron";
 import { applyAppIdentity, ORRBIT_PRODUCT_NAME } from "./app-identity.js";
 import { registerAppActivityHandlers, trackWindowActivity } from "./app-activity.js";
@@ -18,7 +18,21 @@ import {
 
 // Before ready: AppUserModelID, product name, stable userData path.
 applyAppIdentity();
-// Theme expand: main sanitize must accept midnight/oled/… (restart picks this up).
+
+/** Must run before app.ready — Chromium ignores later changes. */
+function applyHardwareAccelerationFromDisk(): void {
+  try {
+    const path = join(app.getPath("userData"), "machine-settings.json");
+    if (!existsSync(path)) return;
+    const parsed = JSON.parse(readFileSync(path, "utf8")) as { hardwareAcceleration?: boolean };
+    if (parsed.hardwareAcceleration === false) {
+      app.disableHardwareAcceleration();
+    }
+  } catch {
+    /* keep default acceleration */
+  }
+}
+applyHardwareAccelerationFromDisk();
 
 function isSafeNavigationUrl(url: string): boolean {
   try {
