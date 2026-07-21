@@ -721,7 +721,49 @@
     "roleDeleted": "Role deleted",
     "roleDeletedDesc": "{{actor}} deleted a custom role.",
     "permissionsUpdated": "Permissions updated",
-    "permissionsUpdatedDesc": "{{actor}} updated role permissions."
+    "permissionsUpdatedDesc": "{{actor}} updated role permissions.",
+    "accountCreated": "Account created",
+    "accountCreatedDesc": "Your Orrbit account was created.",
+    "profileUpdated": "Profile updated",
+    "profileUpdatedDesc": "You updated your profile.",
+    "avatarUpdated": "Profile photo updated",
+    "avatarUpdatedDesc": "You changed your profile photo.",
+    "avatarRemoved": "Profile photo removed",
+    "avatarRemovedDesc": "You removed your profile photo.",
+    "usernameChanged": "Username changed",
+    "usernameChangedDesc": "You changed your username.",
+    "emailVerified": "Email verified",
+    "emailVerifiedDesc": "Your email address was verified.",
+    "emailChanged": "Email changed",
+    "emailChangedDesc": "You changed your email address.",
+    "emailChangeRequested": "Email change requested",
+    "emailChangeRequestedDesc": "You requested an email address change.",
+    "accountDisabled": "Account disabled",
+    "accountDisabledDesc": "Your account was disabled.",
+    "accountDeleted": "Account deleted",
+    "accountDeletedDesc": "Your account was deleted.",
+    "passwordChanged": "Password changed",
+    "passwordChangedDesc": "You changed your password.",
+    "sessionUpdated": "Session updated",
+    "sessionUpdatedDesc": "A signed-in device or session was updated.",
+    "sessionRevoked": "Session signed out",
+    "sessionRevokedDesc": "A signed-in session was revoked.",
+    "otherSessionsRevoked": "Other sessions signed out",
+    "otherSessionsRevokedDesc": "Other signed-in sessions were revoked.",
+    "twoFactorEnabled": "Two-factor authentication enabled",
+    "twoFactorEnabledDesc": "You enabled two-factor authentication.",
+    "twoFactorDisabled": "Two-factor authentication disabled",
+    "twoFactorDisabledDesc": "You disabled two-factor authentication.",
+    "twoFactorSetupStarted": "Two-factor setup started",
+    "twoFactorSetupStartedDesc": "You started setting up two-factor authentication.",
+    "twoFactorRecoveryCodesRegenerated": "Recovery codes regenerated",
+    "twoFactorRecoveryCodesRegeneratedDesc": "You regenerated two-factor recovery codes.",
+    "categoryWorkspace": "Workspace",
+    "categoryChannel": "Channel",
+    "categoryMember": "Member",
+    "categoryInvite": "Invite",
+    "categoryRole": "Role",
+    "categoryOther": "Account"
   },
   "context": {
     "title": "Context",
@@ -1103,9 +1145,9 @@
     "todayAt": "Today · {{time}}"
   },
   "updates": {
-    "title": "Application updates",
-    "description": "Check for updates, review release notes, and install new versions safely.",
-    "unavailable": "Application updates are not available on this instance.",
+    "title": "Updates",
+    "description": "Desktop application updates and connected instance updates.",
+    "unavailable": "Instance updates are not available on this deployment.",
     "currentVersion": "Current version",
     "channel": "Release channel",
     "latestVersion": "Latest available version",
@@ -1120,6 +1162,103 @@
     "rollbackCompleted": "Update failed. Orrbit was restored to the previous version.",
     "historyTitle": "Update history",
     "historyEmpty": "No update history yet.",
+    "app": {
+      "title": "Application updates",
+      "description": "Updates for the Orrbit app installed on this device. Available to every signed-in user.",
+      "historyTitle": "Application update history",
+      "downloadStatus": "Download status",
+      "verified": "Verified",
+      "readyToInstall": "Version {{version}} is downloaded and verified — ready to install.",
+      "scheduledInstall": "Scheduled installation",
+      "hints": {
+        "devBuild": "This development build cannot install packaged application updates. You can still check status and restart Orrbit.",
+        "feedUnconfigured": "Automatic desktop updates are not configured for this installation yet. You can still view the version, check status, and restart Orrbit.",
+        "upToDate": "This installation is up to date.",
+        "bridgeMissing": "Restart Orrbit fully to enable application update controls. Hot reload does not refresh the desktop update bridge."
+      },
+      "channelHint": {
+        "stable": "Recommended for everyday use.",
+        "beta": "Earlier access with occasional rough edges.",
+        "development": "Unstable builds for testing. Not recommended for daily work."
+      },
+      "channelConfirm": {
+        "title": "Switch update channel?",
+        "description": "You are leaving Stable for {{channel}}. These builds may be less reliable. Orrbit will check for updates on the new channel and will not install an older version without confirmation.",
+        "confirm": "Switch channel"
+      },
+      "prefs": {
+        "autoCheck": "Check automatically",
+        "autoCheckHint": "Checks in the background after startup and about every 6 hours.",
+        "autoDownload": "Automatically download updates",
+        "autoDownloadHint": "Downloads verified packages in the background. Does not install them.",
+        "installBehavior": "Install updates",
+        "installBehaviorHint": "Separate from downloading. Default is to ask before installing.",
+        "downloadOnMetered": "Download updates on metered connections",
+        "downloadOnMeteredHint": "Off by default to avoid large downloads on cellular or marked-metered networks.",
+        "downloadOnBattery": "Download updates while using battery power",
+        "downloadOnBatteryHint": "Off by default to conserve battery."
+      },
+      "installBehavior": {
+        "ask": "Ask before installing",
+        "on_close": "Install when Orrbit closes",
+        "on_restart": "Install on next restart",
+        "when_idle": "Install when Orrbit is idle"
+      },
+      "phase": {
+        "checking": "Checking for updates…",
+        "downloading": "Downloading…",
+        "verifying": "Verifying package…",
+        "ready": "Ready to install",
+        "failed": "Download or verification failed"
+      },
+      "banner": {
+        "ready": "An Orrbit update is ready ({{version}}).",
+        "available": "Orrbit {{version}} is available.",
+        "restartUpdate": "Restart and update",
+        "installOnClose": "Install when I close Orrbit",
+        "later": "Later"
+      },
+      "actions": {
+        "restart": "Restart Orrbit",
+        "download": "Download update",
+        "retryDownload": "Retry download"
+      },
+      "historyAction": {
+        "checked": "Checked for updates",
+        "downloaded": "Downloaded update",
+        "verified": "Verified update package",
+        "verify_failed": "Verification failed",
+        "download_failed": "Download failed",
+        "install_started": "Install started",
+        "install_scheduled": "Install scheduled",
+        "install_opened": "Installer opened",
+        "relaunched": "Application restarted",
+        "snoozed": "Reminder snoozed"
+      },
+      "confirm": {
+        "title": "Install application update?",
+        "description": "Install Orrbit {{target}} (currently {{current}}). Orrbit will quit so the installer can run."
+      },
+      "errors": {
+        "loadFailed": "Could not load application update settings.",
+        "checkFailed": "Could not check for application updates.",
+        "downloadFailed": "Could not download the application update.",
+        "installFailed": "Could not start the application update.",
+        "configFailed": "Could not save application update settings.",
+        "bridgeMissing": "Restart Orrbit fully to enable application updates.",
+        "restartFailed": "Could not restart Orrbit."
+      }
+    },
+    "instance": {
+      "title": "Instance updates",
+      "description": "Updates for the connected Orrbit server or self-hosted deployment.",
+      "currentVersion": "Connected instance version",
+      "historyTitle": "Instance update history",
+      "readOnly": "You can view the connected instance version. Managing server updates requires the instance Manage updates permission.",
+      "errors": {
+        "loadFailed": "Could not load instance update settings."
+      }
+    },
     "channels": {
       "stable": "Stable",
       "beta": "Beta",
@@ -1149,8 +1288,8 @@
       "cancelled": "Cancelled"
     },
     "confirm": {
-      "title": "Install update?",
-      "description": "You are about to update from {{current}} to {{target}} ({{size}}). A backup will be created automatically before installation. Orrbit may restart during this process.",
+      "title": "Install instance update?",
+      "description": "You are about to update the connected instance from {{current}} to {{target}} ({{size}}). A backup will be created automatically before installation. The server may restart during this process.",
       "install": "Install update"
     },
     "errors": {
@@ -1159,7 +1298,7 @@
       "installFailed": "Could not start the update.",
       "cancelFailed": "Could not cancel the update.",
       "configFailed": "Could not save update settings.",
-      "forbidden": "Only administrators can manage application updates."
+      "forbidden": "You do not have permission to manage instance updates."
     }
   },
   "modals": {

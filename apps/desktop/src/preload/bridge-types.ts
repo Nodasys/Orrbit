@@ -83,6 +83,64 @@ export interface AppMetadata {
   userDataPath: string;
 }
 
+export type DesktopUpdateChannel = "stable" | "beta" | "development";
+export type DesktopInstallBehavior = "ask" | "on_close" | "on_restart" | "when_idle";
+export type DesktopDownloadPhase =
+  | "idle"
+  | "checking"
+  | "downloading"
+  | "verifying"
+  | "ready"
+  | "failed";
+
+export interface DesktopUpdatePreferences {
+  autoCheck: boolean;
+  autoDownload: boolean;
+  installBehavior: DesktopInstallBehavior;
+  downloadOnMetered: boolean;
+  downloadOnBattery: boolean;
+}
+
+export interface DesktopUpdateHistoryEntry {
+  id: string;
+  action: string;
+  channel: DesktopUpdateChannel;
+  previousVersion: string;
+  targetVersion: string | null;
+  status: string;
+  detail: string | null;
+  at: string;
+}
+
+export interface DesktopUpdateStatus {
+  currentVersion: string;
+  channel: DesktopUpdateChannel;
+  latestVersion: string | null;
+  updateAvailable: boolean;
+  lastCheckedAt: string | null;
+  releaseNotes: string | null;
+  downloadUrl: string | null;
+  canInstall: boolean;
+  unavailableReason: "dev_build" | "feed_unconfigured" | "up_to_date" | null;
+  feedConfigured: boolean;
+  isPackaged: boolean;
+  preferences: DesktopUpdatePreferences;
+  downloadPhase: DesktopDownloadPhase;
+  downloadBytes: number;
+  downloadTotalBytes: number | null;
+  downloadPercent: number | null;
+  verified: boolean;
+  readyToInstall: boolean;
+  pendingInstallMode: DesktopInstallBehavior | null;
+  packagePath: string | null;
+  lastError: string | null;
+  snoozeUntil: string | null;
+}
+
+export type DesktopUpdateEvent =
+  | { type: "update-available"; version: string }
+  | { type: "update-ready"; version: string };
+
 export interface SavedInstanceConnection {
   id: string;
   baseUrl: string;

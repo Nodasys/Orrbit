@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { formatAuditEvent, humanizeAction } from "@orrbit/shared";
 import type { AppMetadata } from "../../../../../preload/bridge-types.js";
 import { featureReason, isFeatureEnabled } from "../../../lib/feature-flags.js";
 import {
@@ -89,7 +90,7 @@ export function BackupsSection() {
       />
       <SectionNavLink
         label={t("settings.nav.updates", { defaultValue: "Updates" })}
-        description="Update installs may create a backup when your instance supports it."
+        description={t("updates.description")}
         onClick={() => setSettingsSection("management.updates")}
       />
     </SettingsSection>
@@ -162,7 +163,7 @@ export function DiagnosticsSection() {
 }
 
 export function ActivityHistorySection() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const activityEvents = useSettingsStore((s) => s.activityEvents);
   const activityCursor = useSettingsStore((s) => s.activityCursor);
   const loadActivity = useSettingsStore((s) => s.loadActivity);
@@ -175,20 +176,51 @@ export function ActivityHistorySection() {
   return (
     <SettingsSection
       title={t("settings.nav.activityHistory", { defaultValue: "Activity history" })}
-      description="Recent security and account events."
+      description={t("settings.activityDescription", {
+        defaultValue: "Recent security and account events.",
+      })}
     >
       {activityEvents.length === 0 ? (
-        <p className="px-4 py-4 text-sm text-content-muted">No activity recorded yet.</p>
+        <p className="px-4 py-4 text-sm text-content-muted">
+          {t("settings.activityEmpty", { defaultValue: "No activity recorded yet." })}
+        </p>
       ) : (
-        activityEvents.map((event) => (
-          <SettingsRow
-            key={event.id}
-            label={event.action}
-            description={new Date(event.createdAt).toLocaleString()}
-          >
-            <span className="text-xs text-content-faint">{event.targetType ?? "account"}</span>
-          </SettingsRow>
-        ))
+        activityEvents.map((event) => {
+          const formatted = formatAuditEvent({
+            action: event.action,
+            actorName: event.actorDisplayName ?? t("audit.unknownActor"),
+            metadata: event.metadata,
+            targetType: event.targetType,
+          });
+          const title =
+            formatted.titleKey === "audit.generic"
+              ? humanizeAction(event.action)
+              : t(formatted.titleKey);
+          const categoryKey = {
+            workspace: "audit.categoryWorkspace",
+            channel: "audit.categoryChannel",
+            member: "audit.categoryMember",
+            invite: "audit.categoryInvite",
+            role: "audit.categoryRole",
+            other: "audit.categoryOther",
+          }[formatted.category];
+
+          return (
+            <SettingsRow
+              key={event.id}
+              label={title}
+              description={new Date(event.createdAt).toLocaleString(i18n.language, {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+                hour: "numeric",
+                minute: "2-digit",
+              })}
+            >
+              <span className="text-xs text-content-faint">{t(categoryKey)}</span>
+            </SettingsRow>
+          );
+        })
       )}
       {activityCursor && (
         <div className="border-t border-border px-4 py-3">
@@ -201,7 +233,7 @@ export function ActivityHistorySection() {
               void loadActivity(false).finally(() => setLoading(false));
             }}
           >
-            Load more
+            {t("audit.loadMore")}
           </Button>
         </div>
       )}

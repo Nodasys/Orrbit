@@ -1,6 +1,12 @@
 import type { UserDTO, AuthTokensDTO } from "@orrbit/shared";
 import type {
   AppMetadata,
+  DesktopInstallBehavior,
+  DesktopUpdateChannel,
+  DesktopUpdateEvent,
+  DesktopUpdateHistoryEntry,
+  DesktopUpdatePreferences,
+  DesktopUpdateStatus,
   InstanceConnectionSettings,
   MachineSettings,
   SavedInstanceConnection,
@@ -43,6 +49,30 @@ export interface OrrbitBridgeApi {
   app: {
     metadata: () => Promise<AppMetadata>;
     clearCache: () => Promise<void>;
+  };
+  updates?: {
+    getStatus: () => Promise<DesktopUpdateStatus>;
+    setChannel: (channel: DesktopUpdateChannel) => Promise<DesktopUpdateStatus>;
+    setPreferences: (
+      patch: Partial<DesktopUpdatePreferences>,
+    ) => Promise<DesktopUpdateStatus>;
+    check: () => Promise<DesktopUpdateStatus>;
+    download: () => Promise<DesktopUpdateStatus>;
+    install: () => Promise<DesktopUpdateStatus>;
+    scheduleInstall: (mode: DesktopInstallBehavior) => Promise<DesktopUpdateStatus>;
+    snooze: () => Promise<DesktopUpdateStatus>;
+    relaunch: () => Promise<{ ok: boolean }>;
+    getHistory: () => Promise<DesktopUpdateHistoryEntry[]>;
+    setContext: (patch: {
+      composing?: boolean;
+      transferring?: boolean;
+      inCall?: boolean;
+      criticalOperation?: boolean;
+      instanceUpdateActive?: boolean;
+    }) => Promise<{ ok: boolean }>;
+    setNetwork: (patch: { metered?: boolean }) => Promise<{ ok: boolean }>;
+    onProgress: (listener: (status: DesktopUpdateStatus) => void) => () => void;
+    onEvent: (listener: (event: DesktopUpdateEvent) => void) => () => void;
   };
   developer: {
     openDevTools: () => Promise<{ ok: boolean; reason?: string }>;

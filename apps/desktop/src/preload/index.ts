@@ -9,7 +9,18 @@ import { EXTERNAL_LINK_CHANNELS } from "../main/external-link.js";
 import { BADGE_CHANNELS } from "../main/desktop-notifications.js";
 import { DEVTOOLS_CHANNELS } from "../main/devtools-channels.js";
 import { APP_ACTIVITY_CHANNELS, type AppActivityState } from "../main/app-activity.js";
-import type { InstanceConnectionSettings, MachineSettings, SavedInstanceConnection } from "./bridge-types.js";
+import { DESKTOP_UPDATE_CHANNELS } from "../main/desktop-updates-channels.js";
+import type {
+  DesktopInstallBehavior,
+  DesktopUpdateChannel,
+  DesktopUpdateEvent,
+  DesktopUpdateHistoryEntry,
+  DesktopUpdatePreferences,
+  DesktopUpdateStatus,
+  InstanceConnectionSettings,
+  MachineSettings,
+  SavedInstanceConnection,
+} from "./bridge-types.js";
 
 /**
  * Safe, minimal API surface exposed to the renderer. The renderer never gets
@@ -45,6 +56,52 @@ const api = {
   app: {
     metadata: () => ipcRenderer.invoke(MACHINE_CHANNELS.METADATA),
     clearCache: () => ipcRenderer.invoke(MACHINE_CHANNELS.CLEAR_CACHE),
+  },
+  updates: {
+    getStatus: (): Promise<DesktopUpdateStatus> =>
+      ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.GET_STATUS),
+    setChannel: (channel: DesktopUpdateChannel): Promise<DesktopUpdateStatus> =>
+      ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.SET_CHANNEL, channel),
+    setPreferences: (
+      patch: Partial<DesktopUpdatePreferences>,
+    ): Promise<DesktopUpdateStatus> =>
+      ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.SET_PREFERENCES, patch),
+    check: (): Promise<DesktopUpdateStatus> =>
+      ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.CHECK),
+    download: (): Promise<DesktopUpdateStatus> =>
+      ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.DOWNLOAD),
+    install: (): Promise<DesktopUpdateStatus> =>
+      ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.INSTALL),
+    scheduleInstall: (mode: DesktopInstallBehavior): Promise<DesktopUpdateStatus> =>
+      ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.SCHEDULE_INSTALL, mode),
+    snooze: (): Promise<DesktopUpdateStatus> =>
+      ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.SNOOZE),
+    relaunch: (): Promise<{ ok: boolean }> =>
+      ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.RELAUNCH),
+    getHistory: (): Promise<DesktopUpdateHistoryEntry[]> =>
+      ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.GET_HISTORY),
+    setContext: (patch: {
+      composing?: boolean;
+      transferring?: boolean;
+      inCall?: boolean;
+      criticalOperation?: boolean;
+      instanceUpdateActive?: boolean;
+    }): Promise<{ ok: boolean }> =>
+      ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.SET_CONTEXT, patch),
+    setNetwork: (patch: { metered?: boolean }): Promise<{ ok: boolean }> =>
+      ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.SET_NETWORK, patch),
+    onProgress: (listener: (status: DesktopUpdateStatus) => void): (() => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, status: DesktopUpdateStatus) =>
+        listener(status);
+      ipcRenderer.on(DESKTOP_UPDATE_CHANNELS.PROGRESS, handler);
+      return () => ipcRenderer.removeListener(DESKTOP_UPDATE_CHANNELS.PROGRESS, handler);
+    },
+    onEvent: (listener: (event: DesktopUpdateEvent) => void): (() => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, payload: DesktopUpdateEvent) =>
+        listener(payload);
+      ipcRenderer.on(DESKTOP_UPDATE_CHANNELS.EVENT, handler);
+      return () => ipcRenderer.removeListener(DESKTOP_UPDATE_CHANNELS.EVENT, handler);
+    },
   },
   developer: {
     openDevTools: (): Promise<{ ok: boolean; reason?: string }> =>

@@ -68,7 +68,7 @@ async function syncHistoryEntry(
 function ensureWorkerAvailable(error: unknown): never {
   if (error instanceof UpdaterClientError && error.status === 503) {
     throw new ServiceUnavailableError(
-      "Application updates are not available on this instance",
+      "Instance updates are not available on this deployment",
     );
   }
   throw error;

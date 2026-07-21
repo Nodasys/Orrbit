@@ -1,12 +1,12 @@
-import { prisma } from "./prisma.js";
 import { ForbiddenError } from "./errors.js";
 import { env } from "../config/env.js";
 import { hasPermission, loadInstanceAuthSubject } from "./instance-authorization.js";
 import { INSTANCE_PERMISSIONS } from "@orrbit/shared";
 
+/** Instance/server update management — not desktop application updates. */
 export async function requireUpdateAdministrator(userId: string): Promise<void> {
   if (await isUpdateAdministrator(userId)) return;
-  throw new ForbiddenError("Only administrators can manage application updates");
+  throw new ForbiddenError("You do not have permission to manage instance updates");
 }
 
 export async function isUpdateAdministrator(userId: string): Promise<boolean> {

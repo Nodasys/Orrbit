@@ -18,6 +18,7 @@ import { UnconfiguredInstanceView } from "./views/startup/UnconfiguredInstanceVi
 import { ConnectionErrorView } from "./views/startup/ConnectionErrorView.js";
 import { WaitingForInstanceView } from "./views/startup/WaitingForInstanceView.js";
 import { CommandHost } from "./commands/CommandHost.js";
+import { DesktopUpdateHost } from "./components/updates/DesktopUpdateHost.js";
 
 const SettingsPage = lazy(() =>
   import("./views/SettingsPage.js").then((m) => ({ default: m.SettingsPage })),
@@ -110,6 +111,7 @@ function AuthenticatedApp() {
   return (
     <ErrorBoundary>
       <CommandHost />
+      <DesktopUpdateHost />
       {activeView === "settings" ? (
         <Suspense fallback={<CenteredSpinner label={t("common.starting")} />}>
           <SettingsPage />

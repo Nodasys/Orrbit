@@ -8,6 +8,7 @@ import { readMachineSettings, registerMachineSettingsHandlers } from "./machine-
 import { registerInstanceConnectionHandlers } from "./instance-connection.js";
 import { registerExternalLinkHandlers } from "./external-link.js";
 import { registerDesktopNotificationHandlers } from "./desktop-notifications.js";
+import { registerDesktopUpdateHandlers, prepareDesktopUpdatesBeforeWindow, registerDesktopUpdateLifecycle, startDesktopUpdateScheduler } from "./desktop-updates.js";
 import { PRESENCE_IDLE_CHANNELS } from "./presence-idle.js";
 import {
   installDevToolsGuards,
@@ -131,6 +132,8 @@ function createWindow(icon: Electron.NativeImage | undefined): void {
 app.whenReady().then(async () => {
   installDevToolsGuards();
   await readMachineSettings();
+  registerDesktopUpdateLifecycle();
+  await prepareDesktopUpdatesBeforeWindow();
 
   // Drop Chromium's default View → Toggle Developer Tools menu entry.
   // Shortcuts are still gated by installDevToolsGuards + Developer Mode.
@@ -161,12 +164,14 @@ app.whenReady().then(async () => {
   registerInstanceConnectionHandlers(ipcMain);
   registerExternalLinkHandlers(ipcMain);
   registerDesktopNotificationHandlers();
+  registerDesktopUpdateHandlers(ipcMain);
   registerDevToolsHandlers(ipcMain);
   registerAppActivityHandlers();
   ipcMain.handle(PRESENCE_IDLE_CHANNELS.GET_SYSTEM_IDLE_TIME, () =>
     powerMonitor.getSystemIdleTime(),
   );
   createWindow(icon);
+  startDesktopUpdateScheduler();
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow(icon);

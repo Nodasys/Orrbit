@@ -1,0 +1,16 @@
+export const DESKTOP_UPDATE_CHANNELS = {
+  GET_STATUS: "orrbit:desktop-updates:get-status",
+  SET_CHANNEL: "orrbit:desktop-updates:set-channel",
+  SET_PREFERENCES: "orrbit:desktop-updates:set-preferences",
+  CHECK: "orrbit:desktop-updates:check",
+  DOWNLOAD: "orrbit:desktop-updates:download",
+  INSTALL: "orrbit:desktop-updates:install",
+  SCHEDULE_INSTALL: "orrbit:desktop-updates:schedule-install",
+  SNOOZE: "orrbit:desktop-updates:snooze",
+  RELAUNCH: "orrbit:desktop-updates:relaunch",
+  GET_HISTORY: "orrbit:desktop-updates:get-history",
+  SET_CONTEXT: "orrbit:desktop-updates:set-context",
+  SET_NETWORK: "orrbit:desktop-updates:set-network",
+  PROGRESS: "orrbit:desktop-updates:progress",
+  EVENT: "orrbit:desktop-updates:event",
+} as const;

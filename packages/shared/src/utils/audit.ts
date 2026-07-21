@@ -91,6 +91,96 @@ const ACTION_MAP: Record<
     descriptionKey: "audit.roleDeletedDesc",
     category: "role",
   },
+  "account.created": {
+    titleKey: "audit.accountCreated",
+    descriptionKey: "audit.accountCreatedDesc",
+    category: "other",
+  },
+  "account.profile_updated": {
+    titleKey: "audit.profileUpdated",
+    descriptionKey: "audit.profileUpdatedDesc",
+    category: "other",
+  },
+  "account.avatar_updated": {
+    titleKey: "audit.avatarUpdated",
+    descriptionKey: "audit.avatarUpdatedDesc",
+    category: "other",
+  },
+  "account.avatar_removed": {
+    titleKey: "audit.avatarRemoved",
+    descriptionKey: "audit.avatarRemovedDesc",
+    category: "other",
+  },
+  "account.username_changed": {
+    titleKey: "audit.usernameChanged",
+    descriptionKey: "audit.usernameChangedDesc",
+    category: "other",
+  },
+  "account.email_verified": {
+    titleKey: "audit.emailVerified",
+    descriptionKey: "audit.emailVerifiedDesc",
+    category: "other",
+  },
+  "account.email_changed": {
+    titleKey: "audit.emailChanged",
+    descriptionKey: "audit.emailChangedDesc",
+    category: "other",
+  },
+  "account.email_change_requested": {
+    titleKey: "audit.emailChangeRequested",
+    descriptionKey: "audit.emailChangeRequestedDesc",
+    category: "other",
+  },
+  "account.disabled": {
+    titleKey: "audit.accountDisabled",
+    descriptionKey: "audit.accountDisabledDesc",
+    category: "other",
+  },
+  "account.deleted": {
+    titleKey: "audit.accountDeleted",
+    descriptionKey: "audit.accountDeletedDesc",
+    category: "other",
+  },
+  "security.password_changed": {
+    titleKey: "audit.passwordChanged",
+    descriptionKey: "audit.passwordChangedDesc",
+    category: "other",
+  },
+  "security.session_updated": {
+    titleKey: "audit.sessionUpdated",
+    descriptionKey: "audit.sessionUpdatedDesc",
+    category: "other",
+  },
+  "security.session_revoked": {
+    titleKey: "audit.sessionRevoked",
+    descriptionKey: "audit.sessionRevokedDesc",
+    category: "other",
+  },
+  "security.other_sessions_revoked": {
+    titleKey: "audit.otherSessionsRevoked",
+    descriptionKey: "audit.otherSessionsRevokedDesc",
+    category: "other",
+  },
+  "security.2fa_enabled": {
+    titleKey: "audit.twoFactorEnabled",
+    descriptionKey: "audit.twoFactorEnabledDesc",
+    category: "other",
+  },
+  "security.2fa_disabled": {
+    titleKey: "audit.twoFactorDisabled",
+    descriptionKey: "audit.twoFactorDisabledDesc",
+    category: "other",
+  },
+  "security.2fa_setup_started": {
+    titleKey: "audit.twoFactorSetupStarted",
+    descriptionKey: "audit.twoFactorSetupStartedDesc",
+    category: "other",
+  },
+  "security.2fa_recovery_codes_regenerated": {
+    titleKey: "audit.twoFactorRecoveryCodesRegenerated",
+    descriptionKey: "audit.twoFactorRecoveryCodesRegeneratedDesc",
+    category: "other",
+  },
 };
 
 function safeName(value: unknown): string | undefined {
@@ -181,8 +271,19 @@ export function formatAuditEvent(input: AuditFormatInput): FormattedAuditEvent {
     titleKey: "audit.generic",
     descriptionKey: "audit.genericDesc",
     category: "other",
-    descriptionParams: { actor: actorName, action: input.action },
+    descriptionParams: {
+      actor: actorName,
+      action: humanizeAction(input.action),
+    },
   };
+}
+
+/** Turns `account.profile_updated` into `Profile updated` for unknown events. */
+export function humanizeAction(action: string): string {
+  const leaf = action.includes(".") ? (action.split(".").pop() ?? action) : action;
+  const words = leaf.replace(/_/g, " ").trim();
+  if (!words) return action;
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 export function auditDateGroup(date: Date, now = new Date()): "today" | "yesterday" | "earlier" {

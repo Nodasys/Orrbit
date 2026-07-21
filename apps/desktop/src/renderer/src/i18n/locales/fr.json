@@ -719,7 +719,49 @@
     "roleDeleted": "Rôle supprimé",
     "roleDeletedDesc": "{{actor}} a supprimé un rôle personnalisé.",
     "permissionsUpdated": "Permissions modifiées",
-    "permissionsUpdatedDesc": "{{actor}} a modifié les permissions d'un rôle."
+    "permissionsUpdatedDesc": "{{actor}} a modifié les permissions d'un rôle.",
+    "accountCreated": "Compte créé",
+    "accountCreatedDesc": "Votre compte Orrbit a été créé.",
+    "profileUpdated": "Profil mis à jour",
+    "profileUpdatedDesc": "Vous avez mis à jour votre profil.",
+    "avatarUpdated": "Photo de profil mise à jour",
+    "avatarUpdatedDesc": "Vous avez changé votre photo de profil.",
+    "avatarRemoved": "Photo de profil supprimée",
+    "avatarRemovedDesc": "Vous avez supprimé votre photo de profil.",
+    "usernameChanged": "Nom d'utilisateur modifié",
+    "usernameChangedDesc": "Vous avez changé votre nom d'utilisateur.",
+    "emailVerified": "E-mail vérifié",
+    "emailVerifiedDesc": "Votre adresse e-mail a été vérifiée.",
+    "emailChanged": "E-mail modifié",
+    "emailChangedDesc": "Vous avez changé votre adresse e-mail.",
+    "emailChangeRequested": "Changement d'e-mail demandé",
+    "emailChangeRequestedDesc": "Vous avez demandé un changement d'adresse e-mail.",
+    "accountDisabled": "Compte désactivé",
+    "accountDisabledDesc": "Votre compte a été désactivé.",
+    "accountDeleted": "Compte supprimé",
+    "accountDeletedDesc": "Votre compte a été supprimé.",
+    "passwordChanged": "Mot de passe modifié",
+    "passwordChangedDesc": "Vous avez changé votre mot de passe.",
+    "sessionUpdated": "Session mise à jour",
+    "sessionUpdatedDesc": "Une session ou un appareil connecté a été mis à jour.",
+    "sessionRevoked": "Session déconnectée",
+    "sessionRevokedDesc": "Une session connectée a été révoquée.",
+    "otherSessionsRevoked": "Autres sessions déconnectées",
+    "otherSessionsRevokedDesc": "Les autres sessions connectées ont été révoquées.",
+    "twoFactorEnabled": "Authentification à deux facteurs activée",
+    "twoFactorEnabledDesc": "Vous avez activé l'authentification à deux facteurs.",
+    "twoFactorDisabled": "Authentification à deux facteurs désactivée",
+    "twoFactorDisabledDesc": "Vous avez désactivé l'authentification à deux facteurs.",
+    "twoFactorSetupStarted": "Configuration 2FA démarrée",
+    "twoFactorSetupStartedDesc": "Vous avez commencé à configurer l'authentification à deux facteurs.",
+    "twoFactorRecoveryCodesRegenerated": "Codes de récupération régénérés",
+    "twoFactorRecoveryCodesRegeneratedDesc": "Vous avez régénéré les codes de récupération 2FA.",
+    "categoryWorkspace": "Workspace",
+    "categoryChannel": "Salon",
+    "categoryMember": "Membre",
+    "categoryInvite": "Invitation",
+    "categoryRole": "Rôle",
+    "categoryOther": "Compte"
   },
   "context": {
     "title": "Contexte",
@@ -1030,9 +1072,9 @@
     "videoUnsupported": "Ce format vidéo n’est pas pris en charge."
   },
   "updates": {
-    "title": "Mises à jour de l’application",
-    "description": "Recherchez des mises à jour, consultez les notes de version et installez-les en toute sécurité.",
-    "unavailable": "Les mises à jour ne sont pas disponibles sur cette instance.",
+    "title": "Mises à jour",
+    "description": "Mises à jour de l’application de bureau et de l’instance connectée.",
+    "unavailable": "Les mises à jour d’instance ne sont pas disponibles sur ce déploiement.",
     "currentVersion": "Version actuelle",
     "channel": "Canal de diffusion",
     "latestVersion": "Dernière version disponible",
@@ -1047,6 +1089,103 @@
     "rollbackCompleted": "La mise à jour a échoué. Orrbit a été restauré à la version précédente.",
     "historyTitle": "Historique des mises à jour",
     "historyEmpty": "Aucun historique de mise à jour.",
+    "app": {
+      "title": "Mises à jour de l’application",
+      "description": "Mises à jour de l’application Orrbit installée sur cet appareil. Accessible à tous les utilisateurs connectés.",
+      "historyTitle": "Historique des mises à jour de l’application",
+      "downloadStatus": "État du téléchargement",
+      "verified": "Vérifié",
+      "readyToInstall": "La version {{version}} est téléchargée et vérifiée — prête à installer.",
+      "scheduledInstall": "Installation planifiée",
+      "hints": {
+        "devBuild": "Cette version de développement ne peut pas installer de mises à jour empaquetées. Vous pouvez quand même vérifier l’état et redémarrer Orrbit.",
+        "feedUnconfigured": "Les mises à jour automatiques de l’application de bureau ne sont pas encore configurées pour cette installation. Vous pouvez toujours consulter la version, vérifier l’état et redémarrer Orrbit.",
+        "upToDate": "Cette installation est à jour.",
+        "bridgeMissing": "Redémarrez complètement Orrbit pour activer les contrôles de mise à jour de l’application. Le rechargement à chaud ne rafraîchit pas le pont de mises à jour."
+      },
+      "channelHint": {
+        "stable": "Recommandé pour un usage quotidien.",
+        "beta": "Accès anticipé, avec parfois quelques aspérités.",
+        "development": "Versions instables pour les tests. Non recommandé au quotidien."
+      },
+      "channelConfirm": {
+        "title": "Changer de canal de mise à jour ?",
+        "description": "Vous quittez Stable pour {{channel}}. Ces versions peuvent être moins fiables. Orrbit recherchera des mises à jour sur le nouveau canal et n’installera pas une version plus ancienne sans confirmation.",
+        "confirm": "Changer de canal"
+      },
+      "prefs": {
+        "autoCheck": "Vérifier automatiquement",
+        "autoCheckHint": "Vérifie en arrière-plan après le démarrage, puis environ toutes les 6 heures.",
+        "autoDownload": "Télécharger automatiquement les mises à jour",
+        "autoDownloadHint": "Télécharge des paquets vérifiés en arrière-plan. Ne les installe pas.",
+        "installBehavior": "Installer les mises à jour",
+        "installBehaviorHint": "Séparé du téléchargement. Par défaut, Orrbit demande avant d’installer.",
+        "downloadOnMetered": "Télécharger sur les connexions limitées",
+        "downloadOnMeteredHint": "Désactivé par défaut pour éviter les gros téléchargements sur le mobile ou les réseaux marqués comme limités.",
+        "downloadOnBattery": "Télécharger sur batterie",
+        "downloadOnBatteryHint": "Désactivé par défaut pour économiser la batterie."
+      },
+      "installBehavior": {
+        "ask": "Demander avant d’installer",
+        "on_close": "Installer à la fermeture d’Orrbit",
+        "on_restart": "Installer au prochain redémarrage",
+        "when_idle": "Installer lorsque Orrbit est inactif"
+      },
+      "phase": {
+        "checking": "Recherche de mises à jour…",
+        "downloading": "Téléchargement…",
+        "verifying": "Vérification du paquet…",
+        "ready": "Prêt à installer",
+        "failed": "Échec du téléchargement ou de la vérification"
+      },
+      "banner": {
+        "ready": "Une mise à jour Orrbit est prête ({{version}}).",
+        "available": "Orrbit {{version}} est disponible.",
+        "restartUpdate": "Redémarrer et mettre à jour",
+        "installOnClose": "Installer à la fermeture d’Orrbit",
+        "later": "Plus tard"
+      },
+      "actions": {
+        "restart": "Redémarrer Orrbit",
+        "download": "Télécharger la mise à jour",
+        "retryDownload": "Réessayer le téléchargement"
+      },
+      "historyAction": {
+        "checked": "Recherche de mises à jour",
+        "downloaded": "Mise à jour téléchargée",
+        "verified": "Paquet vérifié",
+        "verify_failed": "Échec de la vérification",
+        "download_failed": "Échec du téléchargement",
+        "install_started": "Installation démarrée",
+        "install_scheduled": "Installation planifiée",
+        "install_opened": "Installateur ouvert",
+        "relaunched": "Application redémarrée",
+        "snoozed": "Rappel reporté"
+      },
+      "confirm": {
+        "title": "Installer la mise à jour de l’application ?",
+        "description": "Installer Orrbit {{target}} (actuellement {{current}}). Orrbit va quitter pour lancer l’installateur."
+      },
+      "errors": {
+        "loadFailed": "Impossible de charger les paramètres de mise à jour de l’application.",
+        "checkFailed": "Impossible de rechercher des mises à jour de l’application.",
+        "downloadFailed": "Impossible de télécharger la mise à jour de l’application.",
+        "installFailed": "Impossible de démarrer la mise à jour de l’application.",
+        "configFailed": "Impossible d’enregistrer les paramètres de mise à jour de l’application.",
+        "bridgeMissing": "Redémarrez complètement Orrbit pour activer les mises à jour de l’application.",
+        "restartFailed": "Impossible de redémarrer Orrbit."
+      }
+    },
+    "instance": {
+      "title": "Mises à jour de l’instance",
+      "description": "Mises à jour du serveur Orrbit connecté ou du déploiement auto-hébergé.",
+      "currentVersion": "Version de l’instance connectée",
+      "historyTitle": "Historique des mises à jour de l’instance",
+      "readOnly": "Vous pouvez consulter la version de l’instance connectée. Gérer les mises à jour serveur nécessite la permission d’instance « Gérer les mises à jour ».",
+      "errors": {
+        "loadFailed": "Impossible de charger les paramètres de mise à jour de l’instance."
+      }
+    },
     "channels": {
       "stable": "Stable",
       "beta": "Bêta",
@@ -1076,8 +1215,8 @@
       "cancelled": "Annulée"
     },
     "confirm": {
-      "title": "Installer la mise à jour ?",
-      "description": "Vous allez passer de {{current}} à {{target}} ({{size}}). Une sauvegarde sera créée automatiquement avant l’installation. Orrbit peut redémarrer pendant ce processus.",
+      "title": "Installer la mise à jour de l’instance ?",
+      "description": "Vous allez mettre à jour l’instance connectée de {{current}} vers {{target}} ({{size}}). Une sauvegarde sera créée automatiquement avant l’installation. Le serveur peut redémarrer pendant ce processus.",
       "install": "Installer la mise à jour"
     },
     "errors": {
@@ -1086,7 +1225,7 @@
       "installFailed": "Impossible de démarrer la mise à jour.",
       "cancelFailed": "Impossible d’annuler la mise à jour.",
       "configFailed": "Impossible d’enregistrer les paramètres de mise à jour.",
-      "forbidden": "Seuls les administrateurs peuvent gérer les mises à jour."
+      "forbidden": "Vous n’avez pas la permission de gérer les mises à jour de l’instance."
     }
   },
   "modals": {
