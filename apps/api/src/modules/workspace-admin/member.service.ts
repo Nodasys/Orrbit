@@ -19,7 +19,7 @@ import {
 } from "../../lib/permissions.js";
 import { recordAuditEvent } from "../settings/audit.service.js";
 import * as redisPresence from "../../websocket/presence.js";
-import { resolveVisibleEmail } from "../dm/privacy.resolver.js";
+import { resolveVisibleEmail, canSeeJoinedAt, canSeeLastActive } from "../dm/privacy.resolver.js";
 
 async function toMemberDTO(
   viewerId: string,
@@ -42,6 +42,8 @@ async function toMemberDTO(
     ? await redisPresence.getActivityState(member.user.id)
     : "disconnected";
   const email = await resolveVisibleEmail(viewerId, member.user.id, member.user.email);
+  const showJoinedAt = await canSeeJoinedAt(viewerId, member.user.id);
+  const showLastActive = await canSeeLastActive(viewerId, member.user.id);
   return {
     id: member.id,
     role: member.role,
@@ -54,8 +56,8 @@ async function toMemberDTO(
       isConnected,
     }),
     isConnected,
-    lastSeenAt: member.user.lastSeenAt?.toISOString() ?? null,
-    createdAt: member.createdAt.toISOString(),
+    lastSeenAt: showLastActive ? member.user.lastSeenAt?.toISOString() ?? null : null,
+    createdAt: showJoinedAt ? member.createdAt.toISOString() : null,
     updatedAt: member.updatedAt.toISOString(),
   };
 }

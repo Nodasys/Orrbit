@@ -35,6 +35,17 @@ describe("dm privacy resolver", () => {
     );
   });
 
+  test("defaults whoCanSeeJoinedAt to shared_workspace", () => {
+    assert.equal(parseDmPrivacy({ privacy: {} }).whoCanSeeJoinedAt, "shared_workspace");
+  });
+
+  test("respects explicit whoCanSeeJoinedAt", () => {
+    assert.equal(
+      parseDmPrivacy({ privacy: { whoCanSeeJoinedAt: "nobody" } }).whoCanSeeJoinedAt,
+      "nobody",
+    );
+  });
+
   test("read receipts default true and respect sendReadReceipts", () => {
     assert.equal(parseDmPrivacy({ privacy: {} }).sendReadReceipts, true);
     assert.equal(

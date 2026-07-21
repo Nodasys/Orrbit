@@ -366,7 +366,25 @@
     "deleteForMeConfirm": "Remove this message from your view?",
     "spoiler": "Spoiler",
     "spoilerHint": "Select text, then hide it until someone clicks",
-    "spoilerTap": "Spoiler — tap to reveal"
+    "spoilerTap": "Spoiler — tap to reveal",
+    "privacy": {
+      "everyone": "Everyone",
+      "sharedWorkspace": "Shared workspace members",
+      "contacts": "Contacts",
+      "nobody": "Nobody",
+      "profileInfoDescription": "Control who can see personal details on your profile and in member lists. You always see your own information.",
+      "whoCanMessage": "Who can send me message requests?",
+      "whoCanSeeOnline": "Who can see my online status?",
+      "whoCanSeeLastActive": "Who can see my last active time?",
+      "whoCanSeeEmail": "Who can see my email?",
+      "whoCanSeeEmailHint": "Controls email visibility in member lists, profiles, and conversation details.",
+      "whoCanSeeJoinedAt": "Who can see when I joined a workspace?",
+      "whoCanSeeJoinedAtHint": "Controls the join date shown on your profile in workspaces.",
+      "allowContactRequests": "Allow contact requests",
+      "sendReadReceipts": "Send read receipts (reciprocal)",
+      "sendTyping": "Send typing indicators",
+      "showSharedWorkspaces": "Show shared workspaces"
+    }
   },
   "conversations": {
     "title": "Conversations",

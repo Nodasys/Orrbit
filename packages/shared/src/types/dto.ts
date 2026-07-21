@@ -78,7 +78,8 @@ export interface WorkspaceMemberDTO {
   presenceStatus: DisplayPresenceStatus;
   isConnected: boolean;
   lastSeenAt: string | null;
-  createdAt: string;
+  /** Membership join date; null when the subject's privacy hides it from the viewer. */
+  createdAt: string | null;
   updatedAt: string;
 }
 

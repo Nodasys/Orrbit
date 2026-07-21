@@ -366,7 +366,25 @@
     "deleteForMeConfirm": "Retirer ce message de votre vue ?",
     "spoiler": "Spoiler",
     "spoilerHint": "Sélectionnez du texte, puis masquez-le jusqu'à un clic",
-    "spoilerTap": "Spoiler — appuyer pour révéler"
+    "spoilerTap": "Spoiler — appuyer pour révéler",
+    "privacy": {
+      "everyone": "Tout le monde",
+      "sharedWorkspace": "Membres des workspaces partagés",
+      "contacts": "Contacts",
+      "nobody": "Personne",
+      "profileInfoDescription": "Contrôlez qui peut voir vos informations personnelles sur votre profil et dans les listes de membres. Vous voyez toujours vos propres informations.",
+      "whoCanMessage": "Qui peut m’envoyer des demandes de message ?",
+      "whoCanSeeOnline": "Qui peut voir mon statut en ligne ?",
+      "whoCanSeeLastActive": "Qui peut voir ma dernière activité ?",
+      "whoCanSeeEmail": "Qui peut voir mon e-mail ?",
+      "whoCanSeeEmailHint": "Contrôle la visibilité de l’e-mail dans les listes de membres, les profils et les détails de conversation.",
+      "whoCanSeeJoinedAt": "Qui peut voir quand j’ai rejoint un workspace ?",
+      "whoCanSeeJoinedAtHint": "Contrôle la date d’arrivée affichée sur votre profil dans les workspaces.",
+      "allowContactRequests": "Autoriser les demandes de contact",
+      "sendReadReceipts": "Envoyer les accusés de lecture (réciproques)",
+      "sendTyping": "Envoyer les indicateurs de saisie",
+      "showSharedWorkspaces": "Afficher les workspaces partagés"
+    }
   },
   "conversations": {
     "title": "Conversations",

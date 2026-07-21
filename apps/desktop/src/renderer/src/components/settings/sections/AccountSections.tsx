@@ -790,23 +790,20 @@ export function PrivacySection() {
   ];
 
   const dmAudienceOptions = [
-    { value: "everyone", label: t("dm.privacy.everyone", { defaultValue: "Everyone" }) },
-    {
-      value: "shared_workspace",
-      label: t("dm.privacy.sharedWorkspace", { defaultValue: "Shared workspace members" }),
-    },
-    { value: "contacts", label: t("dm.privacy.contacts", { defaultValue: "Contacts" }) },
-    { value: "nobody", label: t("dm.privacy.nobody", { defaultValue: "Nobody" }) },
+    { value: "everyone", label: t("dm.privacy.everyone") },
+    { value: "shared_workspace", label: t("dm.privacy.sharedWorkspace") },
+    { value: "contacts", label: t("dm.privacy.contacts") },
+    { value: "nobody", label: t("dm.privacy.nobody") },
   ];
 
   return (
     <SettingsSection
-      title={t("settings.nav.privacy", { defaultValue: "Privacy" })}
-      description="Control who can see your activity and contact you."
+      title={t("settings.nav.privacy")}
+      description={t("dm.privacy.profileInfoDescription")}
       action={<SaveFeedback state={saveState} />}
     >
       <SelectRow
-        label={t("dm.privacy.whoCanMessage", { defaultValue: "Who can send me message requests?" })}
+        label={t("dm.privacy.whoCanMessage")}
         value={privacy.whoCanMessageRequest}
         options={dmAudienceOptions}
         onChange={(whoCanMessageRequest) =>
@@ -817,7 +814,7 @@ export function PrivacySection() {
         }
       />
       <SelectRow
-        label={t("dm.privacy.whoCanSeeOnline", { defaultValue: "Who can see my online status?" })}
+        label={t("dm.privacy.whoCanSeeOnline")}
         value={privacy.whoCanSeeOnlineStatus}
         options={dmAudienceOptions}
         onChange={(whoCanSeeOnlineStatus) =>
@@ -828,7 +825,7 @@ export function PrivacySection() {
         }
       />
       <SelectRow
-        label={t("dm.privacy.whoCanSeeLastActive", { defaultValue: "Who can see my last active time?" })}
+        label={t("dm.privacy.whoCanSeeLastActive")}
         value={privacy.whoCanSeeLastActive}
         options={dmAudienceOptions}
         onChange={(whoCanSeeLastActive) =>
@@ -838,10 +835,8 @@ export function PrivacySection() {
         }
       />
       <SelectRow
-        label={t("dm.privacy.whoCanSeeEmail", { defaultValue: "Who can see my email?" })}
-        description={t("dm.privacy.whoCanSeeEmailHint", {
-          defaultValue: "Controls email visibility in member lists, profiles, and conversation details. You always see your own email.",
-        })}
+        label={t("dm.privacy.whoCanSeeEmail")}
+        description={t("dm.privacy.whoCanSeeEmailHint")}
         value={privacy.whoCanSeeEmail}
         options={dmAudienceOptions}
         onChange={(whoCanSeeEmail) =>
@@ -850,8 +845,19 @@ export function PrivacySection() {
           })
         }
       />
+      <SelectRow
+        label={t("dm.privacy.whoCanSeeJoinedAt")}
+        description={t("dm.privacy.whoCanSeeJoinedAtHint")}
+        value={privacy.whoCanSeeJoinedAt}
+        options={dmAudienceOptions}
+        onChange={(whoCanSeeJoinedAt) =>
+          void updatePreferenceSection("privacy", {
+            whoCanSeeJoinedAt: whoCanSeeJoinedAt as typeof privacy.whoCanSeeJoinedAt,
+          })
+        }
+      />
       <ToggleRow
-        label={t("dm.privacy.allowContactRequests", { defaultValue: "Allow contact requests" })}
+        label={t("dm.privacy.allowContactRequests")}
         checked={privacy.allowContactRequests}
         onChange={(allowContactRequests) =>
           void updatePreferenceSection("privacy", {
@@ -861,9 +867,7 @@ export function PrivacySection() {
         }
       />
       <ToggleRow
-        label={t("dm.privacy.sendReadReceipts", {
-          defaultValue: "Send read receipts (reciprocal)",
-        })}
+        label={t("dm.privacy.sendReadReceipts")}
         checked={privacy.sendReadReceipts}
         onChange={(sendReadReceipts) =>
           void updatePreferenceSection("privacy", {
@@ -873,7 +877,7 @@ export function PrivacySection() {
         }
       />
       <ToggleRow
-        label={t("dm.privacy.sendTyping", { defaultValue: "Send typing indicators" })}
+        label={t("dm.privacy.sendTyping")}
         checked={privacy.sendTypingIndicators}
         onChange={(sendTypingIndicators) =>
           void updatePreferenceSection("privacy", {
@@ -883,7 +887,7 @@ export function PrivacySection() {
         }
       />
       <ToggleRow
-        label={t("dm.privacy.showSharedWorkspaces", { defaultValue: "Show shared workspaces" })}
+        label={t("dm.privacy.showSharedWorkspaces")}
         checked={privacy.showSharedWorkspaces}
         onChange={(showSharedWorkspaces) =>
           void updatePreferenceSection("privacy", { showSharedWorkspaces })

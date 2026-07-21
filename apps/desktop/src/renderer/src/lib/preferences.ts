@@ -11,6 +11,8 @@ export interface PrivacyPreferences {
   whoCanSeeLastActive: "everyone" | "shared_workspace" | "contacts" | "nobody";
   /** Who may see this user's email address in profiles and member lists. */
   whoCanSeeEmail: "everyone" | "shared_workspace" | "contacts" | "nobody";
+  /** Who may see when this user joined a workspace. */
+  whoCanSeeJoinedAt: "everyone" | "shared_workspace" | "contacts" | "nobody";
   sendReadReceipts: boolean;
   sendTypingIndicators: boolean;
   showSharedWorkspaces: boolean;
@@ -72,6 +74,7 @@ export const defaultPreferenceDocument: UserPreferenceDocument = {
     whoCanSeeOnlineStatus: "shared_workspace",
     whoCanSeeLastActive: "contacts",
     whoCanSeeEmail: "shared_workspace",
+    whoCanSeeJoinedAt: "shared_workspace",
     sendReadReceipts: true,
     sendTypingIndicators: true,
     showSharedWorkspaces: true,

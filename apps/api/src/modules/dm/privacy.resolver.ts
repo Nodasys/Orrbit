@@ -22,6 +22,7 @@ export function parseDmPrivacy(preferences: unknown): DmPrivacySettings {
       (privacy.showOnlineStatus === false ? "nobody" : "shared_workspace"),
     whoCanSeeLastActive: privacy.whoCanSeeLastActive ?? "contacts",
     whoCanSeeEmail: privacy.whoCanSeeEmail ?? "shared_workspace",
+    whoCanSeeJoinedAt: privacy.whoCanSeeJoinedAt ?? "shared_workspace",
     sendReadReceipts:
       typeof privacy.sendReadReceipts === "boolean"
         ? privacy.sendReadReceipts
@@ -147,6 +148,26 @@ export async function canSeeEmail(
   if (viewerId === subjectId) return true;
   const privacy = await loadDmPrivacy(subjectId);
   return audienceAllows(privacy.whoCanSeeEmail, viewerId, subjectId);
+}
+
+/** Can `viewerId` see when `subjectId` joined a workspace? */
+export async function canSeeJoinedAt(
+  viewerId: string,
+  subjectId: string,
+): Promise<boolean> {
+  if (viewerId === subjectId) return true;
+  const privacy = await loadDmPrivacy(subjectId);
+  return audienceAllows(privacy.whoCanSeeJoinedAt, viewerId, subjectId);
+}
+
+/** Can `viewerId` see `subjectId`'s last active time? */
+export async function canSeeLastActive(
+  viewerId: string,
+  subjectId: string,
+): Promise<boolean> {
+  if (viewerId === subjectId) return true;
+  const privacy = await loadDmPrivacy(subjectId);
+  return audienceAllows(privacy.whoCanSeeLastActive, viewerId, subjectId);
 }
 
 export async function resolveVisibleEmail(

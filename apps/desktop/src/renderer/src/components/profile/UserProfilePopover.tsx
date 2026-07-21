@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { roleAtLeast, resolveWorkspaceMemberName } from "@orrbit/shared";
+import { resolveWorkspaceMemberName } from "@orrbit/shared";
 import { useAuthStore } from "../../store/auth.js";
 import { useChatStore } from "../../store/chat.js";
 import { useDmStore } from "../../store/dm.js";
@@ -17,9 +17,6 @@ export function UserProfilePopover() {
   const anchor = useUserProfileStore((s) => s.anchor);
   const closeProfile = useUserProfileStore((s) => s.closeProfile);
   const currentUser = useAuthStore((s) => s.user);
-  const workspace = useChatStore((s) =>
-    s.workspaces.find((item) => item.id === s.activeWorkspaceId) ?? null,
-  );
   const member = useChatStore((s) =>
     userId ? s.workspaceMembers.find((item) => item.user.id === userId) ?? null : null,
   );
@@ -64,12 +61,15 @@ export function UserProfilePopover() {
 
   const name = resolveWorkspaceMemberName(member);
   const isSelf = currentUser?.id === member.user.id;
-  const isAdmin = workspace ? roleAtLeast(workspace.role, "admin") : false;
-  const showEmail = isSelf || isAdmin;
-  const joinedAt = new Date(member.createdAt).toLocaleDateString();
+  // Trust API redaction: empty email / null createdAt means the subject hid it.
+  const showEmail = Boolean(member.user.email);
+  const joinedAt = member.createdAt
+    ? new Date(member.createdAt).toLocaleDateString()
+    : null;
 
   const copyUsername = async () => {
     const value = member.user.username ?? member.user.email;
+    if (!value) return;
     await navigator.clipboard.writeText(value);
   };
 
@@ -115,10 +115,12 @@ export function UserProfilePopover() {
             <dt className="text-content-faint">{t("profile.role")}</dt>
             <dd className="capitalize text-content-muted">{member.role}</dd>
           </div>
-          <div className="flex justify-between gap-2">
-            <dt className="text-content-faint">{t("profile.joinedWorkspace")}</dt>
-            <dd className="text-content-muted">{joinedAt}</dd>
-          </div>
+          {joinedAt && (
+            <div className="flex justify-between gap-2">
+              <dt className="text-content-faint">{t("profile.joinedWorkspace")}</dt>
+              <dd className="text-content-muted">{joinedAt}</dd>
+            </div>
+          )}
           {showEmail && (
             <div className="flex justify-between gap-2">
               <dt className="text-content-faint">{t("profile.email")}</dt>
