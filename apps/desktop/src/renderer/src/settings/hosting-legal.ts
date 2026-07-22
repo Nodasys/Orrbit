@@ -18,7 +18,7 @@ export interface InstanceLegalConfig {
 
 export const PUBLISHER_PLACEHOLDERS = {
   name: "Kevin GREGOIRE - Nodasys",
-  copyright: `© ${new Date().getFullYear()} Orrbit contributors`,
+  copyright: `© ${new Date().getFullYear()} Kevin GREGOIRE - Nodasys`,
   contact: "kevin.gregoire@nodasys.com",
   softwareLicense: "Proprietary / source-available — see repository LICENSE",
 } as const;
