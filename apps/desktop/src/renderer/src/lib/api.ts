@@ -65,6 +65,13 @@ import type {
   WorkspaceDTO,
   WorkspaceInviteDTO,
   CreateWorkspaceInviteInput,
+  PublicStatusDTO,
+  type StatusIncidentDTO,
+  type StatusMaintenanceDTO,
+  type StatusManagementAccessDTO,
+  type IncidentLifecycle,
+  type MaintenanceLifecycle,
+  type StatusCapabilityId,
 } from "@orrbit/shared";
 import { config } from "./config.js";
 
@@ -2171,6 +2178,60 @@ export class ApiClient {
     conversationId: string,
   ): Promise<import("@orrbit/shared").DmConversationListItemDTO> {
     return this.request(`/dm/conversations/${conversationId}/unpin`, { method: "POST" });
+  }
+
+  /** Public system status — no infrastructure details. */
+  getPublicStatus(days = 30): Promise<PublicStatusDTO> {
+    const params = new URLSearchParams({ days: String(days) });
+    return this.request(`/status?${params.toString()}`);
+  }
+
+  getStatusManagementAccess(): Promise<StatusManagementAccessDTO> {
+    return this.request("/status/management/access");
+  }
+
+  createStatusIncident(input: {
+    title: string;
+    body: string;
+    affectedCapabilities: StatusCapabilityId[];
+  }): Promise<{ incident: StatusIncidentDTO }> {
+    return this.request("/status/incidents", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  updateStatusIncident(
+    incidentId: string,
+    input: { lifecycle: IncidentLifecycle; body: string },
+  ): Promise<{ incident: StatusIncidentDTO }> {
+    return this.request(`/status/incidents/${incidentId}/updates`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  createStatusMaintenance(input: {
+    title: string;
+    body?: string | null;
+    affectedCapabilities: StatusCapabilityId[];
+    plannedStartAt: string;
+    plannedEndAt?: string | null;
+  }): Promise<{ maintenance: StatusMaintenanceDTO }> {
+    return this.request("/status/maintenance", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  updateStatusMaintenance(
+    maintenanceId: string,
+    input: { lifecycle: MaintenanceLifecycle },
+  ): Promise<{ maintenance: StatusMaintenanceDTO }> {
+    return this.request(`/status/maintenance/${maintenanceId}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
   }
 }
 

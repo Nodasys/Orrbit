@@ -807,7 +807,118 @@
     "open": "Ouverte",
     "pending": "En attente",
     "resolved": "Résolue",
-    "archived": "Archivée"
+    "archived": "Archivée",
+    "context": {
+      "central": "Service Orrbit hébergé",
+      "selfHosted": "Cette instance Orrbit",
+      "local": "Instance Orrbit locale",
+      "unknown": "Instance Orrbit",
+      "loading": "Chargement de l’état de l’instance…"
+    },
+    "overall": {
+      "operational": "Tous les systèmes sont opérationnels",
+      "minor_disruption": "Perturbation mineure",
+      "partial_outage": "Panne partielle",
+      "major_outage": "Panne majeure",
+      "maintenance": "En maintenance",
+      "unknown": "État inconnu",
+      "operationalDesc": "Orrbit fonctionne normalement.",
+      "minorDisruption": "La plupart d’Orrbit fonctionne, mais certaines actions peuvent être plus lentes.",
+      "partialOutage": "Une interruption affecte une partie d’Orrbit.",
+      "majorOutage": "Nous travaillons à rétablir le service.",
+      "maintenanceDesc": "Certaines fonctionnalités peuvent être temporairement indisponibles.",
+      "unknownDesc": "Orrbit n’a pas pu récupérer l’état actuel du service."
+    },
+    "component": {
+      "operational": "Opérationnel",
+      "delayed": "Ralenti",
+      "degraded": "Dégradé",
+      "partially_unavailable": "Partiellement indisponible",
+      "unavailable": "Indisponible",
+      "under_maintenance": "En maintenance",
+      "unknown": "Inconnu"
+    },
+    "messages": {
+      "delayed": "Les réponses peuvent être plus longues que d’habitude.",
+      "degraded": "Cette capacité ne fonctionne pas à pleine capacité.",
+      "unavailable": "Cette capacité est actuellement indisponible."
+    },
+    "capabilities": {
+      "messaging": "Messagerie",
+      "notifications": "Notifications",
+      "synchronization": "Synchronisation",
+      "search": "Recherche",
+      "accounts": "Comptes",
+      "workspaces": "Espaces de travail"
+    },
+    "lifecycle": {
+      "incident": {
+        "investigating": "En cours d’analyse",
+        "identified": "Identifié",
+        "fix_in_progress": "Correction en cours",
+        "monitoring": "Surveillance",
+        "resolved": "Résolu"
+      },
+      "maintenance": {
+        "scheduled": "Planifiée",
+        "in_progress": "En cours",
+        "completed": "Terminée",
+        "cancelled": "Annulée"
+      }
+    },
+    "day": {
+      "operational": "Opérationnel",
+      "minor": "Mineur",
+      "partial": "Partiel",
+      "major": "Majeur",
+      "maintenance": "Maintenance",
+      "no_data": "Pas de données"
+    },
+    "capabilitiesTitle": "Capacités",
+    "maintenanceTitle": "Maintenance",
+    "incidentsTitle": "Incidents",
+    "incidentsEmpty": "Aucun incident signalé au cours des 7 derniers jours",
+    "historyTitle": "Historique",
+    "history": {
+      "ariaLabel": "Historique quotidien de l’état",
+      "days7": "7 jours",
+      "days30": "30 jours",
+      "days90": "90 jours",
+      "none": "Aucune donnée historique",
+      "uptime": "{{percent}} % des jours surveillés sans perturbation majeure"
+    },
+    "lastUpdated": "Dernière mise à jour {{time}}",
+    "refresh": "Actualiser",
+    "refreshing": "Actualisation…",
+    "stale": "Affichage du dernier état connu",
+    "loadError": "Impossible de charger l’état du système.",
+    "local": {
+      "unreachable": "Orrbit n’a pas pu joindre cette instance depuis cet appareil",
+      "notGlobal": "Il s’agit d’un problème de connexion locale, pas d’une panne globale.",
+      "openDiagnostics": "Ouvrir les diagnostics"
+    },
+    "manage": {
+      "title": "Annonces d’état",
+      "hint": "Publiez des incidents et maintenances visibles pour les utilisateurs de cette instance. Texte brut uniquement.",
+      "createIncident": "Créer un incident",
+      "updateIncident": "Mettre à jour un incident",
+      "incidentTitle": "Titre de l’incident",
+      "incidentBody": "Ce que les utilisateurs doivent savoir",
+      "updateBody": "Mise à jour pour les utilisateurs",
+      "selectIncident": "Sélectionner un incident actif",
+      "publishIncident": "Publier l’incident",
+      "postUpdate": "Publier la mise à jour",
+      "scheduleMaintenance": "Planifier une maintenance",
+      "maintenanceTitle": "Titre de la maintenance",
+      "maintenanceBody": "Description facultative",
+      "plannedStart": "Début prévu",
+      "plannedEnd": "Fin prévue (facultatif)",
+      "publishMaintenance": "Planifier",
+      "begin": "Démarrer",
+      "complete": "Terminer",
+      "cancel": "Annuler",
+      "error": "Impossible de mettre à jour les annonces d’état."
+    }
   },
   "priority": {
     "low": "Basse",

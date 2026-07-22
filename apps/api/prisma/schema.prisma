@@ -2231,3 +2231,89 @@ model ChannelDraft {
   @@index([userId, updatedAt])
   @@index([channelId])
 }
+
+// ---------------------------------------------------------------------------
+// Public System Status (user-facing — never infrastructure details)
+// ---------------------------------------------------------------------------
+
+enum StatusIncidentLifecycle {
+  investigating
+  identified
+  fix_in_progress
+  monitoring
+  resolved
+}
+
+enum StatusMaintenanceLifecycle {
+  scheduled
+  in_progress
+  completed
+  cancelled
+}
+
+enum StatusDayOverall {
+  operational
+  minor
+  partial
+  major
+  maintenance
+  no_data
+}
+
+model StatusIncident {
+  id                   String                  @id @default(uuid()) @db.Uuid
+  title                String                  @db.VarChar(160)
+  lifecycle            StatusIncidentLifecycle @default(investigating)
+  /// JSON string array of capability ids (messaging, notifications, …).
+  affectedCapabilities Json                    @default("[]")
+  startedAt            DateTime                @default(now())
+  resolvedAt           DateTime?
+  createdByUserId      String?                 @db.Uuid
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+  updates              StatusIncidentUpdate[]
+
+  @@index([lifecycle, startedAt])
+  @@index([resolvedAt])
+}
+
+model StatusIncidentUpdate {
+  id              String                  @id @default(uuid()) @db.Uuid
+  incidentId      String                  @db.Uuid
+  incident        StatusIncident          @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  lifecycle       StatusIncidentLifecycle
+  body            String                  @db.VarChar(1000)
+  createdByUserId String?                 @db.Uuid
+  createdAt       DateTime                @default(now())
+
+  @@index([incidentId, createdAt])
+}
+
+model StatusMaintenance {
+  id                   String                     @id @default(uuid()) @db.Uuid
+  title                String                     @db.VarChar(160)
+  body                 String?                    @db.VarChar(1000)
+  lifecycle            StatusMaintenanceLifecycle @default(scheduled)
+  affectedCapabilities Json                       @default("[]")
+  plannedStartAt       DateTime
+  plannedEndAt         DateTime?
+  startedAt            DateTime?
+  completedAt          DateTime?
+  createdByUserId      String?                    @db.Uuid
+  createdAt            DateTime                   @default(now())
+  updatedAt            DateTime                   @updatedAt
+
+  @@index([lifecycle, plannedStartAt])
+}
+
+model StatusDailySummary {
+  id                    String           @id @default(uuid()) @db.Uuid
+  /// Calendar date UTC YYYY-MM-DD
+  date                  String           @unique @db.VarChar(10)
+  overall               StatusDayOverall @default(no_data)
+  incidentCount         Int              @default(0)
+  title                 String?          @db.VarChar(160)
+  hasMonitoringCoverage Boolean          @default(false)
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+}

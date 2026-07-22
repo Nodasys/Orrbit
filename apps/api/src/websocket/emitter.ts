@@ -194,3 +194,8 @@ export function emitProfileUpdated(payload: {
     username: payload.username,
   });
 }
+
+/** Safe public status changed — clients should refetch /status (no infra payload). */
+export function emitStatusUpdated(): void {
+  io?.emit(SOCKET_EVENTS.STATUS_UPDATED, { updatedAt: new Date().toISOString() });
+}

@@ -14,6 +14,7 @@ import { useUiStore } from "../../../store/ui.js";
 import { Button } from "../../ui/Button.js";
 import { OrrbitLogo } from "../../ui/OrrbitLogo.js";
 import { Spinner } from "../../ui/Spinner.js";
+import { SystemStatusView } from "../../status/SystemStatusView.js";
 import {
   ComingLaterRow,
   SaveFeedback,
@@ -390,11 +391,7 @@ export function FeatureRequestsSection() {
 }
 
 export function SystemStatusSection() {
-  return (
-    <SettingsSection title="System status" description="Service availability.">
-      <ComingLaterRow label="Status page" reason={featureReason("systemStatus")} />
-    </SettingsSection>
-  );
+  return <SystemStatusView />;
 }
 
 export function ReportProblemSection() {

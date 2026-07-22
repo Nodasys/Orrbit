@@ -31,7 +31,7 @@ const DEFAULTS: Record<FeatureFlagId, boolean> = {
   advancedExport: true,
   keyboardShortcuts: true,
   featureRequests: false,
-  systemStatus: false,
+  systemStatus: true,
   backupsUi: false,
   diagnosticsUi: true,
   usageAnalytics: false,

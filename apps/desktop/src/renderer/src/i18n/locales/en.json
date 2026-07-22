@@ -809,7 +809,118 @@
     "open": "Open",
     "pending": "Pending",
     "resolved": "Resolved",
-    "archived": "Archived"
+    "archived": "Archived",
+    "context": {
+      "central": "Hosted Orrbit service",
+      "selfHosted": "This Orrbit instance",
+      "local": "Local Orrbit instance",
+      "unknown": "Orrbit instance",
+      "loading": "Loading instance status…"
+    },
+    "overall": {
+      "operational": "All systems operational",
+      "minor_disruption": "Minor disruption",
+      "partial_outage": "Partial outage",
+      "major_outage": "Major outage",
+      "maintenance": "Under maintenance",
+      "unknown": "Status unknown",
+      "operationalDesc": "Orrbit is working normally.",
+      "minorDisruption": "Most of Orrbit is working, but some actions may take longer than usual.",
+      "partialOutage": "A service interruption is affecting part of Orrbit.",
+      "majorOutage": "We are working to restore the service.",
+      "maintenanceDesc": "Some features may be temporarily unavailable.",
+      "unknownDesc": "Orrbit could not retrieve the current service status."
+    },
+    "component": {
+      "operational": "Operational",
+      "delayed": "Delayed",
+      "degraded": "Degraded",
+      "partially_unavailable": "Partially unavailable",
+      "unavailable": "Unavailable",
+      "under_maintenance": "Under maintenance",
+      "unknown": "Unknown"
+    },
+    "messages": {
+      "delayed": "Responses may take longer than usual.",
+      "degraded": "This capability is not working at full capacity.",
+      "unavailable": "This capability is currently unavailable."
+    },
+    "capabilities": {
+      "messaging": "Messaging",
+      "notifications": "Notifications",
+      "synchronization": "Synchronization",
+      "search": "Search",
+      "accounts": "Accounts",
+      "workspaces": "Workspaces"
+    },
+    "lifecycle": {
+      "incident": {
+        "investigating": "Investigating",
+        "identified": "Identified",
+        "fix_in_progress": "Fix in progress",
+        "monitoring": "Monitoring",
+        "resolved": "Resolved"
+      },
+      "maintenance": {
+        "scheduled": "Scheduled",
+        "in_progress": "In progress",
+        "completed": "Completed",
+        "cancelled": "Cancelled"
+      }
+    },
+    "day": {
+      "operational": "Operational",
+      "minor": "Minor",
+      "partial": "Partial",
+      "major": "Major",
+      "maintenance": "Maintenance",
+      "no_data": "No data"
+    },
+    "capabilitiesTitle": "Capabilities",
+    "maintenanceTitle": "Maintenance",
+    "incidentsTitle": "Incidents",
+    "incidentsEmpty": "No incidents reported in the last 7 days",
+    "historyTitle": "History",
+    "history": {
+      "ariaLabel": "Daily status history",
+      "days7": "7 days",
+      "days30": "30 days",
+      "days90": "90 days",
+      "none": "No historical data",
+      "uptime": "{{percent}}% of monitored days without major disruption"
+    },
+    "lastUpdated": "Last updated {{time}}",
+    "refresh": "Refresh",
+    "refreshing": "Refreshing…",
+    "stale": "Showing last known status",
+    "loadError": "Could not load system status.",
+    "local": {
+      "unreachable": "Orrbit could not reach this instance from this device",
+      "notGlobal": "This is a local connection issue, not a global outage.",
+      "openDiagnostics": "Open diagnostics"
+    },
+    "manage": {
+      "title": "Status notices",
+      "hint": "Publish user-facing incidents and maintenance for this instance. Plain text only.",
+      "createIncident": "Create incident",
+      "updateIncident": "Update incident",
+      "incidentTitle": "Incident title",
+      "incidentBody": "What users should know",
+      "updateBody": "Status update for users",
+      "selectIncident": "Select an active incident",
+      "publishIncident": "Publish incident",
+      "postUpdate": "Post update",
+      "scheduleMaintenance": "Schedule maintenance",
+      "maintenanceTitle": "Maintenance title",
+      "maintenanceBody": "Optional description",
+      "plannedStart": "Planned start",
+      "plannedEnd": "Planned end (optional)",
+      "publishMaintenance": "Schedule",
+      "begin": "Begin",
+      "complete": "Complete",
+      "cancel": "Cancel",
+      "error": "Could not update status notices."
+    }
   },
   "priority": {
     "low": "Low",
@@ -1552,6 +1663,9 @@
       "manageUpdates": "Manage updates",
       "viewDiagnostics": "View diagnostics",
       "generateDiagnostics": "Generate diagnostics",
+      "viewStatusManagement": "View status management",
+      "manageStatusIncidents": "Manage status incidents",
+      "manageStatusMaintenance": "Manage status maintenance",
       "viewUsers": "View members",
       "inviteUsers": "Invite members",
       "createUsers": "Create members",

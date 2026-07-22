@@ -111,6 +111,9 @@ export const SOCKET_EVENTS = {
   SCHEDULED_MESSAGE_FAILED: "scheduled.message.failed",
   TEMPORARY_MESSAGE_OPENED: "temporary.message.opened",
   TEMPORARY_MESSAGE_EXPIRED: "temporary.message.expired",
+
+  // public system status (safe payloads only)
+  STATUS_UPDATED: "status.updated",
 } as const;
 
 export type SocketEventName =

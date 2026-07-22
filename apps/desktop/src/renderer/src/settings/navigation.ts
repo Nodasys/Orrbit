@@ -52,7 +52,7 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
   { id: "help.shortcuts", category: "help", labelKey: "settings.nav.keyboardShortcuts", keywords: ["hotkeys", "shortcuts", "command palette", "bindings"] },
   { id: "help.report", category: "help", labelKey: "settings.nav.reportProblem", keywords: ["bug", "issue", "report"] },
   { id: "help.featureRequests", category: "help", labelKey: "settings.nav.featureRequests", keywords: ["idea", "request", "feedback"], featureFlag: "featureRequests", showWhenDisabled: true },
-  { id: "help.status", category: "help", labelKey: "settings.nav.systemStatus", keywords: ["uptime", "status", "outage"], featureFlag: "systemStatus", showWhenDisabled: true },
+  { id: "help.status", category: "help", labelKey: "settings.nav.systemStatus", keywords: ["uptime", "status", "outage"], featureFlag: "systemStatus" },
 
   // LEGAL
   { id: "legal.privacy", category: "legal", labelKey: "settings.nav.privacyPolicy", keywords: ["gdpr", "privacy policy", "data"] },
