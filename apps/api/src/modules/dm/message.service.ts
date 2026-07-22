@@ -261,7 +261,7 @@ export async function createDmMessage(
   }
 
   const spoilers = await resolveAttachmentSpoilers(attachmentIds, input.attachmentSpoilers);
-  const content = input.content.trim();
+  const content = (input.content ?? "").trim();
   const encrypted = toEncryptedMessageFields(content);
   const sequence = await nextSequence(conversationId);
   const quoteById = new Map(quoteRows.map((q) => [q.id, q]));

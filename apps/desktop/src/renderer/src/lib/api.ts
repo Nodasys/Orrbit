@@ -66,12 +66,12 @@ import type {
   WorkspaceInviteDTO,
   CreateWorkspaceInviteInput,
   PublicStatusDTO,
-  type StatusIncidentDTO,
-  type StatusMaintenanceDTO,
-  type StatusManagementAccessDTO,
-  type IncidentLifecycle,
-  type MaintenanceLifecycle,
-  type StatusCapabilityId,
+  StatusIncidentDTO,
+  StatusMaintenanceDTO,
+  StatusManagementAccessDTO,
+  IncidentLifecycle,
+  MaintenanceLifecycle,
+  StatusCapabilityId,
 } from "@orrbit/shared";
 import { config } from "./config.js";
 

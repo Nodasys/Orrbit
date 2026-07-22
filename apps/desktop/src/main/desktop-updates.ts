@@ -29,6 +29,7 @@ import {
 } from "./desktop-updates-policy.js";
 import { isNewerVersion } from "./desktop-updates-version.js";
 import { safeUnlink, verifyUpdatePackage } from "./desktop-updates-verify.js";
+import { isSafeExternalUrl } from "./url-safety.js";
 
 export { DESKTOP_UPDATE_CHANNELS } from "./desktop-updates-channels.js";
 export { isNewerVersion } from "./desktop-updates-version.js";
@@ -689,6 +690,35 @@ async function applyPendingInstall(reason: "restart" | "close" | "now" | "idle")
   const pkg = state.pendingPackage;
   if (!pkg?.verified || !existsSync(pkg.path)) return false;
 
+  // Defense-in-depth: never trust the persisted `verified` flag alone. Re-verify
+  // the package on disk (checksum + optional signature) immediately before
+  // executing it, so tampering with the state file or swapping the file cannot
+  // lead to running an unverified installer.
+  const recheck = await verifyUpdatePackage({
+    filePath: pkg.path,
+    expectedSha256: pkg.sha256,
+    signatureBase64: pkg.signature,
+    publicKeyPem: publicKeyPem(),
+  });
+  if (!recheck.ok) {
+    safeUnlink(pkg.path);
+    state.pendingPackage = null;
+    state.pendingInstallMode = null;
+    state.downloadPhase = "failed";
+    state.lastError = recheck.reason;
+    pushHistory(state, {
+      action: "verify_failed",
+      channel: state.channel,
+      previousVersion: app.getVersion(),
+      targetVersion: pkg.version,
+      status: "failed",
+      detail: `preinstall_${recheck.reason}`,
+    });
+    writeState(state);
+    emitStatus(state);
+    return false;
+  }
+
   if (
     isUnsafeToRestart(runtimeContext) &&
     reason !== "close" // user explicitly closing — still prefer wait if critical
@@ -874,7 +904,7 @@ export function registerDesktopUpdateHandlers(ipcMain: IpcMain): void {
       await applyPendingInstall("now");
       return toStatus(readState());
     }
-    if (state.downloadUrl) {
+    if (state.downloadUrl && isSafeExternalUrl(state.downloadUrl)) {
       await shell.openExternal(state.downloadUrl);
       pushHistory(state, {
         action: "install_opened",

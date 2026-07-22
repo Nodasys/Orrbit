@@ -56,7 +56,7 @@ export function mapPrismaUniqueViolation(
   }
 
   if (fields.some((field) => field.includes("username"))) {
-    return USER_FIELD_MESSAGES.usernameNormalized ?? USER_FIELD_MESSAGES.username;
+    return USER_FIELD_MESSAGES.usernameNormalized ?? USER_FIELD_MESSAGES.username ?? null;
   }
 
   return null;

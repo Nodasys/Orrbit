@@ -4,5 +4,5 @@
     "outDir": "dist"
   },
   "include": ["src"],
-  "exclude": ["prisma/seed.ts", "node_modules", "dist"]
+  "exclude": ["prisma/seed.ts", "node_modules", "dist", "src/tests", "**/*.test.ts"]
 }

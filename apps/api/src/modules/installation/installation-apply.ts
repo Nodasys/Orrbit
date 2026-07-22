@@ -45,7 +45,7 @@ function nextBackupAt(frequency: string, backupTime: string, timeZone: string): 
   const [hour, minute] = backupTime.split(":").map(Number);
   const now = new Date();
   const next = new Date(now);
-  next.setHours(hour, minute, 0, 0);
+  next.setHours(hour ?? 0, minute ?? 0, 0, 0);
   if (next <= now) next.setDate(next.getDate() + (frequency === "weekly" ? 7 : 1));
   return next.toISOString();
 }
