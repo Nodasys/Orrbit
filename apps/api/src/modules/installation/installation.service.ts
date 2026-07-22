@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { Prisma } from "@prisma/client";
 import type {
   InstallationCompleteDTO,
   InstallationProgressDTO,
@@ -692,12 +693,12 @@ export async function resetInstallation(
       completedSteps: [],
       selectedLanguage: null,
       administratorUserId: null,
-      instanceConfig: null,
-      storageConfig: null,
-      networkConfig: null,
-      startupConfig: null,
-      backupConfig: null,
-      validationProgress: null,
+      instanceConfig: Prisma.JsonNull,
+      storageConfig: Prisma.JsonNull,
+      networkConfig: Prisma.JsonNull,
+      startupConfig: Prisma.JsonNull,
+      backupConfig: Prisma.JsonNull,
+      validationProgress: Prisma.JsonNull,
       failureStage: null,
       diagnosticReference,
       installedVersion: null,

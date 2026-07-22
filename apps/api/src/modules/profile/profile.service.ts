@@ -196,16 +196,29 @@ export async function getCompactProfile(
   } | null = null;
 
   if (workspaceId) {
-    const row = await prisma.workspaceMember.findUnique({
-      where: { workspaceId_userId: { workspaceId, userId: subjectId } },
-      select: {
-        role: true,
-        workspaceDisplayName: true,
-        createdAt: true,
-        customRole: { select: { id: true, name: true, color: true } },
-      },
-    });
-    membership = row;
+    // Only expose the subject's workspace context (role, nickname) when the
+    // viewer is themselves a member of that workspace. Otherwise a viewer who
+    // shares any single workspace could probe the subject's role/nickname in
+    // unrelated workspaces by passing an arbitrary workspaceId.
+    const viewerIsMember =
+      isSelf ||
+      (await prisma.workspaceMember.findUnique({
+        where: { workspaceId_userId: { workspaceId, userId: viewerId } },
+        select: { userId: true },
+      })) !== null;
+
+    if (viewerIsMember) {
+      const row = await prisma.workspaceMember.findUnique({
+        where: { workspaceId_userId: { workspaceId, userId: subjectId } },
+        select: {
+          role: true,
+          workspaceDisplayName: true,
+          createdAt: true,
+          customRole: { select: { id: true, name: true, color: true } },
+        },
+      });
+      membership = row;
+    }
   }
 
   const [
@@ -283,7 +296,7 @@ export async function getCompactProfile(
   return {
     id: user.id,
     username: user.username,
-    displayName: user.displayName,
+    displayName: user.displayName ?? user.username ?? "",
     workspaceDisplayName: membership?.workspaceDisplayName ?? null,
     personalNickname: nicknameRow?.nickname ?? null,
     avatarUrl: user.avatarUrl,

@@ -101,7 +101,7 @@ export async function updateProfile(
     });
     emitProfileUpdated({
       userId,
-      displayName: user.displayName,
+      displayName: user.displayName ?? undefined,
       avatarUrl: user.avatarUrl,
       username: user.username,
     });
