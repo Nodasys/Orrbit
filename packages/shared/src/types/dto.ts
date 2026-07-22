@@ -30,6 +30,16 @@ export interface UserDTO {
   emailVerified: boolean;
   twoFactorEnabled: boolean;
   usernameChangeAvailableAt: string | null;
+  accountState:
+    | "pending_verification"
+    | "pending_approval"
+    | "active"
+    | "disabled"
+    | "locked"
+    | "deletion_pending"
+    | "deleted";
+  onboardingVersion: number;
+  onboardingCompletedAt: string | null;
   createdAt: string;
 }
 
@@ -170,6 +180,8 @@ export interface AuthResultDTO {
   emailVerificationRequired?: boolean;
   requires2fa?: boolean;
   challengeToken?: string;
+  pendingApproval?: boolean;
+  invitationWorkspaceId?: string;
 }
 
 export interface TwoFactorSetupResultDTO {

@@ -10,6 +10,7 @@ import { BADGE_CHANNELS } from "../main/desktop-notifications.js";
 import { DEVTOOLS_CHANNELS } from "../main/devtools-channels.js";
 import { APP_ACTIVITY_CHANNELS, type AppActivityState } from "../main/app-activity.js";
 import { DESKTOP_UPDATE_CHANNELS } from "../main/desktop-updates-channels.js";
+import { DEEP_LINK_CHANNELS } from "../main/deep-links.js";
 import type {
   DesktopInstallBehavior,
   DesktopUpdateChannel,
@@ -18,6 +19,7 @@ import type {
   DesktopUpdatePreferences,
   DesktopUpdateStatus,
   InstanceConnectionSettings,
+  DeepLinkPayload,
   MachineSettings,
   SavedInstanceConnection,
 } from "./bridge-types.js";
@@ -132,6 +134,16 @@ const api = {
   shell: {
     openExternalUrl: (url: string): Promise<{ ok: boolean }> =>
       ipcRenderer.invoke(EXTERNAL_LINK_CHANNELS.OPEN, url),
+  },
+  deepLinks: {
+    getPending: (): Promise<DeepLinkPayload | null> =>
+      ipcRenderer.invoke(DEEP_LINK_CHANNELS.GET_PENDING),
+    subscribe: (listener: (payload: DeepLinkPayload) => void): (() => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, payload: DeepLinkPayload) =>
+        listener(payload);
+      ipcRenderer.on(DEEP_LINK_CHANNELS.RECEIVED, handler);
+      return () => ipcRenderer.removeListener(DEEP_LINK_CHANNELS.RECEIVED, handler);
+    },
   },
   notifications: {
     setBadge: (payload: {

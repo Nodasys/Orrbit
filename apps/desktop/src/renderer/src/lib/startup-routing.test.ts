@@ -15,6 +15,9 @@ const configuredBootstrap: InstanceBootstrapDTO = {
   setupAllowed: false,
   version: "0.1.0",
   compatibilityVersion: 1,
+  registrationPolicy: "open",
+  emailVerificationAvailable: false,
+  passwordRecoveryAvailable: false,
 };
 
 const unconfiguredBootstrap: InstanceBootstrapDTO = {

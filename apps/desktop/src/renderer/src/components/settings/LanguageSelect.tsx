@@ -29,7 +29,9 @@ export function LanguageSelect({
   const listId = `${id}-list`;
   const rootRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const selected = LANGUAGES.find((language) => language.value === value) ?? LANGUAGES[0];
+  const selected =
+    LANGUAGES.find((language) => language.value === value) ??
+    { value: "en" as const, labelKey: "settings.english" };
 
   useEffect(() => {
     if (!open) return;

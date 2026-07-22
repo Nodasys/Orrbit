@@ -182,122 +182,147 @@ enum DmReportDestination {
 // Users & auth
 // ---------------------------------------------------------------------------
 
+enum AccountState {
+  pending_verification
+  pending_approval
+  active
+  disabled
+  locked
+  deletion_pending
+  deleted
+}
+
+enum RegistrationPolicy {
+  open
+  invitation_only
+  approval_required
+  disabled
+}
+
 model User {
-  id                        String    @id @default(uuid()) @db.Uuid
-  email                     String    @unique
-  emailVerified             Boolean   @default(false)
-  emailVerifiedAt           DateTime?
-  username                  String    @unique
-  usernameNormalized        String    @unique
-  displayName               String?
-  passwordHash              String
-  avatarUrl                 String?
-  usernameChangedAt         DateTime?
-  usernameChangeAvailableAt DateTime?
-  twoFactorEnabled          Boolean   @default(false)
-  twoFactorSecretEncrypted  String?
-  pendingEmail              String?
-  pendingEmailTokenHash     String?
-  pendingEmailExpiresAt     DateTime?
-  jobTitle                  String?
-  phone                     String?
-  company                   String?
-  location                  String?
-  biography                 String?   @db.Text
-  profileBannerUrl          String?
-  customStatus              String?
-  statusExpiresAt           DateTime?
-  presenceStatus            UserPresenceStatus @default(online)
-  presenceStatusUpdatedAt   DateTime?
-  isInstanceOwner           Boolean   @default(false)
-  instancePermissionOverrides Json    @default("{}")
-  timeZone                  String?
-  websiteUrl                String?
-  socialLinks               Json      @default("[]")
-  recoveryEmail             String?
-  lastSeenAt                DateTime?
-  lastLoginAt               DateTime?
-  createdAt                 DateTime  @default(now())
-  updatedAt                 DateTime  @updatedAt
-  disabledAt                DateTime?
-  deletedAt                 DateTime?
+  id                          String             @id @default(uuid()) @db.Uuid
+  email                       String             @unique
+  emailVerified               Boolean            @default(false)
+  emailVerifiedAt             DateTime?
+  username                    String             @unique
+  usernameNormalized          String             @unique
+  displayName                 String?
+  passwordHash                String
+  accountState                AccountState       @default(active)
+  onboardingVersion           Int                @default(0)
+  onboardingCompletedAt       DateTime?
+  termsAcceptedAt             DateTime?
+  termsVersion                String?
+  avatarUrl                   String?
+  usernameChangedAt           DateTime?
+  usernameChangeAvailableAt   DateTime?
+  twoFactorEnabled            Boolean            @default(false)
+  twoFactorSecretEncrypted    String?
+  pendingEmail                String?
+  pendingEmailTokenHash       String?
+  pendingEmailExpiresAt       DateTime?
+  jobTitle                    String?
+  phone                       String?
+  company                     String?
+  location                    String?
+  biography                   String?            @db.Text
+  profileBannerUrl            String?
+  customStatus                String?
+  statusExpiresAt             DateTime?
+  presenceStatus              UserPresenceStatus @default(online)
+  presenceStatusUpdatedAt     DateTime?
+  isInstanceOwner             Boolean            @default(false)
+  instancePermissionOverrides Json               @default("{}")
+  timeZone                    String?
+  websiteUrl                  String?
+  socialLinks                 Json               @default("[]")
+  recoveryEmail               String?
+  lastSeenAt                  DateTime?
+  lastLoginAt                 DateTime?
+  createdAt                   DateTime           @default(now())
+  updatedAt                   DateTime           @updatedAt
+  disabledAt                  DateTime?
+  deletedAt                   DateTime?
 
-  ownedWorkspaces          Workspace[]               @relation("WorkspaceOwner")
-  workspaceMemberships     WorkspaceMember[]
-  channelMemberships       ChannelMember[]
-  messages                 Message[]
-  reactions                MessageReaction[]
-  refreshTokens            RefreshToken[]
-  sessions                 UserSession[]
-  preference               UserPreference?
-  auditEvents              AuditEvent[]              @relation("AuditActor")
-  securityAuditLogs        SecurityAuditLog[]
-  updateHistoryEntries     UpdateHistoryEntry[]
-  exportJobs               DataExportJob[]
-  uploadedAttachments      Attachment[]
-  notificationPref         NotificationPreference?
-  uploadedGifLibraryItems  WorkspaceGif[]
-  gifFavorites             UserGifFavorite[]
-  recentGifs               UserRecentGif[]
-  emojiUsage               UserEmojiUsage[]
-  threadParticipants       ThreadParticipant[]
-  emailVerificationTokens  EmailVerificationToken[]
-  recoveryCodes            RecoveryCode[]
-  loginChallenges          LoginChallenge[]
-  twoFactorSetupChallenges TwoFactorSetupChallenge[]
-  createdConversations     Conversation[]            @relation("ConversationCreator")
-  assignedConversations    Conversation[]            @relation("ConversationAssignee")
-  conversationMessages     ConversationMessage[]
-  conversationParticipants ConversationParticipant[]
-  conversationMentions     ConversationMention[]
-  messageMentions          MessageMention[]          @relation("MentionedUser")
-  messageMentionsBy        MessageMention[]          @relation("MentionedByUser")
-  workspaceInvitesCreated  WorkspaceInvite[]
-  teamMemberships          TeamMember[]
-  installationAsAdmin      Installation?             @relation("InstallationAdministrator")
-  installationSessions     InstallationSession[]
-  instanceRoleAssignments  InstanceRoleAssignment[]
-  notifications            Notification[]            @relation("NotificationRecipient")
-  notificationActors       Notification[]            @relation("NotificationActor")
-  channelReadStates        ChannelReadState[]
-  notificationMutes        NotificationMute[]
+  ownedWorkspaces            Workspace[]                 @relation("WorkspaceOwner")
+  workspaceMemberships       WorkspaceMember[]
+  channelMemberships         ChannelMember[]
+  messages                   Message[]
+  reactions                  MessageReaction[]
+  refreshTokens              RefreshToken[]
+  sessions                   UserSession[]
+  preference                 UserPreference?
+  auditEvents                AuditEvent[]                @relation("AuditActor")
+  securityAuditLogs          SecurityAuditLog[]
+  updateHistoryEntries       UpdateHistoryEntry[]
+  exportJobs                 DataExportJob[]
+  uploadedAttachments        Attachment[]
+  notificationPref           NotificationPreference?
+  uploadedGifLibraryItems    WorkspaceGif[]
+  gifFavorites               UserGifFavorite[]
+  recentGifs                 UserRecentGif[]
+  emojiUsage                 UserEmojiUsage[]
+  threadParticipants         ThreadParticipant[]
+  emailVerificationTokens    EmailVerificationToken[]
+  passwordResetTokens        PasswordResetToken[]
+  registrationOperations     RegistrationOperation[]
+  workspaceInviteAcceptances WorkspaceInviteAcceptance[]
+  recoveryCodes              RecoveryCode[]
+  loginChallenges            LoginChallenge[]
+  twoFactorSetupChallenges   TwoFactorSetupChallenge[]
+  createdConversations       Conversation[]              @relation("ConversationCreator")
+  assignedConversations      Conversation[]              @relation("ConversationAssignee")
+  conversationMessages       ConversationMessage[]
+  conversationParticipants   ConversationParticipant[]
+  conversationMentions       ConversationMention[]
+  messageMentions            MessageMention[]            @relation("MentionedUser")
+  messageMentionsBy          MessageMention[]            @relation("MentionedByUser")
+  workspaceInvitesCreated    WorkspaceInvite[]
+  teamMemberships            TeamMember[]
+  installationAsAdmin        Installation?               @relation("InstallationAdministrator")
+  installationSessions       InstallationSession[]
+  instanceRoleAssignments    InstanceRoleAssignment[]
+  notifications              Notification[]              @relation("NotificationRecipient")
+  notificationActors         Notification[]              @relation("NotificationActor")
+  channelReadStates          ChannelReadState[]
+  notificationMutes          NotificationMute[]
 
-  ownedDmConversations     DmConversation[]          @relation("DmConversationOwner")
-  dmMemberships            DmMember[]
-  dmMessagesSent           DmMessage[]               @relation("DmMessageSender")
-  dmMessageHides           DmMessageHide[]
-  dmMessageReactions       DmMessageReaction[]
-  dmRequestsFrom           DmMessageRequest[]        @relation("DmRequestFrom")
-  dmRequestsTo             DmMessageRequest[]        @relation("DmRequestTo")
-  contactsOwned            ContactRelationship[]     @relation("ContactOwner")
-  contactsAsPeer           ContactRelationship[]     @relation("ContactPeer")
-  blocksCreated            UserBlock[]               @relation("Blocker")
-  blocksReceived           UserBlock[]               @relation("Blocked")
-  dmDrafts                 DmDraft[]
-  dmDeliveries             DmDelivery[]
-  dmPinnedMessages         DmPinnedMessage[]         @relation("DmPinActor")
-  dmSavedMessages          DmSavedMessage[]
-  dmMessageRevisions       DmMessageRevision[]       @relation("DmRevisionEditor")
-  dmThreadFollowers        DmThreadFollower[]
-  dmQuotationSnapshots     DmMessageQuotation[]      @relation("DmQuotationAuthor")
-  channelMessageRevisions  MessageRevision[]         @relation("ChannelRevisionEditor")
+  ownedDmConversations      DmConversation[]         @relation("DmConversationOwner")
+  dmMemberships             DmMember[]
+  dmMessagesSent            DmMessage[]              @relation("DmMessageSender")
+  dmMessageHides            DmMessageHide[]
+  dmMessageReactions        DmMessageReaction[]
+  dmRequestsFrom            DmMessageRequest[]       @relation("DmRequestFrom")
+  dmRequestsTo              DmMessageRequest[]       @relation("DmRequestTo")
+  contactsOwned             ContactRelationship[]    @relation("ContactOwner")
+  contactsAsPeer            ContactRelationship[]    @relation("ContactPeer")
+  blocksCreated             UserBlock[]              @relation("Blocker")
+  blocksReceived            UserBlock[]              @relation("Blocked")
+  dmDrafts                  DmDraft[]
+  dmDeliveries              DmDelivery[]
+  dmPinnedMessages          DmPinnedMessage[]        @relation("DmPinActor")
+  dmSavedMessages           DmSavedMessage[]
+  dmMessageRevisions        DmMessageRevision[]      @relation("DmRevisionEditor")
+  dmThreadFollowers         DmThreadFollower[]
+  dmQuotationSnapshots      DmMessageQuotation[]     @relation("DmQuotationAuthor")
+  channelMessageRevisions   MessageRevision[]        @relation("ChannelRevisionEditor")
   channelQuotationSnapshots MessageQuotation[]       @relation("ChannelQuotationAuthor")
-  channelPinnedMessages    ChannelPinnedMessage[]    @relation("ChannelPinActor")
-  channelSavedMessages     ChannelSavedMessage[]
-  nicknamesOwned           UserNickname[]            @relation("NicknameOwner")
-  nicknamesAsTarget        UserNickname[]            @relation("NicknameTarget")
-  privateNotesOwned        UserPrivateNote[]         @relation("NoteOwner")
-  privateNotesAsTarget     UserPrivateNote[]         @relation("NoteTarget")
-  dmReportsFiled           DmReport[]                @relation("DmReporter")
-  dmReportsAsTarget        DmReport[]                @relation("DmReportTarget")
-  mediaAttachmentsUploaded MediaAttachment[]         @relation("MediaAttachmentUploader")
-  mediaUploadSessions      MediaUploadSession[]
-  mediaBlobs               MediaBlob[]               @relation("MediaBlobCreator")
-  scheduledMessages        ScheduledMessage[]
-  channelDrafts            ChannelDraft[]
-  temporaryPolicies        TemporaryMessagePolicy[]  @relation("TemporaryPolicyAuthor")
-  temporaryViews           TemporaryMessageView[]
-  bulkDownloadJobs         BulkDownloadJob[]         @relation("BulkDownloadOwner")
+  channelPinnedMessages     ChannelPinnedMessage[]   @relation("ChannelPinActor")
+  channelSavedMessages      ChannelSavedMessage[]
+  nicknamesOwned            UserNickname[]           @relation("NicknameOwner")
+  nicknamesAsTarget         UserNickname[]           @relation("NicknameTarget")
+  privateNotesOwned         UserPrivateNote[]        @relation("NoteOwner")
+  privateNotesAsTarget      UserPrivateNote[]        @relation("NoteTarget")
+  dmReportsFiled            DmReport[]               @relation("DmReporter")
+  dmReportsAsTarget         DmReport[]               @relation("DmReportTarget")
+  mediaAttachmentsUploaded  MediaAttachment[]        @relation("MediaAttachmentUploader")
+  mediaUploadSessions       MediaUploadSession[]
+  mediaBlobs                MediaBlob[]              @relation("MediaBlobCreator")
+  scheduledMessages         ScheduledMessage[]
+  channelDrafts             ChannelDraft[]
+  temporaryPolicies         TemporaryMessagePolicy[] @relation("TemporaryPolicyAuthor")
+  temporaryViews            TemporaryMessageView[]
+  bulkDownloadJobs          BulkDownloadJob[]        @relation("BulkDownloadOwner")
 
   @@index([email])
   @@index([usernameNormalized])
@@ -305,17 +330,17 @@ model User {
 }
 
 model RefreshToken {
-  id                String        @id @default(uuid()) @db.Uuid
-  userId            String        @db.Uuid
-  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  sessionId         String?       @db.Uuid
-  session           UserSession?  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  tokenHash         String        @unique
+  id                String       @id @default(uuid()) @db.Uuid
+  userId            String       @db.Uuid
+  user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId         String?      @db.Uuid
+  session           UserSession? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  tokenHash         String       @unique
   expiresAt         DateTime
   revokedAt         DateTime?
-  replacedByTokenId String?       @db.Uuid
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
+  replacedByTokenId String?      @db.Uuid
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
 
   @@index([userId])
   @@index([sessionId])
@@ -344,14 +369,45 @@ model UserSession {
 }
 
 model EmailVerificationToken {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String   @db.Uuid
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tokenHash String   @unique
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
   expiresAt DateTime
-  createdAt DateTime @default(now())
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
 
   @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+}
+
+model RegistrationOperation {
+  id           String           @id @default(uuid()) @db.Uuid
+  operationKey String           @unique @db.VarChar(128)
+  email        String
+  userId       String?          @db.Uuid
+  user         User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  invitationId String?          @db.Uuid
+  invitation   WorkspaceInvite? @relation(fields: [invitationId], references: [id], onDelete: SetNull)
+  status       String           @default("pending") @db.VarChar(32)
+  expiresAt    DateTime
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@index([email, createdAt])
   @@index([expiresAt])
 }
 
@@ -380,12 +436,12 @@ model LoginChallenge {
 }
 
 model TwoFactorSetupChallenge {
-  id                      String   @id @default(uuid()) @db.Uuid
-  userId                  String   @db.Uuid
-  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  secretEncrypted         String
-  expiresAt               DateTime
-  createdAt               DateTime @default(now())
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @db.Uuid
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  secretEncrypted String
+  expiresAt       DateTime
+  createdAt       DateTime @default(now())
 
   @@index([userId])
 }
@@ -419,31 +475,31 @@ model UserPreference {
 // ---------------------------------------------------------------------------
 
 model Workspace {
-  id          String               @id @default(uuid()) @db.Uuid
-  name        String
-  slug        String               @unique
-  description String?
-  iconUrl     String?
-  visibility  WorkspaceVisibility  @default(private)
-  conversationsEnabled Boolean      @default(true)
-  foldersEnabled       Boolean      @default(true)
-  gifsEnabled          Boolean      @default(true)
-  ownerId     String               @db.Uuid
-  owner       User                 @relation("WorkspaceOwner", fields: [ownerId], references: [id])
-  createdAt   DateTime             @default(now())
-  updatedAt   DateTime             @updatedAt
-  deletedAt   DateTime?
+  id                   String              @id @default(uuid()) @db.Uuid
+  name                 String
+  slug                 String              @unique
+  description          String?
+  iconUrl              String?
+  visibility           WorkspaceVisibility @default(private)
+  conversationsEnabled Boolean             @default(true)
+  foldersEnabled       Boolean             @default(true)
+  gifsEnabled          Boolean             @default(true)
+  ownerId              String              @db.Uuid
+  owner                User                @relation("WorkspaceOwner", fields: [ownerId], references: [id])
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+  deletedAt            DateTime?
 
-  members       WorkspaceMember[]
-  channels      Channel[]
-  customRoles   WorkspaceRoleDefinition[]
-  conversations Conversation[]
-  teams         Team[]
-  labels        Label[]
-  folders       Folder[]
-  auditEvents   AuditEvent[]
-  invites       WorkspaceInvite[]
-  messageMentions MessageMention[]
+  members                  WorkspaceMember[]
+  channels                 Channel[]
+  customRoles              WorkspaceRoleDefinition[]
+  conversations            Conversation[]
+  teams                    Team[]
+  labels                   Label[]
+  folders                  Folder[]
+  auditEvents              AuditEvent[]
+  invites                  WorkspaceInvite[]
+  messageMentions          MessageMention[]
   messageChannelReferences MessageChannelReference[]
   messageLinks             MessageLink[]
   gifSettings              WorkspaceGifSettings?
@@ -455,18 +511,18 @@ model Workspace {
 }
 
 model WorkspaceMember {
-  id           String                   @id @default(uuid()) @db.Uuid
-  workspaceId  String                   @db.Uuid
-  workspace    Workspace                @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  userId       String                   @db.Uuid
-  user         User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role         WorkspaceRole            @default(member)
-  customRoleId String?                  @db.Uuid
-  customRole   WorkspaceRoleDefinition? @relation(fields: [customRoleId], references: [id], onDelete: SetNull)
-  workspaceDisplayName   String?
-  nicknameUpdatedAt      DateTime?
-  createdAt              DateTime                 @default(now())
-  updatedAt    DateTime                 @updatedAt
+  id                   String                   @id @default(uuid()) @db.Uuid
+  workspaceId          String                   @db.Uuid
+  workspace            Workspace                @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId               String                   @db.Uuid
+  user                 User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role                 WorkspaceRole            @default(member)
+  customRoleId         String?                  @db.Uuid
+  customRole           WorkspaceRoleDefinition? @relation(fields: [customRoleId], references: [id], onDelete: SetNull)
+  workspaceDisplayName String?
+  nicknameUpdatedAt    DateTime?
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime                 @updatedAt
 
   @@unique([workspaceId, userId])
   @@index([userId])
@@ -543,17 +599,17 @@ model Channel {
   updatedAt   DateTime    @updatedAt
   deletedAt   DateTime?
 
-  members       ChannelMember[]
-  messages      Message[]
-  conversations Conversation[]
-  messageReferences MessageChannelReference[]
-  messageLinks      MessageLink[]
-  readStates        ChannelReadState[]
-  mediaAttachments  MediaAttachment[]
+  members             ChannelMember[]
+  messages            Message[]
+  conversations       Conversation[]
+  messageReferences   MessageChannelReference[]
+  messageLinks        MessageLink[]
+  readStates          ChannelReadState[]
+  mediaAttachments    MediaAttachment[]
   mediaUploadSessions MediaUploadSession[]
-  pinnedMessages    ChannelPinnedMessage[]
-  scheduledMessages ScheduledMessage[]
-  drafts            ChannelDraft[]
+  pinnedMessages      ChannelPinnedMessage[]
+  scheduledMessages   ScheduledMessage[]
+  drafts              ChannelDraft[]
 
   @@unique([workspaceId, name])
   @@index([workspaceId])
@@ -749,32 +805,32 @@ model ChannelMember {
 // ---------------------------------------------------------------------------
 
 model Message {
-  id                   String             @id @default(uuid()) @db.Uuid
-  channelId            String             @db.Uuid
-  channel              Channel            @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  authorId             String             @db.Uuid
-  author               User               @relation(fields: [authorId], references: [id])
-  type                 MessageContentType @default(text)
-  encryptedContent     String             @db.Text
-  contentIv            String
-  contentAuthTag       String
-  encryptionKeyVersion Int                @default(1)
-  parentId             String?            @db.Uuid
-  parent               Message?           @relation("MessageThread", fields: [parentId], references: [id])
-  replies              Message[]          @relation("MessageThread")
-  replyToMessageId     String?            @db.Uuid
-  replyToMessage       Message?           @relation("MessageInlineReply", fields: [replyToMessageId], references: [id])
-  inlineReplies        Message[]          @relation("MessageInlineReply")
-  threadReplyCount     Int                @default(0)
-  lastThreadReplyAt    DateTime?
-  forwardedFromMessageId String?          @db.Uuid
-  forwardedFrom        Message?           @relation("ChannelForward", fields: [forwardedFromMessageId], references: [id], onDelete: SetNull)
-  forwards             Message[]          @relation("ChannelForward")
-  forwardAttribution   Boolean            @default(true)
-  editedAt             DateTime?
-  createdAt            DateTime           @default(now())
-  updatedAt            DateTime           @updatedAt
-  deletedAt            DateTime?
+  id                     String             @id @default(uuid()) @db.Uuid
+  channelId              String             @db.Uuid
+  channel                Channel            @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  authorId               String             @db.Uuid
+  author                 User               @relation(fields: [authorId], references: [id])
+  type                   MessageContentType @default(text)
+  encryptedContent       String             @db.Text
+  contentIv              String
+  contentAuthTag         String
+  encryptionKeyVersion   Int                @default(1)
+  parentId               String?            @db.Uuid
+  parent                 Message?           @relation("MessageThread", fields: [parentId], references: [id])
+  replies                Message[]          @relation("MessageThread")
+  replyToMessageId       String?            @db.Uuid
+  replyToMessage         Message?           @relation("MessageInlineReply", fields: [replyToMessageId], references: [id])
+  inlineReplies          Message[]          @relation("MessageInlineReply")
+  threadReplyCount       Int                @default(0)
+  lastThreadReplyAt      DateTime?
+  forwardedFromMessageId String?            @db.Uuid
+  forwardedFrom          Message?           @relation("ChannelForward", fields: [forwardedFromMessageId], references: [id], onDelete: SetNull)
+  forwards               Message[]          @relation("ChannelForward")
+  forwardAttribution     Boolean            @default(true)
+  editedAt               DateTime?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+  deletedAt              DateTime?
 
   reactions          MessageReaction[]
   attachments        Attachment[]
@@ -786,12 +842,12 @@ model Message {
   threadParticipants ThreadParticipant[]
   mediaLinks         MediaMessageLink[]
   revisions          MessageRevision[]
-  quotations         MessageQuotation[]   @relation("ChannelQuotationHost")
-  quotedBy           MessageQuotation[]   @relation("ChannelQuotationTarget")
+  quotations         MessageQuotation[]        @relation("ChannelQuotationHost")
+  quotedBy           MessageQuotation[]        @relation("ChannelQuotationTarget")
   channelPins        ChannelPinnedMessage[]
   channelSaves       ChannelSavedMessage[]
   temporaryPolicy    TemporaryMessagePolicy?
-  scheduledSource    ScheduledMessage?       @relation("ScheduledDeliveryMessage")
+  scheduledSource    ScheduledMessage?         @relation("ScheduledDeliveryMessage")
 
   @@index([channelId, createdAt])
   @@index([parentId])
@@ -801,17 +857,17 @@ model Message {
 }
 
 model MessageRevision {
-  id                   String    @id @default(uuid()) @db.Uuid
-  messageId            String    @db.Uuid
-  message              Message   @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  id                   String   @id @default(uuid()) @db.Uuid
+  messageId            String   @db.Uuid
+  message              Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
   revisionNumber       Int
-  editorId             String    @db.Uuid
-  editor               User      @relation("ChannelRevisionEditor", fields: [editorId], references: [id], onDelete: Cascade)
-  encryptedContent     String    @db.Text
+  editorId             String   @db.Uuid
+  editor               User     @relation("ChannelRevisionEditor", fields: [editorId], references: [id], onDelete: Cascade)
+  encryptedContent     String   @db.Text
   contentIv            String
   contentAuthTag       String
-  encryptionKeyVersion Int       @default(1)
-  createdAt            DateTime  @default(now())
+  encryptionKeyVersion Int      @default(1)
+  createdAt            DateTime @default(now())
 
   @@unique([messageId, revisionNumber])
   @@index([messageId, createdAt])
@@ -819,16 +875,16 @@ model MessageRevision {
 }
 
 model MessageQuotation {
-  id               String    @id @default(uuid()) @db.Uuid
-  messageId        String    @db.Uuid
-  message          Message   @relation("ChannelQuotationHost", fields: [messageId], references: [id], onDelete: Cascade)
-  quotedMessageId  String    @db.Uuid
-  quotedMessage    Message   @relation("ChannelQuotationTarget", fields: [quotedMessageId], references: [id], onDelete: Cascade)
-  sortOrder        Int       @default(0)
-  snapshotExcerpt  String    @db.VarChar(500)
-  snapshotAuthorId String    @db.Uuid
-  snapshotAuthor   User      @relation("ChannelQuotationAuthor", fields: [snapshotAuthorId], references: [id], onDelete: Cascade)
-  createdAt        DateTime  @default(now())
+  id               String   @id @default(uuid()) @db.Uuid
+  messageId        String   @db.Uuid
+  message          Message  @relation("ChannelQuotationHost", fields: [messageId], references: [id], onDelete: Cascade)
+  quotedMessageId  String   @db.Uuid
+  quotedMessage    Message  @relation("ChannelQuotationTarget", fields: [quotedMessageId], references: [id], onDelete: Cascade)
+  sortOrder        Int      @default(0)
+  snapshotExcerpt  String   @db.VarChar(500)
+  snapshotAuthorId String   @db.Uuid
+  snapshotAuthor   User     @relation("ChannelQuotationAuthor", fields: [snapshotAuthorId], references: [id], onDelete: Cascade)
+  createdAt        DateTime @default(now())
 
   @@unique([messageId, quotedMessageId])
   @@index([messageId, sortOrder])
@@ -836,14 +892,14 @@ model MessageQuotation {
 }
 
 model ChannelPinnedMessage {
-  id          String   @id @default(uuid()) @db.Uuid
-  channelId   String   @db.Uuid
-  channel     Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  messageId   String   @db.Uuid
-  message     Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  pinnedById  String   @db.Uuid
-  pinnedBy    User     @relation("ChannelPinActor", fields: [pinnedById], references: [id], onDelete: Cascade)
-  createdAt   DateTime @default(now())
+  id         String   @id @default(uuid()) @db.Uuid
+  channelId  String   @db.Uuid
+  channel    Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  messageId  String   @db.Uuid
+  message    Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  pinnedById String   @db.Uuid
+  pinnedBy   User     @relation("ChannelPinActor", fields: [pinnedById], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
 
   @@unique([channelId, messageId])
   @@index([channelId, createdAt])
@@ -900,20 +956,34 @@ model MessageChannelReference {
 }
 
 model WorkspaceInvite {
-  id          String    @id @default(uuid()) @db.Uuid
-  workspaceId String    @db.Uuid
-  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  code        String    @unique
-  createdById String    @db.Uuid
-  createdBy   User      @relation(fields: [createdById], references: [id], onDelete: Cascade)
-  expiresAt   DateTime?
-  maxUses     Int?
-  usesCount   Int       @default(0)
-  revokedAt   DateTime?
-  createdAt   DateTime  @default(now())
+  id                     String                      @id @default(uuid()) @db.Uuid
+  workspaceId            String                      @db.Uuid
+  workspace              Workspace                   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  code                   String                      @unique
+  createdById            String                      @db.Uuid
+  createdBy              User                        @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  expiresAt              DateTime?
+  maxUses                Int?
+  usesCount              Int                         @default(0)
+  revokedAt              DateTime?
+  createdAt              DateTime                    @default(now())
+  acceptances            WorkspaceInviteAcceptance[]
+  registrationOperations RegistrationOperation[]
 
   @@index([workspaceId, createdAt])
   @@index([code])
+}
+
+model WorkspaceInviteAcceptance {
+  id        String          @id @default(uuid()) @db.Uuid
+  inviteId  String          @db.Uuid
+  invite    WorkspaceInvite @relation(fields: [inviteId], references: [id], onDelete: Cascade)
+  userId    String          @db.Uuid
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime        @default(now())
+
+  @@unique([inviteId, userId])
+  @@index([userId, createdAt])
 }
 
 model MessageReaction {
@@ -963,21 +1033,21 @@ model UserEmojiUsage {
 // ---------------------------------------------------------------------------
 
 model Attachment {
-  id                     String               @id @default(uuid()) @db.Uuid
-  workspaceId            String?              @db.Uuid
-  messageId              String?              @db.Uuid
-  message                Message?             @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  conversationMessageId String?             @db.Uuid
-  uploaderId             String               @db.Uuid
-  uploader               User                 @relation(fields: [uploaderId], references: [id])
-  originalName           String
-  mimeType               String
-  sizeBytes              Int
-  encryptedPath          String
-  iv                     String
-  authTag                String
-  encryptionKeyVersion   Int                  @default(1)
-  createdAt              DateTime             @default(now())
+  id                    String   @id @default(uuid()) @db.Uuid
+  workspaceId           String?  @db.Uuid
+  messageId             String?  @db.Uuid
+  message               Message? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  conversationMessageId String?  @db.Uuid
+  uploaderId            String   @db.Uuid
+  uploader              User     @relation(fields: [uploaderId], references: [id])
+  originalName          String
+  mimeType              String
+  sizeBytes             Int
+  encryptedPath         String
+  iv                    String
+  authTag               String
+  encryptionKeyVersion  Int      @default(1)
+  createdAt             DateTime @default(now())
 
   @@index([messageId])
   @@index([conversationMessageId])
@@ -1102,23 +1172,23 @@ model UserRecentGif {
 }
 
 model WorkspaceGifSettings {
-  id                       String             @id @default(uuid()) @db.Uuid
-  workspaceId              String             @unique @db.Uuid
-  workspace                Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  provider                 GifProviderMode    @default(internal)
-  encryptedApiKey          String?            @db.Text
-  keyIv                    String?
-  keyAuthTag               String?
-  keyVersion               Int?
-  safeSearchLevel          GifSafeSearchLevel @default(workplace)
-  uploadsEnabled           Boolean            @default(true)
-  requireApproval          Boolean            @default(false)
-  searchLimitPerMinute     Int                @default(5)
-  hourlyRequestCap         Int                @default(30)
-  dailyRequestCap          Int                @default(200)
-  internalStorageLimitBytes BigInt            @default(524288000)
-  createdAt                DateTime           @default(now())
-  updatedAt                DateTime           @updatedAt
+  id                        String             @id @default(uuid()) @db.Uuid
+  workspaceId               String             @unique @db.Uuid
+  workspace                 Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  provider                  GifProviderMode    @default(internal)
+  encryptedApiKey           String?            @db.Text
+  keyIv                     String?
+  keyAuthTag                String?
+  keyVersion                Int?
+  safeSearchLevel           GifSafeSearchLevel @default(workplace)
+  uploadsEnabled            Boolean            @default(true)
+  requireApproval           Boolean            @default(false)
+  searchLimitPerMinute      Int                @default(5)
+  hourlyRequestCap          Int                @default(30)
+  dailyRequestCap           Int                @default(200)
+  internalStorageLimitBytes BigInt             @default(524288000)
+  createdAt                 DateTime           @default(now())
+  updatedAt                 DateTime           @updatedAt
 }
 
 model WorkspaceGif {
@@ -1182,18 +1252,18 @@ model UpdateHistoryEntry {
 }
 
 model UpdateSettings {
-  id                       String   @id @default("default")
-  enabled                  Boolean  @default(true)
-  automaticChecksEnabled   Boolean  @default(true)
-  checkIntervalHours       Int      @default(24)
-  channel                  String   @default("stable")
-  manifestSource           String   @default("local")
-  automaticRollbackEnabled Boolean  @default(true)
-  downloadTimeoutSeconds   Int      @default(900)
-  validationTimeoutSeconds Int      @default(300)
+  id                       String    @id @default("default")
+  enabled                  Boolean   @default(true)
+  automaticChecksEnabled   Boolean   @default(true)
+  checkIntervalHours       Int       @default(24)
+  channel                  String    @default("stable")
+  manifestSource           String    @default("local")
+  automaticRollbackEnabled Boolean   @default(true)
+  downloadTimeoutSeconds   Int       @default(900)
+  validationTimeoutSeconds Int       @default(300)
   lastCheckedAt            DateTime?
   lastAvailableVersion     String?
-  updatedAt                DateTime @updatedAt
+  updatedAt                DateTime  @updatedAt
 }
 
 // ---------------------------------------------------------------------------
@@ -1247,26 +1317,27 @@ model InstanceRoleAssignment {
 }
 
 model Installation {
-  id                    String            @id @default("default")
-  state                 InstallationState @default(not_started)
-  completedSteps        Json              @default("[]")
-  selectedLanguage      String?
-  administratorUserId   String?           @unique @db.Uuid
-  administratorUser     User?             @relation("InstallationAdministrator", fields: [administratorUserId], references: [id], onDelete: SetNull)
-  instanceConfig        Json?
-  storageConfig         Json?
-  networkConfig         Json?
-  startupConfig         Json?
-  backupConfig          Json?
-  validationProgress    Json?
-  failureStage          String?
-  diagnosticReference   String?
-  installedVersion      String?
-  lockToken             String?
-  lockExpiresAt         DateTime?
-  completedAt           DateTime?
-  createdAt             DateTime          @default(now())
-  updatedAt             DateTime          @updatedAt
+  id                  String             @id @default("default")
+  state               InstallationState  @default(not_started)
+  completedSteps      Json               @default("[]")
+  selectedLanguage    String?
+  administratorUserId String?            @unique @db.Uuid
+  administratorUser   User?              @relation("InstallationAdministrator", fields: [administratorUserId], references: [id], onDelete: SetNull)
+  registrationPolicy  RegistrationPolicy @default(open)
+  instanceConfig      Json?
+  storageConfig       Json?
+  networkConfig       Json?
+  startupConfig       Json?
+  backupConfig        Json?
+  validationProgress  Json?
+  failureStage        String?
+  diagnosticReference String?
+  installedVersion    String?
+  lockToken           String?
+  lockExpiresAt       DateTime?
+  completedAt         DateTime?
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
 
   sessions InstallationSession[]
 }
@@ -1290,27 +1361,27 @@ model InstallationSession {
 // ---------------------------------------------------------------------------
 
 model Notification {
-  id               String               @id @default(uuid()) @db.Uuid
-  userId           String               @db.Uuid
-  user             User                 @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
-  type             String
-  priority         NotificationPriority @default(normal)
-  workspaceId      String?              @db.Uuid
-  channelId        String?              @db.Uuid
-  conversationId   String?              @db.Uuid
-  messageId        String?              @db.Uuid
-  actorUserId      String?              @db.Uuid
-  actorUser        User?                @relation("NotificationActor", fields: [actorUserId], references: [id], onDelete: SetNull)
-  titleKey         String
-  preview          String?              @db.VarChar(280)
-  metadata         Json                 @default("{}")
-  deduplicationKey String
-  countsAsImportant Boolean             @default(false)
-  readAt           DateTime?
-  dismissedAt      DateTime?
+  id                 String               @id @default(uuid()) @db.Uuid
+  userId             String               @db.Uuid
+  user               User                 @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  type               String
+  priority           NotificationPriority @default(normal)
+  workspaceId        String?              @db.Uuid
+  channelId          String?              @db.Uuid
+  conversationId     String?              @db.Uuid
+  messageId          String?              @db.Uuid
+  actorUserId        String?              @db.Uuid
+  actorUser          User?                @relation("NotificationActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  titleKey           String
+  preview            String?              @db.VarChar(280)
+  metadata           Json                 @default("{}")
+  deduplicationKey   String
+  countsAsImportant  Boolean              @default(false)
+  readAt             DateTime?
+  dismissedAt        DateTime?
   desktopDeliveredAt DateTime?
-  createdAt        DateTime             @default(now())
-  updatedAt        DateTime             @updatedAt
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
 
   @@unique([userId, deduplicationKey])
   @@index([userId, readAt, createdAt])
@@ -1323,17 +1394,17 @@ model Notification {
 }
 
 model ChannelReadState {
-  id                  String    @id @default(uuid()) @db.Uuid
-  userId              String    @db.Uuid
-  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  channelId           String    @db.Uuid
-  channel             Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  lastReadMessageId   String?   @db.Uuid
-  lastReadAt          DateTime?
-  unreadCount         Int       @default(0)
-  importantUnreadCount Int      @default(0)
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
+  id                   String    @id @default(uuid()) @db.Uuid
+  userId               String    @db.Uuid
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channelId            String    @db.Uuid
+  channel              Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  lastReadMessageId    String?   @db.Uuid
+  lastReadAt           DateTime?
+  unreadCount          Int       @default(0)
+  importantUnreadCount Int       @default(0)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
   @@unique([userId, channelId])
   @@index([userId, unreadCount])
@@ -1342,14 +1413,14 @@ model ChannelReadState {
 }
 
 model NotificationMute {
-  id         String                @id @default(uuid()) @db.Uuid
-  userId     String                @db.Uuid
-  user       User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id         String                 @id @default(uuid()) @db.Uuid
+  userId     String                 @db.Uuid
+  user       User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
   targetType NotificationMuteTarget
-  targetId   String                @db.Uuid
+  targetId   String                 @db.Uuid
   mutedUntil DateTime?
-  createdAt  DateTime              @default(now())
-  updatedAt  DateTime              @updatedAt
+  createdAt  DateTime               @default(now())
+  updatedAt  DateTime               @updatedAt
 
   @@unique([userId, targetType, targetId])
   @@index([userId, mutedUntil])
@@ -1361,29 +1432,29 @@ model NotificationMute {
 // ---------------------------------------------------------------------------
 
 model DmConversation {
-  id                String               @id @default(uuid()) @db.Uuid
+  id                String              @id @default(uuid()) @db.Uuid
   type              DmConversationType
   /// Sorted "userA:userB" for DIRECT uniqueness; null for GROUP.
-  participantKey    String?              @unique
+  participantKey    String?             @unique
   name              String?
   iconUrl           String?
-  ownerId           String?              @db.Uuid
-  owner             User?                @relation("DmConversationOwner", fields: [ownerId], references: [id], onDelete: SetNull)
-  historyVisibility DmHistoryVisibility  @default(FROM_JOIN)
+  ownerId           String?             @db.Uuid
+  owner             User?               @relation("DmConversationOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  historyVisibility DmHistoryVisibility @default(FROM_JOIN)
   lastMessageAt     DateTime?
-  lastMessageId     String?              @db.Uuid
-  createdAt         DateTime             @default(now())
-  updatedAt         DateTime             @updatedAt
+  lastMessageId     String?             @db.Uuid
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
 
-  members            DmMember[]
-  messages           DmMessage[]
-  requests           DmMessageRequest[]
-  drafts             DmDraft[]
-  pins               DmPinnedMessage[]
-  reports            DmReport[]
-  mediaAttachments   MediaAttachment[]
+  members             DmMember[]
+  messages            DmMessage[]
+  requests            DmMessageRequest[]
+  drafts              DmDraft[]
+  pins                DmPinnedMessage[]
+  reports             DmReport[]
+  mediaAttachments    MediaAttachment[]
   mediaUploadSessions MediaUploadSession[]
-  scheduledMessages  ScheduledMessage[]
+  scheduledMessages   ScheduledMessage[]
 
   @@index([type, lastMessageAt])
   @@index([ownerId])
@@ -1423,52 +1494,52 @@ model DmMember {
 }
 
 model DmMessage {
-  id                   String         @id @default(uuid()) @db.Uuid
-  conversationId       String         @db.Uuid
-  conversation         DmConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  senderId             String         @db.Uuid
-  sender               User           @relation("DmMessageSender", fields: [senderId], references: [id])
-  type                 DmMessageType  @default(text)
-  systemKind           DmSystemKind?
-  encryptedContent     String         @db.Text
-  contentIv            String
-  contentAuthTag       String
-  encryptionKeyVersion Int            @default(1)
+  id                     String         @id @default(uuid()) @db.Uuid
+  conversationId         String         @db.Uuid
+  conversation           DmConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId               String         @db.Uuid
+  sender                 User           @relation("DmMessageSender", fields: [senderId], references: [id])
+  type                   DmMessageType  @default(text)
+  systemKind             DmSystemKind?
+  encryptedContent       String         @db.Text
+  contentIv              String
+  contentAuthTag         String
+  encryptionKeyVersion   Int            @default(1)
   /// Plaintext excerpt for membership-scoped search (never logged).
-  searchText           String?        @db.Text
-  replyToMessageId     String?        @db.Uuid
-  replyToMessage       DmMessage?     @relation("DmInlineReply", fields: [replyToMessageId], references: [id], onDelete: SetNull)
-  inlineReplies        DmMessage[]    @relation("DmInlineReply")
+  searchText             String?        @db.Text
+  replyToMessageId       String?        @db.Uuid
+  replyToMessage         DmMessage?     @relation("DmInlineReply", fields: [replyToMessageId], references: [id], onDelete: SetNull)
+  inlineReplies          DmMessage[]    @relation("DmInlineReply")
   /// Thread root (null = main timeline / thread root message).
-  parentId             String?        @db.Uuid
-  parent               DmMessage?     @relation("DmThread", fields: [parentId], references: [id], onDelete: Cascade)
-  threadReplies        DmMessage[]    @relation("DmThread")
-  threadReplyCount     Int            @default(0)
-  lastThreadReplyAt    DateTime?
-  forwardedFromMessageId String?      @db.Uuid
-  forwardedFrom        DmMessage?     @relation("DmForward", fields: [forwardedFromMessageId], references: [id], onDelete: SetNull)
-  forwards             DmMessage[]    @relation("DmForward")
-  forwardAttribution   Boolean        @default(true)
-  editedAt             DateTime?
-  deletedAt            DateTime?
-  deletedForEveryone   Boolean        @default(false)
-  clientMessageId      String?
-  sequence             BigInt         @default(0)
-  createdAt            DateTime       @default(now())
-  updatedAt            DateTime       @updatedAt
+  parentId               String?        @db.Uuid
+  parent                 DmMessage?     @relation("DmThread", fields: [parentId], references: [id], onDelete: Cascade)
+  threadReplies          DmMessage[]    @relation("DmThread")
+  threadReplyCount       Int            @default(0)
+  lastThreadReplyAt      DateTime?
+  forwardedFromMessageId String?        @db.Uuid
+  forwardedFrom          DmMessage?     @relation("DmForward", fields: [forwardedFromMessageId], references: [id], onDelete: SetNull)
+  forwards               DmMessage[]    @relation("DmForward")
+  forwardAttribution     Boolean        @default(true)
+  editedAt               DateTime?
+  deletedAt              DateTime?
+  deletedForEveryone     Boolean        @default(false)
+  clientMessageId        String?
+  sequence               BigInt         @default(0)
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
 
-  hides        DmMessageHide[]
-  reactions    DmMessageReaction[]
-  deliveries   DmDelivery[]
-  pins         DmPinnedMessage[]
-  saves        DmSavedMessage[]
-  mediaLinks   MediaMessageLink[]
-  revisions    DmMessageRevision[]
-  quotations   DmMessageQuotation[] @relation("DmQuotationHost")
-  quotedBy     DmMessageQuotation[] @relation("DmQuotationTarget")
+  hides           DmMessageHide[]
+  reactions       DmMessageReaction[]
+  deliveries      DmDelivery[]
+  pins            DmPinnedMessage[]
+  saves           DmSavedMessage[]
+  mediaLinks      MediaMessageLink[]
+  revisions       DmMessageRevision[]
+  quotations      DmMessageQuotation[]    @relation("DmQuotationHost")
+  quotedBy        DmMessageQuotation[]    @relation("DmQuotationTarget")
   threadFollowers DmThreadFollower[]
   temporaryPolicy TemporaryMessagePolicy?
-  scheduledSource ScheduledMessage? @relation("ScheduledDeliveryDmMessage")
+  scheduledSource ScheduledMessage?       @relation("ScheduledDeliveryDmMessage")
 
   @@unique([senderId, conversationId, clientMessageId])
   @@index([conversationId, sequence])
@@ -1569,10 +1640,10 @@ model DmMessageRequest {
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 
+  @@unique([fromUserId, toUserId, conversationId])
   @@index([toUserId, status, createdAt])
   @@index([fromUserId, status])
   @@index([conversationId])
-  @@unique([fromUserId, toUserId, conversationId])
 }
 
 model ContactRelationship {
@@ -1689,19 +1760,19 @@ model UserPrivateNote {
 }
 
 model DmReport {
-  id             String              @id @default(uuid()) @db.Uuid
-  reporterId     String              @db.Uuid
-  reporter       User                @relation("DmReporter", fields: [reporterId], references: [id], onDelete: Cascade)
-  targetUserId   String?             @db.Uuid
-  targetUser     User?               @relation("DmReportTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
-  conversationId String?             @db.Uuid
-  conversation   DmConversation?     @relation(fields: [conversationId], references: [id], onDelete: SetNull)
-  messageId      String?             @db.Uuid
-  reason         DmReportReason
-  destination    DmReportDestination @default(local_instance)
-  comment        String?             @db.VarChar(1000)
-  contextMessageIds Json             @default("[]")
-  createdAt      DateTime            @default(now())
+  id                String              @id @default(uuid()) @db.Uuid
+  reporterId        String              @db.Uuid
+  reporter          User                @relation("DmReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  targetUserId      String?             @db.Uuid
+  targetUser        User?               @relation("DmReportTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
+  conversationId    String?             @db.Uuid
+  conversation      DmConversation?     @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  messageId         String?             @db.Uuid
+  reason            DmReportReason
+  destination       DmReportDestination @default(local_instance)
+  comment           String?             @db.VarChar(1000)
+  contextMessageIds Json                @default("[]")
+  createdAt         DateTime            @default(now())
 
   @@index([reporterId, createdAt])
   @@index([targetUserId, createdAt])
@@ -1797,12 +1868,12 @@ model MediaBlob {
   deletedAt             DateTime?
   eligibleForDeletionAt DateTime?
 
-  primaryFor     MediaAttachment[] @relation("MediaPrimaryBlob")
-  thumbnailFor   MediaAttachment[] @relation("MediaThumbnailBlob")
-  previewFor     MediaAttachment[] @relation("MediaPreviewBlob")
-  fullscreenFor  MediaAttachment[] @relation("MediaFullscreenBlob")
-  posterFor      MediaAttachment[] @relation("MediaPosterBlob")
-  originalFor    MediaAttachment[] @relation("MediaOriginalBlob")
+  primaryFor       MediaAttachment[] @relation("MediaPrimaryBlob")
+  thumbnailFor     MediaAttachment[] @relation("MediaThumbnailBlob")
+  previewFor       MediaAttachment[] @relation("MediaPreviewBlob")
+  fullscreenFor    MediaAttachment[] @relation("MediaFullscreenBlob")
+  posterFor        MediaAttachment[] @relation("MediaPosterBlob")
+  originalFor      MediaAttachment[] @relation("MediaOriginalBlob")
   compatibilityFor MediaAttachment[] @relation("MediaCompatibilityBlob")
 
   @@unique([checksumSha256])
@@ -1812,79 +1883,79 @@ model MediaBlob {
 }
 
 model MediaAttachment {
-  id                 String                @id @default(uuid()) @db.Uuid
-  publicId           String                @unique
-  uploaderId         String                @db.Uuid
-  uploader           User                  @relation("MediaAttachmentUploader", fields: [uploaderId], references: [id], onDelete: Cascade)
-  dmConversationId   String?               @db.Uuid
-  dmConversation     DmConversation?       @relation(fields: [dmConversationId], references: [id], onDelete: Cascade)
-  channelId          String?               @db.Uuid
-  channel            Channel?              @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  originalFilename   String
-  sanitizedFilename  String
-  clientMimeType     String?
-  detectedMimeType   String
-  mediaCategory      MediaCategory
-  fileExtension      String
-  primaryBlobId      String?               @db.Uuid
-  primaryBlob        MediaBlob?            @relation("MediaPrimaryBlob", fields: [primaryBlobId], references: [id], onDelete: SetNull)
-  thumbnailBlobId    String?               @db.Uuid
-  thumbnailBlob      MediaBlob?            @relation("MediaThumbnailBlob", fields: [thumbnailBlobId], references: [id], onDelete: SetNull)
-  previewBlobId      String?               @db.Uuid
-  previewBlob        MediaBlob?            @relation("MediaPreviewBlob", fields: [previewBlobId], references: [id], onDelete: SetNull)
-  fullscreenBlobId   String?               @db.Uuid
-  fullscreenBlob     MediaBlob?            @relation("MediaFullscreenBlob", fields: [fullscreenBlobId], references: [id], onDelete: SetNull)
-  posterBlobId       String?               @db.Uuid
-  posterBlob         MediaBlob?            @relation("MediaPosterBlob", fields: [posterBlobId], references: [id], onDelete: SetNull)
-  originalBlobId     String?               @db.Uuid
-  originalBlob       MediaBlob?            @relation("MediaOriginalBlob", fields: [originalBlobId], references: [id], onDelete: SetNull)
-  compatibilityBlobId String?              @db.Uuid
-  compatibilityBlob  MediaBlob?            @relation("MediaCompatibilityBlob", fields: [compatibilityBlobId], references: [id], onDelete: SetNull)
-  originalSizeBytes  BigInt
-  optimizedSizeBytes BigInt?
-  compressionRatio   Float?
-  width              Int?
-  height             Int?
-  durationMs         Int?
-  frameRate          Float?
-  audioBitrate       Int?
-  videoCodec         String?
-  audioCodec         String?
-  checksumSha256     String
-  perceptualHash     String?
-  status             MediaProcessingStatus @default(pending)
-  progress           Int                   @default(0)
-  processingError    String?
-  sendAsDocument     Boolean               @default(false)
-  pageCount          Int?
-  sheetCount         Int?
-  slideCount         Int?
-  archiveEntryCount  Int?
+  id                       String                @id @default(uuid()) @db.Uuid
+  publicId                 String                @unique
+  uploaderId               String                @db.Uuid
+  uploader                 User                  @relation("MediaAttachmentUploader", fields: [uploaderId], references: [id], onDelete: Cascade)
+  dmConversationId         String?               @db.Uuid
+  dmConversation           DmConversation?       @relation(fields: [dmConversationId], references: [id], onDelete: Cascade)
+  channelId                String?               @db.Uuid
+  channel                  Channel?              @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  originalFilename         String
+  sanitizedFilename        String
+  clientMimeType           String?
+  detectedMimeType         String
+  mediaCategory            MediaCategory
+  fileExtension            String
+  primaryBlobId            String?               @db.Uuid
+  primaryBlob              MediaBlob?            @relation("MediaPrimaryBlob", fields: [primaryBlobId], references: [id], onDelete: SetNull)
+  thumbnailBlobId          String?               @db.Uuid
+  thumbnailBlob            MediaBlob?            @relation("MediaThumbnailBlob", fields: [thumbnailBlobId], references: [id], onDelete: SetNull)
+  previewBlobId            String?               @db.Uuid
+  previewBlob              MediaBlob?            @relation("MediaPreviewBlob", fields: [previewBlobId], references: [id], onDelete: SetNull)
+  fullscreenBlobId         String?               @db.Uuid
+  fullscreenBlob           MediaBlob?            @relation("MediaFullscreenBlob", fields: [fullscreenBlobId], references: [id], onDelete: SetNull)
+  posterBlobId             String?               @db.Uuid
+  posterBlob               MediaBlob?            @relation("MediaPosterBlob", fields: [posterBlobId], references: [id], onDelete: SetNull)
+  originalBlobId           String?               @db.Uuid
+  originalBlob             MediaBlob?            @relation("MediaOriginalBlob", fields: [originalBlobId], references: [id], onDelete: SetNull)
+  compatibilityBlobId      String?               @db.Uuid
+  compatibilityBlob        MediaBlob?            @relation("MediaCompatibilityBlob", fields: [compatibilityBlobId], references: [id], onDelete: SetNull)
+  originalSizeBytes        BigInt
+  optimizedSizeBytes       BigInt?
+  compressionRatio         Float?
+  width                    Int?
+  height                   Int?
+  durationMs               Int?
+  frameRate                Float?
+  audioBitrate             Int?
+  videoCodec               String?
+  audioCodec               String?
+  checksumSha256           String
+  perceptualHash           String?
+  status                   MediaProcessingStatus @default(pending)
+  progress                 Int                   @default(0)
+  processingError          String?
+  sendAsDocument           Boolean               @default(false)
+  pageCount                Int?
+  sheetCount               Int?
+  slideCount               Int?
+  archiveEntryCount        Int?
   archiveUncompressedBytes BigInt?
-  waveformJson       Json?
-  hasMacros          Boolean               @default(false)
-  detectedLanguage   String?
-  detectedCodeLanguage String?
-  previewExcerpt     String?               @db.VarChar(500)
-  extractedTextBytes Int?
-  searchDocumentVersion Int                @default(0)
-  lastIndexedAt      DateTime?
-  metadataStatus     DocumentTaskStatus    @default(pending)
-  previewStatus      DocumentTaskStatus    @default(pending)
-  textExtractStatus  DocumentTaskStatus    @default(pending)
-  searchIndexStatus  DocumentTaskStatus    @default(pending)
-  createdAt          DateTime              @default(now())
-  updatedAt          DateTime              @updatedAt
-  expiresAt          DateTime?
-  deletedAt          DateTime?
-  referenceCount     Int                   @default(0)
+  waveformJson             Json?
+  hasMacros                Boolean               @default(false)
+  detectedLanguage         String?
+  detectedCodeLanguage     String?
+  previewExcerpt           String?               @db.VarChar(500)
+  extractedTextBytes       Int?
+  searchDocumentVersion    Int                   @default(0)
+  lastIndexedAt            DateTime?
+  metadataStatus           DocumentTaskStatus    @default(pending)
+  previewStatus            DocumentTaskStatus    @default(pending)
+  textExtractStatus        DocumentTaskStatus    @default(pending)
+  searchIndexStatus        DocumentTaskStatus    @default(pending)
+  createdAt                DateTime              @default(now())
+  updatedAt                DateTime              @updatedAt
+  expiresAt                DateTime?
+  deletedAt                DateTime?
+  referenceCount           Int                   @default(0)
 
-  messageLinks MediaMessageLink[]
-  uploadSession MediaUploadSession?
-  jobs         MediaProcessingJob[]
-  scheduledLinks ScheduledMessageAttachment[]
+  messageLinks    MediaMessageLink[]
+  uploadSession   MediaUploadSession?
+  jobs            MediaProcessingJob[]
+  scheduledLinks  ScheduledMessageAttachment[]
   documentExtract DocumentExtract?
-  bulkJobItems BulkDownloadJobItem[]
+  bulkJobItems    BulkDownloadJobItem[]
 
   @@index([uploaderId, createdAt])
   @@index([dmConversationId, createdAt])
@@ -1900,20 +1971,20 @@ model MediaAttachment {
 
 /// Bounded extracted document content (not stored on every message row).
 model DocumentExtract {
-  id                 String             @id @default(uuid()) @db.Uuid
-  mediaAttachmentId  String             @unique @db.Uuid
-  mediaAttachment    MediaAttachment    @relation(fields: [mediaAttachmentId], references: [id], onDelete: Cascade)
-  checksumSha256     String
-  status             DocumentTaskStatus @default(pending)
-  extractor          String?
-  language           String?
-  totalChars         Int                @default(0)
-  segmentCount       Int                @default(0)
-  error              String?
-  version            Int                @default(1)
-  createdAt          DateTime           @default(now())
-  updatedAt          DateTime           @updatedAt
-  indexedAt          DateTime?
+  id                String             @id @default(uuid()) @db.Uuid
+  mediaAttachmentId String             @unique @db.Uuid
+  mediaAttachment   MediaAttachment    @relation(fields: [mediaAttachmentId], references: [id], onDelete: Cascade)
+  checksumSha256    String
+  status            DocumentTaskStatus @default(pending)
+  extractor         String?
+  language          String?
+  totalChars        Int                @default(0)
+  segmentCount      Int                @default(0)
+  error             String?
+  version           Int                @default(1)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  indexedAt         DateTime?
 
   segments DocumentTextSegment[]
 
@@ -1939,26 +2010,26 @@ model DocumentTextSegment {
 }
 
 model BulkDownloadJob {
-  id                 String             @id @default(uuid()) @db.Uuid
-  publicId           String             @unique
-  ownerId            String             @db.Uuid
-  owner              User               @relation("BulkDownloadOwner", fields: [ownerId], references: [id], onDelete: Cascade)
-  dmConversationId   String?            @db.Uuid
-  channelId          String?            @db.Uuid
-  status             BulkDownloadStatus @default(pending)
-  progress           Int                @default(0)
-  itemCount          Int                @default(0)
-  totalSourceBytes   BigInt             @default(0)
-  archiveBytes       BigInt?
-  archiveStorageKey  String?
-  archiveFilename    String?
-  error              String?
-  createdAt          DateTime           @default(now())
-  updatedAt          DateTime           @updatedAt
-  readyAt            DateTime?
-  expiresAt          DateTime?
-  cancelledAt        DateTime?
-  downloadedAt       DateTime?
+  id                String             @id @default(uuid()) @db.Uuid
+  publicId          String             @unique
+  ownerId           String             @db.Uuid
+  owner             User               @relation("BulkDownloadOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  dmConversationId  String?            @db.Uuid
+  channelId         String?            @db.Uuid
+  status            BulkDownloadStatus @default(pending)
+  progress          Int                @default(0)
+  itemCount         Int                @default(0)
+  totalSourceBytes  BigInt             @default(0)
+  archiveBytes      BigInt?
+  archiveStorageKey String?
+  archiveFilename   String?
+  error             String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  readyAt           DateTime?
+  expiresAt         DateTime?
+  cancelledAt       DateTime?
+  downloadedAt      DateTime?
 
   items BulkDownloadJobItem[]
 
@@ -2059,29 +2130,29 @@ model MediaProcessingJob {
 }
 
 model MediaStorageSettings {
-  id                         String   @id @default(uuid()) @db.Uuid
-  maxFileSizeBytes           BigInt   @default(104857600)
-  maxImageBytes              BigInt   @default(26214400)
-  maxVideoBytes              BigInt   @default(524288000)
-  maxAudioBytes              BigInt   @default(52428800)
-  maxDocumentBytes           BigInt   @default(104857600)
-  maxFilesPerMessage         Int      @default(10)
-  maxUserStorageBytes        BigInt?
-  maxServerStorageBytes      BigInt?
-  allowedExtensionsCsv       String   @default("")
-  blockedExtensionsCsv       String   @default("exe,bat,cmd,com,msi,scr,js,vbs,ps1,dll")
-  imageQualityProfile        String   @default("balanced")
-  videoQualityProfile        String   @default("economy")
-  maxVideoResolution         Int      @default(1080)
-  maxVideoDurationSec        Int      @default(600)
-  av1Enabled                 Boolean  @default(false)
-  originalRetention          Boolean  @default(false)
-  tempRetentionHours         Int      @default(1)
-  deletedGraceDays           Int      @default(7)
-  antivirusEnabled           Boolean  @default(false)
-  storageWarningPercent      Int      @default(85)
-  updatedAt                  DateTime @updatedAt
-  createdAt                  DateTime @default(now())
+  id                    String   @id @default(uuid()) @db.Uuid
+  maxFileSizeBytes      BigInt   @default(104857600)
+  maxImageBytes         BigInt   @default(26214400)
+  maxVideoBytes         BigInt   @default(524288000)
+  maxAudioBytes         BigInt   @default(52428800)
+  maxDocumentBytes      BigInt   @default(104857600)
+  maxFilesPerMessage    Int      @default(10)
+  maxUserStorageBytes   BigInt?
+  maxServerStorageBytes BigInt?
+  allowedExtensionsCsv  String   @default("")
+  blockedExtensionsCsv  String   @default("exe,bat,cmd,com,msi,scr,js,vbs,ps1,dll")
+  imageQualityProfile   String   @default("balanced")
+  videoQualityProfile   String   @default("economy")
+  maxVideoResolution    Int      @default(1080)
+  maxVideoDurationSec   Int      @default(600)
+  av1Enabled            Boolean  @default(false)
+  originalRetention     Boolean  @default(false)
+  tempRetentionHours    Int      @default(1)
+  deletedGraceDays      Int      @default(7)
+  antivirusEnabled      Boolean  @default(false)
+  storageWarningPercent Int      @default(85)
+  updatedAt             DateTime @updatedAt
+  createdAt             DateTime @default(now())
 }
 
 // ---------------------------------------------------------------------------
@@ -2115,39 +2186,39 @@ enum TemporaryMessageState {
 
 /// Author-only scheduled send. Converted into a normal message at delivery time.
 model ScheduledMessage {
-  id                 String                 @id @default(uuid()) @db.Uuid
-  authorId           String                 @db.Uuid
-  author             User                   @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  channelId          String?                @db.Uuid
-  channel            Channel?               @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  dmConversationId   String?                @db.Uuid
-  dmConversation     DmConversation?        @relation(fields: [dmConversationId], references: [id], onDelete: Cascade)
-  content            String                 @db.Text @default("")
-  parentId           String?                @db.Uuid
-  replyToMessageId   String?                @db.Uuid
-  quotedMessageIds   Json                   @default("[]")
-  mentionedUserIds   Json                   @default("[]")
-  mentionedChannelIds Json                  @default("[]")
-  attachmentSpoilers Json                   @default("[]")
-  captions           Json                   @default("[]")
-  clientMessageId    String?
-  temporaryKind      TemporaryPolicyKind?
+  id                   String                 @id @default(uuid()) @db.Uuid
+  authorId             String                 @db.Uuid
+  author               User                   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  channelId            String?                @db.Uuid
+  channel              Channel?               @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  dmConversationId     String?                @db.Uuid
+  dmConversation       DmConversation?        @relation(fields: [dmConversationId], references: [id], onDelete: Cascade)
+  content              String                 @default("") @db.Text
+  parentId             String?                @db.Uuid
+  replyToMessageId     String?                @db.Uuid
+  quotedMessageIds     Json                   @default("[]")
+  mentionedUserIds     Json                   @default("[]")
+  mentionedChannelIds  Json                   @default("[]")
+  attachmentSpoilers   Json                   @default("[]")
+  captions             Json                   @default("[]")
+  clientMessageId      String?
+  temporaryKind        TemporaryPolicyKind?
   temporaryDurationSec Int?
-  timezone           String?
-  scheduledFor       DateTime
-  status             ScheduledMessageStatus @default(scheduled)
-  failureReason      String?
-  attempts           Int                    @default(0)
-  maxAttempts        Int                    @default(5)
-  idempotencyKey     String                 @unique
-  deliveredMessageId String?                @unique @db.Uuid
-  deliveredMessage   Message?               @relation("ScheduledDeliveryMessage", fields: [deliveredMessageId], references: [id], onDelete: SetNull)
-  deliveredDmMessageId String?              @unique @db.Uuid
-  deliveredDmMessage DmMessage?             @relation("ScheduledDeliveryDmMessage", fields: [deliveredDmMessageId], references: [id], onDelete: SetNull)
-  createdAt          DateTime               @default(now())
-  updatedAt          DateTime               @updatedAt
-  cancelledAt        DateTime?
-  sentAt             DateTime?
+  timezone             String?
+  scheduledFor         DateTime
+  status               ScheduledMessageStatus @default(scheduled)
+  failureReason        String?
+  attempts             Int                    @default(0)
+  maxAttempts          Int                    @default(5)
+  idempotencyKey       String                 @unique
+  deliveredMessageId   String?                @unique @db.Uuid
+  deliveredMessage     Message?               @relation("ScheduledDeliveryMessage", fields: [deliveredMessageId], references: [id], onDelete: SetNull)
+  deliveredDmMessageId String?                @unique @db.Uuid
+  deliveredDmMessage   DmMessage?             @relation("ScheduledDeliveryDmMessage", fields: [deliveredDmMessageId], references: [id], onDelete: SetNull)
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt
+  cancelledAt          DateTime?
+  sentAt               DateTime?
 
   attachments ScheduledMessageAttachment[]
 
@@ -2158,15 +2229,15 @@ model ScheduledMessage {
 }
 
 model ScheduledMessageAttachment {
-  id                String          @id @default(uuid()) @db.Uuid
-  scheduledMessageId String         @db.Uuid
-  scheduledMessage  ScheduledMessage @relation(fields: [scheduledMessageId], references: [id], onDelete: Cascade)
-  mediaAttachmentId String          @db.Uuid
-  mediaAttachment   MediaAttachment @relation(fields: [mediaAttachmentId], references: [id], onDelete: Cascade)
-  sortOrder         Int             @default(0)
-  caption           String?         @db.VarChar(500)
-  isSpoiler         Boolean         @default(false)
-  createdAt         DateTime        @default(now())
+  id                 String           @id @default(uuid()) @db.Uuid
+  scheduledMessageId String           @db.Uuid
+  scheduledMessage   ScheduledMessage @relation(fields: [scheduledMessageId], references: [id], onDelete: Cascade)
+  mediaAttachmentId  String           @db.Uuid
+  mediaAttachment    MediaAttachment  @relation(fields: [mediaAttachmentId], references: [id], onDelete: Cascade)
+  sortOrder          Int              @default(0)
+  caption            String?          @db.VarChar(500)
+  isSpoiler          Boolean          @default(false)
+  createdAt          DateTime         @default(now())
 
   @@unique([scheduledMessageId, mediaAttachmentId])
   @@index([scheduledMessageId, sortOrder])
@@ -2175,22 +2246,22 @@ model ScheduledMessageAttachment {
 
 /// Temporary / view-once policy attached to a delivered message.
 model TemporaryMessagePolicy {
-  id                 String                @id @default(uuid()) @db.Uuid
-  authorId           String                @db.Uuid
-  author             User                  @relation("TemporaryPolicyAuthor", fields: [authorId], references: [id], onDelete: Cascade)
-  channelMessageId   String?               @unique @db.Uuid
-  channelMessage     Message?              @relation(fields: [channelMessageId], references: [id], onDelete: Cascade)
-  dmMessageId        String?               @unique @db.Uuid
-  dmMessage          DmMessage?            @relation(fields: [dmMessageId], references: [id], onDelete: Cascade)
-  kind               TemporaryPolicyKind
+  id               String                @id @default(uuid()) @db.Uuid
+  authorId         String                @db.Uuid
+  author           User                  @relation("TemporaryPolicyAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  channelMessageId String?               @unique @db.Uuid
+  channelMessage   Message?              @relation(fields: [channelMessageId], references: [id], onDelete: Cascade)
+  dmMessageId      String?               @unique @db.Uuid
+  dmMessage        DmMessage?            @relation(fields: [dmMessageId], references: [id], onDelete: Cascade)
+  kind             TemporaryPolicyKind
   /// Seconds after send (or after first view) before expiry. Null for pure view_once.
-  durationSec        Int?
-  timerStartsOn      String                @default("send") // send | first_view
-  state              TemporaryMessageState @default(active)
-  expiresAt          DateTime?
-  firstViewedAt      DateTime?
-  createdAt          DateTime              @default(now())
-  updatedAt          DateTime              @updatedAt
+  durationSec      Int?
+  timerStartsOn    String                @default("send") // send | first_view
+  state            TemporaryMessageState @default(active)
+  expiresAt        DateTime?
+  firstViewedAt    DateTime?
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
 
   views TemporaryMessageView[]
 
@@ -2199,14 +2270,14 @@ model TemporaryMessagePolicy {
 }
 
 model TemporaryMessageView {
-  id         String                 @id @default(uuid()) @db.Uuid
-  policyId   String                 @db.Uuid
-  policy     TemporaryMessagePolicy @relation(fields: [policyId], references: [id], onDelete: Cascade)
-  viewerId   String                 @db.Uuid
-  viewer     User                   @relation(fields: [viewerId], references: [id], onDelete: Cascade)
-  viewedAt   DateTime               @default(now())
-  sessionId  String?
-  createdAt  DateTime               @default(now())
+  id        String                 @id @default(uuid()) @db.Uuid
+  policyId  String                 @db.Uuid
+  policy    TemporaryMessagePolicy @relation(fields: [policyId], references: [id], onDelete: Cascade)
+  viewerId  String                 @db.Uuid
+  viewer    User                   @relation(fields: [viewerId], references: [id], onDelete: Cascade)
+  viewedAt  DateTime               @default(now())
+  sessionId String?
+  createdAt DateTime               @default(now())
 
   @@unique([policyId, viewerId])
   @@index([viewerId])
@@ -2222,7 +2293,7 @@ model ChannelDraft {
   channel          Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
   /// "main" for the channel composer, or a thread-root message id.
   draftKey         String   @default("main") @db.VarChar(64)
-  content          String   @db.Text @default("")
+  content          String   @default("") @db.Text
   replyToMessageId String?  @db.Uuid
   updatedAt        DateTime @updatedAt
   createdAt        DateTime @default(now())

@@ -4,6 +4,7 @@ import {
   BadRequestError,
   ConflictError,
   NotFoundError,
+  TooManyRequestsError,
   UnauthorizedError,
 } from "../../lib/errors.js";
 import { sendEmail, verificationLink, emailChangeLink } from "../../lib/email.js";
@@ -14,6 +15,7 @@ import { toUserDTO } from "../../lib/mappers.js";
 
 const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 const EMAIL_CHANGE_TTL_MS = 24 * 60 * 60 * 1000;
+const RESEND_COOLDOWN_MS = 60 * 1000;
 
 function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
@@ -64,14 +66,96 @@ export async function verifyEmail(
   if (!stored || stored.expiresAt < new Date()) {
     throw new BadRequestError("Invalid or expired verification token");
   }
+  if (stored.usedAt && stored.user.emailVerified) {
+    return toUserDTO(stored.user);
+  }
 
   const now = new Date();
+  const installation = await prisma.installation.findUnique({
+    where: { id: "default" },
+    select: { registrationPolicy: true },
+  });
+  const nextAccountState =
+    installation?.registrationPolicy === "approval_required" ? "pending_approval" : "active";
   const user = await prisma.$transaction(async (tx) => {
-    await tx.emailVerificationToken.delete({ where: { id: stored.id } });
-    return tx.user.update({
-      where: { id: stored.userId },
-      data: { emailVerified: true, emailVerifiedAt: now },
+    const claim = await tx.emailVerificationToken.updateMany({
+      where: { id: stored.id, usedAt: null, expiresAt: { gt: now } },
+      data: { usedAt: now },
     });
+    if (claim.count !== 1) {
+      const current = await tx.user.findUnique({ where: { id: stored.userId } });
+      if (current?.emailVerified) return current;
+      throw new BadRequestError("Invalid or expired verification token");
+    }
+    const updated = await tx.user.update({
+      where: { id: stored.userId },
+      data: {
+        emailVerified: true,
+        emailVerifiedAt: now,
+        accountState:
+          stored.user.accountState === "pending_verification"
+            ? nextAccountState
+            : stored.user.accountState,
+      },
+    });
+    if (nextAccountState === "active") {
+      const operation = await tx.registrationOperation.findFirst({
+        where: { userId: stored.userId, invitationId: { not: null } },
+        orderBy: { createdAt: "desc" },
+        include: { invitation: true },
+      });
+      if (operation?.invitation) {
+        const invite = operation.invitation;
+        const active =
+          !invite.revokedAt &&
+          (!invite.expiresAt || invite.expiresAt > now) &&
+          (invite.maxUses === null || invite.usesCount < invite.maxUses);
+        if (active) {
+          const existing = await tx.workspaceMember.findUnique({
+            where: {
+              workspaceId_userId: {
+                workspaceId: invite.workspaceId,
+                userId: stored.userId,
+              },
+            },
+          });
+          if (!existing) {
+            const consumed = await tx.workspaceInvite.updateMany({
+              where: {
+                id: invite.id,
+                revokedAt: null,
+                OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+                ...(invite.maxUses === null ? {} : { usesCount: { lt: invite.maxUses } }),
+              },
+              data: { usesCount: { increment: 1 } },
+            });
+            if (consumed.count === 1) {
+              await tx.workspaceMember.create({
+                data: { workspaceId: invite.workspaceId, userId: stored.userId, role: "member" },
+              });
+            }
+          }
+          const accepted = existing || await tx.workspaceMember.findUnique({
+            where: {
+              workspaceId_userId: {
+                workspaceId: invite.workspaceId,
+                userId: stored.userId,
+              },
+            },
+          });
+          if (accepted) {
+            await tx.workspaceInviteAcceptance.upsert({
+              where: {
+                inviteId_userId: { inviteId: invite.id, userId: stored.userId },
+              },
+              create: { inviteId: invite.id, userId: stored.userId },
+              update: {},
+            });
+          }
+        }
+      }
+    }
+    return updated;
   });
 
   await recordSecurityAudit({
@@ -94,6 +178,15 @@ export async function resendVerificationEmail(
     return;
   }
   if (user.emailVerified) return;
+
+  const latest = await prisma.emailVerificationToken.findFirst({
+    where: { userId: user.id, usedAt: null },
+    orderBy: { createdAt: "desc" },
+    select: { createdAt: true },
+  });
+  if (latest && latest.createdAt.getTime() > Date.now() - RESEND_COOLDOWN_MS) {
+    throw new TooManyRequestsError("Wait a moment before requesting another email");
+  }
 
   await sendVerificationEmail(user);
   await recordSecurityAudit({

@@ -55,6 +55,7 @@ export async function listInstanceMembers(actorId: string, query?: string): Prom
       avatarUrl: user.avatarUrl,
       isInstanceOwner: user.isInstanceOwner,
       disabledAt: user.disabledAt?.toISOString() ?? null,
+      accountState: user.accountState,
       lastSeenAt: user.lastSeenAt?.toISOString() ?? null,
       lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
       roles: assignedRoles,
@@ -73,7 +74,21 @@ export async function disableInstanceMember(actorId: string, targetUserId: strin
   if (!canManageUser(actor, target) || !hasPermission(actor, INSTANCE_PERMISSIONS.DISABLE_USERS)) {
     throw new ForbiddenError("You cannot disable this user");
   }
-  await prisma.user.update({ where: { id: targetUserId }, data: { disabledAt: new Date() } });
+  const now = new Date();
+  await prisma.$transaction([
+    prisma.user.update({
+      where: { id: targetUserId },
+      data: { disabledAt: now, accountState: "disabled" },
+    }),
+    prisma.refreshToken.updateMany({
+      where: { userId: targetUserId, revokedAt: null },
+      data: { revokedAt: now },
+    }),
+    prisma.userSession.updateMany({
+      where: { userId: targetUserId, revokedAt: null },
+      data: { revokedAt: now },
+    }),
+  ]);
   await recordSecurityAudit({
     userId: actorId,
     action: "instance.member_disabled",
@@ -89,11 +104,62 @@ export async function restoreInstanceMember(actorId: string, targetUserId: strin
   if (!canManageUser(actor, target) || !hasPermission(actor, INSTANCE_PERMISSIONS.DISABLE_USERS)) {
     throw new ForbiddenError("You cannot restore this user");
   }
-  await prisma.user.update({ where: { id: targetUserId }, data: { disabledAt: null } });
+  await prisma.user.update({
+    where: { id: targetUserId },
+    data: { disabledAt: null, accountState: "active" },
+  });
   await recordSecurityAudit({
     userId: actorId,
     action: "instance.member_restored",
     metadata: { targetUserId },
+  });
+}
+
+export async function approveInstanceMember(actorId: string, targetUserId: string): Promise<void> {
+  const actor = await loadInstanceAuthSubject(actorId);
+  if (!hasPermission(actor, INSTANCE_PERMISSIONS.MANAGE_USERS)) {
+    throw new ForbiddenError("You cannot approve accounts");
+  }
+  const target = await prisma.user.findUnique({ where: { id: targetUserId } });
+  if (!target || target.accountState !== "pending_approval") {
+    throw new ForbiddenError("This account is not waiting for approval");
+  }
+  await prisma.user.update({
+    where: { id: targetUserId },
+    data: { accountState: "active" },
+  });
+  await recordSecurityAudit({
+    userId: actorId,
+    action: "instance.member_approved",
+    metadata: { targetUserId },
+  });
+}
+
+export async function getRegistrationPolicy(actorId: string) {
+  const actor = await loadInstanceAuthSubject(actorId);
+  if (!hasPermission(actor, INSTANCE_PERMISSIONS.MANAGE_USERS)) {
+    throw new ForbiddenError("You cannot manage registration");
+  }
+  const installation = await prisma.installation.findUnique({
+    where: { id: "default" },
+    select: { registrationPolicy: true },
+  });
+  return installation?.registrationPolicy ?? "open";
+}
+
+export async function setRegistrationPolicy(
+  actorId: string,
+  policy: "open" | "invitation_only" | "approval_required" | "disabled",
+): Promise<void> {
+  await getRegistrationPolicy(actorId);
+  await prisma.installation.update({
+    where: { id: "default" },
+    data: { registrationPolicy: policy },
+  });
+  await recordSecurityAudit({
+    userId: actorId,
+    action: "instance.registration_policy_changed",
+    metadata: { policy },
   });
 }
 
@@ -106,7 +172,21 @@ export async function deleteInstanceMember(actorId: string, targetUserId: string
   if (!canManageUser(actor, target) || !hasPermission(actor, INSTANCE_PERMISSIONS.DELETE_USERS)) {
     throw new ForbiddenError("You cannot delete this user");
   }
-  await prisma.user.update({ where: { id: targetUserId }, data: { deletedAt: new Date() } });
+  const now = new Date();
+  await prisma.$transaction([
+    prisma.user.update({
+      where: { id: targetUserId },
+      data: { deletedAt: now, disabledAt: now, accountState: "deleted" },
+    }),
+    prisma.refreshToken.updateMany({
+      where: { userId: targetUserId, revokedAt: null },
+      data: { revokedAt: now },
+    }),
+    prisma.userSession.updateMany({
+      where: { userId: targetUserId, revokedAt: null },
+      data: { revokedAt: now },
+    }),
+  ]);
   await recordSecurityAudit({
     userId: actorId,
     action: "instance.member_deleted",

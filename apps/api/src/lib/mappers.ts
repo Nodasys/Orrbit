@@ -33,6 +33,9 @@ type UserRow = {
   emailVerified?: boolean;
   twoFactorEnabled?: boolean;
   usernameChangeAvailableAt?: Date | null;
+  accountState?: UserDTO["accountState"];
+  onboardingVersion?: number;
+  onboardingCompletedAt?: Date | null;
   createdAt: Date;
 };
 
@@ -54,6 +57,9 @@ export function toUserDTO(
     emailVerified: user.emailVerified ?? false,
     twoFactorEnabled: user.twoFactorEnabled ?? false,
     usernameChangeAvailableAt: user.usernameChangeAvailableAt?.toISOString() ?? null,
+    accountState: user.accountState ?? "active",
+    onboardingVersion: user.onboardingVersion ?? 0,
+    onboardingCompletedAt: user.onboardingCompletedAt?.toISOString() ?? null,
     createdAt: user.createdAt.toISOString(),
   };
 }

@@ -7,6 +7,7 @@ import type {
   DesktopUpdateHistoryEntry,
   DesktopUpdatePreferences,
   DesktopUpdateStatus,
+  DeepLinkPayload,
   InstanceConnectionSettings,
   MachineSettings,
   SavedInstanceConnection,
@@ -91,6 +92,10 @@ export interface OrrbitBridgeApi {
   };
   shell: {
     openExternalUrl: (url: string) => Promise<{ ok: boolean }>;
+  };
+  deepLinks: {
+    getPending: () => Promise<DeepLinkPayload | null>;
+    subscribe: (listener: (payload: DeepLinkPayload) => void) => () => void;
   };
   notifications?: {
     setBadge: (payload: {

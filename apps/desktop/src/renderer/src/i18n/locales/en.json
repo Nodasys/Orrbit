@@ -2059,5 +2059,123 @@
         "label": "Application diagnostics"
       }
     }
+  },
+  "entry": {
+    "shell": {
+      "eyebrow": "Your conversations, in your orbit",
+      "message": "A calm, private place to work and communicate.",
+      "description": "Connect to your Orrbit instance and pick up exactly where you left off.",
+      "private": "Your credentials stay between this app and the instance you choose.",
+      "legal": "By continuing, you agree to the rules and privacy terms of this Orrbit instance."
+    },
+    "actions": {
+      "continue": "Continue",
+      "back": "Back",
+      "signIn": "Sign in",
+      "createAccount": "Create account",
+      "otherInstance": "Use another instance",
+      "backToSignIn": "Back to sign in",
+      "notNow": "Not now",
+      "finish": "Finish",
+      "skip": "Skip"
+    },
+    "login": {
+      "title": "Welcome back",
+      "description": "Sign in securely to continue to Orrbit.",
+      "identifier": "Email or username",
+      "password": "Password",
+      "showPassword": "Show password",
+      "forgot": "Forgot password?",
+      "capsLock": "Caps Lock is on.",
+      "twoFactorTitle": "Two-factor authentication",
+      "twoFactorDescription": "Enter the code from your authenticator app.",
+      "code": "Authentication code"
+    },
+    "register": {
+      "title": "Create your account",
+      "description": "Your account belongs to this Orrbit instance.",
+      "invitedDescription": "Create an account to continue with your invitation.",
+      "displayName": "Display name",
+      "username": "Username",
+      "usernameUnavailable": "This username is not available.",
+      "email": "Email address",
+      "password": "Password",
+      "passwordConfirm": "Confirm password",
+      "passwordMismatch": "Passwords do not match.",
+      "terms": "I accept this instance's terms and privacy policy.",
+      "pendingTitle": "Account awaiting approval",
+      "pendingDescription": "Your account was created successfully.",
+      "pendingMessage": "An instance operator must approve your account before you can sign in."
+    },
+    "verify": {
+      "title": "Verify your email",
+      "description": "Orrbit is validating this secure link.",
+      "loading": "Verifying your email address…",
+      "success": "Your email address is verified. You can now sign in.",
+      "error": "This verification link is invalid or has expired.",
+      "checkInbox": "Check your inbox",
+      "sent": "We sent a verification link to {{email}}.",
+      "keepOpen": "You can close Orrbit and return through the link in your email.",
+      "resend": "Resend verification email"
+    },
+    "recovery": {
+      "title": "Recover your account",
+      "description": "Enter your email address. The response does not reveal whether an account exists.",
+      "resetTitle": "Choose a new password",
+      "resetDescription": "This secure link can be used only once.",
+      "sendAction": "Send recovery link",
+      "resetAction": "Reset password",
+      "requestComplete": "If an eligible account exists, a recovery link has been sent.",
+      "resetComplete": "Your password was changed. Sign in with your new password.",
+      "unavailable": "Email recovery is not configured for this instance. Contact its operator."
+    },
+    "invitation": {
+      "title": "Workspace invitation",
+      "description": "You have been invited to join {{workspace}}.",
+      "loading": "Checking this invitation…",
+      "invalid": "This invitation is invalid or has expired.",
+      "members": "{{count}} members",
+      "accept": "Accept invitation"
+    },
+    "onboarding": {
+      "progress": "Onboarding progress",
+      "step0": {
+        "title": "Make Orrbit yours",
+        "description": "Choose the name people will see. You can change it later."
+      },
+      "step1": {
+        "title": "Stay in the loop",
+        "description": "Choose whether Orrbit may notify you about important activity."
+      },
+      "step2": {
+        "title": "Create a workspace",
+        "description": "Start a shared space now, or skip this step and explore first."
+      },
+      "notificationsExplanation": "Orrbit asks for notification permission only after you choose to enable it.",
+      "enableNotifications": "Enable notifications",
+      "workspaceName": "Workspace name (optional)",
+      "createWorkspace": "Create workspace and finish"
+    },
+    "registrationPolicy": {
+      "label": "Who can create an account",
+      "open": "Open registration",
+      "invitationOnly": "Invitation only",
+      "approval": "Approval required",
+      "disabled": "Registration disabled",
+      "approveAccount": "Approve account"
+    },
+    "authErrors": {
+      "ACCOUNT_DISABLED": "This account has been disabled. Contact the instance operator.",
+      "ACCOUNT_LOCKED": "This account is temporarily locked. Try again later.",
+      "ACCOUNT_PENDING_APPROVAL": "Your account is waiting for approval.",
+      "EMAIL_VERIFICATION_REQUIRED": "Verify your email address before signing in.",
+      "INVITATION_INVALID": "This invitation is invalid or has expired.",
+      "INVITATION_REQUIRED": "A valid invitation is required to create an account.",
+      "REGISTRATION_DISABLED": "Account creation is disabled for this instance.",
+      "REGISTRATION_IN_PROGRESS": "This registration is already being processed."
+    },
+    "errors": {
+      "generic": "Something went wrong. Please try again."
+    }
   }
 }

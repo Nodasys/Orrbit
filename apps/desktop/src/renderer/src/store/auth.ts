@@ -10,6 +10,7 @@ import type {
 import { api, ApiError } from "../lib/api.js";
 import { connectionManager } from "../lib/connection-manager.js";
 import type { OrrbitSession } from "../types.js";
+import i18n from "../i18n/index.js";
 
 type AuthStatus = "loading" | "authenticated" | "unauthenticated";
 
@@ -29,12 +30,14 @@ interface AuthState {
   error: string | null;
   submitting: boolean;
   emailVerificationPending: EmailVerificationPending | null;
+  approvalPending: UserDTO | null;
   login2faChallenge: Login2faChallenge | null;
   bootstrap: () => Promise<void>;
   tryRestoreSession: () => Promise<"authenticated" | "unauthenticated" | "unreachable">;
   login: (input: LoginInput) => Promise<boolean>;
   login2fa: (input: Omit<Login2faInput, "challengeToken">) => Promise<boolean>;
   register: (input: RegisterInput) => Promise<boolean>;
+  establishSession: (tokens: AuthTokensDTO) => Promise<void>;
   logout: () => Promise<void>;
   updateUser: (user: UserDTO) => Promise<void>;
   clearError: () => void;
@@ -92,6 +95,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
     error: null,
     submitting: false,
     emailVerificationPending: null,
+    approvalPending: null,
     login2faChallenge: null,
 
     async tryRestoreSession() {
@@ -247,7 +251,12 @@ export const useAuthStore = create<AuthState>((set, get) => {
     },
 
     async register(input) {
-      set({ submitting: true, error: null, emailVerificationPending: null });
+      set({
+        submitting: true,
+        error: null,
+        emailVerificationPending: null,
+        approvalPending: null,
+      });
       try {
         const result = await api.register(input);
         if (result.emailVerificationRequired) {
@@ -255,6 +264,10 @@ export const useAuthStore = create<AuthState>((set, get) => {
             submitting: false,
             emailVerificationPending: { email: input.email, user: result.user },
           });
+          return true;
+        }
+        if (result.pendingApproval) {
+          set({ submitting: false, approvalPending: result.user });
           return true;
         }
         const tokens = applyAuthResult(result);
@@ -278,6 +291,19 @@ export const useAuthStore = create<AuthState>((set, get) => {
       }
     },
 
+    async establishSession(tokens) {
+      api.setTokens(tokens);
+      await connectionManager.handleAuthenticated(tokens.accessToken);
+      const user = await api.me();
+      await persistSession(user, tokens);
+      set({
+        status: "authenticated",
+        user,
+        sessionId: tokens.sessionId,
+        error: null,
+      });
+    },
+
     async logout() {
       await api.logout();
       api.setTokens(null);
@@ -289,6 +315,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
         user: null,
         sessionId: null,
         emailVerificationPending: null,
+        approvalPending: null,
         login2faChallenge: null,
       });
     },
@@ -324,7 +351,7 @@ function toMessage(err: unknown): string {
     if (err.status === 403 && err.message.toLowerCase().includes("installation")) {
       return "This instance has not been set up yet. Start the setup wizard first.";
     }
-    return err.message;
+    return i18n.t(`entry.authErrors.${err.code}`, { defaultValue: err.message });
   }
   if (err instanceof Error) return err.message;
   return "Something went wrong";

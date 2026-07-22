@@ -8,6 +8,7 @@ import {
   type InstanceMemberDTO,
   type InstancePermission,
   type InstanceRoleDTO,
+  type RegistrationPolicyDTO,
 } from "@orrbit/shared";
 import { api } from "../../../lib/api.js";
 import { useAuthStore } from "../../../store/auth.js";
@@ -33,12 +34,15 @@ export function InstanceMembersRolesSection() {
   const [roleDraft, setRoleDraft] = useState<Record<string, boolean>>({});
   const [roleDirty, setRoleDirty] = useState(false);
   const [savingRole, setSavingRole] = useState(false);
+  const [registrationPolicy, setRegistrationPolicy] =
+    useState<RegistrationPolicyDTO>("open");
 
   const canViewUsers = myPermissions.has(INSTANCE_PERMISSIONS.VIEW_USERS);
   const canViewRoles = myPermissions.has(INSTANCE_PERMISSIONS.VIEW_ROLES);
   const canManageRoles = myPermissions.has(INSTANCE_PERMISSIONS.MANAGE_ROLES);
   const canAssignRoles = myPermissions.has(INSTANCE_PERMISSIONS.ASSIGN_ROLES);
   const canDisableUsers = myPermissions.has(INSTANCE_PERMISSIONS.DISABLE_USERS);
+  const canManageUsers = myPermissions.has(INSTANCE_PERMISSIONS.MANAGE_USERS);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -68,6 +72,9 @@ export function InstanceMembersRolesSection() {
             }
           }),
         );
+      }
+      if (permissionSet.has(INSTANCE_PERMISSIONS.MANAGE_USERS)) {
+        tasks.push(api.getRegistrationPolicy().then(setRegistrationPolicy));
       }
       await Promise.all(tasks);
     } catch (err) {
@@ -150,6 +157,26 @@ export function InstanceMembersRolesSection() {
     }
   };
 
+  const approveMember = async (memberId: string) => {
+    try {
+      await api.approveInstanceMember(memberId);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not approve member.");
+    }
+  };
+
+  const changeRegistrationPolicy = async (policy: RegistrationPolicyDTO) => {
+    const previous = registrationPolicy;
+    setRegistrationPolicy(policy);
+    try {
+      await api.setRegistrationPolicy(policy);
+    } catch (err) {
+      setRegistrationPolicy(previous);
+      setError(err instanceof Error ? err.message : "Could not update registration policy.");
+    }
+  };
+
   if (!canViewUsers && !canViewRoles) {
     return (
       <SettingsSection
@@ -158,7 +185,10 @@ export function InstanceMembersRolesSection() {
           defaultValue: "You do not have permission to manage instance members or roles.",
         })}
       >
-        <UnavailableBanner message={t("instancePermissions.noAccess")} />
+        <UnavailableBanner
+          title={t("instancePermissions.noAccess")}
+          reason={t("instancePermissions.noAccess")}
+        />
       </SettingsSection>
     );
   }
@@ -199,6 +229,43 @@ export function InstanceMembersRolesSection() {
         </div>
       ) : tab === "members" && canViewUsers ? (
         <>
+          {canManageUsers && (
+            <div className="border-b border-border px-4 py-3">
+              <label className="flex flex-col gap-1.5 text-xs font-medium text-content-muted">
+                {t("entry.registrationPolicy.label", {
+                  defaultValue: "Who can create an account",
+                })}
+                <select
+                  className="h-10 rounded-lg border border-border bg-bg px-3 text-sm text-content"
+                  value={registrationPolicy}
+                  onChange={(event) =>
+                    void changeRegistrationPolicy(
+                      event.target.value as RegistrationPolicyDTO,
+                    )
+                  }
+                >
+                  <option value="open">
+                    {t("entry.registrationPolicy.open", { defaultValue: "Open registration" })}
+                  </option>
+                  <option value="invitation_only">
+                    {t("entry.registrationPolicy.invitationOnly", {
+                      defaultValue: "Invitation only",
+                    })}
+                  </option>
+                  <option value="approval_required">
+                    {t("entry.registrationPolicy.approval", {
+                      defaultValue: "Approval required",
+                    })}
+                  </option>
+                  <option value="disabled">
+                    {t("entry.registrationPolicy.disabled", {
+                      defaultValue: "Registration disabled",
+                    })}
+                  </option>
+                </select>
+              </label>
+            </div>
+          )}
           <div className="border-b border-border px-4 py-3">
             <Input
               label={t("instancePermissions.searchMembers", { defaultValue: "Search members" })}
@@ -242,6 +309,13 @@ export function InstanceMembersRolesSection() {
                     <span className="text-xs text-danger">
                       {t("instancePermissions.disabled", { defaultValue: "Disabled" })}
                     </span>
+                  )}
+                  {member.accountState === "pending_approval" && canManageUsers && (
+                    <Button size="sm" onClick={() => void approveMember(member.id)}>
+                      {t("entry.registrationPolicy.approveAccount", {
+                        defaultValue: "Approve account",
+                      })}
+                    </Button>
                   )}
                   {canAssignRoles && !member.isInstanceOwner && member.id !== currentUser?.id && (
                     <div className="flex max-w-xs flex-wrap gap-1">

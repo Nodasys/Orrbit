@@ -1,4 +1,8 @@
 import { z } from "zod";
+
+export const registrationPolicySchema = z.object({
+  policy: z.enum(["open", "invitation_only", "approval_required", "disabled"]),
+});
 import { ALL_INSTANCE_PERMISSIONS } from "../constants/instance-permissions.js";
 import { LIMITS } from "../constants/limits.js";
 import { usernameSchema } from "./auth.js";

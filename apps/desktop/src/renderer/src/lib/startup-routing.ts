@@ -20,7 +20,12 @@ export type StartupRoute =
   | "waiting"
   | "unconfigured"
   | "login"
+  | "register"
+  | "verify"
+  | "recovery"
+  | "invitation"
   | "setup"
+  | "onboarding"
   | "unreachable"
   | "error"
   | "app";
@@ -31,6 +36,22 @@ export interface StartupRoutingInput {
   bootstrap: InstanceBootstrapDTO | null;
   authStatus: "loading" | "authenticated" | "unauthenticated";
   userRequestedConnect: boolean;
+}
+
+export function resolveDeepLinkRoute(input: {
+  action: "verify-email" | "confirm-email-change" | "reset-password" | "invitation";
+  hasActiveConnection: boolean;
+  bootstrap: InstanceBootstrapDTO | null;
+  currentRoute: StartupRoute;
+}): StartupRoute {
+  if (!input.hasActiveConnection) return "connect";
+  if (!input.bootstrap) return input.currentRoute;
+  if (!input.bootstrap.configured) return "unconfigured";
+  return input.action === "reset-password"
+    ? "recovery"
+    : input.action === "invitation"
+      ? "invitation"
+      : "verify";
 }
 
 export function resolveStartupRoute(input: StartupRoutingInput): StartupRoute {

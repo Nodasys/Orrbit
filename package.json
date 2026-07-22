@@ -25,7 +25,7 @@
     "test:installation": "npm run test:installation --workspace @orrbit/api",
     "test:instance-auth": "npm run test:instance-auth --workspace @orrbit/api",
     "test:instance-bootstrap": "npm run test:instance-bootstrap --workspace @orrbit/api",
-    "test:startup-routing": "node --import tsx --test apps/desktop/src/renderer/src/lib/startup-routing.test.ts",
+    "test:startup-routing": "node --import tsx --test apps/desktop/src/renderer/src/lib/startup-routing.test.ts apps/desktop/src/renderer/src/store/startup.test.ts apps/desktop/src/main/deep-link-url.test.ts",
     "test:commands": "node --import tsx --test apps/desktop/src/renderer/src/commands/commands.test.ts && node --import tsx apps/desktop/src/renderer/src/commands/register-ids.check.ts",
     "test:status": "node --import tsx --test packages/shared/src/utils/status-aggregation.test.ts",
     "test:connection": "node --import tsx --test apps/desktop/src/renderer/src/lib/connection-manager.test.ts",

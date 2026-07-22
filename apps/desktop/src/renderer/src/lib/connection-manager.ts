@@ -76,7 +76,7 @@ class ConnectionManager {
 
   private listeners = new Set<SnapshotListener>();
   private recoveryHooks = new Set<RecoveryHook>();
-  private retryTimer: ReturnType<typeof window.setTimeout> | null = null;
+  private retryTimer: number | null = null;
   private started = false;
   private recoveryPromise: Promise<boolean> | null = null;
   private activeRecoveryAttemptId = 0;

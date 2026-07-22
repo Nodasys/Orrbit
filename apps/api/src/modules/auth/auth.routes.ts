@@ -6,6 +6,8 @@ import {
   login2faSchema,
   loginSchema,
   logoutSchema,
+  passwordResetConfirmSchema,
+  passwordResetRequestSchema,
   refreshSchema,
   registerSchema,
   regenerateRecoveryCodesSchema,
@@ -15,6 +17,7 @@ import {
   twoFactorVerifySchema,
   usernameCheckQuerySchema,
   changeUsernameSchema,
+  completeOnboardingSchema,
 } from "@orrbit/shared";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import { enforceRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
@@ -22,6 +25,8 @@ import * as authService from "./auth.service.js";
 import * as emailVerification from "./email-verification.service.js";
 import * as twoFactor from "./two-factor.service.js";
 import * as usernameService from "./username.service.js";
+import * as passwordRecovery from "./password-recovery.service.js";
+import * as inviteService from "../workspaces/invite.service.js";
 
 function sessionMetadata(request: {
   headers: Record<string, string | string[] | undefined>;
@@ -47,6 +52,13 @@ function auditContext(request: { ip: string; headers: Record<string, string | st
 }
 
 export async function authRoutes(app: FastifyInstance): Promise<void> {
+  app.get("/auth/invitations/:token", async (request, reply) => {
+    await enforceRateLimit(rateLimitKey("invite-preview", request.ip), 30, 60);
+    const { token } = request.params as { token: string };
+    const preview = await inviteService.getInvitePreview(token);
+    return reply.send({ preview });
+  });
+
   app.get("/auth/username/check", async (request, reply) => {
     const { username } = usernameCheckQuerySchema.parse(request.query);
     await enforceRateLimit(
@@ -97,6 +109,12 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     return reply.send({ user });
   });
 
+  app.post("/auth/onboarding/complete", { preHandler: authenticate }, async (request, reply) => {
+    const { version } = completeOnboardingSchema.parse(request.body);
+    const user = await authService.completeOnboarding(requireUser(request).id, version);
+    return reply.send({ user });
+  });
+
   app.post("/auth/email/verify", async (request, reply) => {
     const { token } = emailVerifySchema.parse(request.body);
     const user = await emailVerification.verifyEmail(token, auditContext(request));
@@ -107,6 +125,24 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     const { email } = resendEmailVerificationSchema.parse(request.body);
     await enforceRateLimit(rateLimitKey("email-resend", request.ip), 5, 3600);
     await emailVerification.resendVerificationEmail(email, auditContext(request));
+    return reply.status(204).send();
+  });
+
+  app.post("/auth/password-reset/request", async (request, reply) => {
+    const { email } = passwordResetRequestSchema.parse(request.body);
+    await enforceRateLimit(rateLimitKey("password-reset", request.ip), 5, 3600);
+    const result = await passwordRecovery.requestPasswordReset(email, auditContext(request));
+    return reply.send(result);
+  });
+
+  app.post("/auth/password-reset/confirm", async (request, reply) => {
+    const input = passwordResetConfirmSchema.parse(request.body);
+    await enforceRateLimit(rateLimitKey("password-reset-confirm", request.ip), 10, 3600);
+    await passwordRecovery.confirmPasswordReset(
+      input.token,
+      input.password,
+      auditContext(request),
+    );
     return reply.status(204).send();
   });
 

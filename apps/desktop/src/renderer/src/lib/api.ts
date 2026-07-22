@@ -156,7 +156,7 @@ export class ApiClient {
       body?.error?.fields !== undefined
         ? { fields: body.error.fields, field, details: body.error.details }
         : field
-          ? { field, details: body.error.details }
+          ? { field, details: body?.error?.details }
           : body?.error?.details;
     return new ApiError(res.status, code, message, details);
   }
@@ -192,9 +192,12 @@ export class ApiClient {
             body: JSON.stringify({ refreshToken: this.refreshToken }),
           });
           if (!res.ok) {
-            this.setTokens(null);
-            this.emitTokens(null);
-            return false;
+            if (res.status === 400 || res.status === 401 || res.status === 403) {
+              this.setTokens(null);
+              this.emitTokens(null);
+              return false;
+            }
+            throw await this.parseError(res);
           }
           const data = (await res.json()) as { tokens: AuthTokensDTO };
           this.setTokens(data.tokens);
@@ -275,13 +278,6 @@ export class ApiClient {
     });
   }
 
-  resendEmailVerification(email: string): Promise<void> {
-    return this.authRequest("/auth/email/resend", {
-      method: "POST",
-      body: JSON.stringify({ email }),
-    });
-  }
-
   setupTwoFactor(password: string): Promise<TwoFactorSetupResultDTO> {
     return this.authRequest<{ otpauthUri: string; secret: string }>("/auth/2fa/setup", {
       method: "POST",
@@ -327,6 +323,36 @@ export class ApiClient {
     });
   }
 
+  requestPasswordReset(email: string): Promise<{ deliveryAvailable: boolean }> {
+    return this.authRequest("/auth/password-reset/request", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+  }
+
+  confirmPasswordReset(input: {
+    token: string;
+    password: string;
+    passwordConfirm: string;
+  }): Promise<void> {
+    return this.authRequest("/auth/password-reset/confirm", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  getInvitationPreview(token: string): Promise<import("@orrbit/shared").InvitePreviewDTO> {
+    return this.authRequest<{
+      preview: import("@orrbit/shared").InvitePreviewDTO;
+    }>(`/auth/invitations/${encodeURIComponent(token)}`).then((data) => data.preview);
+  }
+
+  acceptInvitation(token: string): Promise<{ workspaceId: string; alreadyMember: boolean }> {
+    return this.request(`/invites/${encodeURIComponent(token)}/accept`, {
+      method: "POST",
+    });
+  }
+
   changeUsername(input: ChangeUsernameInput): Promise<{ user: UserDTO }> {
     return this.authRequest<{ user: UserDTO }>("/settings/profile/username", {
       method: "PATCH",
@@ -348,6 +374,14 @@ export class ApiClient {
 
   async me(): Promise<UserDTO> {
     const data = await this.request<{ user: UserDTO }>("/auth/me");
+    return data.user;
+  }
+
+  async completeOnboarding(version: number): Promise<UserDTO> {
+    const data = await this.request<{ user: UserDTO }>("/auth/onboarding/complete", {
+      method: "POST",
+      body: JSON.stringify({ version }),
+    });
     return data.user;
   }
 
@@ -1323,33 +1357,37 @@ export class ApiClient {
   }
 
   getInstallationStatus(): Promise<InstallationStatusDTO> {
-    return this.request("/installation/status").then((res: { status: InstallationStatusDTO }) => res.status);
+    return this.request<{ status: InstallationStatusDTO }>("/installation/status").then(
+      (res) => res.status,
+    );
   }
 
   getInstallationProgress(): Promise<InstallationProgressDTO> {
-    return this.request("/installation/progress").then(
-      (res: { progress: InstallationProgressDTO }) => res.progress,
+    return this.request<{ progress: InstallationProgressDTO }>("/installation/progress").then(
+      (res) => res.progress,
     );
   }
 
   startInstallation(): Promise<InstallationStatusDTO> {
-    return this.request("/installation/start", { method: "POST" }).then(
-      (res: { status: InstallationStatusDTO }) => res.status,
+    return this.request<{ status: InstallationStatusDTO }>("/installation/start", {
+      method: "POST",
+    }).then(
+      (res) => res.status,
     );
   }
 
   saveInstallationLanguage(language: string): Promise<InstallationStatusDTO> {
-    return this.request("/installation/language", {
+    return this.request<{ status: InstallationStatusDTO }>("/installation/language", {
       method: "PUT",
       body: JSON.stringify({ language }),
-    }).then((res: { status: InstallationStatusDTO }) => res.status);
+    }).then((res) => res.status);
   }
 
   goBackInstallation(installationToken?: string | null): Promise<InstallationStatusDTO> {
-    return this.request("/installation/back", {
+    return this.request<{ status: InstallationStatusDTO }>("/installation/back", {
       method: "POST",
       headers: this.installationHeaders(installationToken),
-    }).then((res: { status: InstallationStatusDTO }) => res.status);
+    }).then((res) => res.status);
   }
 
   createInstallationAdministrator(input: {
@@ -1370,85 +1408,85 @@ export class ApiClient {
     input: Record<string, unknown>,
     installationToken?: string | null,
   ): Promise<InstallationStatusDTO> {
-    return this.request("/installation/instance", {
+    return this.request<{ status: InstallationStatusDTO }>("/installation/instance", {
       method: "PUT",
       headers: this.installationHeaders(installationToken),
       body: JSON.stringify(input),
-    }).then((res: { status: InstallationStatusDTO }) => res.status);
+    }).then((res) => res.status);
   }
 
   getInstallationStorageOptions(installationToken?: string | null): Promise<StorageOptionDTO[]> {
-    return this.request("/installation/storage/options", {
+    return this.request<{ options: StorageOptionDTO[] }>("/installation/storage/options", {
       headers: this.installationHeaders(installationToken),
-    }).then((res: { options: StorageOptionDTO[] }) => res.options);
+    }).then((res) => res.options);
   }
 
   saveInstallationStorage(
     input: { mode: string; customPath?: string },
     installationToken?: string | null,
   ): Promise<InstallationStatusDTO> {
-    return this.request("/installation/storage", {
+    return this.request<{ status: InstallationStatusDTO }>("/installation/storage", {
       method: "PUT",
       headers: this.installationHeaders(installationToken),
       body: JSON.stringify(input),
-    }).then((res: { status: InstallationStatusDTO }) => res.status);
+    }).then((res) => res.status);
   }
 
   getInstallationNetworkOptions(installationToken?: string | null): Promise<NetworkOptionsDTO> {
-    return this.request("/installation/network/options", {
+    return this.request<{ options: NetworkOptionsDTO }>("/installation/network/options", {
       headers: this.installationHeaders(installationToken),
-    }).then((res: { options: NetworkOptionsDTO }) => res.options);
+    }).then((res) => res.options);
   }
 
   saveInstallationNetwork(
     input: { localNetworkAccess: boolean; hostname?: string; port?: number },
     installationToken?: string | null,
   ): Promise<InstallationStatusDTO> {
-    return this.request("/installation/network", {
+    return this.request<{ status: InstallationStatusDTO }>("/installation/network", {
       method: "PUT",
       headers: this.installationHeaders(installationToken),
       body: JSON.stringify(input),
-    }).then((res: { status: InstallationStatusDTO }) => res.status);
+    }).then((res) => res.status);
   }
 
   saveInstallationStartup(
     input: Record<string, unknown>,
     installationToken?: string | null,
   ): Promise<InstallationStatusDTO> {
-    return this.request("/installation/startup", {
+    return this.request<{ status: InstallationStatusDTO }>("/installation/startup", {
       method: "PUT",
       headers: this.installationHeaders(installationToken),
       body: JSON.stringify(input),
-    }).then((res: { status: InstallationStatusDTO }) => res.status);
+    }).then((res) => res.status);
   }
 
   saveInstallationBackup(
     input: Record<string, unknown>,
     installationToken?: string | null,
   ): Promise<InstallationStatusDTO> {
-    return this.request("/installation/backup", {
+    return this.request<{ status: InstallationStatusDTO }>("/installation/backup", {
       method: "PUT",
       headers: this.installationHeaders(installationToken),
       body: JSON.stringify(input),
-    }).then((res: { status: InstallationStatusDTO }) => res.status);
+    }).then((res) => res.status);
   }
 
   getInstallationReview(installationToken?: string | null): Promise<InstallationReviewDTO> {
-    return this.request("/installation/review", {
+    return this.request<{ review: InstallationReviewDTO }>("/installation/review", {
       headers: this.installationHeaders(installationToken),
-    }).then((res: { review: InstallationReviewDTO }) => res.review);
+    }).then((res) => res.review);
   }
 
   applyInstallation(installationToken?: string | null): Promise<InstallationProgressDTO> {
-    return this.request("/installation/apply", {
+    return this.request<{ progress: InstallationProgressDTO }>("/installation/apply", {
       method: "POST",
       headers: this.installationHeaders(installationToken),
-    }).then((res: { progress: InstallationProgressDTO }) => res.progress);
+    }).then((res) => res.progress);
   }
 
   getInstallationCompleteSummary(): Promise<InstallationCompleteDTO> {
-    return this.request("/installation/complete").then(
-      (res: { summary: InstallationCompleteDTO }) => res.summary,
+    return this.request<{ summary: InstallationCompleteDTO }>("/installation/complete").then(
+      (res) => res.summary,
     );
   }
 
@@ -1456,25 +1494,32 @@ export class ApiClient {
     input: { mode: string; customPath?: string },
     installationToken?: string | null,
   ): Promise<{ ok: boolean; message: string }> {
-    return this.request("/installation/storage/test", {
+    return this.request<{ result: { ok: boolean; message: string } }>(
+      "/installation/storage/test",
+      {
       method: "POST",
       headers: this.installationHeaders(installationToken),
       body: JSON.stringify(input),
-    }).then((res: { result: { ok: boolean; message: string } }) => res.result);
+      },
+    ).then((res) => res.result);
   }
 
   testInstallationNetwork(
     input: { localNetworkAccess: boolean; hostname?: string; port?: number },
     installationToken?: string | null,
   ): Promise<{ ok: boolean; message: string; accessUrl?: string; qrCodeDataUrl?: string }> {
-    return this.request("/installation/network/test", {
+    return this.request<{
+      result: {
+        ok: boolean;
+        message: string;
+        accessUrl?: string;
+        qrCodeDataUrl?: string;
+      };
+    }>("/installation/network/test", {
       method: "POST",
       headers: this.installationHeaders(installationToken),
       body: JSON.stringify(input),
-    }).then(
-      (res: { result: { ok: boolean; message: string; accessUrl?: string; qrCodeDataUrl?: string } }) =>
-        res.result,
-    );
+    }).then((res) => res.result);
   }
 
   getUpdateHistory(): Promise<{ history: UpdateHistoryEntryDTO[] }> {
@@ -1488,6 +1533,25 @@ export class ApiClient {
   listInstanceMembers(query?: string): Promise<{ members: import("@orrbit/shared").InstanceMemberDTO[] }> {
     const qs = query ? `?q=${encodeURIComponent(query)}` : "";
     return this.request(`/instance/members${qs}`);
+  }
+
+  getRegistrationPolicy(): Promise<import("@orrbit/shared").RegistrationPolicyDTO> {
+    return this.request<{ policy: import("@orrbit/shared").RegistrationPolicyDTO }>(
+      "/instance/registration-policy",
+    ).then((data) => data.policy);
+  }
+
+  setRegistrationPolicy(
+    policy: import("@orrbit/shared").RegistrationPolicyDTO,
+  ): Promise<import("@orrbit/shared").RegistrationPolicyDTO> {
+    return this.request<{ policy: import("@orrbit/shared").RegistrationPolicyDTO }>(
+      "/instance/registration-policy",
+      { method: "PATCH", body: JSON.stringify({ policy }) },
+    ).then((data) => data.policy);
+  }
+
+  approveInstanceMember(memberId: string): Promise<void> {
+    return this.request(`/instance/members/${memberId}/approve`, { method: "PATCH" });
   }
 
   listInstanceRoles(): Promise<{ roles: import("@orrbit/shared").InstanceRoleDTO[] }> {

@@ -9,6 +9,7 @@ import type {
   StorageOptionDTO,
 } from "@orrbit/shared";
 import { api } from "../lib/api.js";
+import { useAuthStore } from "./auth.js";
 
 interface SetupState {
   loading: boolean;
@@ -112,7 +113,7 @@ export const useSetupStore = create<SetupState>((set, get) => ({
 
   async createAdministrator(input) {
     const { result } = await api.createInstallationAdministrator(input);
-    api.setTokens(result.tokens);
+    await useAuthStore.getState().establishSession(result.tokens);
     set({
       installationSessionToken: result.installationSessionToken,
       error: null,
@@ -168,7 +169,8 @@ export const useSetupStore = create<SetupState>((set, get) => ({
 
   async apply() {
     const progress = await api.applyInstallation(get().installationSessionToken);
-    set({ progress, error: null });
+    const status = await api.getInstallationStatus();
+    set({ progress, status, error: null });
   },
 
   async pollProgress() {

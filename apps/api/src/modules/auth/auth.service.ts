@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import type { User } from "@prisma/client";
 import type {
   AuthResultDTO,
   AuthTokensDTO,
@@ -17,6 +18,8 @@ import {
   signAccessToken,
 } from "../../lib/tokens.js";
 import {
+  AppError,
+  BadRequestError,
   ConflictError,
   NotFoundError,
   UnauthorizedError,
@@ -27,8 +30,9 @@ import { recordSecurityAudit } from "../../lib/security-audit.js";
 import * as emailVerification from "./email-verification.service.js";
 import * as twoFactor from "./two-factor.service.js";
 import { isPrismaUniqueViolation, mapPrismaUniqueViolation } from "../../lib/prisma-errors.js";
-import { assignBuiltinRole } from "../instance-admin/instance-roles.seed.js";
-import { BUILTIN_INSTANCE_ROLE_KEYS } from "@orrbit/shared";
+import { getBuiltinRoleId } from "../instance-admin/instance-roles.seed.js";
+import { AUTH_ERROR_CODES, BUILTIN_INSTANCE_ROLE_KEYS } from "@orrbit/shared";
+import { smtpConfigured } from "../../config/env.js";
 
 export interface SessionMetadata {
   name: string;
@@ -38,6 +42,7 @@ export interface SessionMetadata {
 }
 
 const LOGIN_CHALLENGE_TTL_MS = 5 * 60 * 1000;
+const CURRENT_TERMS_VERSION = "2026-07";
 
 function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
@@ -99,7 +104,7 @@ async function issueTokens(
   replacedTokenId?: string,
 ): Promise<AuthTokensDTO> {
   const sessionId = await resolveSessionId(user.id, existingSessionId, metadata);
-  const accessToken = signAccessToken({ sub: user.id, email: user.email });
+  const accessToken = signAccessToken({ sub: user.id, email: user.email, sid: sessionId });
   const { token: refreshToken, tokenHash } = generateRefreshToken();
   const expiresAt = refreshTokenExpiry();
 
@@ -154,6 +159,78 @@ export async function register(
     3600,
   );
 
+  const email = input.email.trim().toLowerCase();
+  const existingOperation = await prisma.registrationOperation.findUnique({
+    where: { operationKey: input.operationKey },
+    include: { user: true, invitation: true },
+  });
+  if (existingOperation) {
+    if (existingOperation.email !== email) {
+      throw new ConflictError("This registration request belongs to another email address", {
+        code: AUTH_ERROR_CODES.REGISTRATION_OPERATION_CONFLICT,
+      });
+    }
+    if (existingOperation.user && existingOperation.status === "completed") {
+      return registrationResult(
+        existingOperation.user,
+        metadata,
+        existingOperation.invitation?.workspaceId,
+      );
+    }
+    throw new ConflictError("Registration is already in progress", {
+      code: AUTH_ERROR_CODES.REGISTRATION_IN_PROGRESS,
+    });
+  }
+
+  const installation = await prisma.installation.findUnique({
+    where: { id: "default" },
+    select: { registrationPolicy: true },
+  });
+  const registrationPolicy = installation?.registrationPolicy ?? "open";
+  if (registrationPolicy === "disabled") {
+    throw new AppError(
+      403,
+      AUTH_ERROR_CODES.REGISTRATION_DISABLED,
+      "Registration is disabled for this instance",
+    );
+  }
+
+  const invitation = input.invitationToken
+    ? await prisma.workspaceInvite.findUnique({
+        where: { code: input.invitationToken },
+        select: {
+          id: true,
+          workspaceId: true,
+          expiresAt: true,
+          revokedAt: true,
+          maxUses: true,
+          usesCount: true,
+          workspace: { select: { deletedAt: true } },
+        },
+      })
+    : null;
+  const inviteActive = Boolean(
+    invitation &&
+      !invitation.workspace.deletedAt &&
+      !invitation.revokedAt &&
+      (!invitation.expiresAt || invitation.expiresAt > new Date()) &&
+      (invitation.maxUses === null || invitation.usesCount < invitation.maxUses),
+  );
+  if (input.invitationToken && !inviteActive) {
+    throw new AppError(
+      400,
+      AUTH_ERROR_CODES.INVITATION_INVALID,
+      "This invitation is invalid or expired",
+    );
+  }
+  if (registrationPolicy === "invitation_only" && !inviteActive) {
+    throw new AppError(
+      403,
+      AUTH_ERROR_CODES.INVITATION_REQUIRED,
+      "A valid invitation is required to create an account",
+    );
+  }
+
   const validation = validateUsernameFormat(input.username);
   if (!validation.valid || !validation.canonicalUsername) {
     throw new ConflictError("Invalid username", {
@@ -165,7 +242,7 @@ export async function register(
   const canonicalUsername = validation.canonicalUsername;
 
   const [emailTaken, usernameTaken] = await Promise.all([
-    prisma.user.findUnique({ where: { email: input.email.toLowerCase() } }),
+    prisma.user.findUnique({ where: { email } }),
     prisma.user.findFirst({
       where: {
         OR: [{ username: canonicalUsername }, { usernameNormalized: canonicalUsername }],
@@ -187,41 +264,130 @@ export async function register(
   }
 
   const passwordHash = await hashPassword(input.password);
-  let user;
+  const accountState = smtpConfigured
+    ? "pending_verification"
+    : registrationPolicy === "approval_required"
+      ? "pending_approval"
+      : "active";
+  const memberRoleId = await getBuiltinRoleId(BUILTIN_INSTANCE_ROLE_KEYS.MEMBER);
+  let user: User;
+  let newlyCreated = true;
   try {
-    user = await prisma.user.create({
-      data: {
-        email: input.email.toLowerCase(),
-        username: canonicalUsername,
-        usernameNormalized: canonicalUsername,
-        displayName: canonicalUsername,
-        passwordHash,
-        emailVerified: false,
-      },
-    });
+    user = await prisma.$transaction(async (tx) => {
+      await tx.registrationOperation.create({
+        data: {
+          operationKey: input.operationKey,
+          email,
+          invitationId: inviteActive ? invitation?.id : null,
+          expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        },
+      });
+      const created = await tx.user.create({
+        data: {
+          email,
+          username: canonicalUsername,
+          usernameNormalized: canonicalUsername,
+          displayName: input.displayName.trim(),
+          passwordHash,
+          emailVerified: false,
+          emailVerifiedAt: null,
+          accountState,
+          termsAcceptedAt: new Date(),
+          termsVersion: CURRENT_TERMS_VERSION,
+        },
+      });
+      await tx.instanceRoleAssignment.create({
+        data: { userId: created.id, roleId: memberRoleId },
+      });
+      if (inviteActive && accountState === "active" && invitation) {
+        const consumed = await tx.workspaceInvite.updateMany({
+          where: {
+            id: invitation.id,
+            revokedAt: null,
+            OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+            ...(invitation.maxUses === null
+              ? {}
+              : { usesCount: { lt: invitation.maxUses } }),
+          },
+          data: { usesCount: { increment: 1 } },
+        });
+        if (consumed.count !== 1) {
+          throw new AppError(
+            400,
+            AUTH_ERROR_CODES.INVITATION_INVALID,
+            "This invitation is invalid or expired",
+          );
+        }
+        await tx.workspaceMember.create({
+          data: { workspaceId: invitation.workspaceId, userId: created.id, role: "member" },
+        });
+        await tx.workspaceInviteAcceptance.create({
+          data: { inviteId: invitation.id, userId: created.id },
+        });
+      }
+      await tx.registrationOperation.update({
+        where: { operationKey: input.operationKey },
+        data: { userId: created.id, status: "completed" },
+      });
+      return created;
+    }, { isolationLevel: "Serializable" });
   } catch (error) {
     if (isPrismaUniqueViolation(error)) {
-      const mapped = mapPrismaUniqueViolation(error);
-      if (mapped) throw new ConflictError(mapped.message, { field: mapped.field, code: mapped.code });
+      const replay = await prisma.registrationOperation.findUnique({
+        where: { operationKey: input.operationKey },
+        include: { user: true },
+      });
+      if (replay?.user && replay.email === email && replay.status === "completed") {
+        user = replay.user;
+        newlyCreated = false;
+      } else {
+        const mapped = mapPrismaUniqueViolation(error);
+        if (mapped) {
+          throw new ConflictError(mapped.message, {
+            field: mapped.field,
+            code: mapped.code,
+          });
+        }
+        throw error;
+      }
+    } else {
+      throw error;
     }
-    throw error;
   }
 
-  await assignBuiltinRole(user.id, BUILTIN_INSTANCE_ROLE_KEYS.MEMBER);
+  if (smtpConfigured && newlyCreated) {
+    await emailVerification.createAndSendVerificationEmail(user.id);
+  }
 
-  await emailVerification.createAndSendVerificationEmail(user.id);
+  if (newlyCreated) {
+    await recordSecurityAudit({
+      userId: user.id,
+      action: "account.created",
+      ipAddress: metadata.ipAddress,
+      userAgent: metadata.userAgent,
+    });
+  }
 
-  await recordSecurityAudit({
-    userId: user.id,
-    action: "account.created",
-    ipAddress: metadata.ipAddress,
-    userAgent: metadata.userAgent,
-  });
+  return registrationResult(user, metadata, inviteActive ? invitation?.workspaceId : undefined);
+}
 
-  return {
-    user: toUserDTO(user),
-    emailVerificationRequired: true,
-  };
+async function registrationResult(
+  user: User,
+  metadata: SessionMetadata,
+  invitationWorkspaceId?: string,
+): Promise<AuthResultDTO> {
+  if (user.accountState === "pending_verification") {
+    return {
+      user: toUserDTO(user),
+      emailVerificationRequired: true,
+      invitationWorkspaceId,
+    };
+  }
+  if (user.accountState === "pending_approval") {
+    return { user: toUserDTO(user), pendingApproval: true, invitationWorkspaceId };
+  }
+  const tokens = await issueTokens(user, metadata);
+  return { user: toUserDTO(user), tokens, invitationWorkspaceId };
 }
 
 export async function login(
@@ -237,7 +403,7 @@ export async function login(
   );
 
   const user = await findUserByIdentifier(input.identifier);
-  if (!user || user.deletedAt || user.disabledAt) {
+  if (!user || user.deletedAt || user.accountState === "deleted") {
     await recordSecurityAudit({
       action: "auth.login_failed",
       ipAddress: metadata.ipAddress,
@@ -257,6 +423,8 @@ export async function login(
     });
     throw new UnauthorizedError("Invalid credentials");
   }
+
+  assertAccountCanAuthenticate(user);
 
   if (user.twoFactorEnabled) {
     const rawChallenge = generateChallengeToken();
@@ -313,11 +481,11 @@ export async function completeLogin2fa(
   if (
     !challenge ||
     challenge.expiresAt < new Date() ||
-    challenge.user.deletedAt ||
-    challenge.user.disabledAt
+    challenge.user.deletedAt
   ) {
     throw new UnauthorizedError("Invalid or expired login challenge");
   }
+  assertAccountCanAuthenticate(challenge.user);
 
   const verified = await twoFactor.verifyLoginTwoFactor(
     challenge.userId,
@@ -345,6 +513,33 @@ export async function completeLogin2fa(
   });
 
   return { user: toUserDTO(challenge.user), tokens };
+}
+
+function assertAccountCanAuthenticate(user: User): void {
+  if (user.disabledAt || user.accountState === "disabled") {
+    throw new AppError(
+      403,
+      AUTH_ERROR_CODES.ACCOUNT_DISABLED,
+      "This account has been disabled",
+    );
+  }
+  if (user.accountState === "locked") {
+    throw new AppError(423, AUTH_ERROR_CODES.ACCOUNT_LOCKED, "This account is temporarily locked");
+  }
+  if (user.accountState === "pending_verification") {
+    throw new AppError(
+      403,
+      AUTH_ERROR_CODES.EMAIL_VERIFICATION_REQUIRED,
+      "Verify your email address before signing in",
+    );
+  }
+  if (user.accountState === "pending_approval") {
+    throw new AppError(
+      403,
+      AUTH_ERROR_CODES.ACCOUNT_PENDING_APPROVAL,
+      "This account is waiting for approval",
+    );
+  }
 }
 
 /**
@@ -376,7 +571,14 @@ export async function refresh(rawToken: string): Promise<AuthTokensDTO> {
     if (!session) throw new UnauthorizedError("Session has been revoked");
   }
 
-  return issueTokens(stored.user, undefined, stored.sessionId, stored.id);
+  const claimed = await prisma.refreshToken.updateMany({
+    where: { id: stored.id, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+  if (claimed.count !== 1) {
+    throw new UnauthorizedError("Refresh token has already been used");
+  }
+  return issueTokens(stored.user, undefined, stored.sessionId);
 }
 
 /** Revoke a specific refresh token (logout). Idempotent. */
@@ -414,5 +616,16 @@ export async function getCurrentUser(userId: string): Promise<UserDTO> {
   if (!user || user.deletedAt) {
     throw new NotFoundError("User not found");
   }
+  return toUserDTO(user);
+}
+
+export async function completeOnboarding(userId: string, version: number): Promise<UserDTO> {
+  const user = await prisma.user.update({
+    where: { id: userId },
+    data: {
+      onboardingVersion: version,
+      onboardingCompletedAt: new Date(),
+    },
+  });
   return toUserDTO(user);
 }
