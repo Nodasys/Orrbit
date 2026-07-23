@@ -59,6 +59,13 @@ export function App() {
   useEffect(() => {
     if (status === "authenticated") {
       const startup = useStartupStore.getState();
+      if (!startup.bootstrap?.configured) {
+        useStartupStore.setState({
+          phase: "instance_not_configured",
+          route: startup.explicitRoute === "setup" ? "setup" : "unconfigured",
+        });
+        return;
+      }
       const route =
         startup.pendingDeepLink?.action === "invitation"
           ? "invitation"
@@ -68,7 +75,7 @@ export function App() {
       useStartupStore.setState({ route, phase: "authenticated", explicitRoute: null });
     } else if (status === "unauthenticated") {
       const startup = useStartupStore.getState();
-      if (startup.route === "app") {
+      if (startup.route === "app" || startup.route === "onboarding") {
         useStartupStore.setState({
           phase: startup.bootstrap?.configured ? "unauthenticated" : "instance_not_configured",
           route: startup.bootstrap?.configured ? "login" : "unconfigured",
@@ -79,7 +86,9 @@ export function App() {
   }, [status, user?.onboardingVersion]);
 
   useEffect(() => {
-    if (status === "authenticated") void hydrateAccount();
+    if (status === "authenticated" && useStartupStore.getState().bootstrap?.configured) {
+      void hydrateAccount();
+    }
   }, [status, hydrateAccount]);
 
   useEffect(() => {

@@ -63,7 +63,16 @@ export function resolveStartupRoute(input: StartupRoutingInput): StartupRoute {
     return "waiting";
   }
 
-  if (input.phase === "authenticated" || input.authStatus === "authenticated") {
+  // Unconfigured instances must never open the app, even with a leftover session
+  // from a previous install or from mid-wizard administrator creation.
+  if (input.bootstrap && !input.bootstrap.configured && input.bootstrap.setupAllowed) {
+    return "unconfigured";
+  }
+
+  if (
+    (input.phase === "authenticated" || input.authStatus === "authenticated") &&
+    input.bootstrap?.configured
+  ) {
     return "app";
   }
 
@@ -85,10 +94,6 @@ export function resolveStartupRoute(input: StartupRoutingInput): StartupRoute {
 
   if (!input.hasActiveConnection || input.phase === "not_connected") {
     return input.userRequestedConnect ? "connect" : "welcome";
-  }
-
-  if (input.bootstrap && !input.bootstrap.configured && input.bootstrap.setupAllowed) {
-    return "unconfigured";
   }
 
   if (input.bootstrap?.configured) {

@@ -190,14 +190,13 @@ export const useStartupStore = create<StartupState>((set, get) => ({
         });
 
         const authResult = await useAuthStore.getState().tryRestoreSession();
-        const phase: StartupPhase =
-          authResult === "authenticated"
+        const phase: StartupPhase = !probe.bootstrap.configured
+          ? "instance_not_configured"
+          : authResult === "authenticated"
             ? "authenticated"
             : authResult === "unreachable"
               ? "unreachable"
-              : probe.bootstrap.configured
-                ? "unauthenticated"
-                : "instance_not_configured";
+              : "unauthenticated";
 
         set({
           phase,

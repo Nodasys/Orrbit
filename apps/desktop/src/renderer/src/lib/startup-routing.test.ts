@@ -41,6 +41,19 @@ describe("startup routing", () => {
     );
   });
 
+  test("unconfigured instance never opens the app from a leftover session", () => {
+    assert.equal(
+      resolveStartupRoute({
+        phase: "authenticated",
+        hasActiveConnection: true,
+        bootstrap: unconfiguredBootstrap,
+        authStatus: "authenticated",
+        userRequestedConnect: false,
+      }),
+      "unconfigured",
+    );
+  });
+
   test("configured instance without session opens login", () => {
     assert.equal(
       resolveStartupRoute({
