@@ -68,6 +68,16 @@ describe("entry account lifecycle", { concurrency: 1 }, () => {
     assert.equal(signedIn.user.id, first.user.id);
     assert.ok(signedIn.tokens);
 
+    await prisma.user.update({
+      where: { id: first.user.id },
+      data: { usernameNormalized: `legacy_${suffix}` },
+    });
+    const signedInWithVisibleUsername = await login(
+      { identifier: username, password: input.password },
+      metadata,
+    );
+    assert.equal(signedInWithVisibleUsername.user.id, first.user.id);
+
     const resetToken = `reset-${suffix}-abcdefghijklmnop`;
     await prisma.passwordResetToken.create({
       data: {

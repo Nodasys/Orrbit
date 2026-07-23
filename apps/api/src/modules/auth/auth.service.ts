@@ -57,8 +57,9 @@ async function findUserByIdentifier(identifier: string) {
   if (trimmed.includes("@")) {
     return prisma.user.findUnique({ where: { email: trimmed.toLowerCase() } });
   }
-  return prisma.user.findUnique({
-    where: { usernameNormalized: normalizeUsernameForLookup(trimmed) },
+  const normalized = normalizeUsernameForLookup(trimmed);
+  return prisma.user.findFirst({
+    where: { OR: [{ username: normalized }, { usernameNormalized: normalized }] },
   });
 }
 

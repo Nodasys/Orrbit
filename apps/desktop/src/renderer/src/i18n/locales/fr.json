@@ -1947,7 +1947,7 @@
     "login": {
       "title": "Bon retour",
       "description": "Connectez-vous en toute sécurité pour continuer.",
-      "identifier": "E-mail ou nom d’utilisateur",
+      "email": "Adresse e-mail",
       "password": "Mot de passe",
       "showPassword": "Afficher le mot de passe",
       "forgot": "Mot de passe oublié ?",
@@ -1965,6 +1965,7 @@
       "usernameUnavailable": "Ce nom d’utilisateur n’est pas disponible.",
       "email": "Adresse e-mail",
       "password": "Mot de passe",
+      "passwordHint": "12 caractères minimum",
       "passwordConfirm": "Confirmer le mot de passe",
       "passwordMismatch": "Les mots de passe ne correspondent pas.",
       "terms": "J’accepte les conditions et la politique de confidentialité de cette instance.",
@@ -2030,6 +2031,7 @@
       "approveAccount": "Approuver le compte"
     },
     "authErrors": {
+      "UNAUTHORIZED": "L’adresse e-mail ou le mot de passe est incorrect.",
       "ACCOUNT_DISABLED": "Ce compte a été désactivé. Contactez l’opérateur de l’instance.",
       "ACCOUNT_LOCKED": "Ce compte est temporairement verrouillé. Réessayez plus tard.",
       "ACCOUNT_PENDING_APPROVAL": "Votre compte est en attente d’approbation.",

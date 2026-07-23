@@ -2082,7 +2082,7 @@
     "login": {
       "title": "Welcome back",
       "description": "Sign in securely to continue to Orrbit.",
-      "identifier": "Email or username",
+      "email": "Email address",
       "password": "Password",
       "showPassword": "Show password",
       "forgot": "Forgot password?",
@@ -2100,6 +2100,7 @@
       "usernameUnavailable": "This username is not available.",
       "email": "Email address",
       "password": "Password",
+      "passwordHint": "At least 12 characters",
       "passwordConfirm": "Confirm password",
       "passwordMismatch": "Passwords do not match.",
       "terms": "I accept this instance's terms and privacy policy.",
@@ -2165,6 +2166,7 @@
       "approveAccount": "Approve account"
     },
     "authErrors": {
+      "UNAUTHORIZED": "The email or password is incorrect.",
       "ACCOUNT_DISABLED": "This account has been disabled. Contact the instance operator.",
       "ACCOUNT_LOCKED": "This account is temporarily locked. Try again later.",
       "ACCOUNT_PENDING_APPROVAL": "Your account is waiting for approval.",

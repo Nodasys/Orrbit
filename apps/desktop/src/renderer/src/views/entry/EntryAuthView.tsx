@@ -28,7 +28,7 @@ function LoginForm({ instanceName }: { instanceName?: string | null }) {
   const { t } = useTranslation();
   const auth = useAuthStore();
   const startup = useStartupStore();
-  const [identifier, setIdentifier] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
@@ -36,7 +36,7 @@ function LoginForm({ instanceName }: { instanceName?: string | null }) {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    await auth.login({ identifier, password });
+    await auth.login({ identifier: email, password });
   };
   const submit2fa = async (event: FormEvent) => {
     event.preventDefault();
@@ -76,11 +76,12 @@ function LoginForm({ instanceName }: { instanceName?: string | null }) {
       ) : (
         <form className="flex flex-col gap-4" onSubmit={submit}>
           <Input
-            id="login-identifier"
-            label={t("entry.login.identifier")}
-            value={identifier}
-            onChange={(event) => setIdentifier(event.target.value)}
-            autoComplete="username"
+            id="login-email"
+            label={t("entry.login.email")}
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            autoComplete="email"
             autoFocus
             required
           />
@@ -140,7 +141,7 @@ function RegisterForm({ instanceName }: { instanceName?: string | null }) {
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [passwordConfirm, setPasswordConfirm] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [usernameError, setUsernameError] = useState<string | undefined>();
 
@@ -155,13 +156,12 @@ function RegisterForm({ instanceName }: { instanceName?: string | null }) {
   };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (password !== passwordConfirm) return;
     await auth.register({
       username,
       displayName,
       email,
       password,
-      passwordConfirm,
+      passwordConfirm: password,
       operationKey,
       invitationToken,
       acceptedTerms: true,
@@ -241,27 +241,24 @@ function RegisterForm({ instanceName }: { instanceName?: string | null }) {
         <Input
           id="register-password"
           label={t("entry.register.password")}
-          type="password"
+          type={showPassword ? "text" : "password"}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           autoComplete="new-password"
           minLength={12}
           required
         />
-        <Input
-          id="register-password-confirm"
-          label={t("entry.register.passwordConfirm")}
-          type="password"
-          value={passwordConfirm}
-          onChange={(event) => setPasswordConfirm(event.target.value)}
-          error={
-            passwordConfirm && password !== passwordConfirm
-              ? t("entry.register.passwordMismatch")
-              : undefined
-          }
-          autoComplete="new-password"
-          required
-        />
+        <div className="-mt-2 flex items-center justify-between gap-4 text-xs text-content-muted">
+          <span>{t("entry.register.passwordHint")}</span>
+          <label className="flex shrink-0 items-center gap-2">
+            <input
+              type="checkbox"
+              checked={showPassword}
+              onChange={(event) => setShowPassword(event.target.checked)}
+            />
+            {t("entry.login.showPassword")}
+          </label>
+        </div>
         <label className="flex items-start gap-2 text-xs leading-5 text-content-muted">
           <input
             className="mt-1"
@@ -276,7 +273,7 @@ function RegisterForm({ instanceName }: { instanceName?: string | null }) {
         <Button
           type="submit"
           loading={auth.submitting}
-          disabled={!acceptedTerms || Boolean(usernameError) || password !== passwordConfirm}
+          disabled={!acceptedTerms || Boolean(usernameError)}
           className="w-full"
         >
           {t("entry.actions.createAccount")}
