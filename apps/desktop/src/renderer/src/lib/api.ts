@@ -1989,6 +1989,16 @@ export class ApiClient {
     return this.request("/dm/contacts");
   }
 
+  searchOrrbitUsers(
+    query: { q: string; cursor?: string; limit?: number },
+    signal?: AbortSignal,
+  ): Promise<import("@orrbit/shared").GlobalUserSearchPageDTO> {
+    const params = new URLSearchParams({ q: query.q });
+    if (query.cursor) params.set("cursor", query.cursor);
+    if (query.limit) params.set("limit", String(query.limit));
+    return this.request(`/dm/users/search?${params.toString()}`, { signal });
+  }
+
   sendDmContactRequest(userId: string): Promise<import("@orrbit/shared").ContactDTO> {
     return this.request("/dm/contacts", {
       method: "POST",

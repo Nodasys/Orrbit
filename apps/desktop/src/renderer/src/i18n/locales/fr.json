@@ -368,11 +368,56 @@
     "spoiler": "Spoiler",
     "spoilerHint": "Sélectionnez du texte, puis masquez-le jusqu'à un clic",
     "spoilerTap": "Spoiler — appuyer pour révéler",
+    "userSearch": {
+      "title": "Trouver des personnes sur Orrbit",
+      "description": "Recherchez sur cette instance Orrbit. Aucun workspace commun n'est requis.",
+      "label": "Rechercher par nom d'utilisateur ou nom affiché",
+      "placeholder": "Nom d'utilisateur ou nom affiché",
+      "idle": "Recherchez une personne avec son nom d'utilisateur Orrbit.",
+      "noResults": "Aucun utilisateur trouvé.",
+      "privacyHint": "Ce compte peut être introuvable en raison de ses paramètres de confidentialité.",
+      "unavailable": "Indisponible",
+      "actionFailed": "L'action n'a pas pu être effectuée.",
+      "requestChanged": "Cette demande de contact a déjà changé.",
+      "resultCount": "{{count}} utilisateurs trouvés",
+      "mutualWorkspaces": "{{count}} workspace en commun",
+      "mutualWorkspaces_other": "{{count}} workspaces en commun",
+      "addContact": "Ajouter aux contacts",
+      "message": "Message",
+      "accept": "Accepter",
+      "decline": "Refuser",
+      "cancelRequest": "Annuler la demande",
+      "unblock": "Débloquer",
+      "relationship": {
+        "self": "Vous",
+        "none": "Aucune relation",
+        "contact": "Contact",
+        "incoming_request": "Demande reçue",
+        "outgoing_request": "Demande envoyée",
+        "blocked_by_me": "Bloqué",
+        "blocked_me": "Indisponible",
+        "messaging_restricted": "Messagerie restreinte"
+      },
+      "errors": {
+        "SEARCH_RATE_LIMITED": "Trop de recherches. Veuillez patienter avant de réessayer.",
+        "SEARCH_UNAVAILABLE": "La recherche d'utilisateurs est temporairement indisponible.",
+        "CONTACT_REQUEST_NOT_ALLOWED": "Cet utilisateur n'accepte pas les demandes de contact.",
+        "CONTACT_REQUEST_RATE_LIMITED": "Veuillez patienter avant d'envoyer une nouvelle demande.",
+        "USER_BLOCKED": "Cette interaction est indisponible.",
+        "CANNOT_ADD_SELF": "Vous ne pouvez pas vous ajouter vous-même.",
+        "RELATIONSHIP_CONFLICT": "Cette relation a changé. Veuillez réessayer.",
+        "USER_NOT_FOUND": "Cet utilisateur est indisponible.",
+        "ACTION_FAILED": "L'action n'a pas pu être effectuée."
+      }
+    },
     "privacy": {
       "everyone": "Tout le monde",
       "sharedWorkspace": "Membres des workspaces partagés",
       "contacts": "Contacts",
       "nobody": "Personne",
+      "whoCanFindByUsername": "Qui peut me trouver par nom d'utilisateur ?",
+      "whoCanFindByDisplayName": "Qui peut me trouver par nom affiché ?",
+      "whoCanSendContactRequest": "Qui peut m'envoyer des demandes de contact ?",
       "profileInfoDescription": "Contrôlez qui peut voir vos informations personnelles sur votre profil et dans les listes de membres. Vous voyez toujours vos propres informations.",
       "whoCanMessage": "Qui peut m’envoyer des demandes de message ?",
       "whoCanSeeOnline": "Qui peut voir mon statut en ligne ?",
@@ -588,7 +633,9 @@
       "ROLE_REMOVED": "Rôle retiré",
       "PERMISSIONS_CHANGED": "Permissions modifiées",
       "THREAD_CREATED": "Fil créé",
-      "CHANNEL_ACCESS_GRANTED": "Accès au canal"
+      "CHANNEL_ACCESS_GRANTED": "Accès au canal",
+      "DM_CONTACT_REQUEST": "Demande de contact",
+      "DM_CONTACT_ACCEPTED": "Demande de contact acceptée"
     }
   },
   "connection": {

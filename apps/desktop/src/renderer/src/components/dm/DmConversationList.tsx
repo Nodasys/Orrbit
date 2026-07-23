@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import type { RefObject } from "react";
 import type { DmConversationListItemDTO } from "@orrbit/shared";
 import { dmConversationTitle, useDmStore, type DmFilter } from "../../store/dm.js";
 import { cn } from "../../lib/cn.js";
@@ -91,7 +92,13 @@ function ListRow({
   );
 }
 
-export function DmConversationList() {
+export function DmConversationList({
+  onAddContact,
+  addContactButtonRef,
+}: {
+  onAddContact: () => void;
+  addContactButtonRef: RefObject<HTMLButtonElement>;
+}) {
   const { t } = useTranslation();
   const conversations = useDmStore((s) => s.conversations);
   const filter = useDmStore((s) => s.filter);
@@ -103,13 +110,23 @@ export function DmConversationList() {
 
   return (
     <section className="flex h-full w-[284px] shrink-0 flex-col overflow-hidden border-r border-border bg-bg">
-      <header className="flex h-11 shrink-0 items-center border-b border-border px-3">
+      <header className="flex h-11 shrink-0 items-center justify-between border-b border-border px-3">
         <div>
           <h1 className="text-xs font-semibold text-content">{t("dm.title")}</h1>
           <p className="text-[10px] text-content-faint">
             {t("dm.inView", { count: conversations.length })}
           </p>
         </div>
+        <button
+          ref={addContactButtonRef}
+          type="button"
+          onClick={onAddContact}
+          aria-label={t("dm.userSearch.addContact")}
+          title={t("dm.userSearch.addContact")}
+          className="flex h-7 w-7 items-center justify-center rounded-md text-content-muted hover:bg-bg-hover hover:text-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60"
+        >
+          <Icon name="plus" size={15} />
+        </button>
       </header>
 
       <div className="flex h-9 shrink-0 items-end gap-3 overflow-x-auto border-b border-border px-3">

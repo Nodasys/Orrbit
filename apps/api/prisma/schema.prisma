@@ -1648,6 +1648,8 @@ model DmMessageRequest {
 
 model ContactRelationship {
   id         String        @id @default(uuid()) @db.Uuid
+  /// Sorted "userA:userB"; one canonical row for pending and accepted states.
+  pairKey    String        @unique
   ownerId    String        @db.Uuid
   owner      User          @relation("ContactOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   peerId     String        @db.Uuid

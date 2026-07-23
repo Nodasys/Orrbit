@@ -368,11 +368,56 @@
     "spoiler": "Spoiler",
     "spoilerHint": "Select text, then hide it until someone clicks",
     "spoilerTap": "Spoiler — tap to reveal",
+    "userSearch": {
+      "title": "Find people on Orrbit",
+      "description": "Search across this Orrbit instance. A shared workspace is not required.",
+      "label": "Search by username or display name",
+      "placeholder": "Search by username or display name",
+      "idle": "Search for someone using their Orrbit username.",
+      "noResults": "No users found.",
+      "privacyHint": "This account may not be discoverable because of its privacy settings.",
+      "unavailable": "Unavailable",
+      "actionFailed": "The action could not be completed.",
+      "requestChanged": "This contact request has already changed.",
+      "resultCount": "{{count}} users found",
+      "mutualWorkspaces": "{{count}} workspace in common",
+      "mutualWorkspaces_other": "{{count}} workspaces in common",
+      "addContact": "Add contact",
+      "message": "Message",
+      "accept": "Accept",
+      "decline": "Decline",
+      "cancelRequest": "Cancel request",
+      "unblock": "Unblock",
+      "relationship": {
+        "self": "You",
+        "none": "No relationship",
+        "contact": "Contact",
+        "incoming_request": "Incoming request",
+        "outgoing_request": "Request sent",
+        "blocked_by_me": "Blocked",
+        "blocked_me": "Unavailable",
+        "messaging_restricted": "Messaging restricted"
+      },
+      "errors": {
+        "SEARCH_RATE_LIMITED": "Too many searches. Please wait and try again.",
+        "SEARCH_UNAVAILABLE": "User search is temporarily unavailable.",
+        "CONTACT_REQUEST_NOT_ALLOWED": "This user is not accepting contact requests.",
+        "CONTACT_REQUEST_RATE_LIMITED": "Please wait before sending another request.",
+        "USER_BLOCKED": "This interaction is unavailable.",
+        "CANNOT_ADD_SELF": "You cannot add yourself.",
+        "RELATIONSHIP_CONFLICT": "This relationship changed. Please try again.",
+        "USER_NOT_FOUND": "This user is unavailable.",
+        "ACTION_FAILED": "The action could not be completed."
+      }
+    },
     "privacy": {
       "everyone": "Everyone",
       "sharedWorkspace": "Shared workspace members",
       "contacts": "Contacts",
       "nobody": "Nobody",
+      "whoCanFindByUsername": "Who can find me by username?",
+      "whoCanFindByDisplayName": "Who can find me by display name?",
+      "whoCanSendContactRequest": "Who can send me contact requests?",
       "profileInfoDescription": "Control who can see personal details on your profile and in member lists. You always see your own information.",
       "whoCanMessage": "Who can send me message requests?",
       "whoCanSeeOnline": "Who can see my online status?",
@@ -590,7 +635,9 @@
       "ROLE_REMOVED": "Role removed",
       "PERMISSIONS_CHANGED": "Permissions changed",
       "THREAD_CREATED": "Thread created",
-      "CHANNEL_ACCESS_GRANTED": "Channel access"
+      "CHANNEL_ACCESS_GRANTED": "Channel access",
+      "DM_CONTACT_REQUEST": "Contact request",
+      "DM_CONTACT_ACCEPTED": "Contact request accepted"
     }
   },
   "connection": {

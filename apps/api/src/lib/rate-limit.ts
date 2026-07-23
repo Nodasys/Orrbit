@@ -5,6 +5,7 @@ export async function enforceRateLimit(
   key: string,
   limit: number,
   windowSeconds: number,
+  code = "TOO_MANY_REQUESTS",
 ): Promise<void> {
   if (process.env.NODE_ENV === "test" || process.env.ORRBIT_DISABLE_RATE_LIMIT === "1") return;
 
@@ -16,6 +17,7 @@ export async function enforceRateLimit(
     const retryAfter = await redis.ttl(key);
     throw new TooManyRequestsError(
       `Too many attempts. Try again in ${Math.max(retryAfter, 1)} seconds.`,
+      code,
     );
   }
 }

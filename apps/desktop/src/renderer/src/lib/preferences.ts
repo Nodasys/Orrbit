@@ -6,6 +6,9 @@ export interface PrivacyPreferences {
   readReceipts: boolean;
   typingIndicators: boolean;
   /** Who may message-request this user. */
+  whoCanFindByUsername: "everyone" | "shared_workspace" | "contacts" | "nobody";
+  whoCanFindByDisplayName: "everyone" | "shared_workspace" | "contacts" | "nobody";
+  whoCanSendContactRequest: "everyone" | "shared_workspace" | "contacts" | "nobody";
   whoCanMessageRequest: "everyone" | "shared_workspace" | "contacts" | "nobody";
   whoCanSeeOnlineStatus: "everyone" | "shared_workspace" | "contacts" | "nobody";
   whoCanSeeLastActive: "everyone" | "shared_workspace" | "contacts" | "nobody";
@@ -72,6 +75,9 @@ export const defaultPreferenceDocument: UserPreferenceDocument = {
     showActivityStatus: true,
     readReceipts: true,
     typingIndicators: true,
+    whoCanFindByUsername: "everyone",
+    whoCanFindByDisplayName: "shared_workspace",
+    whoCanSendContactRequest: "everyone",
     whoCanMessageRequest: "shared_workspace",
     whoCanSeeOnlineStatus: "shared_workspace",
     whoCanSeeLastActive: "contacts",

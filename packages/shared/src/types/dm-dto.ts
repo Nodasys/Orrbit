@@ -8,6 +8,7 @@ import type {
   DmRequestStatus,
   DmSystemKind,
 } from "../constants/dm.js";
+import type { ProfileRelationshipState } from "./profile-dto.js";
 import type { MediaAttachmentDTO } from "./media-dto.js";
 
 export interface DmUserSummaryDTO {
@@ -180,6 +181,26 @@ export interface ContactDTO {
   status: ContactStatus;
   direction: "outgoing" | "incoming" | "accepted";
   createdAt: string;
+}
+
+/** Privacy-filtered identity summary used only for authenticated account discovery. */
+export interface GlobalUserSearchResultDTO {
+  id: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  presence: string | null;
+  customStatus: string | null;
+  mutualWorkspaceCount: number;
+  relationship: ProfileRelationshipState;
+  canSendContactRequest: boolean;
+  canSendMessageRequest: boolean;
+  canOpenConversation: boolean;
+}
+
+export interface GlobalUserSearchPageDTO {
+  users: GlobalUserSearchResultDTO[];
+  nextCursor: string | null;
 }
 
 export interface DmDraftDTO {
