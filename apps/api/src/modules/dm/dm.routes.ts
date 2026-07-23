@@ -13,6 +13,7 @@ import {
   dmThreadFollowSchema,
   forwardDmMessagesSchema,
   groupMemberSchema,
+  globalUserSearchQuerySchema,
   listDmConversationsQuerySchema,
   listDmMessagesQuerySchema,
   markDmReadSchema,
@@ -27,6 +28,8 @@ import {
 } from "@orrbit/shared";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import { enforceRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
+import { TooManyRequestsError } from "../../lib/errors.js";
+import { recordSecurityAudit } from "../../lib/security-audit.js";
 import * as conversationService from "./conversation.service.js";
 import * as messageService from "./message.service.js";
 import * as readService from "./read.service.js";
@@ -46,11 +49,38 @@ import * as threadService from "./thread.service.js";
 import { getDmCapabilities } from "./capabilities.service.js";
 import { loadDmPrivacy } from "./privacy.resolver.js";
 import { setDmTyping } from "./typing.service.js";
+import * as userSearchService from "./user-search.service.js";
 
 export async function dmRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", authenticate);
 
   app.get("/dm/capabilities", async () => getDmCapabilities());
+
+  app.get("/dm/users/search", async (request) => {
+    const user = requireUser(request);
+    try {
+      await enforceRateLimit(
+        rateLimitKey("dm-user-search", user.id),
+        60,
+        60,
+        "SEARCH_RATE_LIMITED",
+      );
+    } catch (cause) {
+      if (cause instanceof TooManyRequestsError) {
+        await recordSecurityAudit({
+          userId: user.id,
+          action: "global_user_search.rate_limited",
+          ipAddress: request.ip,
+          userAgent: request.headers["user-agent"],
+        });
+      }
+      throw cause;
+    }
+    return userSearchService.searchUsers(
+      user.id,
+      globalUserSearchQuerySchema.parse(request.query),
+    );
+  });
 
   app.get("/dm/conversations", async (request) => {
     const query = listDmConversationsQuerySchema.parse(request.query);
@@ -259,9 +289,27 @@ export async function dmRoutes(app: FastifyInstance): Promise<void> {
   app.get("/dm/contacts", async (request) => contactService.listContacts(requireUser(request).id));
 
   app.post("/dm/contacts", async (request) => {
-    await enforceRateLimit(rateLimitKey("dm-contact", requireUser(request).id), 20, 3600);
+    const user = requireUser(request);
+    try {
+      await enforceRateLimit(
+        rateLimitKey("dm-contact", user.id),
+        20,
+        3600,
+        "CONTACT_REQUEST_RATE_LIMITED",
+      );
+    } catch (cause) {
+      if (cause instanceof TooManyRequestsError) {
+        await recordSecurityAudit({
+          userId: user.id,
+          action: "contact_request.rate_limited",
+          ipAddress: request.ip,
+          userAgent: request.headers["user-agent"],
+        });
+      }
+      throw cause;
+    }
     const body = contactRequestSchema.parse(request.body);
-    return contactService.sendContactRequest(requireUser(request).id, body.userId);
+    return contactService.sendContactRequest(user.id, body.userId);
   });
 
   app.post("/dm/contacts/:requestId/accept", async (request) => {

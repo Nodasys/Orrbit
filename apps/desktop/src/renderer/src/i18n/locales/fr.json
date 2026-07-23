@@ -368,11 +368,56 @@
     "spoiler": "Spoiler",
     "spoilerHint": "Sélectionnez du texte, puis masquez-le jusqu'à un clic",
     "spoilerTap": "Spoiler — appuyer pour révéler",
+    "userSearch": {
+      "title": "Trouver des personnes sur Orrbit",
+      "description": "Recherchez sur cette instance Orrbit. Aucun workspace commun n'est requis.",
+      "label": "Rechercher par nom d'utilisateur ou nom affiché",
+      "placeholder": "Nom d'utilisateur ou nom affiché",
+      "idle": "Recherchez une personne avec son nom d'utilisateur Orrbit.",
+      "noResults": "Aucun utilisateur trouvé.",
+      "privacyHint": "Ce compte peut être introuvable en raison de ses paramètres de confidentialité.",
+      "unavailable": "Indisponible",
+      "actionFailed": "L'action n'a pas pu être effectuée.",
+      "requestChanged": "Cette demande de contact a déjà changé.",
+      "resultCount": "{{count}} utilisateurs trouvés",
+      "mutualWorkspaces": "{{count}} workspace en commun",
+      "mutualWorkspaces_other": "{{count}} workspaces en commun",
+      "addContact": "Ajouter aux contacts",
+      "message": "Message",
+      "accept": "Accepter",
+      "decline": "Refuser",
+      "cancelRequest": "Annuler la demande",
+      "unblock": "Débloquer",
+      "relationship": {
+        "self": "Vous",
+        "none": "Aucune relation",
+        "contact": "Contact",
+        "incoming_request": "Demande reçue",
+        "outgoing_request": "Demande envoyée",
+        "blocked_by_me": "Bloqué",
+        "blocked_me": "Indisponible",
+        "messaging_restricted": "Messagerie restreinte"
+      },
+      "errors": {
+        "SEARCH_RATE_LIMITED": "Trop de recherches. Veuillez patienter avant de réessayer.",
+        "SEARCH_UNAVAILABLE": "La recherche d'utilisateurs est temporairement indisponible.",
+        "CONTACT_REQUEST_NOT_ALLOWED": "Cet utilisateur n'accepte pas les demandes de contact.",
+        "CONTACT_REQUEST_RATE_LIMITED": "Veuillez patienter avant d'envoyer une nouvelle demande.",
+        "USER_BLOCKED": "Cette interaction est indisponible.",
+        "CANNOT_ADD_SELF": "Vous ne pouvez pas vous ajouter vous-même.",
+        "RELATIONSHIP_CONFLICT": "Cette relation a changé. Veuillez réessayer.",
+        "USER_NOT_FOUND": "Cet utilisateur est indisponible.",
+        "ACTION_FAILED": "L'action n'a pas pu être effectuée."
+      }
+    },
     "privacy": {
       "everyone": "Tout le monde",
       "sharedWorkspace": "Membres des workspaces partagés",
       "contacts": "Contacts",
       "nobody": "Personne",
+      "whoCanFindByUsername": "Qui peut me trouver par nom d'utilisateur ?",
+      "whoCanFindByDisplayName": "Qui peut me trouver par nom affiché ?",
+      "whoCanSendContactRequest": "Qui peut m'envoyer des demandes de contact ?",
       "profileInfoDescription": "Contrôlez qui peut voir vos informations personnelles sur votre profil et dans les listes de membres. Vous voyez toujours vos propres informations.",
       "whoCanMessage": "Qui peut m’envoyer des demandes de message ?",
       "whoCanSeeOnline": "Qui peut voir mon statut en ligne ?",
@@ -588,7 +633,9 @@
       "ROLE_REMOVED": "Rôle retiré",
       "PERMISSIONS_CHANGED": "Permissions modifiées",
       "THREAD_CREATED": "Fil créé",
-      "CHANNEL_ACCESS_GRANTED": "Accès au canal"
+      "CHANNEL_ACCESS_GRANTED": "Accès au canal",
+      "DM_CONTACT_REQUEST": "Demande de contact",
+      "DM_CONTACT_ACCEPTED": "Demande de contact acceptée"
     }
   },
   "connection": {
@@ -1923,6 +1970,126 @@
       "appDiagnostics": {
         "label": "Application diagnostics"
       }
+    }
+  },
+  "entry": {
+    "shell": {
+      "eyebrow": "Vos conversations, dans votre orbite",
+      "message": "Un espace calme et privé pour travailler et communiquer.",
+      "description": "Connectez-vous à votre instance Orrbit et reprenez exactement où vous vous étiez arrêté.",
+      "private": "Vos identifiants restent entre cette application et l’instance choisie.",
+      "legal": "En continuant, vous acceptez les règles et la politique de confidentialité de cette instance Orrbit."
+    },
+    "actions": {
+      "continue": "Continuer",
+      "back": "Retour",
+      "signIn": "Se connecter",
+      "createAccount": "Créer un compte",
+      "otherInstance": "Utiliser une autre instance",
+      "backToSignIn": "Retour à la connexion",
+      "notNow": "Pas maintenant",
+      "finish": "Terminer",
+      "skip": "Ignorer"
+    },
+    "login": {
+      "title": "Bon retour",
+      "description": "Connectez-vous en toute sécurité pour continuer.",
+      "email": "Adresse e-mail",
+      "password": "Mot de passe",
+      "showPassword": "Afficher le mot de passe",
+      "forgot": "Mot de passe oublié ?",
+      "capsLock": "La touche Verr. Maj est activée.",
+      "twoFactorTitle": "Authentification à deux facteurs",
+      "twoFactorDescription": "Saisissez le code de votre application d’authentification.",
+      "code": "Code d’authentification"
+    },
+    "register": {
+      "title": "Créer votre compte",
+      "description": "Votre compte appartient à cette instance Orrbit.",
+      "invitedDescription": "Créez un compte pour continuer avec votre invitation.",
+      "displayName": "Nom affiché",
+      "username": "Nom d’utilisateur",
+      "usernameUnavailable": "Ce nom d’utilisateur n’est pas disponible.",
+      "email": "Adresse e-mail",
+      "password": "Mot de passe",
+      "passwordHint": "12 caractères minimum",
+      "passwordConfirm": "Confirmer le mot de passe",
+      "passwordMismatch": "Les mots de passe ne correspondent pas.",
+      "terms": "J’accepte les conditions et la politique de confidentialité de cette instance.",
+      "pendingTitle": "Compte en attente d’approbation",
+      "pendingDescription": "Votre compte a bien été créé.",
+      "pendingMessage": "Un opérateur de l’instance doit approuver votre compte avant la connexion."
+    },
+    "verify": {
+      "title": "Vérifier votre e-mail",
+      "description": "Orrbit vérifie ce lien sécurisé.",
+      "loading": "Vérification de votre adresse e-mail…",
+      "success": "Votre adresse e-mail est vérifiée. Vous pouvez vous connecter.",
+      "error": "Ce lien de vérification est invalide ou a expiré.",
+      "checkInbox": "Consultez votre boîte de réception",
+      "sent": "Un lien de vérification a été envoyé à {{email}}.",
+      "keepOpen": "Vous pouvez fermer Orrbit et revenir grâce au lien reçu.",
+      "resend": "Renvoyer l’e-mail de vérification"
+    },
+    "recovery": {
+      "title": "Récupérer votre compte",
+      "description": "Saisissez votre e-mail. La réponse ne révèle pas si le compte existe.",
+      "resetTitle": "Choisir un nouveau mot de passe",
+      "resetDescription": "Ce lien sécurisé ne peut être utilisé qu’une fois.",
+      "sendAction": "Envoyer le lien de récupération",
+      "resetAction": "Réinitialiser le mot de passe",
+      "requestComplete": "Si un compte admissible existe, un lien de récupération a été envoyé.",
+      "resetComplete": "Votre mot de passe a été modifié. Vous pouvez vous connecter.",
+      "unavailable": "La récupération par e-mail n’est pas configurée. Contactez l’opérateur."
+    },
+    "invitation": {
+      "title": "Invitation à un espace de travail",
+      "description": "Vous êtes invité à rejoindre {{workspace}}.",
+      "loading": "Vérification de l’invitation…",
+      "invalid": "Cette invitation est invalide ou a expiré.",
+      "members": "{{count}} membres",
+      "accept": "Accepter l’invitation"
+    },
+    "onboarding": {
+      "progress": "Progression de l’accueil",
+      "step0": {
+        "title": "Personnalisez Orrbit",
+        "description": "Choisissez le nom que les autres verront. Vous pourrez le modifier."
+      },
+      "step1": {
+        "title": "Restez informé",
+        "description": "Choisissez si Orrbit peut vous avertir des activités importantes."
+      },
+      "step2": {
+        "title": "Créer un espace de travail",
+        "description": "Créez un espace partagé ou ignorez cette étape pour explorer."
+      },
+      "notificationsExplanation": "Orrbit demande l’autorisation uniquement après votre choix d’activer les notifications.",
+      "enableNotifications": "Activer les notifications",
+      "workspaceName": "Nom de l’espace (facultatif)",
+      "createWorkspace": "Créer l’espace et terminer"
+    },
+    "registrationPolicy": {
+      "label": "Qui peut créer un compte",
+      "open": "Inscription ouverte",
+      "invitationOnly": "Sur invitation uniquement",
+      "approval": "Approbation requise",
+      "disabled": "Inscription désactivée",
+      "approveAccount": "Approuver le compte"
+    },
+    "authErrors": {
+      "UNAUTHORIZED": "L’adresse e-mail ou le mot de passe est incorrect.",
+      "ACCOUNT_DISABLED": "Ce compte a été désactivé. Contactez l’opérateur de l’instance.",
+      "ACCOUNT_LOCKED": "Ce compte est temporairement verrouillé. Réessayez plus tard.",
+      "ACCOUNT_PENDING_APPROVAL": "Votre compte est en attente d’approbation.",
+      "EMAIL_VERIFICATION_REQUIRED": "Vérifiez votre adresse e-mail avant de vous connecter.",
+      "INVITATION_INVALID": "Cette invitation est invalide ou a expiré.",
+      "INVITATION_REQUIRED": "Une invitation valide est nécessaire pour créer un compte.",
+      "REGISTRATION_DISABLED": "La création de compte est désactivée pour cette instance.",
+      "REGISTRATION_IN_PROGRESS": "Cette inscription est déjà en cours de traitement."
+    },
+    "errors": {
+      "generic": "Une erreur est survenue. Réessayez."
     }
   }
 }

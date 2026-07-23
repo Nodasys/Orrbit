@@ -25,14 +25,24 @@ export const usernameSchema = z
     }
   });
 
-export const registerSchema = z.object({
-  username: usernameSchema,
-  email: z.string().email().max(255),
-  password: z
-    .string()
-    .min(LIMITS.PASSWORD_MIN, `Password must be at least ${LIMITS.PASSWORD_MIN} characters`)
-    .max(LIMITS.PASSWORD_MAX),
-});
+export const registerSchema = z
+  .object({
+    username: usernameSchema,
+    displayName: z.string().trim().min(1).max(80),
+    email: z.string().trim().email().max(255),
+    password: z
+      .string()
+      .min(LIMITS.PASSWORD_MIN, `Password must be at least ${LIMITS.PASSWORD_MIN} characters`)
+      .max(LIMITS.PASSWORD_MAX),
+    passwordConfirm: z.string().max(LIMITS.PASSWORD_MAX),
+    operationKey: z.string().trim().min(16).max(128),
+    invitationToken: z.string().trim().min(16).max(512).optional(),
+    acceptedTerms: z.literal(true),
+  })
+  .refine((value) => value.password === value.passwordConfirm, {
+    path: ["passwordConfirm"],
+    message: "Passwords do not match",
+  });
 
 export const loginSchema = z.object({
   identifier: z.string().trim().min(1).max(255),
@@ -94,6 +104,28 @@ export const logoutSchema = z.object({
   refreshToken: z.string().min(1),
 });
 
+export const passwordResetRequestSchema = z.object({
+  email: z.string().trim().email().max(255),
+});
+
+export const passwordResetConfirmSchema = z
+  .object({
+    token: z.string().min(16).max(512),
+    password: z
+      .string()
+      .min(LIMITS.PASSWORD_MIN)
+      .max(LIMITS.PASSWORD_MAX),
+    passwordConfirm: z.string().max(LIMITS.PASSWORD_MAX),
+  })
+  .refine((value) => value.password === value.passwordConfirm, {
+    path: ["passwordConfirm"],
+    message: "Passwords do not match",
+  });
+
+export const completeOnboardingSchema = z.object({
+  version: z.number().int().positive().max(100),
+});
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type Login2faInput = z.infer<typeof login2faSchema>;
@@ -103,3 +135,5 @@ export type ChangeUsernameInput = z.infer<typeof changeUsernameSchema>;
 export type ResendEmailVerificationInput = z.infer<
   typeof resendEmailVerificationSchema
 >;
+export type PasswordResetRequestInput = z.infer<typeof passwordResetRequestSchema>;
+export type PasswordResetConfirmInput = z.infer<typeof passwordResetConfirmSchema>;

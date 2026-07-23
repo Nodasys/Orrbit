@@ -48,9 +48,13 @@ export async function sendEmail(input: {
 }
 
 export function verificationLink(token: string): string {
-  return `${env.APP_BASE_URL}/verify-email?token=${encodeURIComponent(token)}`;
+  return `orrbit://verify-email?token=${encodeURIComponent(token)}`;
 }
 
 export function emailChangeLink(token: string): string {
-  return `${env.APP_BASE_URL}/confirm-email-change?token=${encodeURIComponent(token)}`;
+  return `orrbit://confirm-email-change?token=${encodeURIComponent(token)}`;
+}
+
+export function passwordResetLink(token: string): string {
+  return `orrbit://reset-password?token=${encodeURIComponent(token)}`;
 }

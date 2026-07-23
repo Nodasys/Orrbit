@@ -12,6 +12,7 @@ import { useDmStore } from "./dm.js";
 import { useSettingsStore } from "./settings.js";
 import { useUiStore } from "./ui.js";
 import { useMessageUiStore } from "./messageUi.js";
+import { useUserProfileStore } from "./userProfile.js";
 
 const emptySummary = (): UnreadSummaryDTO => ({
   global: { hasUnread: false, importantCount: 0 },
@@ -131,16 +132,24 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
         void get().refreshSummary();
       };
 
+      const onRelationshipUpdated = () => {
+        if (!active()) return;
+        void get().loadNotifications(true);
+        void get().refreshSummary();
+      };
+
       socket.on(SOCKET_EVENTS.NOTIFICATION_CREATED, onCreated);
       socket.on(SOCKET_EVENTS.UNREAD_STATE_UPDATED, onUnread);
       socket.on(SOCKET_EVENTS.NOTIFICATION_READ, onRead);
       socket.on(SOCKET_EVENTS.NOTIFICATION_DISMISSED, onDismissed);
+      socket.on(SOCKET_EVENTS.DM_RELATIONSHIP_UPDATED, onRelationshipUpdated);
 
       return () => {
         socket.off(SOCKET_EVENTS.NOTIFICATION_CREATED, onCreated);
         socket.off(SOCKET_EVENTS.UNREAD_STATE_UPDATED, onUnread);
         socket.off(SOCKET_EVENTS.NOTIFICATION_READ, onRead);
         socket.off(SOCKET_EVENTS.NOTIFICATION_DISMISSED, onDismissed);
+        socket.off(SOCKET_EVENTS.DM_RELATIONSHIP_UPDATED, onRelationshipUpdated);
       };
     });
 
@@ -236,6 +245,19 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
 
   async openNotification(notification) {
     set({ panelOpen: false });
+    const contactUserId =
+      typeof notification.metadata?.fromUserId === "string"
+        ? notification.metadata.fromUserId
+        : notification.actorUserId;
+    if (
+      contactUserId &&
+      (notification.type === "DM_CONTACT_REQUEST" ||
+        notification.type === "DM_CONTACT_ACCEPTED")
+    ) {
+      useUserProfileStore.getState().openFullProfile(contactUserId);
+      if (!notification.readAt) await get().markRead([notification.id]);
+      return;
+    }
     const dmConversationId =
       typeof notification.metadata?.dmConversationId === "string"
         ? notification.metadata.dmConversationId

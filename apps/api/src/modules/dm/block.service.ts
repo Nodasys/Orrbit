@@ -1,13 +1,14 @@
 import { prisma } from "../../lib/prisma.js";
 import { BadRequestError, NotFoundError } from "../../lib/errors.js";
-import { emitDmBlockUpdated } from "./dm-emitter.js";
+import { recordSecurityAudit } from "../../lib/security-audit.js";
+import { emitDmBlockUpdated, emitDmRelationshipUpdated } from "./dm-emitter.js";
 
 export async function blockUser(blockerId: string, blockedId: string): Promise<void> {
   if (blockerId === blockedId) {
     throw new BadRequestError("Cannot block yourself");
   }
   const user = await prisma.user.findFirst({
-    where: { id: blockedId, deletedAt: null },
+    where: { id: blockedId, accountState: "active", deletedAt: null, disabledAt: null },
     select: { id: true },
   });
   if (!user) throw new NotFoundError("User not found");
@@ -45,16 +46,33 @@ export async function blockUser(blockerId: string, blockedId: string): Promise<v
       },
     }),
   ]);
+  await recordSecurityAudit({
+    userId: blockerId,
+    action: "user.blocked",
+    metadata: { targetUserId: blockedId },
+  });
 
   emitDmBlockUpdated(blockerId, { peerId: blockedId, blocked: true });
   emitDmBlockUpdated(blockedId, { peerId: blockerId, blocked: true });
+  emitDmRelationshipUpdated(blockerId, {
+    peerId: blockedId,
+    relationship: "blocked_by_me",
+  });
+  emitDmRelationshipUpdated(blockedId, { peerId: blockerId, relationship: "blocked_me" });
 }
 
 export async function unblockUser(blockerId: string, blockedId: string): Promise<void> {
   await prisma.userBlock.deleteMany({
     where: { blockerId, blockedId },
   });
+  await recordSecurityAudit({
+    userId: blockerId,
+    action: "user.unblocked",
+    metadata: { targetUserId: blockedId },
+  });
   emitDmBlockUpdated(blockerId, { peerId: blockedId, blocked: false });
+  emitDmRelationshipUpdated(blockerId, { peerId: blockedId, relationship: "none" });
+  emitDmRelationshipUpdated(blockedId, { peerId: blockerId, relationship: "none" });
 }
 
 export async function listBlockedUsers(userId: string) {

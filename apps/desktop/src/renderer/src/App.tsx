@@ -13,12 +13,14 @@ import { CenteredSpinner } from "./components/ui/Spinner.js";
 import { ErrorBoundary } from "./components/ErrorBoundary.js";
 import { WelcomeView } from "./views/startup/WelcomeView.js";
 import { ConnectView } from "./views/startup/ConnectView.js";
-import { LoginView } from "./views/startup/LoginView.js";
 import { UnconfiguredInstanceView } from "./views/startup/UnconfiguredInstanceView.js";
 import { ConnectionErrorView } from "./views/startup/ConnectionErrorView.js";
 import { WaitingForInstanceView } from "./views/startup/WaitingForInstanceView.js";
 import { CommandHost } from "./commands/CommandHost.js";
 import { DesktopUpdateHost } from "./components/updates/DesktopUpdateHost.js";
+import { EntryAuthView } from "./views/entry/EntryAuthView.js";
+import { OnboardingView } from "./views/entry/OnboardingView.js";
+import type { DeepLinkPayload } from "../../preload/bridge-types.js";
 
 const SettingsPage = lazy(() =>
   import("./views/SettingsPage.js").then((m) => ({ default: m.SettingsPage })),
@@ -26,6 +28,7 @@ const SettingsPage = lazy(() =>
 
 export function App() {
   const status = useAuthStore((s) => s.status);
+  const user = useAuthStore((s) => s.user);
   const resetChat = useChatStore((s) => s.reset);
   const resetConversations = useConversationStore((s) => s.reset);
   const resetUi = useUiStore((s) => s.reset);
@@ -39,18 +42,53 @@ export function App() {
   useEffect(() => startAppActivityBridge(), []);
 
   useEffect(() => {
+    const handle = (payload: DeepLinkPayload) =>
+      useStartupStore.getState().handleDeepLink(payload);
+    const unsubscribe = window.orrbit.deepLinks.subscribe(handle);
+    void window.orrbit.deepLinks.getPending().then((payload) => {
+      if (payload) handle(payload);
+    });
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
     void hydrateMachine();
     void initialize().finally(() => setBootstrapped(true));
   }, [hydrateMachine, initialize]);
 
   useEffect(() => {
     if (status === "authenticated") {
-      useStartupStore.setState({ route: "app", phase: "authenticated", explicitRoute: null });
+      const startup = useStartupStore.getState();
+      if (!startup.bootstrap?.configured) {
+        useStartupStore.setState({
+          phase: "instance_not_configured",
+          route: startup.explicitRoute === "setup" ? "setup" : "unconfigured",
+        });
+        return;
+      }
+      const route =
+        startup.pendingDeepLink?.action === "invitation"
+          ? "invitation"
+          : (user?.onboardingVersion ?? 0) < 1
+            ? "onboarding"
+            : "app";
+      useStartupStore.setState({ route, phase: "authenticated", explicitRoute: null });
+    } else if (status === "unauthenticated") {
+      const startup = useStartupStore.getState();
+      if (startup.route === "app" || startup.route === "onboarding") {
+        useStartupStore.setState({
+          phase: startup.bootstrap?.configured ? "unauthenticated" : "instance_not_configured",
+          route: startup.bootstrap?.configured ? "login" : "unconfigured",
+          explicitRoute: null,
+        });
+      }
     }
-  }, [status]);
+  }, [status, user?.onboardingVersion]);
 
   useEffect(() => {
-    if (status === "authenticated") void hydrateAccount();
+    if (status === "authenticated" && useStartupStore.getState().bootstrap?.configured) {
+      void hydrateAccount();
+    }
   }, [status, hydrateAccount]);
 
   useEffect(() => {
@@ -78,9 +116,7 @@ export function App() {
     return (
       <div className="h-full min-h-0 w-full overflow-hidden">
         <SetupWizardView
-          onComplete={() => {
-            void completeSetup();
-          }}
+          onComplete={completeSetup}
         />
       </div>
     );
@@ -90,7 +126,13 @@ export function App() {
     case "connect":
       return <ConnectView />;
     case "login":
-      return <LoginView />;
+    case "register":
+    case "verify":
+    case "recovery":
+    case "invitation":
+      return <EntryAuthView mode={route} />;
+    case "onboarding":
+      return <OnboardingView />;
     case "unconfigured":
       return <UnconfiguredInstanceView />;
     case "unreachable":

@@ -110,7 +110,13 @@ export async function getInstallationProgress(): Promise<InstallationProgressDTO
   const row = await getOrCreateInstallation();
   const completedSteps = parseCompletedSteps(row.completedSteps);
   const meta = wizardMeta(row.state, completedSteps);
-  const validation = (row.validationProgress ?? {}) as { stage?: string; message?: string };
+  const validation = (row.validationProgress ?? {}) as {
+    stage?: string;
+    message?: string;
+    failureCode?: string;
+    correctionStep?: InstallationProgressDTO["correctionStep"];
+    retryable?: boolean;
+  };
   return {
     state: row.state,
     currentStep: meta.currentStep,
@@ -118,6 +124,9 @@ export async function getInstallationProgress(): Promise<InstallationProgressDTO
     validationStage: (validation.stage as InstallationProgressDTO["validationStage"]) ?? null,
     validationMessage: validation.message ?? null,
     failureStage: row.failureStage,
+    failureCode: validation.failureCode ?? null,
+    correctionStep: validation.correctionStep ?? null,
+    retryable: validation.retryable ?? row.state === "failed",
     diagnosticReference: row.diagnosticReference,
   };
 }
@@ -502,6 +511,7 @@ async function updateValidation(stage: string, message: string): Promise<void> {
 
 async function runValidationPipeline(lockToken: string): Promise<void> {
   const diagnosticReference = randomUUID();
+  let currentStage = "saving_settings";
   try {
     const row = await prisma.installation.findUniqueOrThrow({ where: { id: "default" } });
     const storage = row.storageConfig as { mode: string; customPath?: string };
@@ -522,7 +532,8 @@ async function runValidationPipeline(lockToken: string): Promise<void> {
     };
     const instance = (row.instanceConfig ?? DEFAULT_INSTANCE) as typeof DEFAULT_INSTANCE;
 
-    await updateValidation("saving_settings", "Saving your settings");
+    currentStage = "saving_settings";
+    await updateValidation(currentStage, "Saving your settings");
     await applyInstancePreferences({
       language: row.selectedLanguage ?? "en",
       timeZone: instance.timeZone,
@@ -530,30 +541,37 @@ async function runValidationPipeline(lockToken: string): Promise<void> {
       timeFormat: instance.timeFormat,
     });
     await applyStorageConfig(storage.mode, storage.customPath);
-    await updateValidation("preparing_storage", "Preparing storage");
+    currentStage = "preparing_storage";
+    await updateValidation(currentStage, "Preparing storage");
     if (!(await verifyStorageAccessible({ mode: storage.mode, path: storage.customPath }))) {
       throw new Error("Storage could not be prepared");
     }
-    await updateValidation("configuring_instance", "Configuring Orrbit");
+    currentStage = "configuring_instance";
+    await updateValidation(currentStage, "Configuring Orrbit");
     if (!row.administratorUserId) throw new Error("Administrator account is missing");
-    await updateValidation("preparing_startup", "Preparing automatic startup");
+    currentStage = "preparing_startup";
+    await updateValidation(currentStage, "Preparing automatic startup");
     await applyStartupConfig(startup);
-    await updateValidation("preparing_backups", "Preparing backups");
+    currentStage = "preparing_backups";
+    await updateValidation(currentStage, "Preparing backups");
     await applyBackupConfig({ ...backup, timeZone: instance.timeZone });
     if (backup.automaticBackups || backup.runTestBackup) {
       const test = await runTestBackup();
       if (!test.ok) throw new Error("The automatic backup test failed");
     }
-    await updateValidation("checking_network", "Checking network access");
+    currentStage = "checking_network";
+    await updateValidation(currentStage, "Checking network access");
     await applyNetworkConfig(network);
     if (!(await verifyNetworkConfig(network))) {
       throw new Error("Orrbit could not use the selected network address");
     }
-    await updateValidation("checking_health", "Checking that Orrbit is working");
+    currentStage = "checking_health";
+    await updateValidation(currentStage, "Checking that Orrbit is working");
     const health = await getSystemHealth();
     if (health.status === "down") throw new Error("Orrbit could not complete the final check");
 
-    await updateValidation("finishing", "Finishing setup");
+    currentStage = "finishing";
+    await updateValidation(currentStage, "Finishing setup");
     const version = getInstalledVersion();
     const completedSteps = appendCompleted(parseCompletedSteps(row.completedSteps), "success");
     await prisma.installation.update({
@@ -572,17 +590,47 @@ async function runValidationPipeline(lockToken: string): Promise<void> {
     await logInstallation("installation.completed", { version, diagnosticReference });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Installation failed";
+    const correction = validationCorrectionForStage(currentStage);
     await prisma.installation.updateMany({
       where: { id: "default", lockToken },
       data: {
         state: "failed",
         failureStage: message,
+        validationProgress: {
+          stage: currentStage,
+          message,
+          failureCode: correction.code,
+          correctionStep: correction.step,
+          retryable: true,
+        },
         diagnosticReference,
         lockToken: null,
         lockExpiresAt: null,
       },
     });
     await logInstallation("installation.failed", { message, diagnosticReference });
+  }
+}
+
+function validationCorrectionForStage(stage: string): {
+  code: string;
+  step: InstallationProgressDTO["correctionStep"];
+} {
+  switch (stage) {
+    case "preparing_storage":
+      return { code: "SETUP_STORAGE_UNAVAILABLE", step: "storage" };
+    case "configuring_instance":
+      return { code: "SETUP_ACCOUNT_MISSING", step: "administrator" };
+    case "preparing_startup":
+      return { code: "SETUP_STARTUP_FAILED", step: "startup" };
+    case "preparing_backups":
+      return { code: "SETUP_BACKUP_FAILED", step: "backup" };
+    case "checking_network":
+      return { code: "SETUP_NETWORK_UNAVAILABLE", step: "network" };
+    case "checking_health":
+      return { code: "SETUP_INSTANCE_UNAVAILABLE", step: "review" };
+    default:
+      return { code: "SETUP_VALIDATION_FAILED", step: "review" };
   }
 }
 

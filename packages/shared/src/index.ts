@@ -1,4 +1,5 @@
 export * from "./constants/status.js";
+export * from "./constants/auth-errors.js";
 export * from "./types/status-dto.js";
 export * from "./utils/status-aggregation.js";
 export * from "./constants/roles.js";

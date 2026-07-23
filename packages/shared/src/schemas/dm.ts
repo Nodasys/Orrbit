@@ -8,6 +8,9 @@ import {
 import { temporaryPolicyInputSchema } from "./composer.js";
 
 export const dmPrivacySettingsSchema = z.object({
+  whoCanFindByUsername: z.enum(DM_PRIVACY_AUDIENCES).default("everyone"),
+  whoCanFindByDisplayName: z.enum(DM_PRIVACY_AUDIENCES).default("shared_workspace"),
+  whoCanSendContactRequest: z.enum(DM_PRIVACY_AUDIENCES).default("everyone"),
   whoCanMessageRequest: z.enum(DM_PRIVACY_AUDIENCES).default("shared_workspace"),
   whoCanSeeOnlineStatus: z.enum(DM_PRIVACY_AUDIENCES).default("shared_workspace"),
   whoCanSeeLastActive: z.enum(DM_PRIVACY_AUDIENCES).default("contacts"),
@@ -140,6 +143,21 @@ export const contactRequestSchema = z.object({
   userId: z.string().uuid(),
 });
 
+export const globalUserSearchQuerySchema = z.object({
+  q: z
+    .string()
+    .trim()
+    .min(DM_LIMITS.USER_SEARCH_MIN_LENGTH)
+    .max(100),
+  cursor: z.string().uuid().optional(),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(DM_LIMITS.USER_SEARCH_PAGE_SIZE)
+    .default(DM_LIMITS.USER_SEARCH_PAGE_SIZE),
+});
+
 export const nicknameSchema = z.object({
   nickname: z.string().trim().min(1).max(DM_LIMITS.NICKNAME_MAX_LENGTH),
 });
@@ -189,5 +207,6 @@ export type UpdateDmMessageInput = z.infer<typeof updateDmMessageSchema>;
 export type ListDmMessagesQuery = z.infer<typeof listDmMessagesQuerySchema>;
 export type ListDmConversationsQuery = z.infer<typeof listDmConversationsQuerySchema>;
 export type DmSearchQuery = z.infer<typeof dmSearchQuerySchema>;
+export type GlobalUserSearchQuery = z.infer<typeof globalUserSearchQuerySchema>;
 export type UpdateGroupConversationInput = z.infer<typeof updateGroupSchema>;
 export type ForwardDmMessagesInput = z.input<typeof forwardDmMessagesSchema>;

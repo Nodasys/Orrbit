@@ -61,6 +61,9 @@ export const DM_LIMITS = {
   MAX_QUOTATIONS: 20,
   MAX_REVISIONS: 50,
   QUOTE_EXCERPT_MAX: 280,
+  USER_SEARCH_PAGE_SIZE: 20,
+  USER_SEARCH_MAX_RESULTS: 100,
+  USER_SEARCH_MIN_LENGTH: 3,
 } as const;
 
 export const DM_EDIT_HISTORY_VISIBILITIES = ["conversation", "author_admins"] as const;

@@ -6,6 +6,7 @@ import {
 import { getInstalledVersion } from "../../lib/version.js";
 import { isInstallationConfigured } from "../installation/installation.service.js";
 import { prisma } from "../../lib/prisma.js";
+import { smtpConfigured } from "../../config/env.js";
 
 const DEFAULT_INSTANCE_NAME = "My Orrbit";
 
@@ -22,5 +23,8 @@ export async function getInstanceBootstrap(): Promise<InstanceBootstrapDTO> {
     setupAllowed: !configured,
     version: getInstalledVersion(),
     compatibilityVersion: ORRBIT_API_COMPATIBILITY_VERSION,
+    registrationPolicy: installation?.registrationPolicy ?? "open",
+    emailVerificationAvailable: smtpConfigured,
+    passwordRecoveryAvailable: smtpConfigured,
   };
 }

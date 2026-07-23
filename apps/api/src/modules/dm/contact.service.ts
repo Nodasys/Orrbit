@@ -1,12 +1,20 @@
-import type { ContactDTO } from "@orrbit/shared";
+import {
+  DM_LIMITS,
+  NOTIFICATION_TYPES,
+  directParticipantKey,
+  type ContactDTO,
+} from "@orrbit/shared";
+import { Prisma } from "@prisma/client";
+import { AppError, NotFoundError } from "../../lib/errors.js";
 import { prisma } from "../../lib/prisma.js";
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
-import { NOTIFICATION_TYPES } from "@orrbit/shared";
 import { createNotification } from "../notifications/notification.service.js";
-import { loadDmPrivacy } from "./privacy.resolver.js";
-import { assertNotBlocked } from "./dm-access.js";
+import { getBlockState } from "./dm-access.js";
+import {
+  emitDmContactUpdated,
+  emitDmRelationshipUpdated,
+} from "./dm-emitter.js";
 import { toDmUserSummary } from "./dm-mapper.js";
-import { emitDmContactUpdated } from "./dm-emitter.js";
+import { canSendContactRequest as privacyAllowsContactRequest } from "./privacy.resolver.js";
 
 const userSelect = {
   id: true,
@@ -16,6 +24,38 @@ const userSelect = {
   customStatus: true,
   presenceStatus: true,
 } as const;
+
+type SelectedUser = Prisma.UserGetPayload<{ select: typeof userSelect }>;
+
+function error(status: number, code: string, message: string): AppError {
+  return new AppError(status, code, message);
+}
+
+function toContact(
+  row: {
+    id: string;
+    ownerId: string;
+    peerId: string;
+    status: "pending" | "accepted" | "declined";
+    createdAt: Date;
+  },
+  viewerId: string,
+  other: SelectedUser,
+): ContactDTO {
+  return {
+    id: row.id,
+    userId: other.id,
+    user: toDmUserSummary(other),
+    status: row.status,
+    direction:
+      row.status === "accepted"
+        ? "accepted"
+        : row.ownerId === viewerId
+          ? "outgoing"
+          : "incoming",
+    createdAt: row.createdAt.toISOString(),
+  };
+}
 
 export async function listContacts(userId: string): Promise<{
   contacts: ContactDTO[];
@@ -37,88 +77,110 @@ export async function listContacts(userId: string): Promise<{
   const contacts: ContactDTO[] = [];
   const incoming: ContactDTO[] = [];
   const outgoing: ContactDTO[] = [];
-
   for (const row of rows) {
-    const isOwner = row.ownerId === userId;
-    const other = isOwner ? row.peer : row.owner;
-    const dto: ContactDTO = {
-      id: row.id,
-      userId: other.id,
-      user: toDmUserSummary(other),
-      status: row.status,
-      direction:
-        row.status === "accepted"
-          ? "accepted"
-          : isOwner
-            ? "outgoing"
-            : "incoming",
-      createdAt: row.createdAt.toISOString(),
-    };
-    if (row.status === "accepted") contacts.push(dto);
+    const dto = toContact(
+      row,
+      userId,
+      row.ownerId === userId ? row.peer : row.owner,
+    );
+    if (dto.direction === "accepted") contacts.push(dto);
     else if (dto.direction === "incoming") incoming.push(dto);
     else outgoing.push(dto);
   }
-
   return { contacts, incoming, outgoing };
 }
 
 export async function sendContactRequest(userId: string, peerId: string): Promise<ContactDTO> {
-  if (userId === peerId) throw new BadRequestError("Cannot add yourself");
-  await assertNotBlocked(userId, peerId);
-
-  const peer = await prisma.user.findFirst({
-    where: { id: peerId, deletedAt: null },
-    select: userSelect,
-  });
-  if (!peer) throw new NotFoundError("User not found");
-
-  const privacy = await loadDmPrivacy(peerId);
-  if (!privacy.allowContactRequests) {
-    throw new ForbiddenError("This user is not accepting contact requests");
+  if (userId === peerId) {
+    throw error(400, "CANNOT_ADD_SELF", "Cannot add yourself");
   }
 
-  const existing = await prisma.contactRelationship.findFirst({
-    where: {
-      OR: [
-        { ownerId: userId, peerId },
-        { ownerId: peerId, peerId: userId },
-      ],
-    },
-  });
+  const [peer, blocks] = await Promise.all([
+    prisma.user.findFirst({
+      where: {
+        id: peerId,
+        accountState: "active",
+        deletedAt: null,
+        disabledAt: null,
+      },
+      select: userSelect,
+    }),
+    getBlockState(userId, peerId),
+  ]);
+  if (!peer) throw error(404, "USER_NOT_FOUND", "User not found");
+  if (blocks.blockedByMe || blocks.blockedMe) {
+    throw error(403, "USER_BLOCKED", "This interaction is unavailable");
+  }
+  if (!(await privacyAllowsContactRequest(userId, peerId))) {
+    throw error(
+      403,
+      "CONTACT_REQUEST_NOT_ALLOWED",
+      "This user is not accepting contact requests",
+    );
+  }
+
+  const pairKey = directParticipantKey(userId, peerId);
+  const existing = await prisma.contactRelationship.findUnique({ where: { pairKey } });
   if (existing?.status === "accepted") {
-    throw new ConflictError("Already contacts");
+    return toContact(existing, userId, peer);
   }
-  if (existing?.status === "pending" && existing.ownerId === userId) {
-    throw new ConflictError("Request already sent");
+  if (existing?.status === "pending") {
+    if (existing.ownerId === peerId) {
+      return acceptContactRequest(userId, existing.id);
+    }
+    return toContact(existing, userId, peer);
   }
-  if (existing?.status === "pending" && existing.ownerId === peerId) {
-    // Auto-accept reciprocal
-    return acceptContactRequest(userId, existing.id);
+  if (existing?.status === "declined") {
+    const retryAt =
+      existing.updatedAt.getTime() + DM_LIMITS.REQUEST_COOLDOWN_HOURS * 60 * 60 * 1000;
+    if (retryAt > Date.now()) {
+      throw error(
+        429,
+        "CONTACT_REQUEST_RATE_LIMITED",
+        "Please wait before sending another request",
+      );
+    }
   }
 
-  const row = await prisma.contactRelationship.create({
-    data: { ownerId: userId, peerId, status: "pending" },
-  });
+  let row;
+  try {
+    row = existing
+      ? await prisma.contactRelationship.update({
+          where: { id: existing.id },
+          data: {
+            ownerId: userId,
+            peerId,
+            status: "pending",
+            acceptedAt: null,
+          },
+        })
+      : await prisma.contactRelationship.create({
+          data: { pairKey, ownerId: userId, peerId, status: "pending" },
+        });
+  } catch (cause) {
+    if (
+      cause instanceof Prisma.PrismaClientKnownRequestError &&
+      cause.code === "P2002"
+    ) {
+      return sendContactRequest(userId, peerId);
+    }
+    throw cause;
+  }
 
   await createNotification({
     userId: peerId,
     type: NOTIFICATION_TYPES.DM_CONTACT_REQUEST,
     actorUserId: userId,
     preview: "sent you a contact request",
-    deduplicationKey: `contact-request:${userId}:${peerId}`,
+    deduplicationKey: `contact-request:${row.id}:${row.updatedAt.getTime()}`,
     metadata: { fromUserId: userId },
   });
 
-  const dto: ContactDTO = {
-    id: row.id,
-    userId: peerId,
-    user: toDmUserSummary(peer),
-    status: "pending",
-    direction: "outgoing",
-    createdAt: row.createdAt.toISOString(),
-  };
+  const dto = toContact(row, userId, peer);
   emitDmContactUpdated(userId, dto);
   emitDmContactUpdated(peerId, { ...dto, direction: "incoming" });
+  emitDmRelationshipUpdated(userId, { peerId, relationship: "outgoing_request" });
+  emitDmRelationshipUpdated(peerId, { peerId: userId, relationship: "incoming_request" });
   return dto;
 }
 
@@ -130,52 +192,71 @@ export async function acceptContactRequest(
     where: { id: requestId },
     include: { owner: { select: userSelect }, peer: { select: userSelect } },
   });
-  if (!row || row.peerId !== userId || row.status !== "pending") {
+  if (!row || row.peerId !== userId) {
     throw new NotFoundError("Contact request not found");
   }
+  if (row.status !== "accepted") {
+    const [updated] = await prisma.$transaction([
+      prisma.contactRelationship.updateMany({
+        where: { id: requestId, peerId: userId, status: "pending" },
+        data: { status: "accepted", acceptedAt: new Date() },
+      }),
+      prisma.notification.deleteMany({
+        where: {
+          userId,
+          actorUserId: row.ownerId,
+          type: "DM_CONTACT_REQUEST",
+          readAt: null,
+        },
+      }),
+    ]);
+    if (updated.count === 0) {
+      throw error(409, "RELATIONSHIP_CONFLICT", "Contact request changed");
+    }
 
-  const now = new Date();
-  await prisma.$transaction([
-    prisma.contactRelationship.update({
-      where: { id: requestId },
-      data: { status: "accepted", acceptedAt: now },
-    }),
-    prisma.contactRelationship.upsert({
-      where: { ownerId_peerId: { ownerId: userId, peerId: row.ownerId } },
-      create: {
-        ownerId: userId,
-        peerId: row.ownerId,
-        status: "accepted",
-        acceptedAt: now,
-      },
-      update: { status: "accepted", acceptedAt: now },
-    }),
-  ]);
+    await createNotification({
+      userId: row.ownerId,
+      type: NOTIFICATION_TYPES.DM_CONTACT_ACCEPTED,
+      actorUserId: userId,
+      preview: "accepted your contact request",
+      deduplicationKey: `contact-accepted:${row.id}`,
+      metadata: { fromUserId: userId },
+    });
+  }
 
-  const dto: ContactDTO = {
-    id: row.id,
-    userId: row.ownerId,
-    user: toDmUserSummary(row.owner),
-    status: "accepted",
-    direction: "accepted",
-    createdAt: row.createdAt.toISOString(),
-  };
+  const dto = toContact({ ...row, status: "accepted" }, userId, row.owner);
   emitDmContactUpdated(userId, dto);
   emitDmContactUpdated(row.ownerId, {
     ...dto,
-    userId: userId,
+    userId,
     user: toDmUserSummary(row.peer),
   });
+  emitDmRelationshipUpdated(userId, { peerId: row.ownerId, relationship: "contact" });
+  emitDmRelationshipUpdated(row.ownerId, { peerId: userId, relationship: "contact" });
   return dto;
 }
 
 export async function declineContactRequest(userId: string, requestId: string): Promise<void> {
   const row = await prisma.contactRelationship.findUnique({ where: { id: requestId } });
-  if (!row || row.peerId !== userId) throw new NotFoundError("Contact request not found");
-  await prisma.contactRelationship.update({
-    where: { id: requestId },
-    data: { status: "declined" },
-  });
+  if (!row || row.peerId !== userId || row.status !== "pending") {
+    throw new NotFoundError("Contact request not found");
+  }
+  await prisma.$transaction([
+    prisma.contactRelationship.update({
+      where: { id: requestId },
+      data: { status: "declined" },
+    }),
+    prisma.notification.deleteMany({
+      where: {
+        userId,
+        actorUserId: row.ownerId,
+        type: "DM_CONTACT_REQUEST",
+        readAt: null,
+      },
+    }),
+  ]);
+  emitDmRelationshipUpdated(userId, { peerId: row.ownerId, relationship: "none" });
+  emitDmRelationshipUpdated(row.ownerId, { peerId: userId, relationship: "none" });
 }
 
 export async function cancelContactRequest(userId: string, requestId: string): Promise<void> {
@@ -183,16 +264,26 @@ export async function cancelContactRequest(userId: string, requestId: string): P
   if (!row || row.ownerId !== userId || row.status !== "pending") {
     throw new NotFoundError("Contact request not found");
   }
-  await prisma.contactRelationship.delete({ where: { id: requestId } });
+  await prisma.$transaction([
+    prisma.contactRelationship.delete({ where: { id: requestId } }),
+    prisma.notification.deleteMany({
+      where: {
+        userId: row.peerId,
+        actorUserId: userId,
+        type: "DM_CONTACT_REQUEST",
+        readAt: null,
+      },
+    }),
+  ]);
+  emitDmRelationshipUpdated(userId, { peerId: row.peerId, relationship: "none" });
+  emitDmRelationshipUpdated(row.peerId, { peerId: userId, relationship: "none" });
 }
 
 export async function removeContact(userId: string, peerId: string): Promise<void> {
+  const pairKey = directParticipantKey(userId, peerId);
   await prisma.contactRelationship.deleteMany({
-    where: {
-      OR: [
-        { ownerId: userId, peerId },
-        { ownerId: peerId, peerId: userId },
-      ],
-    },
+    where: { pairKey, status: "accepted" },
   });
+  emitDmRelationshipUpdated(userId, { peerId, relationship: "none" });
+  emitDmRelationshipUpdated(peerId, { peerId: userId, relationship: "none" });
 }

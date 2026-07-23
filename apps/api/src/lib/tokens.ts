@@ -5,6 +5,7 @@ import { env } from "../config/env.js";
 export interface AccessTokenPayload {
   sub: string; // user id
   email: string;
+  sid?: string;
 }
 
 /** Sign a short-lived access token. */
@@ -20,7 +21,12 @@ export function verifyAccessToken(token: string): AccessTokenPayload {
   if (typeof decoded === "string" || !decoded.sub) {
     throw new Error("Invalid access token payload");
   }
-  return { sub: String(decoded.sub), email: String((decoded as jwt.JwtPayload).email ?? "") };
+  const payload = decoded as jwt.JwtPayload;
+  return {
+    sub: String(decoded.sub),
+    email: String(payload.email ?? ""),
+    sid: typeof payload.sid === "string" ? payload.sid : undefined,
+  };
 }
 
 /**

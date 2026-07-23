@@ -1,5 +1,5 @@
 import type { DmPrivacyAudience, DmPrivacySettings } from "@orrbit/shared";
-import { dmPrivacySettingsSchema } from "@orrbit/shared";
+import { directParticipantKey, dmPrivacySettingsSchema } from "@orrbit/shared";
 import { prisma } from "../../lib/prisma.js";
 
 export function parseDmPrivacy(preferences: unknown): DmPrivacySettings {
@@ -14,6 +14,25 @@ export function parseDmPrivacy(preferences: unknown): DmPrivacySettings {
     typeof privacy.allowDirectMessages === "boolean" ? privacy.allowDirectMessages : true;
 
   const raw = {
+    whoCanFindByUsername:
+      privacy.whoCanFindByUsername ??
+      (privacy.searchVisibility === "nobody"
+        ? "nobody"
+        : privacy.searchVisibility === "workspace"
+          ? "shared_workspace"
+          : "everyone"),
+    whoCanFindByDisplayName:
+      privacy.whoCanFindByDisplayName ??
+      (privacy.searchVisibility === "nobody"
+        ? "nobody"
+        : privacy.searchVisibility === "everyone"
+          ? "everyone"
+          : "shared_workspace"),
+    whoCanSendContactRequest:
+      privacy.whoCanSendContactRequest ??
+      (privacy.allowContactRequests === false || privacy.allowFriendRequests === false
+        ? "nobody"
+        : "everyone"),
     whoCanMessageRequest:
       privacy.whoCanMessageRequest ??
       (legacyAllow ? "shared_workspace" : "nobody"),
@@ -52,16 +71,11 @@ export async function loadDmPrivacy(userId: string): Promise<DmPrivacySettings> 
 }
 
 export async function areContacts(userA: string, userB: string): Promise<boolean> {
-  const edge = await prisma.contactRelationship.findFirst({
-    where: {
-      OR: [
-        { ownerId: userA, peerId: userB, status: "accepted" },
-        { ownerId: userB, peerId: userA, status: "accepted" },
-      ],
-    },
-    select: { id: true },
+  const edge = await prisma.contactRelationship.findUnique({
+    where: { pairKey: directParticipantKey(userA, userB) },
+    select: { status: true },
   });
-  return Boolean(edge);
+  return edge?.status === "accepted";
 }
 
 export async function shareWorkspace(userA: string, userB: string): Promise<boolean> {
@@ -86,6 +100,50 @@ async function audienceAllows(
   if (audience === "everyone") return true;
   if (audience === "contacts") return areContacts(viewerId, subjectId);
   return shareWorkspace(viewerId, subjectId);
+}
+
+export function audienceAllowsContext(
+  audience: DmPrivacyAudience,
+  context: { isContact: boolean; sharesWorkspace: boolean },
+): boolean {
+  if (audience === "everyone") return true;
+  if (audience === "contacts") return context.isContact;
+  if (audience === "shared_workspace") return context.sharesWorkspace;
+  return false;
+}
+
+export async function canDiscoverUser(
+  viewerId: string,
+  subjectId: string,
+  field: "username" | "displayName",
+): Promise<boolean> {
+  if (viewerId === subjectId) return true;
+  const [privacy, contact, shared] = await Promise.all([
+    loadDmPrivacy(subjectId),
+    areContacts(viewerId, subjectId),
+    shareWorkspace(viewerId, subjectId),
+  ]);
+  return audienceAllowsContext(
+    field === "username"
+      ? privacy.whoCanFindByUsername
+      : privacy.whoCanFindByDisplayName,
+    { isContact: contact, sharesWorkspace: shared },
+  );
+}
+
+export async function canSendContactRequest(
+  viewerId: string,
+  subjectId: string,
+): Promise<boolean> {
+  const [privacy, contact, shared] = await Promise.all([
+    loadDmPrivacy(subjectId),
+    areContacts(viewerId, subjectId),
+    shareWorkspace(viewerId, subjectId),
+  ]);
+  return audienceAllowsContext(privacy.whoCanSendContactRequest, {
+    isContact: contact,
+    sharesWorkspace: shared,
+  });
 }
 
 /** Can `fromUserId` open a normal (non-request) DM with `toUserId`? */

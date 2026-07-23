@@ -314,7 +314,11 @@ export const isProd = env.NODE_ENV === "production";
 
 export const publicBaseUrl = env.PUBLIC_BASE_URL.replace(/\/$/, "");
 
-export const smtpConfigured = Boolean(env.SMTP_HOST && env.SMTP_PORT);
+export const smtpConfigured = Boolean(
+  env.SMTP_HOST &&
+    env.SMTP_PORT &&
+    !["0", "false", "disabled"].includes(env.SMTP_HOST.trim().toLowerCase()),
+);
 
 if (isProd && !smtpConfigured && !env.ORRBIT_SELF_HOSTED) {
   console.error("SMTP_HOST and SMTP_PORT are required in production (or set ORRBIT_SELF_HOSTED=true for LAN)");

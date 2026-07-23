@@ -20,7 +20,12 @@ export type StartupRoute =
   | "waiting"
   | "unconfigured"
   | "login"
+  | "register"
+  | "verify"
+  | "recovery"
+  | "invitation"
   | "setup"
+  | "onboarding"
   | "unreachable"
   | "error"
   | "app";
@@ -33,6 +38,22 @@ export interface StartupRoutingInput {
   userRequestedConnect: boolean;
 }
 
+export function resolveDeepLinkRoute(input: {
+  action: "verify-email" | "confirm-email-change" | "reset-password" | "invitation";
+  hasActiveConnection: boolean;
+  bootstrap: InstanceBootstrapDTO | null;
+  currentRoute: StartupRoute;
+}): StartupRoute {
+  if (!input.hasActiveConnection) return "connect";
+  if (!input.bootstrap) return input.currentRoute;
+  if (!input.bootstrap.configured) return "unconfigured";
+  return input.action === "reset-password"
+    ? "recovery"
+    : input.action === "invitation"
+      ? "invitation"
+      : "verify";
+}
+
 export function resolveStartupRoute(input: StartupRoutingInput): StartupRoute {
   if (input.phase === "initializing" || input.phase === "detecting_instance") {
     return "loading";
@@ -42,7 +63,16 @@ export function resolveStartupRoute(input: StartupRoutingInput): StartupRoute {
     return "waiting";
   }
 
-  if (input.phase === "authenticated" || input.authStatus === "authenticated") {
+  // Unconfigured instances must never open the app, even with a leftover session
+  // from a previous install or from mid-wizard administrator creation.
+  if (input.bootstrap && !input.bootstrap.configured && input.bootstrap.setupAllowed) {
+    return "unconfigured";
+  }
+
+  if (
+    (input.phase === "authenticated" || input.authStatus === "authenticated") &&
+    input.bootstrap?.configured
+  ) {
     return "app";
   }
 
@@ -64,10 +94,6 @@ export function resolveStartupRoute(input: StartupRoutingInput): StartupRoute {
 
   if (!input.hasActiveConnection || input.phase === "not_connected") {
     return input.userRequestedConnect ? "connect" : "welcome";
-  }
-
-  if (input.bootstrap && !input.bootstrap.configured && input.bootstrap.setupAllowed) {
-    return "unconfigured";
   }
 
   if (input.bootstrap?.configured) {

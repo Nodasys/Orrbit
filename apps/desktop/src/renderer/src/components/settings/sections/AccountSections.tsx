@@ -923,6 +923,41 @@ export function PrivacySection() {
       action={<SaveFeedback state={saveState} />}
     >
       <SelectRow
+        label={t("dm.privacy.whoCanFindByUsername")}
+        value={privacy.whoCanFindByUsername}
+        options={dmAudienceOptions}
+        onChange={(whoCanFindByUsername) =>
+          void updatePreferenceSection("privacy", {
+            whoCanFindByUsername:
+              whoCanFindByUsername as typeof privacy.whoCanFindByUsername,
+          })
+        }
+      />
+      <SelectRow
+        label={t("dm.privacy.whoCanFindByDisplayName")}
+        value={privacy.whoCanFindByDisplayName}
+        options={dmAudienceOptions}
+        onChange={(whoCanFindByDisplayName) =>
+          void updatePreferenceSection("privacy", {
+            whoCanFindByDisplayName:
+              whoCanFindByDisplayName as typeof privacy.whoCanFindByDisplayName,
+          })
+        }
+      />
+      <SelectRow
+        label={t("dm.privacy.whoCanSendContactRequest")}
+        value={privacy.whoCanSendContactRequest}
+        options={dmAudienceOptions}
+        onChange={(whoCanSendContactRequest) =>
+          void updatePreferenceSection("privacy", {
+            whoCanSendContactRequest:
+              whoCanSendContactRequest as typeof privacy.whoCanSendContactRequest,
+            allowContactRequests: whoCanSendContactRequest !== "nobody",
+            allowFriendRequests: whoCanSendContactRequest !== "nobody",
+          })
+        }
+      />
+      <SelectRow
         label={t("dm.privacy.whoCanMessage")}
         value={privacy.whoCanMessageRequest}
         options={dmAudienceOptions}
@@ -997,16 +1032,6 @@ export function PrivacySection() {
         }
       />
       <ToggleRow
-        label={t("dm.privacy.allowContactRequests")}
-        checked={privacy.allowContactRequests}
-        onChange={(allowContactRequests) =>
-          void updatePreferenceSection("privacy", {
-            allowContactRequests,
-            allowFriendRequests: allowContactRequests,
-          })
-        }
-      />
-      <ToggleRow
         label={t("dm.privacy.sendReadReceipts")}
         checked={privacy.sendReadReceipts}
         onChange={(sendReadReceipts) =>
@@ -1039,10 +1064,6 @@ export function PrivacySection() {
       />
       <ComingLaterRow
         label="Profile visibility"
-        reason={featureReason("profileDiscovery")}
-      />
-      <ComingLaterRow
-        label="Search visibility"
         reason={featureReason("profileDiscovery")}
       />
       <ComingLaterRow

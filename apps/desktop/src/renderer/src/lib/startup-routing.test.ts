@@ -15,6 +15,9 @@ const configuredBootstrap: InstanceBootstrapDTO = {
   setupAllowed: false,
   version: "0.1.0",
   compatibilityVersion: 1,
+  registrationPolicy: "open",
+  emailVerificationAvailable: false,
+  passwordRecoveryAvailable: false,
 };
 
 const unconfiguredBootstrap: InstanceBootstrapDTO = {
@@ -35,6 +38,19 @@ describe("startup routing", () => {
         userRequestedConnect: false,
       }),
       "app",
+    );
+  });
+
+  test("unconfigured instance never opens the app from a leftover session", () => {
+    assert.equal(
+      resolveStartupRoute({
+        phase: "authenticated",
+        hasActiveConnection: true,
+        bootstrap: unconfiguredBootstrap,
+        authStatus: "authenticated",
+        userRequestedConnect: false,
+      }),
+      "unconfigured",
     );
   });
 

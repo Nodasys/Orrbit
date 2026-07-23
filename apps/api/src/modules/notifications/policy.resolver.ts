@@ -105,6 +105,7 @@ function typeEnabled(type: NotificationType, prefs: NotificationPreferencesInput
     case "DM_MESSAGE_REQUEST":
       return prefs.directMessages;
     case "DM_CONTACT_REQUEST":
+    case "DM_CONTACT_ACCEPTED":
       return prefs.directMessages;
     case "CHANNEL_MESSAGE":
       return prefs.groupMessages;

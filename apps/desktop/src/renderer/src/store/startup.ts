@@ -1,6 +1,10 @@
 import { create } from "zustand";
 import type { InstanceBootstrapDTO } from "@orrbit/shared";
-import type { InstanceConnectionSettings, SavedInstanceConnection } from "../../preload/bridge-types.js";
+import type {
+  DeepLinkPayload,
+  InstanceConnectionSettings,
+  SavedInstanceConnection,
+} from "../../../preload/bridge-types.js";
 import { config, setRuntimeEndpoints } from "../lib/config.js";
 import {
   localDiscoveryCandidates,
@@ -11,6 +15,7 @@ import {
 import {
   canOpenLoginRoute,
   canOpenSetupRoute,
+  resolveDeepLinkRoute,
   resolveStartupRoute,
   type StartupPhase,
   type StartupRoute,
@@ -35,6 +40,7 @@ interface StartupState {
   errorMessage: string | null;
   userRequestedConnect: boolean;
   explicitRoute: StartupRoute | null;
+  pendingDeepLink: DeepLinkPayload | null;
   discoveredInstances: DiscoveredInstance[];
   probing: boolean;
   initialize: () => Promise<void>;
@@ -42,7 +48,11 @@ interface StartupState {
   openConnect: () => void;
   openWelcome: () => void;
   openLogin: () => void;
+  openRegister: () => void;
+  openRecovery: () => void;
   openSetup: () => void;
+  handleDeepLink: (payload: DeepLinkPayload) => void;
+  clearDeepLink: () => void;
   connectToAddress: (address: string) => Promise<boolean>;
   selectDiscoveredInstance: (apiBaseUrl: string) => Promise<boolean>;
   discoverLocalInstances: () => Promise<void>;
@@ -53,6 +63,7 @@ interface StartupState {
 
 const LOCAL_WAIT_ATTEMPTS = 12;
 const LOCAL_WAIT_INTERVAL_MS = 2_500;
+let initializationInFlight: Promise<void> | null = null;
 
 function activeConnectionFrom(settings: InstanceConnectionSettings | null): SavedInstanceConnection | null {
   if (!settings?.activeInstanceId) return null;
@@ -105,35 +116,44 @@ export const useStartupStore = create<StartupState>((set, get) => ({
   errorMessage: null,
   userRequestedConnect: false,
   explicitRoute: null,
+  pendingDeepLink: null,
   discoveredInstances: [],
   probing: false,
 
   async initialize() {
-    set({
-      phase: "initializing",
-      route: "loading",
-      errorMessage: null,
-      explicitRoute: null,
-      userRequestedConnect: false,
-    });
-
-    let settings = await window.orrbit.instance.getConnection();
-    settings = await migrateDefaultConnectionIfNeeded(settings);
-    const active = activeConnectionFrom(settings);
-    set({ connectionSettings: settings, activeConnection: active });
-
-    if (!active) {
+    if (initializationInFlight) return initializationInFlight;
+    initializationInFlight = (async () => {
       set({
-        phase: "not_connected",
-        route: "welcome",
-        bootstrap: null,
+        phase: "initializing",
+        route: "loading",
+        errorMessage: null,
+        explicitRoute: null,
+        userRequestedConnect: false,
       });
-      return;
-    }
 
-    setRuntimeEndpoints(active.baseUrl);
-    api.setTokens(null);
-    await get().retryDetection();
+      let settings = await window.orrbit.instance.getConnection();
+      settings = await migrateDefaultConnectionIfNeeded(settings);
+      const active = activeConnectionFrom(settings);
+      set({ connectionSettings: settings, activeConnection: active });
+
+      if (!active) {
+        set({
+          phase: "not_connected",
+          route: "welcome",
+          bootstrap: null,
+        });
+        return;
+      }
+
+      setRuntimeEndpoints(active.baseUrl);
+      api.setTokens(null);
+      await get().retryDetection();
+    })();
+    try {
+      await initializationInFlight;
+    } finally {
+      initializationInFlight = null;
+    }
   },
 
   async retryDetection() {
@@ -170,31 +190,37 @@ export const useStartupStore = create<StartupState>((set, get) => ({
         });
 
         const authResult = await useAuthStore.getState().tryRestoreSession();
-        const phase: StartupPhase =
-          authResult === "authenticated"
+        const phase: StartupPhase = !probe.bootstrap.configured
+          ? "instance_not_configured"
+          : authResult === "authenticated"
             ? "authenticated"
             : authResult === "unreachable"
               ? "unreachable"
-              : probe.bootstrap.configured
-                ? "unauthenticated"
-                : "instance_not_configured";
+              : "unauthenticated";
 
         set({
           phase,
-          route: get().guardRoute(
-            resolveStartupRoute({
-              phase,
-              hasActiveConnection: true,
-              bootstrap: probe.bootstrap,
-              authStatus:
-                authResult === "authenticated"
-                  ? "authenticated"
-                  : authResult === "unreachable"
-                    ? "loading"
-                    : "unauthenticated",
-              userRequestedConnect: get().userRequestedConnect,
-            }),
-          ),
+          route: get().pendingDeepLink && probe.bootstrap.configured
+            ? resolveDeepLinkRoute({
+                action: get().pendingDeepLink!.action,
+                hasActiveConnection: true,
+                bootstrap: probe.bootstrap,
+                currentRoute: get().route,
+              })
+            : get().guardRoute(
+                resolveStartupRoute({
+                  phase,
+                  hasActiveConnection: true,
+                  bootstrap: probe.bootstrap,
+                  authStatus:
+                    authResult === "authenticated"
+                      ? "authenticated"
+                      : authResult === "unreachable"
+                        ? "loading"
+                        : "unauthenticated",
+                  userRequestedConnect: get().userRequestedConnect,
+                }),
+              ),
           explicitRoute: null,
           errorMessage: null,
         });
@@ -228,9 +254,45 @@ export const useStartupStore = create<StartupState>((set, get) => ({
     set({ explicitRoute: route, route });
   },
 
+  openRegister() {
+    const policy = get().bootstrap?.registrationPolicy;
+    const hasInvitation = get().pendingDeepLink?.action === "invitation";
+    const route: StartupRoute =
+      policy === "open" || policy === "approval_required" || hasInvitation
+        ? "register"
+        : "login";
+    set({ explicitRoute: route, route });
+  },
+
+  openRecovery() {
+    const route: StartupRoute = get().bootstrap?.passwordRecoveryAvailable
+      ? "recovery"
+      : "login";
+    set({ explicitRoute: route, route });
+  },
+
   openSetup() {
     const route = get().guardRoute("setup");
     set({ explicitRoute: route, route });
+  },
+
+  handleDeepLink(payload) {
+    const { activeConnection, bootstrap, route: currentRoute } = get();
+    const route = resolveDeepLinkRoute({
+      action: payload.action,
+      hasActiveConnection: Boolean(activeConnection),
+      bootstrap,
+      currentRoute,
+    });
+    set({
+      pendingDeepLink: payload,
+      explicitRoute: bootstrap?.configured || !activeConnection ? route : null,
+      route,
+    });
+  },
+
+  clearDeepLink() {
+    set({ pendingDeepLink: null });
   },
 
   async connectToAddress(address: string) {
@@ -292,13 +354,20 @@ export const useStartupStore = create<StartupState>((set, get) => ({
       : "instance_not_configured";
     set({
       phase,
-      route: resolveStartupRoute({
-        phase,
-        hasActiveConnection: true,
-        bootstrap: probe.bootstrap,
-        authStatus: "unauthenticated",
-        userRequestedConnect: false,
-      }),
+      route: get().pendingDeepLink && probe.bootstrap.configured
+        ? resolveDeepLinkRoute({
+            action: get().pendingDeepLink!.action,
+            hasActiveConnection: true,
+            bootstrap: probe.bootstrap,
+            currentRoute: get().route,
+          })
+        : resolveStartupRoute({
+            phase,
+            hasActiveConnection: true,
+            bootstrap: probe.bootstrap,
+            authStatus: "unauthenticated",
+            userRequestedConnect: false,
+          }),
     });
     return true;
   },

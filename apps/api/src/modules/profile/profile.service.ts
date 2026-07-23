@@ -12,14 +12,17 @@ import {
   PROFILE_BADGES,
   computeEffectivePresence,
   decodeProfileBanner,
+  directParticipantKey,
   normalizeManualPresence,
 } from "@orrbit/shared";
 import { prisma } from "../../lib/prisma.js";
-import { ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { NotFoundError } from "../../lib/errors.js";
 import * as redisPresence from "../../websocket/presence.js";
 import {
   areContacts,
+  canDiscoverUser,
   canMessageDirectly,
+  canSendContactRequest,
   canSeeBiography,
   canSeeJoinedAt,
   canSeeLastActive,
@@ -67,14 +70,8 @@ async function resolveRelationship(
   if (blocks.blockedByMe) return { relationship: "blocked_by_me", contactRequestId: null };
   if (blocks.blockedMe) return { relationship: "blocked_me", contactRequestId: null };
 
-  const edge = await prisma.contactRelationship.findFirst({
-    where: {
-      OR: [
-        { ownerId: viewerId, peerId: subjectId },
-        { ownerId: subjectId, peerId: viewerId },
-      ],
-      status: { in: ["pending", "accepted"] },
-    },
+  const edge = await prisma.contactRelationship.findUnique({
+    where: { pairKey: directParticipantKey(viewerId, subjectId) },
   });
 
   if (edge?.status === "accepted") {
@@ -99,6 +96,7 @@ function buildActions(input: {
   isSelf: boolean;
   relationship: ProfileRelationshipState;
   canMessage: boolean;
+  canAddContact: boolean;
   messagingReason: string | null;
 }): ProfileAvailableAction[] {
   const actions: ProfileAvailableAction[] = ["VIEW_FULL_PROFILE", "COPY_USERNAME"];
@@ -127,10 +125,12 @@ function buildActions(input: {
       if (input.canMessage) actions.push("SEND_MESSAGE");
       break;
     case "messaging_restricted":
-      actions.push("ADD_CONTACT", "BLOCK");
+      if (input.canAddContact) actions.push("ADD_CONTACT");
+      actions.push("BLOCK");
       break;
     default:
-      actions.push("ADD_CONTACT", "BLOCK");
+      if (input.canAddContact) actions.push("ADD_CONTACT");
+      actions.push("BLOCK");
       if (input.canMessage) actions.push("SEND_MESSAGE");
       break;
   }
@@ -164,18 +164,30 @@ function buildBadges(input: {
 
 async function loadSubjectOrThrow(subjectId: string) {
   const user = await prisma.user.findFirst({
-    where: { id: subjectId, deletedAt: null, disabledAt: null },
+    where: {
+      id: subjectId,
+      accountState: "active",
+      deletedAt: null,
+      disabledAt: null,
+    },
   });
   if (!user) throw new NotFoundError("User not found");
   return user;
 }
 
-/** Viewer must share a workspace OR be contacts OR be self — otherwise no profile. */
 async function assertCanViewProfile(viewerId: string, subjectId: string): Promise<void> {
   if (viewerId === subjectId) return;
+  const blocks = await getBlockState(viewerId, subjectId);
+  if (blocks.blockedMe) throw new NotFoundError("User not found");
   if (await areContacts(viewerId, subjectId)) return;
   if (await shareWorkspace(viewerId, subjectId)) return;
-  throw new ForbiddenError("You cannot view this profile");
+  if (
+    (await canDiscoverUser(viewerId, subjectId, "username")) ||
+    (await canDiscoverUser(viewerId, subjectId, "displayName"))
+  ) {
+    return;
+  }
+  throw new NotFoundError("User not found");
 }
 
 export async function getCompactProfile(
@@ -186,6 +198,10 @@ export async function getCompactProfile(
   await assertCanViewProfile(viewerId, subjectId);
   const user = await loadSubjectOrThrow(subjectId);
   const isSelf = viewerId === subjectId;
+  const mayResolveEmail =
+    isSelf ||
+    (await areContacts(viewerId, subjectId)) ||
+    (await shareWorkspace(viewerId, subjectId));
 
   const workspaceId = options.workspaceId ?? null;
   let membership: {
@@ -230,9 +246,12 @@ export async function getCompactProfile(
     nicknameRow,
     mutual,
     messaging,
+    contactAllowed,
   ] = await Promise.all([
     resolveRelationship(viewerId, subjectId),
-    resolveVisibleEmail(viewerId, subjectId, user.email),
+    mayResolveEmail
+      ? resolveVisibleEmail(viewerId, subjectId, user.email)
+      : Promise.resolve(""),
     canSeeJoinedAt(viewerId, subjectId),
     canSeePresence(viewerId, subjectId),
     canSeeBiography(viewerId, subjectId),
@@ -242,6 +261,7 @@ export async function getCompactProfile(
     }),
     listSharedWorkspaces(viewerId, subjectId),
     canMessageDirectly(viewerId, subjectId),
+    isSelf ? Promise.resolve(false) : canSendContactRequest(viewerId, subjectId),
   ]);
 
   const isConnected = showPresence ? await redisPresence.isConnected(subjectId) : false;
@@ -302,7 +322,9 @@ export async function getCompactProfile(
     avatarUrl: user.avatarUrl,
     banner: decodeProfileBanner(user.profileBannerUrl),
     presence,
-    customStatus: parseCustomStatus(user.customStatus, user.statusExpiresAt),
+    customStatus: showPresence
+      ? parseCustomStatus(user.customStatus, user.statusExpiresAt)
+      : null,
     biographyPreview: bio ? bio.slice(0, 160) : null,
     badges: buildBadges({
       isInstanceOwner: user.isInstanceOwner,
@@ -315,6 +337,7 @@ export async function getCompactProfile(
       isSelf,
       relationship: rel.relationship,
       canMessage,
+      canAddContact: contactAllowed,
       messagingReason: messagingUnavailableReason,
     }),
     email: email || null,

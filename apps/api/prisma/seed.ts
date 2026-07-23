@@ -67,7 +67,6 @@ async function upsertUser(
   return prisma.user.upsert({
     where: { email: data.email },
     update: {
-      usernameNormalized,
       emailVerified: true,
       emailVerifiedAt: new Date(),
       passwordHash,

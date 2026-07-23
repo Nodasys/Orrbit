@@ -1,4 +1,4 @@
-import { forwardRef, type InputHTMLAttributes } from "react";
+import { forwardRef, type InputHTMLAttributes, useId } from "react";
 import { cn } from "../../lib/cn.js";
 import { fieldClass, fieldErrorClass } from "../../lib/fieldStyles.js";
 
@@ -11,20 +11,30 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   { label, error, className, id, ...props },
   ref,
 ) {
+  const generatedId = useId();
+  const inputId = id ?? generatedId;
+  const errorId = error ? `${inputId}-error` : undefined;
+
   return (
     <div className="flex flex-col gap-1.5">
       {label && (
-        <label htmlFor={id} className="text-xs font-medium text-content-muted">
+        <label htmlFor={inputId} className="text-xs font-medium text-content-muted">
           {label}
         </label>
       )}
       <input
-        id={id}
+        id={inputId}
         ref={ref}
         className={cn(fieldClass, error && fieldErrorClass, className)}
+        aria-describedby={errorId}
+        aria-invalid={Boolean(error)}
         {...props}
       />
-      {error && <span className="text-xs text-danger">{error}</span>}
+      {error && (
+        <span id={errorId} className="text-xs text-danger">
+          {error}
+        </span>
+      )}
     </div>
   );
 });

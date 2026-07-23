@@ -38,7 +38,12 @@ export async function resolveOrCreateDirect(
   }
 
   const peer = await prisma.user.findFirst({
-    where: { id: input.userId, deletedAt: null, disabledAt: null },
+    where: {
+      id: input.userId,
+      accountState: "active",
+      deletedAt: null,
+      disabledAt: null,
+    },
     select: userSelect,
   });
   if (!peer) throw new NotFoundError("User not found");

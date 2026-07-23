@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { LIMITS, validateUsernameFormat } from "@orrbit/shared";
 import i18n from "../i18n/index.js";
 import { useSetupStore } from "../store/setup.js";
-import { useAuthStore } from "../store/auth.js";
 import { useSettingsStore } from "../store/settings.js";
 import { OrrbitLogo } from "../components/ui/OrrbitLogo.js";
 import { Button } from "../components/ui/Button.js";
@@ -43,7 +42,7 @@ const BACK_STEP: Partial<Record<InstallationWizardStep, InstallationWizardStep>>
 };
 
 interface SetupWizardViewProps {
-  onComplete: () => void;
+  onComplete: () => Promise<void>;
 }
 
 export function SetupWizardView({ onComplete }: SetupWizardViewProps) {
@@ -75,7 +74,6 @@ export function SetupWizardView({ onComplete }: SetupWizardViewProps) {
     loadSummary,
     installationSessionToken,
   } = useSetupStore();
-  const bootstrap = useAuthStore((s) => s.bootstrap);
   const machine = useSettingsStore((s) => s.machine);
   const updateMachine = useSettingsStore((s) => s.updateMachine);
 
@@ -247,8 +245,7 @@ export function SetupWizardView({ onComplete }: SetupWizardViewProps) {
     });
 
   const handleOpenOrrbit = async () => {
-    onComplete();
-    await bootstrap();
+    await onComplete();
   };
 
   const selectedStorage = useMemo(

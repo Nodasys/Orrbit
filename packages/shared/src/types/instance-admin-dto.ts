@@ -23,6 +23,7 @@ export interface InstanceMemberDTO {
   avatarUrl: string | null;
   isInstanceOwner: boolean;
   disabledAt: string | null;
+  accountState: import("./dto.js").UserDTO["accountState"];
   lastSeenAt: string | null;
   lastLoginAt: string | null;
   roles: InstanceRoleDTO[];

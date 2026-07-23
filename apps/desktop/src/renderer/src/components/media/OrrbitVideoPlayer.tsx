@@ -477,7 +477,7 @@ function LocalMediaMenu({
         if (item.type === "separator") {
           return <div key={`sep-${index}`} className="my-1 border-t border-border" />;
         }
-        if (item.type === "group") return null;
+        if (item.type !== "action") return null;
         return (
           <button
             key={`action-${index}`}

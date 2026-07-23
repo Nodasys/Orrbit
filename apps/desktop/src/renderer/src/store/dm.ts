@@ -428,6 +428,17 @@ export const useDmStore = create<DmState>((set, get) => ({
         void get().loadConversations(get().filter);
       };
 
+      const onRelationshipUpdated = (payload: { peerId?: string; userId?: string }) => {
+        if (!isActive()) return;
+        void get().loadConversations(get().filter);
+        void import("./userProfile.js").then(({ useUserProfileStore }) => {
+          const profile = useUserProfileStore.getState();
+          if (profile.userId !== (payload.peerId ?? payload.userId)) return;
+          void profile.refreshCompact();
+          void profile.refreshFull();
+        });
+      };
+
       const onMediaAttachmentUpdated = (payload: {
         attachment: import("@orrbit/shared").MediaAttachmentDTO;
         dmMessageIds: string[];
@@ -478,6 +489,9 @@ export const useDmStore = create<DmState>((set, get) => ({
       socket.on(SOCKET_EVENTS.DM_REQUEST_CREATED, onRequestEvent);
       socket.on(SOCKET_EVENTS.DM_REQUEST_ACCEPTED, onRequestEvent);
       socket.on(SOCKET_EVENTS.DM_REQUEST_DECLINED, onRequestEvent);
+      socket.on(SOCKET_EVENTS.DM_RELATIONSHIP_UPDATED, onRelationshipUpdated);
+      socket.on(SOCKET_EVENTS.DM_CONTACT_UPDATED, onRelationshipUpdated);
+      socket.on(SOCKET_EVENTS.DM_BLOCK_UPDATED, onRelationshipUpdated);
       socket.on(SOCKET_EVENTS.DM_GROUP_UPDATED, onConversationUpdated);
       socket.on(SOCKET_EVENTS.DM_GROUP_MEMBER_ADDED, onConversationUpdated);
       socket.on(SOCKET_EVENTS.DM_GROUP_MEMBER_REMOVED, onConversationUpdated);
@@ -574,6 +588,9 @@ export const useDmStore = create<DmState>((set, get) => ({
         socket.off(SOCKET_EVENTS.DM_REQUEST_CREATED, onRequestEvent);
         socket.off(SOCKET_EVENTS.DM_REQUEST_ACCEPTED, onRequestEvent);
         socket.off(SOCKET_EVENTS.DM_REQUEST_DECLINED, onRequestEvent);
+        socket.off(SOCKET_EVENTS.DM_RELATIONSHIP_UPDATED, onRelationshipUpdated);
+        socket.off(SOCKET_EVENTS.DM_CONTACT_UPDATED, onRelationshipUpdated);
+        socket.off(SOCKET_EVENTS.DM_BLOCK_UPDATED, onRelationshipUpdated);
         socket.off(SOCKET_EVENTS.DM_GROUP_UPDATED, onConversationUpdated);
         socket.off(SOCKET_EVENTS.DM_GROUP_MEMBER_ADDED, onConversationUpdated);
         socket.off(SOCKET_EVENTS.DM_GROUP_MEMBER_REMOVED, onConversationUpdated);

@@ -154,3 +154,8 @@ export interface InstanceConnectionSettings {
   activeInstanceId: string | null;
   instances: SavedInstanceConnection[];
 }
+
+export interface DeepLinkPayload {
+  action: "verify-email" | "confirm-email-change" | "reset-password" | "invitation";
+  token: string;
+}

@@ -6,6 +6,7 @@ import type {
   DmRequestDTO,
   DmTypingDTO,
 } from "@orrbit/shared";
+import type { ProfileRelationshipState } from "@orrbit/shared";
 import { SOCKET_EVENTS } from "@orrbit/shared";
 import { getIO } from "../../websocket/emitter.js";
 
@@ -98,6 +99,13 @@ export function emitDmRequestDeclined(userIds: string[], request: DmRequestDTO):
 
 export function emitDmContactUpdated(userId: string, contact: ContactDTO): void {
   emitToUser(userId, SOCKET_EVENTS.DM_CONTACT_UPDATED, contact);
+}
+
+export function emitDmRelationshipUpdated(
+  userId: string,
+  payload: { peerId: string; relationship: ProfileRelationshipState },
+): void {
+  emitToUser(userId, SOCKET_EVENTS.DM_RELATIONSHIP_UPDATED, payload);
 }
 
 export function emitDmBlockUpdated(

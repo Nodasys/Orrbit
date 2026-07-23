@@ -24,7 +24,12 @@ export function DesktopUpdateHost() {
       typeof navigator !== "undefined"
         ? (
             navigator as Navigator & {
-              connection?: { saveData?: boolean; type?: string; addEventListener?: Function };
+              connection?: {
+                saveData?: boolean;
+                type?: string;
+                addEventListener?: (type: string, listener: () => void) => void;
+                removeEventListener?: (type: string, listener: () => void) => void;
+              };
             }
           ).connection
         : undefined;

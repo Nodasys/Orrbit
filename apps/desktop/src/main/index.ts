@@ -16,9 +16,35 @@ import {
   registerDevToolsHandlers,
   shouldOpenDevToolsOnStart,
 } from "./devtools.js";
+import {
+  dispatchDeepLink,
+  consumePendingDeepLink,
+  DEEP_LINK_CHANNELS,
+  findDeepLink,
+  flushPendingDeepLink,
+  registerDeepLinkProtocol,
+} from "./deep-links.js";
 
 // Before ready: AppUserModelID, product name, stable userData path.
 applyAppIdentity();
+registerDeepLinkProtocol();
+
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on("second-instance", (_event, argv) => {
+    const payload = findDeepLink(argv);
+    if (payload) dispatchDeepLink(payload);
+  });
+  app.on("open-url", (event, url) => {
+    event.preventDefault();
+    const payload = findDeepLink([url]);
+    if (payload) dispatchDeepLink(payload);
+  });
+  const initialDeepLink = findDeepLink(process.argv);
+  if (initialDeepLink) dispatchDeepLink(initialDeepLink);
+}
 
 /** Must run before app.ready — Chromium ignores later changes. */
 function applyHardwareAccelerationFromDisk(): void {
@@ -97,6 +123,7 @@ function createWindow(icon: Electron.NativeImage | undefined): void {
   });
 
   win.once("ready-to-show", () => win.show());
+  win.webContents.once("did-finish-load", () => flushPendingDeepLink(win));
   trackWindowActivity(win);
 
   win.webContents.on("will-navigate", (event, url) => {
@@ -167,6 +194,7 @@ app.whenReady().then(async () => {
   registerDesktopUpdateHandlers(ipcMain);
   registerDevToolsHandlers(ipcMain);
   registerAppActivityHandlers();
+  ipcMain.handle(DEEP_LINK_CHANNELS.GET_PENDING, () => consumePendingDeepLink());
   ipcMain.handle(PRESENCE_IDLE_CHANNELS.GET_SYSTEM_IDLE_TIME, () =>
     powerMonitor.getSystemIdleTime(),
   );

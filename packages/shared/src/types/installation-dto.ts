@@ -21,6 +21,9 @@ export interface InstallationProgressDTO {
   validationStage: InstallationValidationStage | null;
   validationMessage: string | null;
   failureStage: string | null;
+  failureCode: string | null;
+  correctionStep: InstallationWizardStep | null;
+  retryable: boolean;
   diagnosticReference: string | null;
 }
 

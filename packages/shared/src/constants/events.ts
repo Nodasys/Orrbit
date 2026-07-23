@@ -87,6 +87,7 @@ export const SOCKET_EVENTS = {
   DM_REQUEST_ACCEPTED: "dm.request.accepted",
   DM_REQUEST_DECLINED: "dm.request.declined",
   DM_CONTACT_UPDATED: "dm.contact.updated",
+  DM_RELATIONSHIP_UPDATED: "dm.relationship.updated",
   PROFILE_UPDATED: "profile.updated",
   PROFILE_AVATAR_UPDATED: "profile.avatar_updated",
   PROFILE_STATUS_UPDATED: "profile.status_updated",

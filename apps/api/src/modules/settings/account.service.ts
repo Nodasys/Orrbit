@@ -170,7 +170,10 @@ export async function disableAccount(userId: string, password: string): Promise<
     targetId: userId,
   });
   await prisma.$transaction([
-    prisma.user.update({ where: { id: userId }, data: { disabledAt: now } }),
+    prisma.user.update({
+      where: { id: userId },
+      data: { disabledAt: now, accountState: "disabled" },
+    }),
     prisma.refreshToken.updateMany({
       where: { userId, revokedAt: null },
       data: { revokedAt: now },
@@ -194,7 +197,7 @@ export async function deleteAccount(userId: string, password: string): Promise<v
   await prisma.$transaction([
     prisma.user.update({
       where: { id: userId },
-      data: { disabledAt: now, deletedAt: now },
+      data: { disabledAt: now, deletedAt: now, accountState: "deleted" },
     }),
     prisma.refreshToken.updateMany({
       where: { userId, revokedAt: null },

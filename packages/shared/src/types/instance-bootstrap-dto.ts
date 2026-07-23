@@ -1,3 +1,9 @@
+export type RegistrationPolicyDTO =
+  | "open"
+  | "invitation_only"
+  | "approval_required"
+  | "disabled";
+
 export interface InstanceBootstrapDTO {
   product: string;
   instanceId: string;
@@ -6,4 +12,7 @@ export interface InstanceBootstrapDTO {
   setupAllowed: boolean;
   version: string;
   compatibilityVersion: number;
+  registrationPolicy: RegistrationPolicyDTO;
+  emailVerificationAvailable: boolean;
+  passwordRecoveryAvailable: boolean;
 }
