@@ -6,6 +6,9 @@ import { hashPassword } from "../lib/password.js";
 import * as installationService from "../modules/installation/installation.service.js";
 import * as usernameService from "../modules/auth/username.service.js";
 import { login } from "../modules/auth/auth.service.js";
+import { assertDestructiveTestDatabase } from "./destructive-test-database.js";
+
+assertDestructiveTestDatabase();
 
 const suffix = `${Date.now()}${Math.random().toString(16).slice(2)}`;
 const adminPassword = "InstallTest123456!";

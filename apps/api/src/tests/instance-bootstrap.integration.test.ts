@@ -3,6 +3,9 @@ import { after, before, describe, test } from "node:test";
 import { prisma } from "../lib/prisma.js";
 import { getInstanceBootstrap } from "../modules/instance/instance-bootstrap.service.js";
 import { ORRBIT_PRODUCT_ID } from "@orrbit/shared";
+import { assertDestructiveTestDatabase } from "./destructive-test-database.js";
+
+assertDestructiveTestDatabase();
 
 describe("instance bootstrap", { concurrency: 1 }, () => {
   before(async () => {

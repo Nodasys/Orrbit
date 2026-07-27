@@ -9,6 +9,9 @@ import { assignRolesToUser, getMyInstancePermissions } from "../modules/instance
 import { createInstanceMember, listInstanceMembers } from "../modules/instance-admin/instance-member.service.js";
 import { BUILTIN_INSTANCE_ROLE_KEYS, INSTANCE_PERMISSIONS } from "@orrbit/shared";
 import { ForbiddenError } from "../lib/errors.js";
+import { assertDestructiveTestDatabase } from "./destructive-test-database.js";
+
+assertDestructiveTestDatabase();
 
 const password = "AuthTest123456!";
 let ipCounter = 0;
