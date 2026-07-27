@@ -23,6 +23,7 @@ import { Button } from "../components/ui/Button.js";
 import { Icon } from "../components/ui/Icons.js";
 import { CreateWorkspaceModal } from "../components/modals/CreateWorkspaceModal.js";
 import { ContextMenuRoot } from "../components/context-menu/ContextMenu.js";
+import { AccessibilityAnnouncer } from "../components/AccessibilityAnnouncer.js";
 import { LayoutOverlays } from "../components/layout/LayoutOverlays.js";
 import { ConnectionBanner } from "../components/layout/ConnectionBanner.js";
 import { LayoutPanelControls } from "../components/layout/LayoutPanelControls.js";
@@ -277,6 +278,7 @@ export function AppShell() {
         </div>
       )}
       <ContextMenuRoot />
+      <AccessibilityAnnouncer />
       <LayoutOverlays />
       <ToastHost />
     </div>

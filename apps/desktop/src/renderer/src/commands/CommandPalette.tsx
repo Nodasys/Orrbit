@@ -4,6 +4,7 @@ import { cn } from "../lib/cn.js";
 import { pushDismissHandler } from "./dismiss.js";
 import { useCommandPaletteStore } from "./palette-store.js";
 import { usePaletteItems } from "./search.js";
+import { nextListIndex, trapTabKey } from "../lib/focus.js";
 
 export function CommandPalette() {
   const { t } = useTranslation();
@@ -14,6 +15,7 @@ export function CommandPalette() {
   const items = usePaletteItems(query);
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   const listId = useId();
 
@@ -43,10 +45,15 @@ export function CommandPalette() {
   const onKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      setActiveIndex((i) => Math.min(i + 1, Math.max(items.length - 1, 0)));
+      setActiveIndex((i) => nextListIndex(i, items.length, "ArrowDown"));
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
-      setActiveIndex((i) => Math.max(i - 1, 0));
+      setActiveIndex((i) => nextListIndex(i, items.length, "ArrowUp"));
+    } else if (event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      setActiveIndex((i) =>
+        nextListIndex(i, items.length, event.key as "Home" | "End"),
+      );
     } else if (event.key === "Enter") {
       event.preventDefault();
       if (active && !active.disabled) {
@@ -68,11 +75,16 @@ export function CommandPalette() {
       }}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={t("commands.palette.title", { defaultValue: "Command palette" })}
         className="w-full max-w-xl overflow-hidden rounded-xl border border-border bg-bg-panel shadow-2xl"
-        onKeyDown={onKeyDown}
+        onKeyDown={(event) => {
+          trapTabKey(event.currentTarget, event);
+          onKeyDown(event);
+        }}
       >
         <div className="border-b border-border px-3 py-2">
           <input
@@ -83,6 +95,7 @@ export function CommandPalette() {
               defaultValue: "Search commands, channels, settings…",
             })}
             aria-controls={listId}
+            aria-activedescendant={active ? `${listId}-${activeIndex}` : undefined}
             aria-autocomplete="list"
             className="w-full bg-transparent px-2 py-2 text-sm text-content outline-none placeholder:text-content-faint"
           />
@@ -108,6 +121,7 @@ export function CommandPalette() {
                     </div>
                   )}
                   <button
+                    id={`${listId}-${index}`}
                     type="button"
                     role="option"
                     aria-selected={index === activeIndex}

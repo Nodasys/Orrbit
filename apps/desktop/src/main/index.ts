@@ -2,7 +2,11 @@ import { join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 import { app, BrowserWindow, ipcMain, Menu, nativeImage, powerMonitor, shell } from "electron";
 import { applyAppIdentity, ORRBIT_PRODUCT_NAME } from "./app-identity.js";
-import { registerAppActivityHandlers, trackWindowActivity } from "./app-activity.js";
+import {
+  disposeAppActivityHandlers,
+  registerAppActivityHandlers,
+  trackWindowActivity,
+} from "./app-activity.js";
 import { registerSessionHandlers } from "./session-store.js";
 import { readMachineSettings, registerMachineSettingsHandlers } from "./machine-settings.js";
 import { registerInstanceConnectionHandlers } from "./instance-connection.js";
@@ -35,6 +39,13 @@ import {
   prepareAppRecovery,
   registerRecoveryHandlers,
 } from "./app-recovery.js";
+import { diagnosticLog, registerDiagnosticsHandlers } from "./diagnostics.js";
+import {
+  disposeGlobalShortcut,
+  getGlobalShortcutStatus,
+  registerGlobalShortcut,
+} from "./global-shortcut.js";
+import { GLOBAL_SHORTCUT_CHANNELS } from "../ipc-channels.js";
 
 // Before ready: AppUserModelID, product name, stable userData path.
 applyAppIdentity();
@@ -230,6 +241,7 @@ app.whenReady().then(async () => {
 
   registerSessionHandlers(ipcMain);
   registerRecoveryHandlers(ipcMain, markDesktopUpdateHealthy);
+  registerDiagnosticsHandlers(ipcMain);
   registerMachineSettingsHandlers(ipcMain);
   registerInstanceConnectionHandlers(ipcMain);
   registerExternalLinkHandlers(ipcMain);
@@ -300,6 +312,11 @@ app.whenReady().then(async () => {
     },
   );
   desktopIntegration.initialize();
+  ipcMain.handle(GLOBAL_SHORTCUT_CHANNELS.GET, () => getGlobalShortcutStatus());
+  registerGlobalShortcut(machineSettings, () => mainWindow ?? createWindow(icon));
+  diagnosticLog("info", "desktop-ready", {
+    hardwareAcceleration: machineSettings.hardwareAcceleration,
+  });
   setDesktopUpdateProgressReporter((progress) =>
     desktopIntegration?.setProgress("desktop-update", progress),
   );
@@ -311,10 +328,13 @@ app.whenReady().then(async () => {
 });
 
 app.on("before-quit", () => {
+  diagnosticLog("info", "desktop-before-quit");
   desktopIntegration?.markQuitting();
 });
 
 app.on("will-quit", () => {
+  disposeGlobalShortcut();
+  disposeAppActivityHandlers();
   setDesktopUpdateProgressReporter(null);
   desktopIntegration?.destroy();
   desktopIntegration = null;

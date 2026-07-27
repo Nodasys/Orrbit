@@ -3,7 +3,9 @@ import {
   APP_ACTIVITY_CHANNELS,
   BADGE_CHANNELS,
   DEEP_LINK_CHANNELS,
+  DIAGNOSTICS_CHANNELS,
   EXTERNAL_LINK_CHANNELS,
+  GLOBAL_SHORTCUT_CHANNELS,
   INSTANCE_CONNECTION_CHANNELS,
   MACHINE_CHANNELS,
   OFFLINE_CHANNELS,
@@ -35,6 +37,11 @@ import type {
   OfflineOutboxRecord,
   DeepLinkCommand,
   RecoveryStatus,
+  ResourcePolicy,
+  DiagnosticReport,
+  DiagnosticRepairAction,
+  DiagnosticsSnapshot,
+  GlobalShortcutStatus,
 } from "./bridge-types.js";
 
 /**
@@ -166,6 +173,47 @@ const api = {
     metadata: () => ipcRenderer.invoke(MACHINE_CHANNELS.METADATA),
     clearCache: () => ipcRenderer.invoke(MACHINE_CHANNELS.CLEAR_CACHE),
   },
+  diagnostics: {
+    get: (): Promise<DiagnosticsSnapshot> =>
+      ipcRenderer.invoke(DIAGNOSTICS_CHANNELS.GET),
+    previewReport: (renderer: unknown): Promise<DiagnosticReport> =>
+      ipcRenderer.invoke(DIAGNOSTICS_CHANNELS.PREVIEW_REPORT, renderer),
+    exportReport: (
+      renderer: unknown,
+    ): Promise<{ ok: boolean; canceled: boolean }> =>
+      ipcRenderer.invoke(DIAGNOSTICS_CHANNELS.EXPORT_REPORT, renderer),
+    repair: (action: DiagnosticRepairAction): Promise<{ ok: true }> =>
+      ipcRenderer.invoke(DIAGNOSTICS_CHANNELS.REPAIR, action),
+    openLogs: (): Promise<{ ok: boolean; reason?: string }> =>
+      ipcRenderer.invoke(DIAGNOSTICS_CHANNELS.OPEN_LOGS),
+    clearOldLogs: (): Promise<{ ok: true }> =>
+      ipcRenderer.invoke(DIAGNOSTICS_CHANNELS.CLEAR_OLD_LOGS),
+    setVerbose: (
+      enabled: boolean,
+    ): Promise<{ verboseUntil: string | null }> =>
+      ipcRenderer.invoke(DIAGNOSTICS_CHANNELS.SET_VERBOSE, enabled),
+  },
+  globalShortcut: {
+    get: (): Promise<GlobalShortcutStatus> =>
+      ipcRenderer.invoke(GLOBAL_SHORTCUT_CHANNELS.GET),
+    subscribe: (
+      listener: (status: GlobalShortcutStatus) => void,
+    ): (() => void) => {
+      const handler = (
+        _event: Electron.IpcRendererEvent,
+        status: GlobalShortcutStatus,
+      ) => listener(status);
+      ipcRenderer.on(GLOBAL_SHORTCUT_CHANNELS.CHANGED, handler);
+      return () =>
+        ipcRenderer.removeListener(GLOBAL_SHORTCUT_CHANNELS.CHANGED, handler);
+    },
+    onOpenPalette: (listener: () => void): (() => void) => {
+      const handler = () => listener();
+      ipcRenderer.on(GLOBAL_SHORTCUT_CHANNELS.OPEN_PALETTE, handler);
+      return () =>
+        ipcRenderer.removeListener(GLOBAL_SHORTCUT_CHANNELS.OPEN_PALETTE, handler);
+    },
+  },
   updates: {
     getStatus: (): Promise<DesktopUpdateStatus> =>
       ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.GET_STATUS),
@@ -238,6 +286,20 @@ const api = {
         listener(state);
       ipcRenderer.on(APP_ACTIVITY_CHANNELS.CHANGED, handler);
       return () => ipcRenderer.removeListener(APP_ACTIVITY_CHANNELS.CHANGED, handler);
+    },
+    getPolicy: (): Promise<ResourcePolicy> =>
+      ipcRenderer.invoke(APP_ACTIVITY_CHANNELS.POLICY_GET),
+    setNetwork: (value: {
+      limited: boolean;
+      offline: boolean;
+    }): Promise<{ ok: true }> =>
+      ipcRenderer.invoke(APP_ACTIVITY_CHANNELS.POLICY_SET_NETWORK, value),
+    subscribePolicy: (listener: (policy: ResourcePolicy) => void): (() => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, policy: ResourcePolicy) =>
+        listener(policy);
+      ipcRenderer.on(APP_ACTIVITY_CHANNELS.POLICY_CHANGED, handler);
+      return () =>
+        ipcRenderer.removeListener(APP_ACTIVITY_CHANNELS.POLICY_CHANGED, handler);
     },
   },
   shell: {

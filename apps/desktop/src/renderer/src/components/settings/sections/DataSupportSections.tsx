@@ -1,7 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatAuditEvent, humanizeAction } from "@orrbit/shared";
-import type { AppMetadata, RecoveryStatus } from "../../../../../preload/bridge-types.js";
+import type {
+  AppMetadata,
+  DiagnosticReport,
+  DiagnosticsSnapshot,
+  DesktopUpdateStatus,
+  GlobalShortcutStatus,
+  OfflineAccountState,
+  RecoveryStatus,
+} from "../../../../../preload/bridge-types.js";
 import { featureReason, isFeatureEnabled } from "../../../lib/feature-flags.js";
 import {
   PUBLISHER_PLACEHOLDERS,
@@ -11,6 +19,15 @@ import {
 import { useSettingsStore } from "../../../store/settings.js";
 import { useStartupStore } from "../../../store/startup.js";
 import { useUiStore } from "../../../store/ui.js";
+import { useAuthStore } from "../../../store/auth.js";
+import { useAppActivityStore } from "../../../store/app-activity.js";
+import {
+  connectionManager,
+  type ConnectionSnapshot,
+} from "../../../lib/connection-manager.js";
+import { config } from "../../../lib/config.js";
+import { offlineAccountId } from "../../../lib/offline-account.js";
+import { outbox } from "../../../lib/outbox.js";
 import { Button } from "../../ui/Button.js";
 import { OrrbitLogo } from "../../ui/OrrbitLogo.js";
 import { Spinner } from "../../ui/Spinner.js";
@@ -37,18 +54,17 @@ export function DataStorageSection() {
       description="Local download preferences. Data saver lives under Messages and media."
       action={<SaveFeedback state={saveState} />}
     >
-      <ComingLaterRow
-        label="Auto-download images"
-        reason="Automatic media download policy is not applied yet."
+      <SectionNavLink
+        label={t("desktopSystems.performance.title")}
+        description={t("desktopSystems.performance.description")}
+        onClick={() => setSettingsSection("application.performance")}
       />
-      <ComingLaterRow
-        label="Auto-download files"
-        reason="Automatic file download policy is not applied yet."
-      />
-      <ComingLaterRow
-        label="Max cache size"
-        reason="Electron cache size limits are not configurable yet. Use Advanced → Clear cache."
-      />
+      <SettingsRow
+        label={t("desktopSystems.performance.cacheLimit")}
+        description={t("desktopSystems.performance.cacheLimitUnavailable")}
+      >
+        {t("desktopSystems.status.unavailable")}
+      </SettingsRow>
       <SectionNavLink
         label="Data saver"
         description="Canonical control is in Messages and media."
@@ -100,114 +116,383 @@ export function BackupsSection() {
 
 export function DiagnosticsSection() {
   const { t } = useTranslation();
-  const apiState = useSettingsStore((s) => s.apiState);
-  const socketState = useSettingsStore((s) => s.socketState);
+  const user = useAuthStore((s) => s.user);
+  const policy = useAppActivityStore((s) => s.policy);
   const setSettingsSection = useUiStore((s) => s.setSettingsSection);
-  const [metadata, setMetadata] = useState<AppMetadata | null>(null);
+  const [snapshot, setSnapshot] = useState<DiagnosticsSnapshot | null>(null);
+  const [connection, setConnection] = useState<ConnectionSnapshot>(
+    connectionManager.getState(),
+  );
+  const [offline, setOffline] = useState<OfflineAccountState | null>(null);
+  const [update, setUpdate] = useState<DesktopUpdateStatus | null>(null);
+  const [shortcut, setShortcut] = useState<GlobalShortcutStatus | null>(null);
   const [recovery, setRecovery] = useState<RecoveryStatus | null>(null);
-  const [cacheMessage, setCacheMessage] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [report, setReport] = useState<DiagnosticReport | null>(null);
+  const [testing, setTesting] = useState(false);
+  const [latency, setLatency] = useState<number | null>(null);
+  const [queueVersion, setQueueVersion] = useState(0);
+  const testAbort = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    void Promise.all([
-      window.orrbit.app.metadata().then(setMetadata),
+    const load = () => void Promise.all([
+      window.orrbit.diagnostics.get().then(setSnapshot),
       window.orrbit.recovery.get().then(setRecovery),
+      window.orrbit.updates?.getStatus().then(setUpdate),
+      window.orrbit.globalShortcut.get().then(setShortcut),
+      user
+        ? window.orrbit.offline
+            .load(offlineAccountId(user.id))
+            .then(setOffline)
+            .catch(() => setOffline(null))
+        : Promise.resolve(),
     ]);
-  }, []);
+    load();
+    const stopConnection = connectionManager.subscribe(setConnection);
+    const stopOutbox = outbox.subscribe(() => setQueueVersion((value) => value + 1));
+    const stopShortcut = window.orrbit.globalShortcut.subscribe(setShortcut);
+    const stopUpdate = window.orrbit.updates?.onProgress(setUpdate);
+    return () => {
+      testAbort.current?.abort();
+      stopConnection();
+      stopOutbox();
+      stopShortcut();
+      stopUpdate?.();
+    };
+  }, [user]);
 
-  const copyTech = async () => {
-    if (!metadata) return;
-    const text = [
-      `Orrbit ${metadata.version}`,
-      `Electron ${metadata.electronVersion}`,
-      `Platform ${metadata.platform}`,
-      `Packaged ${metadata.isPackaged}`,
-      `API ${apiState}`,
-      `Socket ${socketState}`,
-      `Safe mode ${recovery?.safeMode ?? false}`,
-      `Startup failures ${recovery?.startupFailures ?? 0}`,
-      `Last healthy ${recovery?.lastHealthyAt ?? "never"}`,
-      `Recovery events ${JSON.stringify(recovery?.events ?? [])}`,
-    ].join("\n");
-    await navigator.clipboard.writeText(text);
+  const messageMetrics = useMemo(() => {
+    void queueVersion;
+    const metrics = outbox.getMetrics();
+    return {
+      ...metrics,
+      drafts: offline?.drafts.length ?? 0,
+      pendingAttachments:
+        metrics.pendingAttachments + (offline?.attachments.length ?? 0),
+      interruptedTransfers:
+        offline?.attachments.filter((attachment) => attachment.missing).length ?? 0,
+    };
+  }, [offline, queueVersion]);
+
+  const reportSummary = () => ({
+    connection: {
+      phase: connection.phase,
+      apiReachable: connection.apiReachable,
+      socketConnected: connection.socketConnected,
+      sessionValid: connection.sessionValid,
+      retryCount: connection.retryCount,
+      lastConnectedAt: connection.lastConnectedAt,
+      lastSyncAt: connection.lastSyncAt,
+      offline: policy.offline,
+      apiLatencyMs: latency,
+    },
+    messages: messageMetrics,
+    update: update
+      ? {
+          currentVersion: update.currentVersion,
+          channel: update.channel,
+          lastCheckedAt: update.lastCheckedAt,
+          lifecycle: update.lifecycle,
+          downloadPercent: update.downloadPercent,
+          readyToInstall: update.readyToInstall,
+          rollbackAvailable: update.rollbackAvailable,
+          awaitingStartupHealth: update.awaitingStartupHealth,
+        }
+      : {},
+    resourcePolicy: policy,
+  });
+
+  const runConnectionTest = async () => {
+    testAbort.current?.abort();
+    const controller = new AbortController();
+    testAbort.current = controller;
+    setTesting(true);
+    setLatency(null);
+    const timeout = window.setTimeout(() => controller.abort(), 5_000);
+    const started = performance.now();
+    try {
+      const response = await fetch(`${config.apiUrl}/health`, {
+        headers: { Accept: "application/json" },
+        signal: controller.signal,
+      });
+      if (!response.ok && response.status !== 503) throw new Error("unreachable");
+      setLatency(Math.round(performance.now() - started));
+      setFeedback(t("desktopSystems.diagnostics.testComplete"));
+    } catch {
+      if (!controller.signal.aborted) {
+        setFeedback(t("desktopSystems.diagnostics.testFailed"));
+      }
+    } finally {
+      window.clearTimeout(timeout);
+      if (testAbort.current === controller) testAbort.current = null;
+      setTesting(false);
+    }
   };
 
   return (
     <SettingsSection
-      title={t("settings.nav.diagnostics", { defaultValue: "Diagnostics" })}
-      description="Connection health and technical details for support."
+      title={t("desktopSystems.diagnostics.title")}
+      description={t("desktopSystems.diagnostics.description")}
     >
-      <SettingsRow label="API">{apiState}</SettingsRow>
-      <SettingsRow label="Real-time">{socketState}</SettingsRow>
-      <SettingsRow label="Startup health">
-        {recovery?.safeMode
-          ? `Safe mode · ${recovery.startupFailures} failed starts`
-          : `Normal · ${recovery?.startupFailures ?? 0} failed starts`}
+      <h3 className="px-4 pt-4 text-xs font-semibold uppercase tracking-wide text-content-faint">
+        {t("desktopSystems.diagnostics.application")}
+      </h3>
+      <SettingsRow label={t("desktopSystems.diagnostics.version")}>
+        {snapshot ? `${snapshot.application.version} · ${snapshot.application.channel}` : t("desktopSystems.status.checking")}
       </SettingsRow>
-      <SettingsRow label="Clear cache" description="Clears the Chromium session cache for this app.">
+      <SettingsRow label={t("desktopSystems.diagnostics.environment")}>
+        {snapshot
+          ? `${snapshot.application.operatingSystem} · Electron ${snapshot.application.electronVersion}`
+          : t("desktopSystems.status.checking")}
+      </SettingsRow>
+      <SettingsRow label={t("desktopSystems.diagnostics.runtime")}>
+        {snapshot
+          ? `${snapshot.application.backgroundMode} · ${snapshot.application.uptimeSeconds}s · ${
+              snapshot.application.safeMode
+                ? t("desktopSystems.status.safeMode")
+                : t("desktopSystems.status.healthy")
+            }`
+          : t("desktopSystems.status.checking")}
+      </SettingsRow>
+
+      <h3 className="border-t border-border px-4 pt-4 text-xs font-semibold uppercase tracking-wide text-content-faint">
+        {t("desktopSystems.diagnostics.connection")}
+      </h3>
+      <SettingsRow label={t("desktopSystems.diagnostics.connectionState")}>
+        {connection.phase} · {connection.apiReachable ? "API ✓" : "API —"} ·{" "}
+        {connection.socketConnected ? "WebSocket ✓" : "WebSocket —"}
+      </SettingsRow>
+      <SettingsRow label={t("desktopSystems.diagnostics.synchronization")}>
+        {connection.lastSyncAt
+          ? new Date(connection.lastSyncAt).toLocaleString()
+          : t("desktopSystems.status.unavailable")}
+      </SettingsRow>
+      <SettingsRow
+        label={t("desktopSystems.diagnostics.connectionTest")}
+        description={t("desktopSystems.diagnostics.connectionTestDescription")}
+      >
+        <div className="flex gap-2">
+          <Button
+            size="sm"
+            variant="subtle"
+            loading={testing}
+            onClick={() => void runConnectionTest()}
+          >
+            {latency === null
+              ? t("desktopSystems.diagnostics.runTest")
+              : t("desktopSystems.diagnostics.latency", { value: latency })}
+          </Button>
+          {testing && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                testAbort.current?.abort();
+                setFeedback(t("desktopSystems.diagnostics.testCancelled"));
+              }}
+            >
+              {t("desktopSystems.diagnostics.cancelTest")}
+            </Button>
+          )}
+        </div>
+      </SettingsRow>
+
+      <h3 className="border-t border-border px-4 pt-4 text-xs font-semibold uppercase tracking-wide text-content-faint">
+        {t("desktopSystems.diagnostics.messages")}
+      </h3>
+      <SettingsRow label={t("desktopSystems.diagnostics.delivery")}>
+        {t("desktopSystems.diagnostics.deliveryCounts", messageMetrics)}
+      </SettingsRow>
+      <SettingsRow
+        label={t("desktopSystems.diagnostics.localState")}
+        description={t("desktopSystems.diagnostics.noPrivateContent")}
+      >
+        {t("desktopSystems.diagnostics.localCounts", messageMetrics)}
+      </SettingsRow>
+      <SettingsRow label={t("desktopSystems.diagnostics.retryFailed")}>
         <Button
           size="sm"
           variant="subtle"
-          onClick={() => {
-            void window.orrbit.app.clearCache().then(() => setCacheMessage("Cache cleared."));
-          }}
+          disabled={messageMetrics.failed === 0}
+          onClick={() =>
+            void outbox.retryAllFailed().then((count) =>
+              setFeedback(t("desktopSystems.diagnostics.retried", { count })),
+            )
+          }
         >
-          Clear cache
+          {t("desktopSystems.diagnostics.retry")}
         </Button>
       </SettingsRow>
+
+      <h3 className="border-t border-border px-4 pt-4 text-xs font-semibold uppercase tracking-wide text-content-faint">
+        {t("desktopSystems.diagnostics.storage")}
+      </h3>
+      <SettingsRow label={t("desktopSystems.diagnostics.cacheUsage")}>
+        {snapshot
+          ? t("desktopSystems.diagnostics.storageCounts", {
+              cache: formatDiagnosticBytes(snapshot.storage.runtimeCacheBytes),
+              offline: formatDiagnosticBytes(snapshot.storage.offlineStateBytes),
+              updates: formatDiagnosticBytes(snapshot.storage.updateBytes),
+            })
+          : t("desktopSystems.status.checking")}
+      </SettingsRow>
+      <SettingsRow label={t("desktopSystems.diagnostics.diskAvailable")}>
+        {formatDiagnosticBytes(snapshot?.storage.availableDiskBytes ?? null)}
+      </SettingsRow>
+      <SettingsRow label={t("desktopSystems.diagnostics.unsupportedLocalSystems")}>
+        {t("desktopSystems.status.unavailable")}
+      </SettingsRow>
+
+      <h3 className="border-t border-border px-4 pt-4 text-xs font-semibold uppercase tracking-wide text-content-faint">
+        {t("desktopSystems.diagnostics.updatesBackground")}
+      </h3>
+      <SettingsRow label={t("desktopSystems.diagnostics.updateState")}>
+        {update
+          ? `${update.lifecycle} · ${
+              update.lastCheckedAt
+                ? new Date(update.lastCheckedAt).toLocaleString()
+                : t("desktopSystems.status.notConfigured")
+            }`
+          : t("desktopSystems.status.unavailable")}
+      </SettingsRow>
+      <SettingsRow label={t("desktopSystems.diagnostics.backgroundState")}>
+        {snapshot
+          ? `${snapshot.application.backgroundMode} · ${
+              snapshot.background.trayEnabled
+                ? t("desktopSystems.status.enabled")
+                : t("desktopSystems.status.disabled")
+            } · ${snapshot.background.privacy}`
+          : t("desktopSystems.status.checking")}
+      </SettingsRow>
+      <SettingsRow label={t("desktopSystems.diagnostics.resourcePolicy")}>
+        {policy.reasonCodes.length > 0
+          ? policy.reasonCodes.join(", ")
+          : t("desktopSystems.status.active")}
+      </SettingsRow>
+      <SettingsRow label={t("desktopSystems.diagnostics.globalShortcut")}>
+        {shortcut
+          ? `${shortcut.accelerator} · ${shortcut.reason}`
+          : t("desktopSystems.status.checking")}
+      </SettingsRow>
+
+      <h3 className="border-t border-border px-4 pt-4 text-xs font-semibold uppercase tracking-wide text-content-faint">
+        {t("desktopSystems.diagnostics.repairs")}
+      </h3>
       <SettingsRow
-        label="Repair runtime caches"
-        description="Clears only Chromium, service-worker, shader, and GPU caches. Drafts and the outbox are preserved."
+        label={t("desktopSystems.diagnostics.reconnect")}
+        description={t("desktopSystems.diagnostics.reconnectDescription")}
       >
         <Button
           size="sm"
           variant="subtle"
-          onClick={() => {
-            void window.orrbit.recovery
-              .repairCaches()
-              .then(() => setCacheMessage("Runtime caches repaired. Restart Orrbit."));
-          }}
+          onClick={() => void connectionManager.recoverNow().then(() =>
+            setFeedback(t("desktopSystems.diagnostics.reconnectComplete")),
+          )}
         >
-          Repair caches
+          {t("desktopSystems.diagnostics.reconnect")}
         </Button>
       </SettingsRow>
-      <SettingsRow label={recovery?.safeMode ? "Restart normally" : "Restart in safe mode"}>
+      <SettingsRow
+        label={t("desktopSystems.diagnostics.repairCaches")}
+        description={t("desktopSystems.diagnostics.repairCachesDescription")}
+      >
         <Button
           size="sm"
           variant="subtle"
           onClick={() =>
-            void (recovery?.safeMode
-              ? window.orrbit.recovery.restartNormal()
-              : window.orrbit.recovery.restartSafe())
+            void window.orrbit.diagnostics.repair("runtime-caches").then(() =>
+              setFeedback(t("desktopSystems.diagnostics.cacheRepaired")),
+            )
           }
         >
-          Restart
+          {t("desktopSystems.diagnostics.repair")}
         </Button>
       </SettingsRow>
-      {!recovery?.safeMode && (
-        <SettingsRow
-          label="Try safe mode once"
-          description="Uses the reduced-risk startup for one launch, then returns to normal after a clean quit."
-        >
+      <SettingsRow label={t("desktopSystems.diagnostics.logs")}>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="subtle" onClick={() => void window.orrbit.diagnostics.openLogs()}>
+            {t("desktopSystems.diagnostics.openLogs")}
+          </Button>
           <Button
             size="sm"
             variant="subtle"
-            onClick={() => void window.orrbit.recovery.restartSafeOnce()}
+            onClick={() => void window.orrbit.diagnostics.clearOldLogs().then(() =>
+              setFeedback(t("desktopSystems.diagnostics.oldLogsCleared")),
+            )}
           >
-            Restart once
+            {t("desktopSystems.diagnostics.clearOldLogs")}
           </Button>
-        </SettingsRow>
-      )}
-      {cacheMessage && (
-        <p className="border-t border-border px-4 py-2 text-xs text-content-muted">{cacheMessage}</p>
-      )}
-      <SettingsRow label="Copy technical information">
-        <Button size="sm" variant="subtle" onClick={() => void copyTech()} disabled={!metadata}>
-          Copy
+          <Button
+            size="sm"
+            variant="subtle"
+            onClick={() => void window.orrbit.diagnostics.setVerbose(
+              !(snapshot?.logging.verboseUntil),
+            ).then(() => window.orrbit.diagnostics.get().then(setSnapshot))}
+          >
+            {snapshot?.logging.verboseUntil
+              ? t("desktopSystems.diagnostics.disableVerbose")
+              : t("desktopSystems.diagnostics.enableVerbose")}
+          </Button>
+        </div>
+      </SettingsRow>
+      <SettingsRow label={recovery?.safeMode
+        ? t("desktopSystems.diagnostics.restartNormal")
+        : t("desktopSystems.diagnostics.restartSafe")}>
+        <Button
+          size="sm"
+          variant="subtle"
+          onClick={() => void (recovery?.safeMode
+            ? window.orrbit.recovery.restartNormal()
+            : window.orrbit.recovery.restartSafeOnce())}
+        >
+          {t("desktopSystems.diagnostics.restart")}
         </Button>
       </SettingsRow>
+
+      <h3 className="border-t border-border px-4 pt-4 text-xs font-semibold uppercase tracking-wide text-content-faint">
+        {t("desktopSystems.diagnostics.export")}
+      </h3>
+      <SettingsRow
+        label={t("desktopSystems.diagnostics.sanitizedReport")}
+        description={t("desktopSystems.diagnostics.reportDescription")}
+      >
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            variant="subtle"
+            onClick={() =>
+              void window.orrbit.diagnostics.previewReport(reportSummary()).then(setReport)
+            }
+          >
+            {t("desktopSystems.diagnostics.preview")}
+          </Button>
+          <Button
+            size="sm"
+            variant="subtle"
+            onClick={() => void window.orrbit.diagnostics.exportReport(reportSummary())}
+          >
+            {t("desktopSystems.diagnostics.exportAction")}
+          </Button>
+        </div>
+      </SettingsRow>
+      {report && (
+        <details className="border-t border-border px-4 py-3">
+          <summary className="cursor-pointer text-sm font-medium text-content">
+            {t("desktopSystems.diagnostics.previewTitle")}
+          </summary>
+          <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap rounded bg-bg p-3 text-[11px] text-content-muted">
+            {JSON.stringify(report, null, 2)}
+          </pre>
+        </details>
+      )}
+      {feedback && (
+        <p className="border-t border-border px-4 py-2 text-xs text-content-muted" role="status" aria-live="polite">
+          {feedback}
+        </p>
+      )}
       <SectionNavLink
         label={t("settings.nav.advanced", { defaultValue: "Advanced" })}
-        description="Developer mode and machine reset."
+        description={t("desktopSystems.diagnostics.advancedDescription")}
         onClick={() => setSettingsSection("application.advanced")}
       />
       <SectionNavLink
@@ -216,6 +501,18 @@ export function DiagnosticsSection() {
       />
     </SettingsSection>
   );
+}
+
+function formatDiagnosticBytes(value: number | null): string {
+  if (value === null) return "—";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let amount = value;
+  let unit = 0;
+  while (amount >= 1024 && unit < units.length - 1) {
+    amount /= 1024;
+    unit += 1;
+  }
+  return `${amount.toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`;
 }
 
 export function ActivityHistorySection() {
@@ -530,7 +827,6 @@ export function AboutSection() {
       `Electron ${metadata.electronVersion}`,
       `Platform ${metadata.platform}`,
       `Channel ${metadata.isPackaged ? "production" : "development"}`,
-      `User data ${metadata.userDataPath}`,
       activeConnection?.baseUrl ? `Instance ${activeConnection.baseUrl}` : null,
     ]
       .filter(Boolean)
@@ -588,7 +884,6 @@ export function AboutSection() {
         {techOpen && metadata && (
           <>
             <SettingsRow label="Electron">{metadata.electronVersion}</SettingsRow>
-            <SettingsRow label="User data folder">{metadata.userDataPath}</SettingsRow>
             {activeConnection?.baseUrl && (
               <SettingsRow label="Instance">{activeConnection.baseUrl}</SettingsRow>
             )}

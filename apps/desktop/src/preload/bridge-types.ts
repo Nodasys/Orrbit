@@ -25,6 +25,12 @@ export type VideoQuality = "auto" | "720p" | "1080p";
 export type CloseBehavior = "tray" | "taskbar" | "quit" | "ask";
 export type NotificationPrivacy = "preview" | "sender" | "generic";
 export type ManualPresence = "online" | "away" | "do_not_disturb" | "invisible";
+export type AppActivityState =
+  | "active"
+  | "unfocused"
+  | "hidden"
+  | "minimized"
+  | "system-suspended";
 
 export interface RecentDesktopConversation {
   id: string;
@@ -78,6 +84,18 @@ export interface MachineSettings {
   disableAnimations: boolean;
   autoplayMedia: boolean;
   captionsEnabled: boolean;
+  announceNewMessages: boolean;
+  announceConnectionChanges: boolean;
+  adaptiveResourceUsage: boolean;
+  reduceDataOnLimitedConnections: boolean;
+  pauseAnimatedMediaInBackground: boolean;
+  reduceAnimationsOnBattery: boolean;
+  autoDownloadImages: boolean;
+  autoDownloadVideos: boolean;
+  autoDownloadFiles: boolean;
+  maximumAutomaticDownloadBytes: number;
+  globalShortcutEnabled: boolean;
+  globalShortcutAccelerator: string;
   dateFormat: DateFormat;
   timeFormat: TimeFormat;
   timeZone: string;
@@ -120,7 +138,100 @@ export interface AppMetadata {
   electronVersion: string;
   platform: NodeJS.Platform;
   isPackaged: boolean;
-  userDataPath: string;
+}
+
+export type DiagnosticLevel =
+  | "healthy"
+  | "warning"
+  | "error"
+  | "unavailable"
+  | "not_configured"
+  | "checking";
+
+export interface DiagnosticsSnapshot {
+  generatedAt: string;
+  application: {
+    version: string;
+    channel: DesktopUpdateChannel;
+    electronVersion: string;
+    operatingSystem: string;
+    uptimeSeconds: number;
+    backgroundMode: AppActivityState;
+    safeMode: boolean;
+    hardwareAcceleration: boolean;
+    packaged: boolean;
+    lastHealthyAt: string | null;
+    lastRecoveryAt: string | null;
+  };
+  storage: {
+    runtimeCacheBytes: number | null;
+    offlineStateBytes: number | null;
+    mediaCacheBytes: number | null;
+    updateBytes: number | null;
+    logBytes: number | null;
+    availableDiskBytes: number | null;
+    localDatabase: "unavailable";
+    searchIndex: "unavailable";
+  };
+  background: {
+    notificationsAvailable: boolean;
+    notificationPaused: boolean;
+    privacy: NotificationPrivacy;
+    trayEnabled: boolean;
+    startupWithWindows: boolean;
+    backgroundAllowed: boolean;
+    doNotDisturb: boolean | null;
+  };
+  logging: {
+    verboseUntil: string | null;
+    retentionDays: number;
+    maximumFileBytes: number;
+  };
+}
+
+export type DiagnosticRepairAction = "runtime-caches" | "old-logs";
+
+export interface DiagnosticReport {
+  reportId: string;
+  generatedAt: string;
+  summary: string;
+  diagnostics: DiagnosticsSnapshot;
+  renderer: {
+    connection: Record<string, unknown>;
+    messages: Record<string, unknown>;
+    update: Record<string, unknown>;
+    resourcePolicy: Record<string, unknown>;
+  };
+  recentLogs: Array<Record<string, unknown>>;
+}
+
+export interface ResourcePolicy {
+  activity: AppActivityState;
+  onBattery: boolean;
+  energySaver: boolean;
+  screenLocked: boolean;
+  limitedNetwork: boolean;
+  offline: boolean;
+  safeMode: boolean;
+  allowAnimations: boolean;
+  allowMediaPreload: boolean;
+  allowAutomaticDownloads: boolean;
+  allowBackgroundPreviews: boolean;
+  allowUpdateDownload: boolean;
+  essentialMessaging: true;
+  reasonCodes: string[];
+}
+
+export interface GlobalShortcutStatus {
+  enabled: boolean;
+  accelerator: string;
+  registered: boolean;
+  reason:
+    | "registered"
+    | "disabled"
+    | "development_disabled"
+    | "invalid"
+    | "unavailable";
 }
 
 export type DesktopUpdateChannel = "stable" | "beta" | "development";

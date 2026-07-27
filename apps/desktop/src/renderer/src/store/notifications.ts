@@ -146,6 +146,12 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
         notification: NotificationDTO & { desktop?: boolean; sound?: boolean },
       ) => {
         if (!active()) return;
+        if (
+          notification.messageId ||
+          typeof notification.metadata?.dmConversationId === "string"
+        ) {
+          window.dispatchEvent(new Event("orrbit:new-message-notification"));
+        }
         set((state) => ({
           items: [notification, ...state.items.filter((item) => item.id !== notification.id)],
         }));

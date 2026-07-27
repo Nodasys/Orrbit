@@ -445,6 +445,10 @@ function emitStatus(state: DesktopUpdateState = readState()): DesktopUpdateStatu
   return status;
 }
 
+export function getDesktopUpdateStatus(): DesktopUpdateStatus {
+  return toStatus(readState());
+}
+
 export function trustedUpdatePackageUrl(raw: string, feed: string, packaged = app.isPackaged): string | null {
   return trustedPackageUrl({
     raw,

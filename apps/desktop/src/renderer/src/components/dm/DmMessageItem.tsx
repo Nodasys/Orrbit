@@ -8,6 +8,7 @@ import { openContextMenu } from "../context-menu/ContextMenu.js";
 import { openModal } from "../../lib/contextMenus.js";
 import type { ContextMenuEntry } from "../../store/contextMenu.js";
 import { cn } from "../../lib/cn.js";
+import { moveMessageFocus } from "../../lib/focus.js";
 import { Avatar } from "../ui/Avatar.js";
 import { Button } from "../ui/Button.js";
 import { Icon } from "../ui/Icons.js";
@@ -177,7 +178,12 @@ export function DmMessageItem({
   return (
     <div
       data-message-id={message.id}
+      role="article"
+      tabIndex={0}
       onContextMenu={openMenu}
+      onKeyDown={(event) => {
+        if (moveMessageFocus(event.currentTarget, event.key)) event.preventDefault();
+      }}
       className={cn(
         "group flex gap-2 px-1 py-1.5",
         isMine ? "flex-row-reverse" : "flex-row",
@@ -185,6 +191,11 @@ export function DmMessageItem({
         selected && "rounded-md bg-brand/15",
       )}
     >
+      <span className="sr-only">
+        {senderName}, {new Date(message.createdAt).toLocaleString()}
+        {message.editedAt ? `, ${t("message.edited", { defaultValue: "edited" })}` : ""}
+        {message.deliveryState ? `, ${message.deliveryState}` : ""}
+      </span>
       {selectionMode && (
         <button
           type="button"

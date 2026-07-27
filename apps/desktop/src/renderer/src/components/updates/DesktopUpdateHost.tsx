@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { useUiStore } from "../../store/ui.js";
 import { Button } from "../ui/Button.js";
 import { outbox } from "../../lib/outbox.js";
+import { useAppActivityStore } from "../../store/app-activity.js";
+import { getTransferActivity } from "../../lib/transfer-scheduler.js";
 
 /**
  * Non-blocking banner for desktop update-ready / available events.
@@ -43,8 +45,20 @@ export function DesktopUpdateHost() {
       );
       void updates.setNetwork?.({ metered });
     };
+    const pushContext = () => {
+      const policy = useAppActivityStore.getState().policy;
+      const transfer = getTransferActivity();
+      void updates.setNetwork?.({ metered: policy.limitedNetwork });
+      void updates.setContext?.({
+        transferring: transfer.active > 0 || outbox.getMetrics().sending > 0,
+        criticalOperation: policy.offline || policy.safeMode,
+      });
+    };
     pushNetwork();
+    pushContext();
     connection?.addEventListener?.("change", pushNetwork);
+    const unsubscribePolicy = useAppActivityStore.subscribe(pushContext);
+    window.addEventListener("orrbit:transfer-activity", pushContext);
 
     const unsubProgress = updates.onProgress?.(() => undefined);
     const unsubEvent = updates.onEvent?.((event) => {
@@ -62,6 +76,8 @@ export function DesktopUpdateHost() {
       unsubProgress?.();
       unsubEvent?.();
       connection?.removeEventListener?.("change", pushNetwork);
+      unsubscribePolicy();
+      window.removeEventListener("orrbit:transfer-activity", pushContext);
     };
   }, []);
 

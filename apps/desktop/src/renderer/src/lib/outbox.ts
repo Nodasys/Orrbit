@@ -24,6 +24,34 @@ class Outbox {
   private flushing = false;
   private timer: number | null = null;
   private hydration: Promise<void> | null = null;
+  private lastAcknowledgedAt: string | null = null;
+
+  getMetrics() {
+    const records = [...this.records.values()];
+    const active = records.filter((record) => record.state !== "cancelled");
+    return {
+      queued: active.filter((record) => record.state === "queued").length,
+      sending: active.filter((record) => record.state === "sending").length,
+      failed: active.filter((record) => record.state === "failed").length,
+      oldestQueuedAt:
+        active
+          .filter((record) => record.state === "queued")
+          .map((record) => record.createdAt)
+          .sort()[0] ?? null,
+      pendingAttachments: active.reduce(
+        (count, record) => count + (record.payload.localAttachmentIds?.length ?? 0),
+        0,
+      ),
+      processorActive: this.flushing,
+      lastAcknowledgedAt: this.lastAcknowledgedAt,
+    };
+  }
+
+  async retryAllFailed(): Promise<number> {
+    const failed = [...this.records.values()].filter((record) => record.state === "failed");
+    for (const record of failed) await this.retry(record.clientMessageId);
+    return failed.length;
+  }
 
   subscribe(listener: Listener): () => void {
     this.listeners.add(listener);
@@ -69,6 +97,7 @@ class Outbox {
     this.flushing = false;
     if (this.timer !== null) window.clearTimeout(this.timer);
     this.timer = null;
+    this.lastAcknowledgedAt = null;
   }
 
   async enqueue(
@@ -248,6 +277,7 @@ class Outbox {
         sending.clientMessageId,
       );
       this.records.delete(sending.clientMessageId);
+      this.lastAcknowledgedAt = new Date().toISOString();
       await Promise.all(
         localAttachmentIds.map((id) =>
           window.orrbit.offline.deleteFile(sending.accountId, id),

@@ -12,6 +12,7 @@ import {
   AppearanceSection,
   LanguageSection,
   NotificationsSection,
+  PerformanceDataSection,
   SoundsSection,
   TextMediaSection,
   VoiceVideoSection,
@@ -79,6 +80,8 @@ export function renderSettingsSection(sectionId: string): ReactNode {
       return <VoiceVideoSection />;
     case "application.textMedia":
       return <TextMediaSection />;
+    case "application.performance":
+      return <PerformanceDataSection />;
     case "application.advanced":
       return <AdvancedSection />;
     case "management.updates":

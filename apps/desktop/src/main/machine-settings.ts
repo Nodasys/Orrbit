@@ -40,6 +40,18 @@ export const DEFAULT_MACHINE_SETTINGS: MachineSettings = {
   disableAnimations: false,
   autoplayMedia: false,
   captionsEnabled: false,
+  announceNewMessages: false,
+  announceConnectionChanges: true,
+  adaptiveResourceUsage: true,
+  reduceDataOnLimitedConnections: true,
+  pauseAnimatedMediaInBackground: true,
+  reduceAnimationsOnBattery: true,
+  autoDownloadImages: true,
+  autoDownloadVideos: false,
+  autoDownloadFiles: false,
+  maximumAutomaticDownloadBytes: 25 * 1024 * 1024,
+  globalShortcutEnabled: true,
+  globalShortcutAccelerator: "Ctrl+Alt+O",
   dateFormat: "dmy",
   timeFormat: "24h",
   timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -141,7 +153,7 @@ export function sanitizeMachineSettings(value: unknown): MachineSettings {
     language: candidate.language === "fr" ? "fr" : "en",
     accentColor: asAccent(candidate.accentColor),
     fontScale: clamp(Number(candidate.fontScale) || defaults.fontScale, 0.8, 1.5),
-    interfaceZoom: clamp(Number(candidate.interfaceZoom) || defaults.interfaceZoom, 0.85, 1.25),
+    interfaceZoom: clamp(Number(candidate.interfaceZoom) || defaults.interfaceZoom, 0.85, 2),
     messageDensity: candidate.messageDensity === "compact" ? "compact" : "comfortable",
     sidebarSize:
       candidate.sidebarSize === "compact" || candidate.sidebarSize === "wide"
@@ -181,6 +193,44 @@ export function sanitizeMachineSettings(value: unknown): MachineSettings {
     disableAnimations: asBool(candidate.disableAnimations, defaults.disableAnimations),
     autoplayMedia: asBool(candidate.autoplayMedia, defaults.autoplayMedia),
     captionsEnabled: asBool(candidate.captionsEnabled, defaults.captionsEnabled),
+    announceNewMessages: asBool(candidate.announceNewMessages, defaults.announceNewMessages),
+    announceConnectionChanges: asBool(
+      candidate.announceConnectionChanges,
+      defaults.announceConnectionChanges,
+    ),
+    adaptiveResourceUsage: asBool(
+      candidate.adaptiveResourceUsage,
+      defaults.adaptiveResourceUsage,
+    ),
+    reduceDataOnLimitedConnections: asBool(
+      candidate.reduceDataOnLimitedConnections,
+      defaults.reduceDataOnLimitedConnections,
+    ),
+    pauseAnimatedMediaInBackground: asBool(
+      candidate.pauseAnimatedMediaInBackground,
+      defaults.pauseAnimatedMediaInBackground,
+    ),
+    reduceAnimationsOnBattery: asBool(
+      candidate.reduceAnimationsOnBattery,
+      defaults.reduceAnimationsOnBattery,
+    ),
+    autoDownloadImages: asBool(candidate.autoDownloadImages, defaults.autoDownloadImages),
+    autoDownloadVideos: asBool(candidate.autoDownloadVideos, defaults.autoDownloadVideos),
+    autoDownloadFiles: asBool(candidate.autoDownloadFiles, defaults.autoDownloadFiles),
+    maximumAutomaticDownloadBytes: clamp(
+      Number(candidate.maximumAutomaticDownloadBytes) ||
+        defaults.maximumAutomaticDownloadBytes,
+      1024 * 1024,
+      1024 * 1024 * 1024,
+    ),
+    globalShortcutEnabled: asBool(
+      candidate.globalShortcutEnabled,
+      defaults.globalShortcutEnabled,
+    ),
+    globalShortcutAccelerator:
+      typeof candidate.globalShortcutAccelerator === "string"
+        ? candidate.globalShortcutAccelerator.slice(0, 80)
+        : defaults.globalShortcutAccelerator,
     dateFormat:
       candidate.dateFormat === "mdy" || candidate.dateFormat === "ymd"
         ? candidate.dateFormat
@@ -348,7 +398,6 @@ export function registerMachineSettingsHandlers(ipcMain: IpcMain): void {
       electronVersion: process.versions.electron,
       platform: process.platform,
       isPackaged: app.isPackaged,
-      userDataPath: app.getPath("userData"),
     }),
   );
 }

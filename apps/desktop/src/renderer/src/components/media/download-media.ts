@@ -26,7 +26,7 @@ export async function downloadMediaAttachment(
   if (!variant) {
     throw new Error("unavailable");
   }
-  const blob = await api.fetchMediaBlob(attachment.id, variant);
+  const blob = await api.fetchMediaBlob(attachment.id, variant, "user");
   const url = URL.createObjectURL(blob);
   try {
     const anchor = document.createElement("a");

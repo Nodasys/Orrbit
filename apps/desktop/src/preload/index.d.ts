@@ -20,6 +20,11 @@ import type {
   OfflineOutboxRecord,
   SavedInstanceConnection,
   RecoveryStatus,
+  ResourcePolicy,
+  DiagnosticReport,
+  DiagnosticRepairAction,
+  DiagnosticsSnapshot,
+  GlobalShortcutStatus,
 } from "./bridge-types.js";
 
 /** Renderer-safe session. Refresh credentials never cross the bridge. */
@@ -132,6 +137,20 @@ export interface OrrbitBridgeApi {
     metadata: () => Promise<AppMetadata>;
     clearCache: () => Promise<void>;
   };
+  diagnostics: {
+    get: () => Promise<DiagnosticsSnapshot>;
+    previewReport: (renderer: unknown) => Promise<DiagnosticReport>;
+    exportReport: (renderer: unknown) => Promise<{ ok: boolean; canceled: boolean }>;
+    repair: (action: DiagnosticRepairAction) => Promise<{ ok: true }>;
+    openLogs: () => Promise<{ ok: boolean; reason?: string }>;
+    clearOldLogs: () => Promise<{ ok: true }>;
+    setVerbose: (enabled: boolean) => Promise<{ verboseUntil: string | null }>;
+  };
+  globalShortcut: {
+    get: () => Promise<GlobalShortcutStatus>;
+    subscribe: (listener: (status: GlobalShortcutStatus) => void) => () => void;
+    onOpenPalette: (listener: () => void) => () => void;
+  };
   updates?: {
     getStatus: () => Promise<DesktopUpdateStatus>;
     setChannel: (channel: DesktopUpdateChannel) => Promise<DesktopUpdateStatus>;
@@ -171,6 +190,9 @@ export interface OrrbitBridgeApi {
   activity?: {
     get: () => Promise<AppActivityState>;
     subscribe: (listener: (state: AppActivityState) => void) => () => void;
+    getPolicy: () => Promise<ResourcePolicy>;
+    setNetwork: (value: { limited: boolean; offline: boolean }) => Promise<{ ok: true }>;
+    subscribePolicy: (listener: (policy: ResourcePolicy) => void) => () => void;
   };
   shell: {
     openExternalUrl: (url: string) => Promise<{ ok: boolean }>;

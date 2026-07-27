@@ -30,7 +30,7 @@ export function useAuthenticatedMediaUrl(
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!attachmentId || !enabled) {
+    if (!attachmentId) {
       setUrl(null);
       setLoading(false);
       return;
@@ -44,13 +44,18 @@ export function useAuthenticatedMediaUrl(
       setUrl(cached);
       return;
     }
+    if (!enabled) {
+      setUrl(null);
+      setLoading(false);
+      return;
+    }
 
     let cancelled = false;
     const controller = new AbortController();
     setLoading(true);
     setError(null);
     void api
-      .fetchMediaBlob(attachmentId, variant)
+      .fetchMediaBlob(attachmentId, variant, "visible", controller.signal)
       .then((blob) => {
         if (cancelled) return;
         const objectUrl = URL.createObjectURL(blob);

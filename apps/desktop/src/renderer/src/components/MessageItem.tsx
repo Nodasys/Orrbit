@@ -24,6 +24,7 @@ import { openModal } from "../lib/contextMenus.js";
 import type { ContextMenuEntry } from "../store/contextMenu.js";
 import { textareaClass } from "../lib/fieldStyles.js";
 import { cn } from "../lib/cn.js";
+import { moveMessageFocus } from "../lib/focus.js";
 import { useSettingsStore } from "../store/settings.js";
 
 interface MessageItemProps {
@@ -188,7 +189,12 @@ export function MessageItem({
   return (
     <div
       data-message-id={message.id}
+      role="article"
+      tabIndex={0}
       onContextMenu={openMenu}
+      onKeyDown={(event) => {
+        if (moveMessageFocus(event.currentTarget, event.key)) event.preventDefault();
+      }}
       className={cn(
         "group relative flex gap-3 px-3 hover:bg-bg-raised/60",
         groupStart ? "mt-4 pt-0.5 first:mt-0" : "mt-1 py-0.5",
@@ -196,6 +202,11 @@ export function MessageItem({
         selected && "bg-brand/15",
       )}
     >
+      <span className="sr-only">
+        {authorName}, {formatTime(message.createdAt)}
+        {message.isEdited ? `, ${t("message.edited")}` : ""}
+        {message.deliveryState ? `, ${message.deliveryState}` : ""}
+      </span>
       {selectionMode && (
         <button
           type="button"

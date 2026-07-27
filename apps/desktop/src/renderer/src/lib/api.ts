@@ -73,6 +73,10 @@ import type {
   StatusCapabilityId,
 } from "@orrbit/shared";
 import { config } from "./config.js";
+import {
+  scheduleTransfer,
+  type TransferPriority,
+} from "./transfer-scheduler.js";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -1660,8 +1664,9 @@ export class ApiClient {
     sessionId: string,
     file: File,
     onProgress?: (ratio: number) => void,
+    signal?: AbortSignal,
   ): Promise<import("@orrbit/shared").MediaUploadSessionDTO> {
-    return new Promise((resolve, reject) => {
+    return scheduleTransfer("message", (scheduledSignal) => new Promise((resolve, reject) => {
       const formData = new FormData();
       formData.append("file", file, file.name);
       const xhr = new XMLHttpRequest();
@@ -1685,9 +1690,11 @@ export class ApiClient {
       };
       xhr.onerror = () => reject(new ApiError(0, "NETWORK_ERROR", "Upload network error"));
       xhr.onabort = () => reject(new ApiError(0, "ABORTED", "Upload cancelled"));
-      (xhr as XMLHttpRequest & { __abort?: () => void }).__abort = () => xhr.abort();
+      const abort = () => xhr.abort();
+      scheduledSignal.addEventListener("abort", abort, { once: true });
+      xhr.onloadend = () => scheduledSignal.removeEventListener("abort", abort);
       xhr.send(formData);
-    });
+    }), signal);
   }
 
   getMediaAttachment(
@@ -1696,16 +1703,23 @@ export class ApiClient {
     return this.request(`/media/attachments/${attachmentId}`);
   }
 
-  async fetchMediaBlob(attachmentId: string, variant = "preview"): Promise<Blob> {
+  async fetchMediaBlob(
+    attachmentId: string,
+    variant = "preview",
+    priority: TransferPriority = "visible",
+    signal?: AbortSignal,
+  ): Promise<Blob> {
+    return scheduleTransfer(priority, async (scheduledSignal) => {
     const headers = new Headers();
     if (this.accessToken) headers.set("Authorization", `Bearer ${this.accessToken}`);
     if (this.sessionId) headers.set("x-session-id", this.sessionId);
     const res = await fetch(
       `${config.apiBase}/media/attachments/${attachmentId}/content?variant=${encodeURIComponent(variant)}`,
-      { headers },
+      { headers, signal: scheduledSignal },
     );
     if (!res.ok) throw await this.parseError(res);
     return res.blob();
+    }, signal);
   }
 
   retryMediaAttachment(

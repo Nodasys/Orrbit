@@ -30,6 +30,7 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
   { id: "application.sounds", category: "application", labelKey: "settings.nav.sounds", keywords: ["volume", "audio", "mute", "preset"] },
   { id: "application.voiceVideo", category: "application", labelKey: "settings.nav.voiceVideo", keywords: ["microphone", "camera", "speaker", "calls"], featureFlag: "voiceCalls", showWhenDisabled: true },
   { id: "application.textMedia", category: "application", labelKey: "settings.nav.textMedia", keywords: ["markdown", "preview", "emoji", "gif", "data saver", "messages", "media"] },
+  { id: "application.performance", category: "application", labelKey: "desktopSystems.performance.title", keywords: ["battery", "network", "data usage", "downloads", "performance", "power"] },
   { id: "application.advanced", category: "application", labelKey: "settings.nav.advanced", keywords: ["developer", "debug", "cache", "hardware"] },
 
   // WORKSPACES

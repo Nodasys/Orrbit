@@ -4,6 +4,7 @@ import { startCommandListener } from "./listener.js";
 import { CommandPalette } from "./CommandPalette.js";
 import { useUiStore } from "../store/ui.js";
 import { useNavigationHistoryStore } from "./navigation-history.js";
+import { useCommandPaletteStore } from "./palette-store.js";
 
 /**
  * Mounts the centralized command system once for the authenticated app shell.
@@ -11,7 +12,14 @@ import { useNavigationHistoryStore } from "./navigation-history.js";
 export function CommandHost() {
   useEffect(() => {
     ensureAppCommandsRegistered();
-    return startCommandListener();
+    const stopCommands = startCommandListener();
+    const stopGlobal = window.orrbit.globalShortcut.onOpenPalette(() =>
+      useCommandPaletteStore.getState().openPalette(),
+    );
+    return () => {
+      stopGlobal();
+      stopCommands();
+    };
   }, []);
 
   useEffect(() => {

@@ -51,8 +51,11 @@
   }
 
   :root.reduce-motion *,
+  :root.resource-reduced-motion *,
   :root.reduce-motion *::before,
+  :root.resource-reduced-motion *::before,
   :root.reduce-motion *::after,
+  :root.resource-reduced-motion *::after,
   :root[data-color-blind="protanopia"],
   :root[data-color-blind="deuteranopia"],
   :root[data-color-blind="tritanopia"] {
@@ -60,8 +63,11 @@
   }
 
   :root.reduce-motion *,
+  :root.resource-reduced-motion *,
   :root.reduce-motion *::before,
-  :root.reduce-motion *::after {
+  :root.resource-reduced-motion *::before,
+  :root.reduce-motion *::after,
+  :root.resource-reduced-motion *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -130,6 +136,34 @@
 
   :root.sidebar-wide .ops-desk {
     width: 16rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+  }
+
+  button,
+  input,
+  select,
+  textarea,
+  [role="menu"],
+  [role="dialog"] {
+    forced-color-adjust: auto;
+    border-color: ButtonText;
   }
 }
 

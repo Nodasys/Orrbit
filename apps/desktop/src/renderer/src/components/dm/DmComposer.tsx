@@ -585,6 +585,7 @@ export function DmComposer({
           value={value}
           disabled={!canQueue}
           placeholder={t("dm.composerPlaceholder")}
+          aria-label={t("composer.messageInput", { defaultValue: "Message" })}
           onPaste={onPaste}
           onChange={(event) => {
             const next = event.target.value.slice(0, DM_LIMITS.MESSAGE_MAX_LENGTH);

@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { forwardRef, useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ChannelDTO, DisplayPresenceStatus, WorkspaceMemberDTO } from "@orrbit/shared";
 import { isValidWorkspaceMember, resolveWorkspaceMemberName, applySpoilerRanges } from "@orrbit/shared";
@@ -103,6 +103,7 @@ export const MentionComposer = forwardRef<MentionComposerHandle, MentionComposer
   ) {
     const { t } = useTranslation();
     const textareaRef = useRef<HTMLTextAreaElement>(null);
+    const listId = useId();
     const cachedSelection = useRef({ start: 0, end: 0 });
     const [cursor, setCursor] = useState(0);
     const [activeIndex, setActiveIndex] = useState(0);
@@ -331,6 +332,16 @@ export const MentionComposer = forwardRef<MentionComposerHandle, MentionComposer
           rows={rows}
           disabled={disabled}
           placeholder={placeholder}
+          aria-label={t("composer.messageInput", { defaultValue: "Message" })}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={menuOpen}
+          aria-controls={menuOpen ? listId : undefined}
+          aria-activedescendant={
+            menuOpen && suggestions[activeIndex]
+              ? `${listId}-${activeIndex}`
+              : undefined
+          }
           onChange={(event) => {
             const next = event.target.value;
             setSpoilerRanges((prev) => remapSpoilerRanges(prev, next));
@@ -402,11 +413,14 @@ export const MentionComposer = forwardRef<MentionComposerHandle, MentionComposer
                 : t("composer.channelReference")}
             </div>
             {suggestions.length > 0 ? (
-              <ul className="max-h-56 overflow-y-auto py-1">
+              <ul id={listId} role="listbox" className="max-h-56 overflow-y-auto py-1">
                 {suggestions.map((suggestion, index) => (
                   <li key={`${suggestion.kind}-${suggestion.id}`}>
                     <button
+                      id={`${listId}-${index}`}
                       type="button"
+                      role="option"
+                      aria-selected={index === activeIndex}
                       onMouseDown={(event) => {
                         event.preventDefault();
                         applySuggestion(suggestion);

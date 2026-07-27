@@ -44,6 +44,9 @@ export const BADGE_CHANNELS = {
 export const APP_ACTIVITY_CHANNELS = {
   GET: "app-activity:get",
   CHANGED: "app-activity:changed",
+  POLICY_GET: "resource-policy:get",
+  POLICY_SET_NETWORK: "resource-policy:set-network",
+  POLICY_CHANGED: "resource-policy:changed",
 } as const;
 
 export type AppActivityState =
@@ -79,4 +82,20 @@ export const RECOVERY_CHANNELS = {
   RESTART_SAFE: "recovery:restart-safe",
   RESTART_SAFE_ONCE: "recovery:restart-safe-once",
   RESTART_NORMAL: "recovery:restart-normal",
+} as const;
+
+export const DIAGNOSTICS_CHANNELS = {
+  GET: "diagnostics:get",
+  PREVIEW_REPORT: "diagnostics:report:preview",
+  EXPORT_REPORT: "diagnostics:report:export",
+  REPAIR: "diagnostics:repair",
+  OPEN_LOGS: "diagnostics:logs:open",
+  CLEAR_OLD_LOGS: "diagnostics:logs:clear-old",
+  SET_VERBOSE: "diagnostics:logs:set-verbose",
+} as const;
+
+export const GLOBAL_SHORTCUT_CHANNELS = {
+  GET: "global-shortcut:get",
+  CHANGED: "global-shortcut:changed",
+  OPEN_PALETTE: "global-shortcut:open-palette",
 } as const;

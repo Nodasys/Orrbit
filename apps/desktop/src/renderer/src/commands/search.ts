@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatChord, detectPlatform } from "./keys.js";
 import { effectiveChord } from "./bindings.js";
@@ -10,10 +10,13 @@ import { useChatStore } from "../store/chat.js";
 import { isFeatureEnabled, type FeatureFlagId } from "../lib/feature-flags.js";
 import { useSettingsStore } from "../store/settings.js";
 import { fuzzyScore } from "./fuzzy.js";
+import { useDmStore } from "../store/dm.js";
+import { api } from "../lib/api.js";
+import type { GlobalUserSearchResultDTO } from "@orrbit/shared";
 
 export { fuzzyScore } from "./fuzzy.js";
 
-export type PaletteItemKind = "command" | "channel" | "workspace" | "settings";
+export type PaletteItemKind = "command" | "channel" | "workspace" | "settings" | "user";
 
 export interface PaletteItem {
   id: string;
@@ -44,7 +47,31 @@ export function usePaletteItems(query: string): PaletteItem[] {
   const selectChannel = useChatStore((s) => s.selectChannel);
   const selectWorkspace = useChatStore((s) => s.selectWorkspace);
   const developerMode = useSettingsStore((s) => s.machine?.developerMode);
+  const dmConversations = useDmStore((s) => s.conversations);
+  const resolveOrCreateDirect = useDmStore((s) => s.resolveOrCreateDirect);
+  const [remoteUsers, setRemoteUsers] = useState<GlobalUserSearchResultDTO[]>([]);
   const platform = detectPlatform();
+
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (trimmed.length < 2 || !navigator.onLine) {
+      setRemoteUsers([]);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      void api
+        .searchOrrbitUsers({ q: trimmed, limit: 8 }, controller.signal)
+        .then((page) => setRemoteUsers(page.users))
+        .catch(() => {
+          if (!controller.signal.aborted) setRemoteUsers([]);
+        });
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query]);
 
   return useMemo(() => {
     const items: PaletteItem[] = [];
@@ -119,6 +146,47 @@ export function usePaletteItems(query: string): PaletteItem[] {
       });
     }
 
+    const localUserIds = new Set<string>();
+    for (const conversation of dmConversations) {
+      const peer = conversation.peer;
+      if (!peer) continue;
+      localUserIds.add(peer.id);
+      const label = peer.displayName || peer.username;
+      const score = fuzzyScore(q, label, peer.username, "user");
+      if (q && score <= 0) continue;
+      items.push({
+        id: `user:${peer.id}`,
+        kind: "user",
+        label,
+        description: `@${peer.username}`,
+        group: t("desktopSystems.palette.people"),
+        score: score + 8,
+        run: async () => {
+          await resolveOrCreateDirect(peer.id);
+        },
+      });
+    }
+
+    for (const user of remoteUsers) {
+      if (localUserIds.has(user.id)) continue;
+      const label = user.displayName || user.username;
+      const score = fuzzyScore(q, label, user.username, "user");
+      if (q && score <= 0) continue;
+      items.push({
+        id: `user:${user.id}`,
+        kind: "user",
+        label,
+        description: `@${user.username}`,
+        group: t("desktopSystems.palette.people"),
+        disabled: !user.canOpenConversation && !user.canSendMessageRequest,
+        disabledReason: t("desktopSystems.palette.userUnavailable"),
+        score: score + 4,
+        run: async () => {
+          await resolveOrCreateDirect(user.id);
+        },
+      });
+    }
+
     items.sort((a, b) => b.score - a.score || a.label.localeCompare(b.label));
     return items.slice(0, 40);
   }, [
@@ -130,6 +198,9 @@ export function usePaletteItems(query: string): PaletteItem[] {
     selectChannel,
     selectWorkspace,
     developerMode,
+    dmConversations,
+    remoteUsers,
+    resolveOrCreateDirect,
     platform,
     t,
   ]);

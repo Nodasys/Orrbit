@@ -16,11 +16,14 @@ import {
   ToggleRow,
   ComingLaterRow,
   SectionNavLink,
+  TextFieldRow,
 } from "../SettingsControls.js";
 import { ThemePicker } from "../ThemePicker.js";
 import { SAFE_ACCENT_OPTIONS } from "../../../lib/themes.js";
 import { featureReason, isFeatureEnabled } from "../../../lib/feature-flags.js";
 import { useUiStore } from "../../../store/ui.js";
+import { useAppActivityStore } from "../../../store/app-activity.js";
+import type { GlobalShortcutStatus } from "../../../../../preload/bridge-types.js";
 
 const ACCENT_COLORS = [
   { value: "#f97316", label: "Orange" },
@@ -104,7 +107,7 @@ export function AppearanceSection() {
         label="Interface zoom"
         value={machine.interfaceZoom}
         min={0.85}
-        max={1.25}
+        max={2}
         step={0.05}
         formatValue={(value) => `${Math.round(value * 100)}%`}
         onChange={(interfaceZoom) => void updateMachine({ interfaceZoom })}
@@ -154,12 +157,12 @@ export function AccessibilitySection() {
   return (
     <SettingsSection
       title={t("settings.nav.accessibility", { defaultValue: "Accessibility" })}
-      description="Visual and motion settings to improve readability."
+      description={t("desktopSystems.accessibility.description")}
       action={<SaveFeedback state={saveState} />}
     >
       <ToggleRow
         label={t("settings.reducedMotion", { defaultValue: "Reduce motion" })}
-        description="Also disables non-essential animations."
+        description={t("desktopSystems.accessibility.motionDescription")}
         checked={machine.reducedMotion || machine.disableAnimations}
         onChange={(reducedMotion) =>
           void updateMachine({ reducedMotion, disableAnimations: reducedMotion })
@@ -171,20 +174,20 @@ export function AccessibilitySection() {
         onChange={(highContrast) => void updateMachine({ highContrast })}
       />
       <ToggleRow
-        label="Strong focus indicators"
+        label={t("desktopSystems.accessibility.focus")}
         checked={machine.focusIndicators}
         onChange={(focusIndicators) => void updateMachine({ focusIndicators })}
       />
       <ToggleRow
-        label="Dyslexia-friendly font"
+        label={t("desktopSystems.accessibility.dyslexia")}
         checked={machine.dyslexiaFont}
         onChange={(dyslexiaFont) => void updateMachine({ dyslexiaFont })}
       />
       <SelectRow
-        label="Color blind filter"
+        label={t("desktopSystems.accessibility.colorFilter")}
         value={machine.colorBlindFilter}
         options={[
-          { value: "none", label: "None" },
+          { value: "none", label: t("desktopSystems.accessibility.none") },
           { value: "protanopia", label: "Protanopia" },
           { value: "deuteranopia", label: "Deuteranopia" },
           { value: "tritanopia", label: "Tritanopia" },
@@ -194,6 +197,48 @@ export function AccessibilitySection() {
             colorBlindFilter: colorBlindFilter as typeof machine.colorBlindFilter,
           })
         }
+      />
+      <ToggleRow
+        label={t("desktopSystems.accessibility.pauseAnimated")}
+        checked={machine.pauseAnimatedMediaInBackground}
+        onChange={(pauseAnimatedMediaInBackground) =>
+          void updateMachine({ pauseAnimatedMediaInBackground })
+        }
+      />
+      <ToggleRow
+        label={t("desktopSystems.accessibility.announceMessages")}
+        checked={machine.announceNewMessages}
+        onChange={(announceNewMessages) => void updateMachine({ announceNewMessages })}
+      />
+      <ToggleRow
+        label={t("desktopSystems.accessibility.announceConnection")}
+        checked={machine.announceConnectionChanges}
+        onChange={(announceConnectionChanges) =>
+          void updateMachine({ announceConnectionChanges })
+        }
+      />
+      <SliderRow
+        label={t("desktopSystems.accessibility.textSize")}
+        value={machine.fontScale}
+        min={0.8}
+        max={1.5}
+        step={0.05}
+        formatValue={(value) => `${Math.round(value * 100)}%`}
+        onChange={(fontScale) => void updateMachine({ fontScale })}
+      />
+      <SliderRow
+        label={t("desktopSystems.accessibility.zoom")}
+        value={machine.interfaceZoom}
+        min={0.85}
+        max={2}
+        step={0.05}
+        formatValue={(value) => `${Math.round(value * 100)}%`}
+        onChange={(interfaceZoom) => void updateMachine({ interfaceZoom })}
+      />
+      <SectionNavLink
+        label={t("settings.nav.keyboardShortcuts")}
+        description={t("desktopSystems.accessibility.shortcutDescription")}
+        onClick={() => useUiStore.getState().setSettingsSection("help.shortcuts")}
       />
       <ComingLaterRow label="Captions" reason="Captions require media playback support that is not ready yet." />
       <ComingLaterRow
@@ -414,11 +459,21 @@ function pauseUntil(minutes: number): string {
 }
 
 export function WindowsBackgroundSection() {
+  const { t } = useTranslation();
   const machine = useSettingsStore((s) => s.machine);
   const notifications = useSettingsStore((s) => s.notifications);
   const updateMachine = useSettingsStore((s) => s.updateMachine);
   const updateNotifications = useSettingsStore((s) => s.updateNotifications);
   const saveState = useSettingsStore((s) => s.saveState);
+  const [shortcut, setShortcut] = useState<GlobalShortcutStatus | null>(null);
+  const [shortcutDraft, setShortcutDraft] = useState("");
+  useEffect(() => {
+    void window.orrbit.globalShortcut.get().then(setShortcut);
+    return window.orrbit.globalShortcut.subscribe(setShortcut);
+  }, []);
+  useEffect(() => {
+    if (machine) setShortcutDraft(machine.globalShortcutAccelerator);
+  }, [machine?.globalShortcutAccelerator]);
   if (!machine) return null;
 
   const paused =
@@ -441,6 +496,29 @@ export function WindowsBackgroundSection() {
           checked={machine.showTray}
           onChange={(showTray) => void updateMachine({ showTray })}
         />
+        <ToggleRow
+          label={t("desktopSystems.shortcut.enabled")}
+          description={t("desktopSystems.shortcut.description")}
+          checked={machine.globalShortcutEnabled}
+          onChange={(globalShortcutEnabled) =>
+            void updateMachine({ globalShortcutEnabled })
+          }
+        />
+        <TextFieldRow
+          label={t("desktopSystems.shortcut.accelerator")}
+          description={t("desktopSystems.shortcut.acceleratorDescription")}
+          value={shortcutDraft}
+          disabled={!machine.globalShortcutEnabled}
+          onChange={setShortcutDraft}
+          onBlur={() =>
+            void updateMachine({ globalShortcutAccelerator: shortcutDraft })
+          }
+        />
+        <SettingsRow label={t("desktopSystems.shortcut.status")}>
+          {shortcut
+            ? t(`desktopSystems.shortcut.reasons.${shortcut.reason}`)
+            : t("desktopSystems.status.checking")}
+        </SettingsRow>
         <ToggleRow
           label="Start Orrbit with Windows"
           checked={machine.startWithWindows}
@@ -761,6 +839,86 @@ export function TextMediaSection() {
         }
       />
       <DataSaverSettingsBlock />
+    </SettingsSection>
+  );
+}
+
+export function PerformanceDataSection() {
+  const { t } = useTranslation();
+  const machine = useSettingsStore((s) => s.machine);
+  const updateMachine = useSettingsStore((s) => s.updateMachine);
+  const saveState = useSettingsStore((s) => s.saveState);
+  const policy = useAppActivityStore((s) => s.policy);
+  if (!machine) return null;
+
+  return (
+    <SettingsSection
+      title={t("desktopSystems.performance.title")}
+      description={t("desktopSystems.performance.description")}
+      action={<SaveFeedback state={saveState} />}
+    >
+      <SettingsRow label={t("desktopSystems.performance.currentPolicy")}>
+        {policy.reasonCodes.length
+          ? policy.reasonCodes.join(", ")
+          : t("desktopSystems.status.active")}
+      </SettingsRow>
+      <ToggleRow
+        label={t("desktopSystems.performance.adapt")}
+        checked={machine.adaptiveResourceUsage}
+        onChange={(adaptiveResourceUsage) => void updateMachine({ adaptiveResourceUsage })}
+      />
+      <ToggleRow
+        label={t("desktopSystems.performance.reduceData")}
+        checked={machine.reduceDataOnLimitedConnections}
+        onChange={(reduceDataOnLimitedConnections) =>
+          void updateMachine({ reduceDataOnLimitedConnections })
+        }
+      />
+      <ToggleRow
+        label={t("desktopSystems.performance.pauseAnimated")}
+        checked={machine.pauseAnimatedMediaInBackground}
+        onChange={(pauseAnimatedMediaInBackground) =>
+          void updateMachine({ pauseAnimatedMediaInBackground })
+        }
+      />
+      <ToggleRow
+        label={t("desktopSystems.performance.reduceBatteryAnimations")}
+        checked={machine.reduceAnimationsOnBattery}
+        onChange={(reduceAnimationsOnBattery) =>
+          void updateMachine({ reduceAnimationsOnBattery })
+        }
+      />
+      <ToggleRow
+        label={t("desktopSystems.performance.downloadImages")}
+        checked={machine.autoDownloadImages}
+        onChange={(autoDownloadImages) => void updateMachine({ autoDownloadImages })}
+      />
+      <ToggleRow
+        label={t("desktopSystems.performance.downloadVideos")}
+        checked={machine.autoDownloadVideos}
+        onChange={(autoDownloadVideos) => void updateMachine({ autoDownloadVideos })}
+      />
+      <ToggleRow
+        label={t("desktopSystems.performance.downloadFiles")}
+        checked={machine.autoDownloadFiles}
+        onChange={(autoDownloadFiles) => void updateMachine({ autoDownloadFiles })}
+      />
+      <SliderRow
+        label={t("desktopSystems.performance.maximumDownload")}
+        value={machine.maximumAutomaticDownloadBytes / (1024 * 1024)}
+        min={1}
+        max={1024}
+        step={1}
+        formatValue={(value) => `${Math.round(value)} MB`}
+        onChange={(value) =>
+          void updateMachine({ maximumAutomaticDownloadBytes: value * 1024 * 1024 })
+        }
+      />
+      <SectionNavLink
+        label={t("settings.nav.diagnostics")}
+        description={t("desktopSystems.performance.cacheLink")}
+        onClick={() => useUiStore.getState().setSettingsSection("management.diagnostics")}
+      />
     </SettingsSection>
   );
 }

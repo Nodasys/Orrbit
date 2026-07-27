@@ -701,6 +701,11 @@ export function MessageComposer({
             attachments.hasFailed
           }
           className={composerSendButtonClass}
+          aria-label={
+            scheduleFor
+              ? t("composer.scheduleSend", { defaultValue: "Schedule" })
+              : t("composer.send")
+          }
         >
           {scheduleFor
             ? t("composer.scheduleSend", { defaultValue: "Schedule" })

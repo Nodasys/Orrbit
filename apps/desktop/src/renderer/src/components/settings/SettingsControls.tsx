@@ -1,6 +1,7 @@
 import {
   useEffect,
   useId,
+  useRef,
   useState,
   type ReactNode,
   type InputHTMLAttributes,
@@ -10,6 +11,7 @@ import { cn } from "../../lib/cn.js";
 import { fieldClass, selectFieldClass } from "../../lib/fieldStyles.js";
 import { Button } from "../ui/Button.js";
 import { Icon } from "../ui/Icons.js";
+import { focusableElements, trapTabKey } from "../../lib/focus.js";
 
 export function SettingsSection({
   title,
@@ -386,13 +388,24 @@ export function ConfirmDialog({
   onCancel: () => void;
   children?: ReactNode;
 }) {
+  const titleId = useId();
+  const descriptionId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const timer = window.setTimeout(() => {
+      if (dialogRef.current) focusableElements(dialogRef.current).at(0)?.focus();
+    }, 0);
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onCancel();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("keydown", onKey);
+      previous?.focus();
+    };
   }, [open, onCancel]);
 
   if (!open) return null;
@@ -404,18 +417,22 @@ export function ConfirmDialog({
       role="presentation"
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="w-full max-w-md rounded-lg border border-border bg-bg-panel shadow-2xl"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="confirm-dialog-title"
+        aria-labelledby={titleId}
+        aria-describedby={description ? descriptionId : undefined}
+        onKeyDown={(event) => trapTabKey(event.currentTarget, event)}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="border-b border-border px-5 py-4">
-          <h2 id="confirm-dialog-title" className="text-base font-semibold text-content">
+          <h2 id={titleId} className="text-base font-semibold text-content">
             {title}
           </h2>
           {description && (
-            <p className="mt-1 text-sm text-content-muted">{description}</p>
+            <p id={descriptionId} className="mt-1 text-sm text-content-muted">{description}</p>
           )}
         </div>
         {children && <div className="px-5 py-4">{children}</div>}

@@ -2,6 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useContextMenuStore, type ContextMenuEntry } from "../../store/contextMenu.js";
 import { cn } from "../../lib/cn.js";
+import { nextListIndex } from "../../lib/focus.js";
+
+let previousFocus: HTMLElement | null = null;
 
 function clampPosition(x: number, y: number, width: number, height: number) {
   const margin = 8;
@@ -27,7 +30,23 @@ export function ContextMenuRoot() {
   useEffect(() => {
     if (!menu) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
+      if (event.key === "Escape") {
+        close();
+        previousFocus?.focus();
+        return;
+      }
+      if (
+        event.key === "ArrowDown" ||
+        event.key === "ArrowUp" ||
+        event.key === "Home" ||
+        event.key === "End"
+      ) {
+        const items = [...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ?? [])];
+        if (items.length === 0) return;
+        event.preventDefault();
+        const currentIndex = Math.max(0, items.indexOf(document.activeElement as HTMLElement));
+        items[nextListIndex(currentIndex, items.length, event.key)]?.focus();
+      }
     };
     const onPointer = (event: MouseEvent) => {
       if (ref.current?.contains(event.target as Node)) return;
@@ -38,11 +57,17 @@ export function ContextMenuRoot() {
     window.addEventListener("mousedown", onPointer);
     window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", close);
+    const timer = window.setTimeout(
+      () => ref.current?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')?.focus(),
+      0,
+    );
     return () => {
+      window.clearTimeout(timer);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("mousedown", onPointer);
       window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", close);
+      previousFocus?.focus();
     };
   }, [menu, close]);
 
@@ -156,5 +181,6 @@ export function openContextMenu(
 ): void {
   event.preventDefault();
   event.stopPropagation();
+  previousFocus = document.activeElement as HTMLElement | null;
   useContextMenuStore.getState().open(event.clientX, event.clientY, items);
 }

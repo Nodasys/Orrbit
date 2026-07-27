@@ -19,6 +19,7 @@ import {
 } from "../../store/app-activity.js";
 import { Icon } from "../ui/Icons.js";
 import { cn } from "../../lib/cn.js";
+import { useSettingsStore } from "../../store/settings.js";
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 
@@ -37,11 +38,23 @@ export function OrrbitVideoPlayer({ attachment }: { attachment: MediaAttachmentD
   const [viewportRef, inView] = useInViewport<HTMLDivElement>();
   const allowsPlayback = useAppActivityStore(selectAllowsMediaPlayback);
   const allowsPreload = useAppActivityStore(selectAllowsMediaPreload);
+  const automaticVideo = useSettingsStore(
+    (state) => state.machine?.autoDownloadVideos ?? false,
+  );
+  const automaticLimit = useSettingsStore(
+    (state) => state.machine?.maximumAutomaticDownloadBytes ?? 25 * 1024 * 1024,
+  );
   const canPlay = Boolean(attachment.urls.primary || attachment.urls.original);
   const processing =
     attachment.status === "queued" || attachment.status === "processing";
   const [userStarted, setUserStarted] = useState(false);
-  const loadMedia = canPlay && (inView || userStarted) && (allowsPreload || inView || userStarted);
+  const loadMedia =
+    canPlay &&
+    (userStarted ||
+      (inView &&
+        allowsPreload &&
+        automaticVideo &&
+        attachment.originalSizeBytes <= automaticLimit));
   const { url, loading, error } = useAuthenticatedMediaUrl(
     attachment.id,
     attachment.urls.primary ? "primary" : "original",
@@ -50,7 +63,7 @@ export function OrrbitVideoPlayer({ attachment }: { attachment: MediaAttachmentD
   const { url: poster } = useAuthenticatedMediaUrl(
     attachment.id,
     "poster",
-    Boolean(attachment.urls.poster) && (inView || allowsPreload || userStarted),
+    Boolean(attachment.urls.poster) && (userStarted || (inView && allowsPreload)),
   );
 
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -275,9 +288,9 @@ export function OrrbitVideoPlayer({ attachment }: { attachment: MediaAttachmentD
           <div className="px-3 py-8 text-center text-[11px] text-content-faint">
             {error || mediaError
               ? t("media.videoError")
-              : loading || !inView
+              : loading || userStarted || !inView
                 ? t("media.videoLoading")
-                : t("media.videoError")}
+                : t("desktopSystems.performance.loadVideo")}
           </div>
         ) : (
           <video

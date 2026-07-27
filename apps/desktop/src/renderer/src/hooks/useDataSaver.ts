@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { DataSaverMode, DataSaverPreferencesDTO, MediaVariantKind } from "@orrbit/shared";
 import { api } from "../lib/api.js";
+import { getResourcePolicy } from "../store/app-activity.js";
 
 const DEFAULTS: DataSaverPreferencesDTO = {
   mode: "automatic",
@@ -61,7 +62,7 @@ function connectionLooksSlow(): boolean {
 export function resolveDataSaverActive(mode: DataSaverMode): boolean {
   if (mode === "always") return true;
   if (mode === "off") return false;
-  return connectionLooksSlow();
+  return connectionLooksSlow() || getResourcePolicy().limitedNetwork;
 }
 
 export function useDataSaver() {
