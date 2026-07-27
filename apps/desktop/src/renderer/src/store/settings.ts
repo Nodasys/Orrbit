@@ -103,6 +103,7 @@ const emptyDevices: MediaDevices = {
 
 let socketUnsubscribe: (() => void) | null = null;
 let connectivityBound = false;
+let machineSettingsUnsubscribe: (() => void) | null = null;
 
 function message(error: unknown): string {
   if (error instanceof ApiError || error instanceof Error) return error.message;
@@ -143,6 +144,13 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       const machine = withCoalescedAppearance(loaded);
       applyMachine(machine);
       set({ machine, hydrated: true });
+      if (!machineSettingsUnsubscribe) {
+        machineSettingsUnsubscribe = window.orrbit.settings.subscribe((next) => {
+          const updated = withCoalescedAppearance(next);
+          applyMachine(updated);
+          set({ machine: updated });
+        });
+      }
       // Re-persist extended themes if main still strips them (stale Electron process).
       if (machine.appearance !== loaded.appearance) {
         void window.orrbit.settings.set({ appearance: machine.appearance });

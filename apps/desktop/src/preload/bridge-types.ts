@@ -22,6 +22,36 @@ export type ColorBlindFilter = "none" | "protanopia" | "deuteranopia" | "tritano
 export type DateFormat = "mdy" | "dmy" | "ymd";
 export type TimeFormat = "12h" | "24h";
 export type VideoQuality = "auto" | "720p" | "1080p";
+export type CloseBehavior = "tray" | "taskbar" | "quit" | "ask";
+export type NotificationPrivacy = "preview" | "sender" | "generic";
+export type ManualPresence = "online" | "away" | "do_not_disturb" | "invisible";
+
+export interface RecentDesktopConversation {
+  id: string;
+  kind: "dm" | "channel";
+  label: string;
+  unreadCount: number;
+  updatedAt: string;
+}
+
+export interface DesktopRendererState {
+  authenticated: boolean;
+  connection: "connected" | "connecting" | "disconnected";
+  unreadCount: number;
+  hasUnread: boolean;
+  showTaskbarBadge: boolean;
+  presence: ManualPresence;
+  locked: boolean;
+  recent: RecentDesktopConversation[];
+}
+
+export type DesktopNativeAction =
+  | { type: "new-message" }
+  | { type: "open-settings" }
+  | { type: "open-unread" }
+  | { type: "open-recent"; id: string; kind: "dm" | "channel" }
+  | { type: "set-presence"; status: ManualPresence }
+  | { type: "check-updates" };
 
 export interface MachineSettings {
   appearance: AppearanceMode;
@@ -72,6 +102,16 @@ export interface MachineSettings {
   mentionSoundEnabled: boolean;
   notificationVolume: number;
   soundPreset: string;
+  showTray: boolean;
+  startWithWindows: boolean;
+  startMinimized: boolean;
+  closeBehavior: CloseBehavior;
+  flashTaskbar: boolean;
+  enableJumpList: boolean;
+  showRecentSystemConversations: boolean;
+  notificationPrivacy: NotificationPrivacy;
+  notificationPauseUntil: string | null;
+  trayExplanationShown: boolean;
 }
 
 export interface AppMetadata {

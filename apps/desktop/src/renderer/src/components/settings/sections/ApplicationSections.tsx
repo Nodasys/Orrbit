@@ -409,6 +409,143 @@ export function NotificationsSection() {
   );
 }
 
+function pauseUntil(minutes: number): string {
+  return new Date(Date.now() + minutes * 60_000).toISOString();
+}
+
+export function WindowsBackgroundSection() {
+  const machine = useSettingsStore((s) => s.machine);
+  const notifications = useSettingsStore((s) => s.notifications);
+  const updateMachine = useSettingsStore((s) => s.updateMachine);
+  const updateNotifications = useSettingsStore((s) => s.updateNotifications);
+  const saveState = useSettingsStore((s) => s.saveState);
+  if (!machine) return null;
+
+  const paused =
+    machine.notificationPauseUntil === "indefinite" ||
+    (machine.notificationPauseUntil != null &&
+      Date.parse(machine.notificationPauseUntil) > Date.now());
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  tomorrow.setHours(8, 0, 0, 0);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <SettingsSection
+        title="Windows and background behavior"
+        description="Choose how Orrbit uses the notification area and Windows taskbar."
+        action={<SaveFeedback state={saveState} />}
+      >
+        <ToggleRow
+          label="Show Orrbit in the system tray"
+          checked={machine.showTray}
+          onChange={(showTray) => void updateMachine({ showTray })}
+        />
+        <ToggleRow
+          label="Start Orrbit with Windows"
+          checked={machine.startWithWindows}
+          onChange={(startWithWindows) => void updateMachine({ startWithWindows })}
+        />
+        <ToggleRow
+          label="Start minimized"
+          description="When Windows starts Orrbit, keep the main window in the notification area."
+          checked={machine.startMinimized}
+          disabled={!machine.startWithWindows}
+          onChange={(startMinimized) => void updateMachine({ startMinimized })}
+        />
+        <SelectRow
+          label="When closing the Orrbit window"
+          value={machine.closeBehavior}
+          options={[
+            { value: "tray", label: "Minimize to system tray" },
+            { value: "taskbar", label: "Minimize to taskbar" },
+            { value: "quit", label: "Fully quit Orrbit" },
+            { value: "ask", label: "Ask every time" },
+          ]}
+          onChange={(closeBehavior) =>
+            void updateMachine({
+              closeBehavior: closeBehavior as typeof machine.closeBehavior,
+            })
+          }
+        />
+        <ToggleRow
+          label="Show unread badge on the taskbar"
+          checked={notifications?.showTaskbarBadge ?? true}
+          disabled={!notifications}
+          onChange={(showTaskbarBadge) =>
+            void updateNotifications({ showTaskbarBadge })
+          }
+        />
+        <ToggleRow
+          label="Flash the taskbar for important notifications"
+          checked={machine.flashTaskbar}
+          onChange={(flashTaskbar) => void updateMachine({ flashTaskbar })}
+        />
+        <ToggleRow
+          label="Enable Windows jump list"
+          checked={machine.enableJumpList}
+          onChange={(enableJumpList) => void updateMachine({ enableJumpList })}
+        />
+        <ToggleRow
+          label="Show recent conversations in system menus"
+          description="Conversation names may be visible outside Orrbit. Message contents are never shown."
+          checked={machine.showRecentSystemConversations}
+          onChange={(showRecentSystemConversations) =>
+            void updateMachine({ showRecentSystemConversations })
+          }
+        />
+        <SelectRow
+          label="Windows notification privacy"
+          value={machine.notificationPrivacy}
+          options={[
+            { value: "preview", label: "Sender and message preview" },
+            { value: "sender", label: "Sender only" },
+            { value: "generic", label: "Generic notification only" },
+          ]}
+          onChange={(notificationPrivacy) =>
+            void updateMachine({
+              notificationPrivacy:
+                notificationPrivacy as typeof machine.notificationPrivacy,
+            })
+          }
+        />
+      </SettingsSection>
+
+      <SettingsSection
+        title="Pause notifications"
+        description={
+          paused
+            ? "Desktop notifications and their sounds are paused. Messages still synchronize."
+            : "Temporarily stop desktop notifications without disconnecting Orrbit."
+        }
+      >
+        <SettingsRow label={paused ? "Notifications are paused" : "Pause for"}>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button size="sm" variant="subtle" onClick={() => void updateMachine({ notificationPauseUntil: pauseUntil(15) })}>15 min</Button>
+            <Button size="sm" variant="subtle" onClick={() => void updateMachine({ notificationPauseUntil: pauseUntil(60) })}>1 hour</Button>
+            <Button size="sm" variant="subtle" onClick={() => void updateMachine({ notificationPauseUntil: pauseUntil(480) })}>8 hours</Button>
+            <Button size="sm" variant="subtle" onClick={() => void updateMachine({ notificationPauseUntil: tomorrow.toISOString() })}>Until tomorrow</Button>
+            <Button size="sm" variant="subtle" onClick={() => void updateMachine({ notificationPauseUntil: "indefinite" })}>Until resumed</Button>
+            {paused && <Button size="sm" onClick={() => void updateMachine({ notificationPauseUntil: null })}>Resume</Button>}
+          </div>
+        </SettingsRow>
+        <SettingsRow
+          label="Tray explanation"
+          description="Show the one-time explanation again the next time Orrbit closes to the tray."
+        >
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => void updateMachine({ trayExplanationShown: false })}
+          >
+            Reset explanation
+          </Button>
+        </SettingsRow>
+      </SettingsSection>
+    </div>
+  );
+}
+
 export function SoundsSection() {
   const { t } = useTranslation();
   const machine = useSettingsStore((s) => s.machine);

@@ -11,6 +11,7 @@ import { DEVTOOLS_CHANNELS } from "../main/devtools-channels.js";
 import { APP_ACTIVITY_CHANNELS, type AppActivityState } from "../main/app-activity.js";
 import { DESKTOP_UPDATE_CHANNELS } from "../main/desktop-updates-channels.js";
 import { DEEP_LINK_CHANNELS } from "../main/deep-links.js";
+import { DESKTOP_INTEGRATION_CHANNELS } from "../main/desktop-integration-channels.js";
 import type {
   DesktopInstallBehavior,
   DesktopUpdateChannel,
@@ -22,6 +23,8 @@ import type {
   DeepLinkPayload,
   MachineSettings,
   SavedInstanceConnection,
+  DesktopNativeAction,
+  DesktopRendererState,
 } from "./bridge-types.js";
 
 /**
@@ -42,6 +45,36 @@ const api = {
     set: (patch: Partial<MachineSettings>): Promise<MachineSettings> =>
       ipcRenderer.invoke(MACHINE_CHANNELS.SET, patch),
     reset: (): Promise<MachineSettings> => ipcRenderer.invoke(MACHINE_CHANNELS.RESET),
+    subscribe: (listener: (settings: MachineSettings) => void): (() => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, settings: MachineSettings) =>
+        listener(settings);
+      ipcRenderer.on(MACHINE_CHANNELS.CHANGED, handler);
+      return () => ipcRenderer.removeListener(MACHINE_CHANNELS.CHANGED, handler);
+    },
+  },
+  desktop: {
+    setState: (state: DesktopRendererState): Promise<DesktopRendererState> =>
+      ipcRenderer.invoke(DESKTOP_INTEGRATION_CHANNELS.SET_STATE, state),
+    requestAttention: (payload: {
+      important: boolean;
+      muted: boolean;
+    }): Promise<{ ok: boolean }> =>
+      ipcRenderer.invoke(DESKTOP_INTEGRATION_CHANNELS.ATTENTION, payload),
+    setTransferProgress: (
+      id: string,
+      progress: {
+        transferred: number;
+        total: number;
+        state: "normal" | "paused" | "error";
+      } | null,
+    ): Promise<{ ok: boolean }> =>
+      ipcRenderer.invoke(DESKTOP_INTEGRATION_CHANNELS.PROGRESS, { id, progress }),
+    onAction: (listener: (action: DesktopNativeAction) => void): (() => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, action: DesktopNativeAction) =>
+        listener(action);
+      ipcRenderer.on(DESKTOP_INTEGRATION_CHANNELS.ACTION, handler);
+      return () => ipcRenderer.removeListener(DESKTOP_INTEGRATION_CHANNELS.ACTION, handler);
+    },
   },
   instance: {
     getConnection: (): Promise<InstanceConnectionSettings> =>

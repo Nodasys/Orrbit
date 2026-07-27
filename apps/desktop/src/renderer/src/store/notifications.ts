@@ -42,24 +42,39 @@ interface NotificationState {
   markActiveChannelRead: () => Promise<void>;
 }
 
-function applyBadge(summary: UnreadSummaryDTO): void {
-  void window.orrbit.notifications?.setBadge({
-    hasUnread: summary.global.hasUnread,
-    importantCount: summary.global.importantCount,
-  });
-}
-
-function localizeNotification(notification: NotificationDTO): { title: string; body: string } {
+function localizeNotification(
+  notification: NotificationDTO,
+  privacy: "preview" | "sender" | "generic",
+): { title: string; body: string } {
   const typeLabel = notification.type.replaceAll("_", " ").toLowerCase();
+  if (privacy === "generic") {
+    return { title: "Orrbit", body: "You have a new notification" };
+  }
   return {
     title: "Orrbit",
-    body: notification.preview
+    body: privacy === "preview" && notification.preview
       ? `${typeLabel}: ${notification.preview}`
       : `New ${typeLabel}`,
   };
 }
 
 function shouldSuppressDesktop(notification: NotificationDTO): boolean {
+  const pauseUntil = useSettingsStore.getState().machine?.notificationPauseUntil;
+  const paused =
+    pauseUntil === "indefinite" ||
+    Boolean(
+      pauseUntil &&
+        Number.isFinite(Date.parse(pauseUntil)) &&
+        Date.parse(pauseUntil) > Date.now(),
+    );
+  if (paused) {
+    const preferences = useSettingsStore.getState().notifications;
+    const allowedPriority =
+      notification.priority === "urgent" ||
+      (notification.countsAsImportant &&
+        preferences?.suppressMentionsWhileMuted === false);
+    if (!allowedPriority) return true;
+  }
   const chat = useChatStore.getState();
   const focused = document.hasFocus();
   if (!focused) return false;
@@ -97,12 +112,19 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
         if (notification.desktop && !shouldSuppressDesktop(notification)) {
           const machine = useSettingsStore.getState().machine;
           const masterOn = machine?.masterSoundEnabled !== false;
-          const { title, body } = localizeNotification(notification);
+          const { title, body } = localizeNotification(
+            notification,
+            machine?.notificationPrivacy ?? "preview",
+          );
           void window.orrbit.notifications?.showDesktop({
             title,
             body,
             notificationId: notification.id,
             silent: !notification.sound || !masterOn,
+          });
+          void window.orrbit.desktop.requestAttention({
+            important: notification.countsAsImportant,
+            muted: false,
           });
         }
       };
@@ -110,7 +132,6 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
       const onUnread = (summary: UnreadSummaryDTO) => {
         if (!active()) return;
         set({ summary });
-        applyBadge(summary);
       };
 
       const onRead = (payload: { notificationIds: string[] }) => {
@@ -175,7 +196,6 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
     try {
       const summary = await api.getUnreadSummary();
       set({ summary });
-      applyBadge(summary);
     } catch {
       /* keep last known */
     }
@@ -220,7 +240,6 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
           : item,
       ),
     }));
-    applyBadge(summary);
   },
 
   async markAllRead() {
@@ -232,7 +251,6 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
         readAt: item.readAt ?? new Date().toISOString(),
       })),
     }));
-    applyBadge(summary);
   },
 
   async dismiss(notificationId) {
@@ -310,7 +328,6 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
     const last = messages[messages.length - 1];
     const summary = await api.markChannelRead(channelId, last?.id);
     set({ summary });
-    applyBadge(summary);
   },
 }));
 

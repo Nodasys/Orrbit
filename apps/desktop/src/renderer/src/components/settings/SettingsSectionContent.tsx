@@ -15,6 +15,7 @@ import {
   SoundsSection,
   TextMediaSection,
   VoiceVideoSection,
+  WindowsBackgroundSection,
 } from "./sections/ApplicationSections.js";
 import { ApplicationUpdatesSection } from "./sections/ApplicationUpdatesSection.js";
 import { KeyboardShortcutsSection } from "./sections/KeyboardShortcutsSection.js";
@@ -70,6 +71,8 @@ export function renderSettingsSection(sectionId: string): ReactNode {
       return <LanguageSection />;
     case "application.notifications":
       return <NotificationsSection />;
+    case "application.windows":
+      return <WindowsBackgroundSection />;
     case "application.sounds":
       return <SoundsSection />;
     case "application.voiceVideo":

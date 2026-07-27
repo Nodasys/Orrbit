@@ -45,6 +45,7 @@ export function useComposerAttachments(
 ) {
   const [pending, setPending] = useState<PendingAttachment[]>([]);
   const pendingCountRef = useRef(0);
+  const taskbarIdsRef = useRef(new Set<string>());
   const blocked = options?.blocked ?? false;
   const maxFiles =
     options?.capabilities?.maxFilesPerMessage ?? MEDIA_LIMITS.MAX_FILES_PER_MESSAGE;
@@ -52,6 +53,37 @@ export function useComposerAttachments(
   useEffect(() => {
     pendingCountRef.current = pending.length;
   }, [pending.length]);
+
+  useEffect(() => {
+    const large = pending.filter((item) => item.file.size >= 10 * 1024 * 1024);
+    const current = new Set(large.map((item) => item.localId));
+    for (const id of taskbarIdsRef.current) {
+      if (!current.has(id)) void window.orrbit.desktop.setTransferProgress(id, null);
+    }
+    for (const item of large) {
+      void window.orrbit.desktop.setTransferProgress(
+        item.localId,
+        item.status === "uploading" || item.status === "preparing"
+          ? {
+              transferred: Math.round(item.file.size * item.progress),
+              total: item.file.size,
+              state: "normal",
+            }
+          : item.status === "failed"
+            ? { transferred: item.file.size * item.progress, total: item.file.size, state: "error" }
+            : null,
+      );
+    }
+    taskbarIdsRef.current = current;
+  }, [pending]);
+
+  useEffect(() => {
+    return () => {
+      for (const id of taskbarIdsRef.current) {
+        void window.orrbit.desktop.setTransferProgress(id, null);
+      }
+    };
+  }, []);
 
   const clearPending = useCallback(() => {
     setPending((list) => {

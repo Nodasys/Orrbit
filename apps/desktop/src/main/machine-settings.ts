@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { app, session, type IpcMain } from "electron";
+import { app, BrowserWindow, session, type IpcMain } from "electron";
 import type { AppMetadata, MachineSettings } from "../preload/bridge-types.js";
 
 /** Sync cache for before-input-event guards (must decide synchronously). */
@@ -63,6 +63,16 @@ export const DEFAULT_MACHINE_SETTINGS: MachineSettings = {
   mentionSoundEnabled: true,
   notificationVolume: 0.7,
   soundPreset: "default",
+  showTray: true,
+  startWithWindows: false,
+  startMinimized: true,
+  closeBehavior: "tray",
+  flashTaskbar: true,
+  enableJumpList: true,
+  showRecentSystemConversations: true,
+  notificationPrivacy: "preview",
+  notificationPauseUntil: null,
+  trayExplanationShown: false,
 };
 
 const SETTINGS_FILE = () => join(app.getPath("userData"), "machine-settings.json");
@@ -72,6 +82,7 @@ export const MACHINE_CHANNELS = {
   GET: "machine-settings:get",
   SET: "machine-settings:set",
   RESET: "machine-settings:reset",
+  CHANGED: "machine-settings:changed",
   CLEAR_CACHE: "app:clear-cache",
   METADATA: "app:metadata",
 } as const;
@@ -218,6 +229,36 @@ export function sanitizeMachineSettings(value: unknown): MachineSettings {
       1,
     ),
     soundPreset: asString(candidate.soundPreset, defaults.soundPreset),
+    showTray: asBool(candidate.showTray, defaults.showTray),
+    startWithWindows: asBool(candidate.startWithWindows, defaults.startWithWindows),
+    startMinimized: asBool(candidate.startMinimized, defaults.startMinimized),
+    closeBehavior:
+      candidate.closeBehavior === "taskbar" ||
+      candidate.closeBehavior === "quit" ||
+      candidate.closeBehavior === "ask"
+        ? candidate.closeBehavior
+        : "tray",
+    flashTaskbar: asBool(candidate.flashTaskbar, defaults.flashTaskbar),
+    enableJumpList: asBool(candidate.enableJumpList, defaults.enableJumpList),
+    showRecentSystemConversations: asBool(
+      candidate.showRecentSystemConversations,
+      defaults.showRecentSystemConversations,
+    ),
+    notificationPrivacy:
+      candidate.notificationPrivacy === "sender" ||
+      candidate.notificationPrivacy === "generic"
+        ? candidate.notificationPrivacy
+        : "preview",
+    notificationPauseUntil:
+      candidate.notificationPauseUntil === "indefinite" ||
+      (typeof candidate.notificationPauseUntil === "string" &&
+        Number.isFinite(Date.parse(candidate.notificationPauseUntil)))
+        ? candidate.notificationPauseUntil
+        : null,
+    trayExplanationShown: asBool(
+      candidate.trayExplanationShown,
+      defaults.trayExplanationShown,
+    ),
   };
 }
 
@@ -251,15 +292,43 @@ function queueWrite(settings: MachineSettings): Promise<void> {
   return writeQueue;
 }
 
+const listeners = new Set<(settings: MachineSettings) => void>();
+
+function broadcast(settings: MachineSettings): void {
+  for (const listener of listeners) listener(settings);
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) win.webContents.send(MACHINE_CHANNELS.CHANGED, settings);
+  }
+}
+
+export function onMachineSettingsChanged(
+  listener: (settings: MachineSettings) => void,
+): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export async function updateMachineSettings(
+  patch: Partial<MachineSettings>,
+): Promise<MachineSettings> {
+  if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
+    throw new Error("Invalid machine settings patch");
+  }
+  const current = await readMachineSettings();
+  const next = sanitizeMachineSettings({ ...current, ...patch });
+  developerModeCache = next.developerMode;
+  await queueWrite(next);
+  broadcast(next);
+  return next;
+}
+
 export function registerMachineSettingsHandlers(ipcMain: IpcMain): void {
   ipcMain.handle(MACHINE_CHANNELS.GET, () => readMachineSettings());
   ipcMain.handle(
     MACHINE_CHANNELS.SET,
     async (_event, patch: Partial<MachineSettings>) => {
       const current = await readMachineSettings();
-      const next = sanitizeMachineSettings({ ...current, ...patch });
-      developerModeCache = next.developerMode;
-      await queueWrite(next);
+      const next = await updateMachineSettings(patch);
       if (current.developerMode && !next.developerMode) {
         const { closeAllDevTools } = await import("./devtools.js");
         closeAllDevTools();
@@ -271,6 +340,7 @@ export function registerMachineSettingsHandlers(ipcMain: IpcMain): void {
     const next = { ...DEFAULT_MACHINE_SETTINGS };
     developerModeCache = next.developerMode;
     await queueWrite(next);
+    broadcast(next);
     const { closeAllDevTools } = await import("./devtools.js");
     closeAllDevTools();
     return next;

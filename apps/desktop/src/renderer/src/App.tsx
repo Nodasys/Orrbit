@@ -21,12 +21,14 @@ import { DesktopUpdateHost } from "./components/updates/DesktopUpdateHost.js";
 import { EntryAuthView } from "./views/entry/EntryAuthView.js";
 import { OnboardingView } from "./views/entry/OnboardingView.js";
 import type { DeepLinkPayload } from "../../preload/bridge-types.js";
+import { useDesktopIntegration } from "./hooks/useDesktopIntegration.js";
 
 const SettingsPage = lazy(() =>
   import("./views/SettingsPage.js").then((m) => ({ default: m.SettingsPage })),
 );
 
 export function App() {
+  useDesktopIntegration();
   const status = useAuthStore((s) => s.status);
   const user = useAuthStore((s) => s.user);
   const resetChat = useChatStore((s) => s.reset);

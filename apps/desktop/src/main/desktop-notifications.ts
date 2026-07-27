@@ -78,6 +78,14 @@ export function registerDesktopNotificationHandlers(): void {
   ipcMain.handle(
     BADGE_CHANNELS.SET,
     (_event, payload: { hasUnread: boolean; importantCount: number }) => {
+      if (
+        !payload ||
+        typeof payload.hasUnread !== "boolean" ||
+        typeof payload.importantCount !== "number" ||
+        !Number.isFinite(payload.importantCount)
+      ) {
+        throw new Error("Invalid badge payload");
+      }
       const win = getMainWindow();
       if (!win || win.isDestroyed()) return { ok: false };
 
@@ -118,6 +126,19 @@ export function registerDesktopNotificationHandlers(): void {
         silent?: boolean;
       },
     ) => {
+      if (
+        !payload ||
+        typeof payload.title !== "string" ||
+        payload.title.length > 200 ||
+        typeof payload.body !== "string" ||
+        payload.body.length > 1_000 ||
+        typeof payload.notificationId !== "string" ||
+        !payload.notificationId ||
+        payload.notificationId.length > 200 ||
+        (payload.silent !== undefined && typeof payload.silent !== "boolean")
+      ) {
+        throw new Error("Invalid desktop notification payload");
+      }
       if (!Notification.isSupported()) return { ok: false, reason: "unsupported" };
 
       const icon = resolveNotificationIcon();

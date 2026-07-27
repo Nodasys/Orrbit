@@ -8,7 +8,7 @@ import { readMachineSettings, registerMachineSettingsHandlers } from "./machine-
 import { registerInstanceConnectionHandlers } from "./instance-connection.js";
 import { registerExternalLinkHandlers } from "./external-link.js";
 import { registerDesktopNotificationHandlers } from "./desktop-notifications.js";
-import { registerDesktopUpdateHandlers, prepareDesktopUpdatesBeforeWindow, registerDesktopUpdateLifecycle, startDesktopUpdateScheduler } from "./desktop-updates.js";
+import { registerDesktopUpdateHandlers, prepareDesktopUpdatesBeforeWindow, registerDesktopUpdateLifecycle, setDesktopUpdateProgressReporter, startDesktopUpdateScheduler } from "./desktop-updates.js";
 import { PRESENCE_IDLE_CHANNELS } from "./presence-idle.js";
 import {
   installDevToolsGuards,
@@ -24,18 +24,36 @@ import {
   flushPendingDeepLink,
   registerDeepLinkProtocol,
 } from "./deep-links.js";
+import {
+  DesktopIntegration,
+} from "./desktop-integration.js";
+import { DESKTOP_INTEGRATION_CHANNELS } from "./desktop-integration-channels.js";
+import { findDesktopLaunchAction } from "./desktop-integration-core.js";
 
 // Before ready: AppUserModelID, product name, stable userData path.
 applyAppIdentity();
 registerDeepLinkProtocol();
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
+let desktopIntegration: DesktopIntegration | null = null;
+let pendingDesktopAction = findDesktopLaunchAction(process.argv);
 if (!hasSingleInstanceLock) {
   app.quit();
 } else {
   app.on("second-instance", (_event, argv) => {
     const payload = findDeepLink(argv);
     if (payload) dispatchDeepLink(payload);
+    const action = findDesktopLaunchAction(argv);
+    if (desktopIntegration) desktopIntegration.handleLaunchAction(action);
+    else pendingDesktopAction = action;
+    if (!payload && !action) {
+      const win = BrowserWindow.getAllWindows()[0];
+      if (win && !win.isDestroyed()) {
+        if (win.isMinimized()) win.restore();
+        win.show();
+        win.focus();
+      }
+    }
   });
   app.on("open-url", (event, url) => {
     event.preventDefault();
@@ -102,7 +120,9 @@ function applyWindowIcon(win: BrowserWindow, icon: Electron.NativeImage | undefi
   win.setIcon(icon);
 }
 
-function createWindow(icon: Electron.NativeImage | undefined): void {
+let mainWindow: BrowserWindow | null = null;
+
+function createWindow(icon: Electron.NativeImage | undefined): BrowserWindow {
   const win = new BrowserWindow({
     width: 1280,
     height: 820,
@@ -121,9 +141,22 @@ function createWindow(icon: Electron.NativeImage | undefined): void {
       sandbox: false,
     },
   });
+  mainWindow = win;
+  desktopIntegration?.attachWindow(win);
 
-  win.once("ready-to-show", () => win.show());
-  win.webContents.once("did-finish-load", () => flushPendingDeepLink(win));
+  win.once("ready-to-show", () => {
+    if (!process.argv.includes("--hidden")) win.show();
+  });
+  win.webContents.once("did-finish-load", () => {
+    flushPendingDeepLink(win);
+    if (pendingDesktopAction) {
+      desktopIntegration?.handleLaunchAction(pendingDesktopAction);
+      pendingDesktopAction = null;
+    }
+  });
+  win.on("closed", () => {
+    if (mainWindow === win) mainWindow = null;
+  });
   trackWindowActivity(win);
 
   win.webContents.on("will-navigate", (event, url) => {
@@ -154,11 +187,12 @@ function createWindow(icon: Electron.NativeImage | undefined): void {
       }
     });
   }
+  return win;
 }
 
 app.whenReady().then(async () => {
   installDevToolsGuards();
-  await readMachineSettings();
+  const machineSettings = await readMachineSettings();
   registerDesktopUpdateLifecycle();
   await prepareDesktopUpdatesBeforeWindow();
 
@@ -198,14 +232,80 @@ app.whenReady().then(async () => {
   ipcMain.handle(PRESENCE_IDLE_CHANNELS.GET_SYSTEM_IDLE_TIME, () =>
     powerMonitor.getSystemIdleTime(),
   );
-  createWindow(icon);
+  desktopIntegration = new DesktopIntegration(
+    () => mainWindow ?? createWindow(icon),
+    resolveLogoPath(),
+    machineSettings,
+  );
+  ipcMain.handle(DESKTOP_INTEGRATION_CHANNELS.SET_STATE, (_event, value: unknown) =>
+    desktopIntegration?.updateState(value),
+  );
+  ipcMain.handle(DESKTOP_INTEGRATION_CHANNELS.ATTENTION, (_event, value: unknown) => {
+    desktopIntegration?.requestAttention(value);
+    return { ok: true };
+  });
+  ipcMain.handle(
+    DESKTOP_INTEGRATION_CHANNELS.PROGRESS,
+    (
+      _event,
+      value: {
+        id?: unknown;
+        progress?: {
+          transferred?: unknown;
+          total?: unknown;
+          state?: unknown;
+        } | null;
+      },
+    ) => {
+      if (
+        !value ||
+        typeof value.id !== "string" ||
+        !value.id ||
+        value.id.length > 200
+      ) {
+        throw new Error("Invalid progress id");
+      }
+      if (value.progress === null) {
+        desktopIntegration?.setProgress(`transfer:${value.id}`, null);
+        return { ok: true };
+      }
+      const progress = value.progress;
+      if (
+        !progress ||
+        typeof progress.transferred !== "number" ||
+        !Number.isFinite(progress.transferred) ||
+        typeof progress.total !== "number" ||
+        !Number.isFinite(progress.total) ||
+        progress.total <= 0 ||
+        !["normal", "paused", "error"].includes(String(progress.state))
+      ) {
+        throw new Error("Invalid transfer progress");
+      }
+      desktopIntegration?.setProgress(`transfer:${value.id}`, {
+        transferred: Math.max(0, progress.transferred),
+        total: progress.total,
+        state: progress.state as "normal" | "paused" | "error",
+      });
+      return { ok: true };
+    },
+  );
+  desktopIntegration.initialize();
+  setDesktopUpdateProgressReporter((progress) =>
+    desktopIntegration?.setProgress("desktop-update", progress),
+  );
   startDesktopUpdateScheduler();
 
   app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow(icon);
+    desktopIntegration?.showWindow();
   });
 });
 
-app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") app.quit();
+app.on("before-quit", () => {
+  desktopIntegration?.markQuitting();
+});
+
+app.on("will-quit", () => {
+  setDesktopUpdateProgressReporter(null);
+  desktopIntegration?.destroy();
+  desktopIntegration = null;
 });

@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useDmStore } from "../../store/dm.js";
+import { useUiStore } from "../../store/ui.js";
 import { DmConversationList } from "./DmConversationList.js";
 import { DmConversationView } from "./DmConversationView.js";
 import { GlobalUserSearchModal } from "./GlobalUserSearchModal.js";
 
 export function DmShell() {
   const loadConversations = useDmStore((s) => s.loadConversations);
-  const [searchOpen, setSearchOpen] = useState(false);
+  const searchOpen = useUiStore((s) => s.dmSearchOpen);
+  const setSearchOpen = useUiStore((s) => s.setDmSearchOpen);
   const addContactButton = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {

@@ -895,6 +895,7 @@
     "capabilities": {
       "messaging": "Messaging",
       "notifications": "Notifications",
+      "windowsBackground": "Windows and background",
       "synchronization": "Synchronization",
       "search": "Search",
       "accounts": "Accounts",

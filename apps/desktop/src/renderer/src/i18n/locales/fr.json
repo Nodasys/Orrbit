@@ -893,6 +893,7 @@
     "capabilities": {
       "messaging": "Messagerie",
       "notifications": "Notifications",
+      "windowsBackground": "Windows et arrière-plan",
       "synchronization": "Synchronisation",
       "search": "Recherche",
       "accounts": "Comptes",

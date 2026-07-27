@@ -24,6 +24,7 @@ interface UiState {
   conversationsPanelPreferenceSet: boolean;
   createChannelOpen: boolean;
   userMenuOpen: boolean;
+  dmSearchOpen: boolean;
 
   openSettings: (section?: SettingsSectionId) => void;
   closeSettings: () => void;
@@ -45,6 +46,7 @@ interface UiState {
   applySelectionPanelDefault: (selection: ActiveSelection | null) => Promise<void>;
   setCreateChannelOpen: (open: boolean) => void;
   setUserMenuOpen: (open: boolean) => void;
+  setDmSearchOpen: (open: boolean) => void;
   reset: () => void;
 }
 
@@ -62,6 +64,7 @@ const initialState = {
   conversationsPanelPreferenceSet: false,
   createChannelOpen: false,
   userMenuOpen: false,
+  dmSearchOpen: false,
 };
 
 function defaultCollapsedForSelection(selection: ActiveSelection | null): boolean {
@@ -187,6 +190,10 @@ export const useUiStore = create<UiState>((set, get) => ({
 
   setUserMenuOpen(userMenuOpen) {
     set({ userMenuOpen });
+  },
+
+  setDmSearchOpen(dmSearchOpen) {
+    set({ dmSearchOpen });
   },
 
   reset() {

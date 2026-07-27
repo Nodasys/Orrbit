@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { DisplayPresenceStatus, ManualPresenceStatus } from "@orrbit/shared";
-import { api } from "../../lib/api.js";
+import type { DisplayPresenceStatus } from "@orrbit/shared";
 import { useAuthStore } from "../../store/auth.js";
 import { useChatStore } from "../../store/chat.js";
 import { useUiStore } from "../../store/ui.js";
@@ -11,6 +10,7 @@ import { StatusSelector } from "./StatusSelector.js";
 import { openContextMenu } from "../context-menu/ContextMenu.js";
 import { buildPersonalContextMenu } from "../../lib/contextMenus.js";
 import { useWorkspaceProfileName } from "../layout/LayoutOverlays.js";
+import { usePresenceStore } from "../../store/presence.js";
 
 export function UserStatusMenu() {
   const { t } = useTranslation();
@@ -22,52 +22,25 @@ export function UserStatusMenu() {
   const liveEffectiveStatus = useChatStore((s) =>
     user ? s.presence[user.id] : undefined,
   );
-  const [manualStatus, setManualStatus] = useState<ManualPresenceStatus | null>(null);
+  const manualStatus = usePresenceStore((s) => s.manualStatus);
+  const loading = !usePresenceStore((s) => s.loaded);
+  const saving = usePresenceStore((s) => s.saving);
+  const loadPresence = usePresenceStore((s) => s.load);
+  const changeStatus = usePresenceStore((s) => s.setStatus);
   const [statusMenuOpen, setStatusMenuOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    let active = true;
-    void api
-      .getUserPresence()
-      .then((presence) => {
-        if (!active || !user) return;
-        setManualStatus(presence.manualStatus);
-        useChatStore.setState((state) => ({
-          presence: { ...state.presence, [user.id]: presence.effectiveStatus },
-        }));
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
-    return () => {
-      active = false;
-    };
-  }, [user]);
+    if (user) void loadPresence();
+  }, [user, loadPresence]);
 
   if (!user) return null;
 
   const displayStatus: DisplayPresenceStatus = liveEffectiveStatus ?? "offline";
 
-  const changeStatus = async (next: ManualPresenceStatus) => {
-    if (saving || loading || !manualStatus) return;
-    setSaving(true);
+  const selectStatus = async (next: typeof manualStatus) => {
+    if (saving || loading) return;
     setStatusMenuOpen(false);
-    try {
-      const presence = await api.updateUserPresence(next);
-      setManualStatus(presence.manualStatus);
-      useChatStore.setState((state) => ({
-        presence: { ...state.presence, [user.id]: presence.effectiveStatus },
-      }));
-    } catch {
-      const current = await api.getUserPresence();
-      setManualStatus(current.manualStatus);
-      useChatStore.setState((state) => ({
-        presence: { ...state.presence, [user.id]: current.effectiveStatus },
-      }));
-    } finally {
-      setSaving(false);
-    }
+    await changeStatus(next);
   };
 
   const statusLabel =
@@ -94,11 +67,11 @@ export function UserStatusMenu() {
               {loading ? "…" : statusLabel}
             </span>
           </button>
-          {statusMenuOpen && manualStatus && (
+          {statusMenuOpen && (
             <div className="mt-1 border-t border-border pt-1">
               <StatusSelector
                 value={manualStatus}
-                onChange={(next) => void changeStatus(next)}
+                onChange={(next) => void selectStatus(next)}
               />
             </div>
           )}

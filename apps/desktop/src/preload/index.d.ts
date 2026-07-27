@@ -8,6 +8,8 @@ import type {
   DesktopUpdatePreferences,
   DesktopUpdateStatus,
   DeepLinkPayload,
+  DesktopNativeAction,
+  DesktopRendererState,
   InstanceConnectionSettings,
   MachineSettings,
   SavedInstanceConnection,
@@ -39,6 +41,23 @@ export interface OrrbitBridgeApi {
     get: () => Promise<MachineSettings>;
     set: (patch: Partial<MachineSettings>) => Promise<MachineSettings>;
     reset: () => Promise<MachineSettings>;
+    subscribe: (listener: (settings: MachineSettings) => void) => () => void;
+  };
+  desktop: {
+    setState: (state: DesktopRendererState) => Promise<DesktopRendererState>;
+    requestAttention: (payload: {
+      important: boolean;
+      muted: boolean;
+    }) => Promise<{ ok: boolean }>;
+    setTransferProgress: (
+      id: string,
+      progress: {
+        transferred: number;
+        total: number;
+        state: "normal" | "paused" | "error";
+      } | null,
+    ) => Promise<{ ok: boolean }>;
+    onAction: (listener: (action: DesktopNativeAction) => void) => () => void;
   };
   instance: {
     getConnection: () => Promise<InstanceConnectionSettings>;

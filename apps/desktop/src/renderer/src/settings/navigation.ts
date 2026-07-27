@@ -26,6 +26,7 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
   { id: "application.accessibility", category: "application", labelKey: "settings.nav.accessibility", keywords: ["contrast", "motion", "focus", "dyslexia", "color blind"] },
   { id: "application.language", category: "application", labelKey: "settings.nav.language", keywords: ["locale", "timezone", "format", "region", "spellcheck"] },
   { id: "application.notifications", category: "application", labelKey: "settings.nav.notifications", keywords: ["alerts", "mentions", "dnd", "desktop", "badge"] },
+  { id: "application.windows", category: "application", labelKey: "settings.nav.windowsBackground", keywords: ["windows", "tray", "taskbar", "startup", "background", "close"] },
   { id: "application.sounds", category: "application", labelKey: "settings.nav.sounds", keywords: ["volume", "audio", "mute", "preset"] },
   { id: "application.voiceVideo", category: "application", labelKey: "settings.nav.voiceVideo", keywords: ["microphone", "camera", "speaker", "calls"], featureFlag: "voiceCalls", showWhenDisabled: true },
   { id: "application.textMedia", category: "application", labelKey: "settings.nav.textMedia", keywords: ["markdown", "preview", "emoji", "gif", "data saver", "messages", "media"] },

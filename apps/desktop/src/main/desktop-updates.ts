@@ -155,6 +155,15 @@ const INSTALL_BEHAVIORS = new Set<DesktopInstallBehavior>([
 let autoCheckTimer: ReturnType<typeof setInterval> | null = null;
 let idleWatchTimer: ReturnType<typeof setInterval> | null = null;
 let downloadAbort: AbortController | null = null;
+let desktopProgressReporter:
+  | ((progress: { transferred: number; total: number | null; state?: "normal" | "error" | "indeterminate" } | null) => void)
+  | null = null;
+
+export function setDesktopUpdateProgressReporter(
+  reporter: typeof desktopProgressReporter,
+): void {
+  desktopProgressReporter = reporter;
+}
 let applyingOnQuit = false;
 let runtimeContext: RuntimeContext = {
   composing: false,
@@ -287,6 +296,21 @@ function broadcast(channel: string, payload: unknown): void {
 function emitStatus(state: DesktopUpdateState = readState()): DesktopUpdateStatus {
   const status = toStatus(state);
   broadcast(DESKTOP_UPDATE_CHANNELS.PROGRESS, status);
+  if (status.downloadPhase === "downloading" || status.downloadPhase === "verifying") {
+    desktopProgressReporter?.({
+      transferred: status.downloadBytes,
+      total: status.downloadTotalBytes,
+      state: status.downloadTotalBytes ? "normal" : "indeterminate",
+    });
+  } else if (status.downloadPhase === "failed") {
+    desktopProgressReporter?.({
+      transferred: status.downloadBytes,
+      total: status.downloadTotalBytes ?? (status.downloadBytes || 1),
+      state: "error",
+    });
+  } else {
+    desktopProgressReporter?.(null);
+  }
   return status;
 }
 
