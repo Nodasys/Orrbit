@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatAuditEvent, humanizeAction } from "@orrbit/shared";
-import type { AppMetadata } from "../../../../../preload/bridge-types.js";
+import type { AppMetadata, RecoveryStatus } from "../../../../../preload/bridge-types.js";
 import { featureReason, isFeatureEnabled } from "../../../lib/feature-flags.js";
 import {
   PUBLISHER_PLACEHOLDERS,
@@ -104,10 +104,14 @@ export function DiagnosticsSection() {
   const socketState = useSettingsStore((s) => s.socketState);
   const setSettingsSection = useUiStore((s) => s.setSettingsSection);
   const [metadata, setMetadata] = useState<AppMetadata | null>(null);
+  const [recovery, setRecovery] = useState<RecoveryStatus | null>(null);
   const [cacheMessage, setCacheMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    void window.orrbit.app.metadata().then(setMetadata);
+    void Promise.all([
+      window.orrbit.app.metadata().then(setMetadata),
+      window.orrbit.recovery.get().then(setRecovery),
+    ]);
   }, []);
 
   const copyTech = async () => {
@@ -117,9 +121,12 @@ export function DiagnosticsSection() {
       `Electron ${metadata.electronVersion}`,
       `Platform ${metadata.platform}`,
       `Packaged ${metadata.isPackaged}`,
-      `User data ${metadata.userDataPath}`,
       `API ${apiState}`,
       `Socket ${socketState}`,
+      `Safe mode ${recovery?.safeMode ?? false}`,
+      `Startup failures ${recovery?.startupFailures ?? 0}`,
+      `Last healthy ${recovery?.lastHealthyAt ?? "never"}`,
+      `Recovery events ${JSON.stringify(recovery?.events ?? [])}`,
     ].join("\n");
     await navigator.clipboard.writeText(text);
   };
@@ -131,6 +138,11 @@ export function DiagnosticsSection() {
     >
       <SettingsRow label="API">{apiState}</SettingsRow>
       <SettingsRow label="Real-time">{socketState}</SettingsRow>
+      <SettingsRow label="Startup health">
+        {recovery?.safeMode
+          ? `Safe mode · ${recovery.startupFailures} failed starts`
+          : `Normal · ${recovery?.startupFailures ?? 0} failed starts`}
+      </SettingsRow>
       <SettingsRow label="Clear cache" description="Clears the Chromium session cache for this app.">
         <Button
           size="sm"
@@ -142,6 +154,49 @@ export function DiagnosticsSection() {
           Clear cache
         </Button>
       </SettingsRow>
+      <SettingsRow
+        label="Repair runtime caches"
+        description="Clears only Chromium, service-worker, shader, and GPU caches. Drafts and the outbox are preserved."
+      >
+        <Button
+          size="sm"
+          variant="subtle"
+          onClick={() => {
+            void window.orrbit.recovery
+              .repairCaches()
+              .then(() => setCacheMessage("Runtime caches repaired. Restart Orrbit."));
+          }}
+        >
+          Repair caches
+        </Button>
+      </SettingsRow>
+      <SettingsRow label={recovery?.safeMode ? "Restart normally" : "Restart in safe mode"}>
+        <Button
+          size="sm"
+          variant="subtle"
+          onClick={() =>
+            void (recovery?.safeMode
+              ? window.orrbit.recovery.restartNormal()
+              : window.orrbit.recovery.restartSafe())
+          }
+        >
+          Restart
+        </Button>
+      </SettingsRow>
+      {!recovery?.safeMode && (
+        <SettingsRow
+          label="Try safe mode once"
+          description="Uses the reduced-risk startup for one launch, then returns to normal after a clean quit."
+        >
+          <Button
+            size="sm"
+            variant="subtle"
+            onClick={() => void window.orrbit.recovery.restartSafeOnce()}
+          >
+            Restart once
+          </Button>
+        </SettingsRow>
+      )}
       {cacheMessage && (
         <p className="border-t border-border px-4 py-2 text-xs text-content-muted">{cacheMessage}</p>
       )}

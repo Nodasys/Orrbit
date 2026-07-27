@@ -1,16 +1,19 @@
-import { contextBridge, ipcRenderer } from "electron";
-import { SESSION_CHANNELS } from "../main/session-store.js";
+import { contextBridge, ipcRenderer, webUtils } from "electron";
 import {
+  APP_ACTIVITY_CHANNELS,
+  BADGE_CHANNELS,
+  DEEP_LINK_CHANNELS,
+  EXTERNAL_LINK_CHANNELS,
+  INSTANCE_CONNECTION_CHANNELS,
   MACHINE_CHANNELS,
-} from "../main/machine-settings.js";
-import { INSTANCE_CONNECTION_CHANNELS } from "../main/instance-connection.js";
-import { PRESENCE_IDLE_CHANNELS } from "../main/presence-idle.js";
-import { EXTERNAL_LINK_CHANNELS } from "../main/external-link.js";
-import { BADGE_CHANNELS } from "../main/desktop-notifications.js";
+  OFFLINE_CHANNELS,
+  PRESENCE_IDLE_CHANNELS,
+  RECOVERY_CHANNELS,
+  SESSION_CHANNELS,
+  type AppActivityState,
+} from "../ipc-channels.js";
 import { DEVTOOLS_CHANNELS } from "../main/devtools-channels.js";
-import { APP_ACTIVITY_CHANNELS, type AppActivityState } from "../main/app-activity.js";
 import { DESKTOP_UPDATE_CHANNELS } from "../main/desktop-updates-channels.js";
-import { DEEP_LINK_CHANNELS } from "../main/deep-links.js";
 import { DESKTOP_INTEGRATION_CHANNELS } from "../main/desktop-integration-channels.js";
 import type {
   DesktopInstallBehavior,
@@ -25,6 +28,13 @@ import type {
   SavedInstanceConnection,
   DesktopNativeAction,
   DesktopRendererState,
+  OfflineAccountState,
+  OfflineAttachmentPlaceholder,
+  OfflineCacheRecord,
+  OfflineDraftRecord,
+  OfflineOutboxRecord,
+  DeepLinkCommand,
+  RecoveryStatus,
 } from "./bridge-types.js";
 
 /**
@@ -36,9 +46,37 @@ const api = {
   openExternalUrl: (url: string): Promise<{ ok: boolean }> =>
     ipcRenderer.invoke(EXTERNAL_LINK_CHANNELS.OPEN, url),
   session: {
-    get: () => ipcRenderer.invoke(SESSION_CHANNELS.GET),
-    set: (data: unknown) => ipcRenderer.invoke(SESSION_CHANNELS.SET, data),
+    restore: () => ipcRenderer.invoke(SESSION_CHANNELS.RESTORE),
+    login: (input: unknown) => ipcRenderer.invoke(SESSION_CHANNELS.LOGIN, input),
+    login2fa: (input: unknown) => ipcRenderer.invoke(SESSION_CHANNELS.LOGIN_2FA, input),
+    register: (input: unknown) => ipcRenderer.invoke(SESSION_CHANNELS.REGISTER, input),
+    installAdministrator: (input: unknown) =>
+      ipcRenderer.invoke(SESSION_CHANNELS.INSTALL_ADMIN, input),
+    refresh: () => ipcRenderer.invoke(SESSION_CHANNELS.REFRESH),
+    updateUser: (user: unknown) => ipcRenderer.invoke(SESSION_CHANNELS.UPDATE_USER, user),
+    logout: () => ipcRenderer.invoke(SESSION_CHANNELS.LOGOUT),
     clear: () => ipcRenderer.invoke(SESSION_CHANNELS.CLEAR),
+  },
+  recovery: {
+    get: (): Promise<RecoveryStatus> => ipcRenderer.invoke(RECOVERY_CHANNELS.GET),
+    markHealthy: (context: {
+      activeView: string;
+      route: string;
+      selection: { kind: "channel" | "conversation" | "dm"; id: string | null } | null;
+    }): Promise<RecoveryStatus> =>
+      ipcRenderer.invoke(RECOVERY_CHANNELS.HEALTHY, context),
+    saveContext: (context: {
+      activeView: string;
+      route: string;
+      selection: { kind: "channel" | "conversation" | "dm"; id: string | null } | null;
+    }): Promise<RecoveryStatus> =>
+      ipcRenderer.invoke(RECOVERY_CHANNELS.SAVE_CONTEXT, context),
+    repairCaches: (): Promise<{ ok: boolean }> =>
+      ipcRenderer.invoke(RECOVERY_CHANNELS.REPAIR_CACHES),
+    restartSafe: (): Promise<void> => ipcRenderer.invoke(RECOVERY_CHANNELS.RESTART_SAFE),
+    restartSafeOnce: (): Promise<void> =>
+      ipcRenderer.invoke(RECOVERY_CHANNELS.RESTART_SAFE_ONCE),
+    restartNormal: (): Promise<void> => ipcRenderer.invoke(RECOVERY_CHANNELS.RESTART_NORMAL),
   },
   settings: {
     get: (): Promise<MachineSettings> => ipcRenderer.invoke(MACHINE_CHANNELS.GET),
@@ -51,6 +89,42 @@ const api = {
       ipcRenderer.on(MACHINE_CHANNELS.CHANGED, handler);
       return () => ipcRenderer.removeListener(MACHINE_CHANNELS.CHANGED, handler);
     },
+  },
+  offline: {
+    load: (accountId: string): Promise<OfflineAccountState> =>
+      ipcRenderer.invoke(OFFLINE_CHANNELS.LOAD, accountId),
+    putDraft: (record: OfflineDraftRecord): Promise<void> =>
+      ipcRenderer.invoke(OFFLINE_CHANNELS.PUT_DRAFT, record),
+    deleteDraft: (accountId: string, key: string): Promise<void> =>
+      ipcRenderer.invoke(OFFLINE_CHANNELS.DELETE_DRAFT, { accountId, key }),
+    putOutbox: (record: OfflineOutboxRecord): Promise<void> =>
+      ipcRenderer.invoke(OFFLINE_CHANNELS.PUT_OUTBOX, record),
+    deleteOutbox: (accountId: string, clientMessageId: string): Promise<void> =>
+      ipcRenderer.invoke(OFFLINE_CHANNELS.DELETE_OUTBOX, { accountId, clientMessageId }),
+    putCache: (record: OfflineCacheRecord): Promise<void> =>
+      ipcRenderer.invoke(OFFLINE_CHANNELS.PUT_CACHE, record),
+    clearAccount: (accountId: string): Promise<void> =>
+      ipcRenderer.invoke(OFFLINE_CHANNELS.CLEAR_ACCOUNT, accountId),
+    stageFile: (
+      accountId: string,
+      file: File,
+    ): Promise<OfflineAttachmentPlaceholder> =>
+      ipcRenderer.invoke(OFFLINE_CHANNELS.STAGE_FILE, {
+        accountId,
+        sourcePath: webUtils.getPathForFile(file),
+        name: file.name,
+        size: file.size,
+        type: file.type,
+      }),
+    readFile: (accountId: string, id: string): Promise<{
+      id: string;
+      name: string;
+      size: number;
+      type: string;
+      data: Uint8Array;
+    }> => ipcRenderer.invoke(OFFLINE_CHANNELS.READ_FILE, { accountId, id }),
+    deleteFile: (accountId: string, id: string): Promise<void> =>
+      ipcRenderer.invoke(OFFLINE_CHANNELS.DELETE_FILE, { accountId, id }),
   },
   desktop: {
     setState: (state: DesktopRendererState): Promise<DesktopRendererState> =>
@@ -115,6 +189,8 @@ const api = {
       ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.RELAUNCH),
     getHistory: (): Promise<DesktopUpdateHistoryEntry[]> =>
       ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.GET_HISTORY),
+    rollback: (): Promise<DesktopUpdateStatus> =>
+      ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.ROLLBACK),
     setContext: (patch: {
       composing?: boolean;
       transferring?: boolean;
@@ -187,11 +263,18 @@ const api = {
       title: string;
       body: string;
       notificationId: string;
+      command: DeepLinkCommand;
       silent?: boolean;
     }): Promise<{ ok: boolean; reason?: string }> =>
       ipcRenderer.invoke(BADGE_CHANNELS.NOTIFY, payload),
-    onClick: (listener: (payload: { notificationId: string }) => void): (() => void) => {
-      const handler = (_event: Electron.IpcRendererEvent, payload: { notificationId: string }) =>
+    onClick: (listener: (payload: {
+      notificationId: string;
+      command: DeepLinkCommand;
+    }) => void): (() => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, payload: {
+        notificationId: string;
+        command: DeepLinkCommand;
+      }) =>
         listener(payload);
       ipcRenderer.on(BADGE_CHANNELS.CLICK, handler);
       return () => ipcRenderer.removeListener(BADGE_CHANNELS.CLICK, handler);

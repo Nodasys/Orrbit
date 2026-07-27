@@ -132,6 +132,19 @@ export type DesktopDownloadPhase =
   | "verifying"
   | "ready"
   | "failed";
+export type DesktopUpdateLifecycle =
+  | "idle"
+  | "checking"
+  | "available"
+  | "downloading"
+  | "verifying"
+  | "waiting_install"
+  | "installing"
+  | "validating"
+  | "updated"
+  | "failed"
+  | "rollback_available"
+  | "rolling_back";
 
 export interface DesktopUpdatePreferences {
   autoCheck: boolean;
@@ -161,7 +174,12 @@ export interface DesktopUpdateStatus {
   releaseNotes: string | null;
   downloadUrl: string | null;
   canInstall: boolean;
-  unavailableReason: "dev_build" | "feed_unconfigured" | "up_to_date" | null;
+  unavailableReason:
+    | "dev_build"
+    | "feed_unconfigured"
+    | "trust_unconfigured"
+    | "up_to_date"
+    | null;
   feedConfigured: boolean;
   isPackaged: boolean;
   preferences: DesktopUpdatePreferences;
@@ -175,11 +193,15 @@ export interface DesktopUpdateStatus {
   packagePath: string | null;
   lastError: string | null;
   snoozeUntil: string | null;
+  rollbackAvailable: boolean;
+  awaitingStartupHealth: boolean;
+  lifecycle: DesktopUpdateLifecycle;
 }
 
 export type DesktopUpdateEvent =
   | { type: "update-available"; version: string }
-  | { type: "update-ready"; version: string };
+  | { type: "update-ready"; version: string }
+  | { type: "prepare-install"; version: string };
 
 export interface SavedInstanceConnection {
   id: string;
@@ -195,7 +217,135 @@ export interface InstanceConnectionSettings {
   instances: SavedInstanceConnection[];
 }
 
-export interface DeepLinkPayload {
-  action: "verify-email" | "confirm-email-change" | "reset-password" | "invitation";
-  token: string;
+export type AuthDeepLinkAction =
+  | "verify-email"
+  | "confirm-email-change"
+  | "reset-password"
+  | "invitation";
+export type DeepLinkCommand =
+  | { type: "open" }
+  | { type: "open-workspace"; workspaceId: string }
+  | { type: "open-channel"; workspaceId: string; channelId: string }
+  | {
+      type: "open-message";
+      workspaceId: string;
+      channelId: string;
+      messageId: string;
+    }
+  | { type: "open-conversation"; conversationId: string }
+  | { type: "open-dm"; conversationId: string; messageId?: string }
+  | { type: "open-user"; userId: string }
+  | { type: "join-invite"; inviteCode: string }
+  | { type: "open-settings"; section?: "notifications" }
+  | { type: "open-unread" };
+export type DeepLinkPayload =
+  | { action: AuthDeepLinkAction; token: string }
+  | DeepLinkCommand;
+export type AuthDeepLinkPayload = Extract<
+  DeepLinkPayload,
+  { action: AuthDeepLinkAction }
+>;
+
+export interface OfflineDraftRecord {
+  key: string;
+  accountId: string;
+  kind: "channel" | "dm" | "conversation";
+  targetId: string;
+  workspaceId?: string | null;
+  threadId?: string | null;
+  content: string;
+  replyToMessageId?: string | null;
+  mentionedUserIds?: string[];
+  mentionedChannelIds?: string[];
+  quotedMessageIds?: string[];
+  attachmentPlaceholders?: Array<{
+    id: string;
+    name: string;
+    size: number;
+    type: string;
+    missing?: boolean;
+  }>;
+  scheduledFor?: string | null;
+  scheduleTimezone?: string | null;
+  updatedAt: string;
 }
+
+export interface RecoveryStatus {
+  version: 1;
+  cleanExit: boolean;
+  exitReason: "running" | "quit" | "restart" | "update" | "shutdown";
+  startupFailures: number;
+  lastStartedAt: string;
+  lastHealthyAt: string | null;
+  lastKnownGoodVersion: string | null;
+  safeMode: boolean;
+  safeModePersistent: boolean;
+  rendererRecoveries: number;
+  lastContext: {
+    activeView: string | null;
+    route: string | null;
+    selection:
+      | { kind: "channel"; id: string }
+      | { kind: "conversation"; id: string }
+      | { kind: "dm"; id: string | null }
+      | null;
+  };
+  windowBounds: { x: number; y: number; width: number; height: number } | null;
+  windowMaximized: boolean;
+  events: Array<{ at: string; kind: string; detail: unknown }>;
+  currentVersion: string;
+}
+
+export interface OfflineOutboxRecord {
+  accountId: string;
+  clientMessageId: string;
+  kind: "channel" | "dm";
+  targetId: string;
+  workspaceId?: string | null;
+  payload: {
+    content: string;
+    parentId?: string | null;
+    replyToMessageId?: string | null;
+    mentionedUserIds?: string[];
+    mentionedChannelIds?: string[];
+    quotedMessageIds?: string[];
+    attachmentIds?: string[];
+    localAttachmentIds?: string[];
+    attachmentSpoilers?: boolean[];
+    captions?: Array<string | null>;
+    temporary?: TemporaryPolicyInput;
+  };
+  state: "queued" | "sending" | "failed" | "cancelled";
+  retryCount: number;
+  nextRetryAt: string | null;
+  lastErrorCode: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OfflineCacheRecord {
+  key: string;
+  accountId: string;
+  kind: "channel" | "dm";
+  targetId: string;
+  workspaceId?: string | null;
+  updatedAt: string;
+  messages: unknown[];
+}
+
+export interface OfflineAccountState {
+  drafts: OfflineDraftRecord[];
+  outbox: OfflineOutboxRecord[];
+  cache: OfflineCacheRecord[];
+  attachments: OfflineAttachmentPlaceholder[];
+}
+
+export interface OfflineAttachmentPlaceholder {
+  id: string;
+  name: string;
+  size: number;
+  type: string;
+  missing: boolean;
+  createdAt: string;
+}
+import type { TemporaryPolicyInput } from "@orrbit/shared";

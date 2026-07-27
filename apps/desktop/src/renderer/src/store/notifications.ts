@@ -13,6 +13,8 @@ import { useSettingsStore } from "./settings.js";
 import { useUiStore } from "./ui.js";
 import { useMessageUiStore } from "./messageUi.js";
 import { useUserProfileStore } from "./userProfile.js";
+import type { DeepLinkCommand } from "../../../preload/bridge-types.js";
+import { nativeNotificationText } from "../lib/notification-presentation.js";
 
 const emptySummary = (): UnreadSummaryDTO => ({
   global: { hasUnread: false, importantCount: 0 },
@@ -40,22 +42,49 @@ interface NotificationState {
   dismiss: (notificationId: string) => Promise<void>;
   openNotification: (notification: NotificationDTO) => Promise<void>;
   markActiveChannelRead: () => Promise<void>;
+  flushPendingActions: () => Promise<void>;
 }
 
-function localizeNotification(
-  notification: NotificationDTO,
-  privacy: "preview" | "sender" | "generic",
-): { title: string; body: string } {
-  const typeLabel = notification.type.replaceAll("_", " ").toLowerCase();
-  if (privacy === "generic") {
-    return { title: "Orrbit", body: "You have a new notification" };
+const pendingReadIds = new Set<string>();
+let pendingMarkAll = false;
+
+function commandForNotification(notification: NotificationDTO): DeepLinkCommand {
+  const dmConversationId =
+    typeof notification.metadata?.dmConversationId === "string"
+      ? notification.metadata.dmConversationId
+      : null;
+  if (dmConversationId) {
+    return {
+      type: "open-dm",
+      conversationId: dmConversationId,
+      ...(notification.messageId ? { messageId: notification.messageId } : {}),
+    };
   }
-  return {
-    title: "Orrbit",
-    body: privacy === "preview" && notification.preview
-      ? `${typeLabel}: ${notification.preview}`
-      : `New ${typeLabel}`,
-  };
+  if (notification.workspaceId && notification.channelId && notification.messageId) {
+    return {
+      type: "open-message",
+      workspaceId: notification.workspaceId,
+      channelId: notification.channelId,
+      messageId: notification.messageId,
+    };
+  }
+  if (notification.workspaceId && notification.channelId) {
+    return {
+      type: "open-channel",
+      workspaceId: notification.workspaceId,
+      channelId: notification.channelId,
+    };
+  }
+  if (notification.conversationId) {
+    return {
+      type: "open-conversation",
+      conversationId: notification.conversationId,
+    };
+  }
+  if (notification.actorUserId) {
+    return { type: "open-user", userId: notification.actorUserId };
+  }
+  return { type: "open-unread" };
 }
 
 function shouldSuppressDesktop(notification: NotificationDTO): boolean {
@@ -76,12 +105,25 @@ function shouldSuppressDesktop(notification: NotificationDTO): boolean {
     if (!allowedPriority) return true;
   }
   const chat = useChatStore.getState();
+  const ui = useUiStore.getState();
   const focused = document.hasFocus();
   if (!focused) return false;
   if (
     notification.channelId &&
     notification.channelId === chat.activeChannelId &&
     focused
+  ) {
+    return true;
+  }
+  const dmConversationId =
+    typeof notification.metadata?.dmConversationId === "string"
+      ? notification.metadata.dmConversationId
+      : null;
+  if (
+    dmConversationId &&
+    ui.activeView === "dm" &&
+    ui.activeSelection?.kind === "dm" &&
+    ui.activeSelection.id === dmConversationId
   ) {
     return true;
   }
@@ -112,7 +154,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
         if (notification.desktop && !shouldSuppressDesktop(notification)) {
           const machine = useSettingsStore.getState().machine;
           const masterOn = machine?.masterSoundEnabled !== false;
-          const { title, body } = localizeNotification(
+          const { title, body } = nativeNotificationText(
             notification,
             machine?.notificationPrivacy ?? "preview",
           );
@@ -120,6 +162,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
             title,
             body,
             notificationId: notification.id,
+            command: commandForNotification(notification),
             silent: !notification.sound || !masterOn,
           });
           void window.orrbit.desktop.requestAttention({
@@ -175,12 +218,10 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
     });
 
     const unsubClick = window.orrbit.notifications?.onClick((payload) => {
-      const item = get().items.find((notification) => notification.id === payload.notificationId);
-      if (item) void get().openNotification(item);
-      else void get().loadNotifications(true).then(() => {
-        const found = get().items.find((notification) => notification.id === payload.notificationId);
-        if (found) void get().openNotification(found);
-      });
+      void import("../lib/activation-router.js").then(({ handleActivation }) =>
+        handleActivation(payload.command),
+      );
+      void get().markRead([payload.notificationId]).catch(() => undefined);
     });
 
     void get().refreshSummary();
@@ -229,28 +270,43 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
   },
 
   async markRead(notificationIds) {
-    const summary = await api.markNotificationsRead(
-      notificationIds ? { notificationIds } : { all: true },
-    );
+    const now = new Date().toISOString();
     set((state) => ({
-      summary,
       items: state.items.map((item) =>
         !notificationIds || notificationIds.includes(item.id)
-          ? { ...item, readAt: item.readAt ?? new Date().toISOString() }
+          ? { ...item, readAt: item.readAt ?? now }
           : item,
       ),
     }));
+    try {
+      const summary = await api.markNotificationsRead(
+        notificationIds ? { notificationIds } : { all: true },
+      );
+      set({ summary });
+      notificationIds?.forEach((id) => pendingReadIds.delete(id));
+      if (!notificationIds) pendingMarkAll = false;
+    } catch {
+      if (notificationIds) notificationIds.forEach((id) => pendingReadIds.add(id));
+      else pendingMarkAll = true;
+    }
   },
 
   async markAllRead() {
-    const summary = await api.markAllNotificationsRead();
+    const now = new Date().toISOString();
     set((state) => ({
-      summary,
       items: state.items.map((item) => ({
         ...item,
-        readAt: item.readAt ?? new Date().toISOString(),
+        readAt: item.readAt ?? now,
       })),
     }));
+    try {
+      const summary = await api.markAllNotificationsRead();
+      pendingMarkAll = false;
+      pendingReadIds.clear();
+      set({ summary });
+    } catch {
+      pendingMarkAll = true;
+    }
   },
 
   async dismiss(notificationId) {
@@ -328,6 +384,15 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
     const last = messages[messages.length - 1];
     const summary = await api.markChannelRead(channelId, last?.id);
     set({ summary });
+  },
+
+  async flushPendingActions() {
+    if (pendingMarkAll) {
+      await get().markAllRead();
+      return;
+    }
+    const ids = [...pendingReadIds];
+    if (ids.length > 0) await get().markRead(ids);
   },
 }));
 

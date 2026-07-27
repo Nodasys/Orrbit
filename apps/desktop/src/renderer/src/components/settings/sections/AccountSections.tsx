@@ -312,6 +312,7 @@ export function SecuritySection() {
   const updatePreferenceSection = useSettingsStore((s) => s.updatePreferenceSection);
   const sessionId = useAuthStore((s) => s.sessionId);
   const updateUser = useAuthStore((s) => s.updateUser);
+  const logout = useAuthStore((s) => s.logout);
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -741,6 +742,12 @@ export function SecuritySection() {
           </Button>
         }
       >
+        <SettingsRow
+          label="Credential storage"
+          description="The refresh credential is encrypted for this Windows user and never exposed through the renderer bridge."
+        >
+          <span className="text-sm text-success">Windows protected</span>
+        </SettingsRow>
         {activeSessions.length === 0 ? (
           <p className="px-4 py-4 text-sm text-content-muted">{t("security.sessions.empty")}</p>
         ) : (
@@ -809,13 +816,31 @@ export function SecuritySection() {
           ))
         )}
         {activeSessions.length > 1 && (
-          <div className="border-t border-border px-4 py-3">
+          <div className="flex flex-wrap gap-2 border-t border-border px-4 py-3">
             <Button
               variant="ghost"
               size="sm"
               onClick={() => void revokeOtherSessions(sessionId ?? undefined)}
             >
               {t("settings.security.revokeOthers")}
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={() => {
+                if (
+                  !window.confirm(
+                    "Sign out every Orrbit session? Unsent drafts and queued messages stay on this device.",
+                  )
+                ) {
+                  return;
+                }
+                void revokeOtherSessions().then((ok) => {
+                  if (ok) void logout();
+                });
+              }}
+            >
+              Sign out all devices
             </Button>
           </div>
         )}

@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { InstanceBootstrapDTO } from "@orrbit/shared";
 import type {
-  DeepLinkPayload,
+  AuthDeepLinkPayload,
   InstanceConnectionSettings,
   SavedInstanceConnection,
 } from "../../../preload/bridge-types.js";
@@ -40,7 +40,7 @@ interface StartupState {
   errorMessage: string | null;
   userRequestedConnect: boolean;
   explicitRoute: StartupRoute | null;
-  pendingDeepLink: DeepLinkPayload | null;
+  pendingDeepLink: AuthDeepLinkPayload | null;
   discoveredInstances: DiscoveredInstance[];
   probing: boolean;
   initialize: () => Promise<void>;
@@ -51,7 +51,7 @@ interface StartupState {
   openRegister: () => void;
   openRecovery: () => void;
   openSetup: () => void;
-  handleDeepLink: (payload: DeepLinkPayload) => void;
+  handleDeepLink: (payload: AuthDeepLinkPayload) => void;
   clearDeepLink: () => void;
   connectToAddress: (address: string) => Promise<boolean>;
   selectDiscoveredInstance: (apiBaseUrl: string) => Promise<boolean>;
@@ -228,6 +228,21 @@ export const useStartupStore = create<StartupState>((set, get) => ({
       }
 
       lastFailure = probe;
+      if (
+        attempt === 0 &&
+        ["timeout", "network", "server_error"].includes(probe.code)
+      ) {
+        const restored = await useAuthStore.getState().tryRestoreSession();
+        if (restored === "authenticated") {
+          set({
+            phase: "authenticated",
+            route: "app",
+            errorMessage: null,
+            explicitRoute: null,
+          });
+          return;
+        }
+      }
       if (!active.isLocal) break;
     }
 

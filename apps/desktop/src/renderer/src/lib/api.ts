@@ -2,7 +2,6 @@ import type {
   ApiErrorDTO,
   AuditEventDTO,
   AuthResultDTO,
-  AuthTokensDTO,
   ChangeUsernameInput,
   ChannelDTO,
   AddConversationLabelInput,
@@ -97,7 +96,12 @@ export class ApiError extends Error {
   }
 }
 
-type TokensListener = (tokens: AuthTokensDTO | null) => void;
+interface RuntimeTokens {
+  accessToken: string;
+  sessionId: string;
+}
+
+type TokensListener = (tokens: RuntimeTokens | null) => void;
 
 /**
  * Thin API client over fetch. Injects the access token, transparently refreshes
@@ -105,14 +109,12 @@ type TokensListener = (tokens: AuthTokensDTO | null) => void;
  */
 export class ApiClient {
   private accessToken: string | null = null;
-  private refreshToken: string | null = null;
   private sessionId: string | null = null;
   private refreshing: Promise<boolean> | null = null;
   private listeners = new Set<TokensListener>();
 
-  setTokens(tokens: AuthTokensDTO | null): void {
+  setTokens(tokens: RuntimeTokens | null): void {
     this.accessToken = tokens?.accessToken ?? null;
-    this.refreshToken = tokens?.refreshToken ?? null;
     this.sessionId = tokens?.sessionId ?? null;
   }
 
@@ -124,12 +126,11 @@ export class ApiClient {
     return this.sessionId;
   }
 
-  getTokens(): AuthTokensDTO | null {
-    if (!this.accessToken || !this.refreshToken) return null;
+  getTokens(): RuntimeTokens | null {
+    if (!this.accessToken || !this.sessionId) return null;
     return {
       accessToken: this.accessToken,
-      refreshToken: this.refreshToken,
-      sessionId: this.sessionId ?? "",
+      sessionId: this.sessionId,
     };
   }
 
@@ -138,7 +139,7 @@ export class ApiClient {
     return () => this.listeners.delete(listener);
   }
 
-  private emitTokens(tokens: AuthTokensDTO | null): void {
+  private emitTokens(tokens: RuntimeTokens | null): void {
     for (const listener of this.listeners) listener(tokens);
   }
 
@@ -175,33 +176,24 @@ export class ApiClient {
     return fetch(`${config.apiBase}${path}`, { ...init, headers });
   }
 
-  /** Refresh tokens using the stored refresh token. Returns false when unrecoverable. */
+  /** Ask the main-process vault to rotate the refresh credential. */
   async refreshSession(): Promise<boolean> {
     return this.refreshAccessToken();
   }
 
   private async refreshAccessToken(): Promise<boolean> {
-    if (!this.refreshToken) return false;
-    // De-duplicate concurrent refreshes.
     if (!this.refreshing) {
       this.refreshing = (async () => {
         try {
-          const res = await fetch(`${config.apiBase}/auth/refresh`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ refreshToken: this.refreshToken }),
-          });
-          if (!res.ok) {
-            if (res.status === 400 || res.status === 401 || res.status === 403) {
-              this.setTokens(null);
-              this.emitTokens(null);
-              return false;
-            }
-            throw await this.parseError(res);
+          const session = await window.orrbit.session.refresh();
+          if (!session?.accessToken) {
+            this.setTokens(null);
+            this.emitTokens(null);
+            return false;
           }
-          const data = (await res.json()) as { tokens: AuthTokensDTO };
-          this.setTokens(data.tokens);
-          this.emitTokens(data.tokens);
+          const tokens = { accessToken: session.accessToken, sessionId: session.sessionId };
+          this.setTokens(tokens);
+          this.emitTokens(tokens);
           return true;
         } finally {
           this.refreshing = null;
@@ -221,7 +213,7 @@ export class ApiClient {
     try {
       let res = await this.doFetch(path, init);
 
-      if (res.status === 401 && this.refreshToken) {
+      if (res.status === 401 && this.accessToken) {
         const refreshed = await this.refreshAccessToken();
         if (refreshed) {
           res = await this.doFetch(path, init);
@@ -361,15 +353,7 @@ export class ApiClient {
   }
 
   async logout(): Promise<void> {
-    if (!this.refreshToken) return;
-    try {
-      await this.request<void>("/auth/logout", {
-        method: "POST",
-        body: JSON.stringify({ refreshToken: this.refreshToken }),
-      });
-    } catch {
-      /* best-effort logout */
-    }
+    await window.orrbit.session.logout();
   }
 
   async me(): Promise<UserDTO> {
@@ -419,7 +403,7 @@ export class ApiClient {
 
     let res = await fetch(`${config.apiBase}${path}`, { method, headers, body: formData });
 
-    if (res.status === 401 && this.refreshToken) {
+    if (res.status === 401 && this.accessToken) {
       const refreshed = await this.refreshAccessToken();
       if (refreshed) {
         const retryHeaders = new Headers();
@@ -1279,7 +1263,7 @@ export class ApiClient {
     if (!apiPath) return url;
 
     let res = await this.doFetch(apiPath, { method: "GET" });
-    if (res.status === 401 && this.refreshToken) {
+    if (res.status === 401 && this.accessToken) {
       const refreshed = await this.refreshAccessToken();
       if (refreshed) res = await this.doFetch(apiPath, { method: "GET" });
     }

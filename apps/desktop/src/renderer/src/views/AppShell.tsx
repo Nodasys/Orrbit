@@ -6,6 +6,8 @@ import { useDmStore } from "../store/dm.js";
 import { useSettingsStore } from "../store/settings.js";
 import { useUiStore } from "../store/ui.js";
 import { connectionManager } from "../lib/connection-manager.js";
+import { outbox } from "../lib/outbox.js";
+import { offlineAccountId } from "../lib/offline-account.js";
 import { WorkspaceRail } from "../components/layout/WorkspaceRail.js";
 import { NavigationSidebar } from "../components/layout/NavigationSidebar.js";
 import { ConversationList } from "../components/conversation/ConversationList.js";
@@ -33,6 +35,9 @@ import { useConnectionStore } from "../store/connection.js";
 import { useNotificationStore } from "../store/notifications.js";
 
 export function AppShell() {
+  const accountId = useAuthStore((s) =>
+    s.user ? offlineAccountId(s.user.id) : null,
+  );
   const loadWorkspaces = useChatStore((s) => s.loadWorkspaces);
   const attachChannelRealtime = useChatStore((s) => s.attachRealtime);
   const attachConversationRealtime = useConversationStore((s) => s.attachRealtime);
@@ -75,6 +80,51 @@ export function AppShell() {
   }, []);
 
   useEffect(() => {
+    if (!accountId) return;
+    const unsubscribe = outbox.subscribe((event) => {
+      useChatStore.getState().applyOutboxEvent(event);
+      useDmStore.getState().applyOutboxEvent(event);
+      useThreadStore.getState().applyOutboxEvent(event);
+    });
+    void outbox.hydrate(accountId);
+    return unsubscribe;
+  }, [accountId]);
+
+  useEffect(() => {
+    if (!accountId) return;
+    const flushDrafts = () => {
+      const drafts = useDmStore.getState().draftsByConversation;
+      for (const [conversationId, draft] of Object.entries(drafts)) {
+        if (
+          !draft.content &&
+          !draft.replyToMessageId &&
+          !(draft.quotedMessageIds?.length ?? 0) &&
+          !(draft.attachmentPlaceholders?.length ?? 0)
+        ) {
+          continue;
+        }
+        void window.orrbit.offline.putDraft({
+          key: `dm:${conversationId}`,
+          accountId,
+          kind: "dm",
+          targetId: conversationId,
+          content: draft.content,
+          replyToMessageId: draft.replyToMessageId,
+          quotedMessageIds: draft.quotedMessageIds,
+          attachmentPlaceholders: draft.attachmentPlaceholders,
+          updatedAt: new Date().toISOString(),
+        });
+      }
+    };
+    window.addEventListener("beforeunload", flushDrafts);
+    window.addEventListener("orrbit:flush-drafts", flushDrafts);
+    return () => {
+      window.removeEventListener("beforeunload", flushDrafts);
+      window.removeEventListener("orrbit:flush-drafts", flushDrafts);
+    };
+  }, [accountId]);
+
+  useEffect(() => {
     const stopManager = connectionManager.start();
     const unregisterRecovery = connectionManager.registerRecoveryHook(async () => {
       await useChatStore.getState().restoreSubscriptions();
@@ -82,6 +132,8 @@ export function AppShell() {
       await useDmStore.getState().restoreSubscriptions();
       useThreadStore.getState().restoreSubscriptions();
       await useNotificationStore.getState().refreshSummary();
+      await useNotificationStore.getState().flushPendingActions();
+      await outbox.flush();
     });
     return () => {
       unregisterRecovery();

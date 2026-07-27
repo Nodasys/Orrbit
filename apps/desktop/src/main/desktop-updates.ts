@@ -1,5 +1,13 @@
-import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  statfsSync,
+  writeFileSync,
+} from "node:fs";
+import { join, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
 import {
@@ -29,7 +37,9 @@ import {
 } from "./desktop-updates-policy.js";
 import { isNewerVersion } from "./desktop-updates-version.js";
 import { safeUnlink, verifyUpdatePackage } from "./desktop-updates-verify.js";
-import { isSafeExternalUrl } from "./url-safety.js";
+import { markRecoveryExit } from "./app-recovery.js";
+import { ORRBIT_API_COMPATIBILITY_VERSION } from "@orrbit/shared";
+import { trustedPackageUrl } from "./desktop-updates-trust.js";
 
 export { DESKTOP_UPDATE_CHANNELS } from "./desktop-updates-channels.js";
 export { isNewerVersion } from "./desktop-updates-version.js";
@@ -49,6 +59,8 @@ export type DesktopUpdateHistoryAction =
   | "install_started"
   | "install_scheduled"
   | "install_opened"
+  | "rollback_started"
+  | "validated"
   | "relaunched"
   | "snoozed";
 
@@ -71,6 +83,20 @@ export type DesktopDownloadPhase =
   | "ready"
   | "failed";
 
+export type DesktopUpdateLifecycle =
+  | "idle"
+  | "checking"
+  | "available"
+  | "downloading"
+  | "verifying"
+  | "waiting_install"
+  | "installing"
+  | "validating"
+  | "updated"
+  | "failed"
+  | "rollback_available"
+  | "rolling_back";
+
 export interface DesktopUpdateStatus {
   currentVersion: string;
   channel: DesktopUpdateChannel;
@@ -80,7 +106,7 @@ export interface DesktopUpdateStatus {
   releaseNotes: string | null;
   downloadUrl: string | null;
   canInstall: boolean;
-  unavailableReason: "dev_build" | "feed_unconfigured" | "up_to_date" | null;
+  unavailableReason: "dev_build" | "feed_unconfigured" | "trust_unconfigured" | "up_to_date" | null;
   feedConfigured: boolean;
   isPackaged: boolean;
   preferences: DesktopUpdatePreferences;
@@ -94,6 +120,9 @@ export interface DesktopUpdateStatus {
   packagePath: string | null;
   lastError: string | null;
   snoozeUntil: string | null;
+  rollbackAvailable: boolean;
+  awaitingStartupHealth: boolean;
+  lifecycle: DesktopUpdateLifecycle;
 }
 
 interface PendingPackage {
@@ -114,6 +143,8 @@ interface DesktopUpdateState {
   downloadUrl: string | null;
   expectedSha256: string | null;
   expectedSignature: string | null;
+  expectedPackageSize: number | null;
+  minimumFreeStorageBytes: number;
   history: DesktopUpdateHistoryEntry[];
   pendingPackage: PendingPackage | null;
   pendingInstallMode: DesktopInstallBehavior | null;
@@ -122,6 +153,11 @@ interface DesktopUpdateState {
   downloadPhase: DesktopDownloadPhase;
   downloadBytes: number;
   downloadTotalBytes: number | null;
+  lastKnownGoodPackage: PendingPackage | null;
+  rollbackPackage: PendingPackage | null;
+  awaitingHealthVersion: string | null;
+  dataCompatibilityVersion: 1;
+  lifecycle: DesktopUpdateLifecycle;
 }
 
 interface FeedManifest {
@@ -133,6 +169,12 @@ interface FeedManifest {
   sha256?: string;
   checksum?: string;
   signature?: string;
+  packageSizeBytes?: number;
+  minimumFreeStorageBytes?: number;
+  compatibilityVersion?: number;
+  dataCompatibilityVersion?: number;
+  platform?: string;
+  arch?: string;
 }
 
 interface RuntimeContext {
@@ -155,6 +197,8 @@ const INSTALL_BEHAVIORS = new Set<DesktopInstallBehavior>([
 let autoCheckTimer: ReturnType<typeof setInterval> | null = null;
 let idleWatchTimer: ReturnType<typeof setInterval> | null = null;
 let downloadAbort: AbortController | null = null;
+let checkInFlight: Promise<DesktopUpdateStatus> | null = null;
+let downloadInFlight: Promise<DesktopUpdateStatus> | null = null;
 let desktopProgressReporter:
   | ((progress: { transferred: number; total: number | null; state?: "normal" | "error" | "indeterminate" } | null) => void)
   | null = null;
@@ -194,6 +238,8 @@ function defaultState(): DesktopUpdateState {
     downloadUrl: null,
     expectedSha256: null,
     expectedSignature: null,
+    expectedPackageSize: null,
+    minimumFreeStorageBytes: 512 * 1024 * 1024,
     history: [],
     pendingPackage: null,
     pendingInstallMode: null,
@@ -202,6 +248,11 @@ function defaultState(): DesktopUpdateState {
     downloadPhase: "idle",
     downloadBytes: 0,
     downloadTotalBytes: null,
+    lastKnownGoodPackage: null,
+    rollbackPackage: null,
+    awaitingHealthVersion: null,
+    dataCompatibilityVersion: 1,
+    lifecycle: "idle",
   };
 }
 
@@ -239,7 +290,30 @@ function readState(): DesktopUpdateState {
       channel,
       preferences: sanitizePreferences(parsed.preferences, channel),
       history: Array.isArray(parsed.history) ? parsed.history.slice(0, 50) : [],
-      pendingPackage: parsed.pendingPackage ?? null,
+      pendingPackage: sanitizePackage(parsed.pendingPackage),
+      lastKnownGoodPackage: sanitizePackage(parsed.lastKnownGoodPackage),
+      rollbackPackage: sanitizePackage(parsed.rollbackPackage),
+      awaitingHealthVersion:
+        typeof parsed.awaitingHealthVersion === "string" ? parsed.awaitingHealthVersion : null,
+      dataCompatibilityVersion: 1,
+      lifecycle:
+        typeof parsed.lifecycle === "string" &&
+        [
+          "idle",
+          "checking",
+          "available",
+          "downloading",
+          "verifying",
+          "waiting_install",
+          "installing",
+          "validating",
+          "updated",
+          "failed",
+          "rollback_available",
+          "rolling_back",
+        ].includes(parsed.lifecycle)
+          ? parsed.lifecycle
+          : "idle",
     };
   } catch {
     return defaultState();
@@ -249,17 +323,70 @@ function readState(): DesktopUpdateState {
 function writeState(state: DesktopUpdateState): void {
   const dir = app.getPath("userData");
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-  writeFileSync(statePath(), JSON.stringify(state, null, 2), "utf8");
+  const temporary = `${statePath()}.tmp`;
+  writeFileSync(temporary, JSON.stringify(state, null, 2), "utf8");
+  renameSync(temporary, statePath());
+}
+
+interface DesktopReleaseConfig {
+  feedUrl?: string;
+  publicKeyPem?: string;
+  trustedOrigins?: string[];
+  allowDevelopmentChannel?: boolean;
+}
+
+let releaseConfigCache: DesktopReleaseConfig | null | undefined;
+
+function releaseConfig(): DesktopReleaseConfig | null {
+  if (releaseConfigCache !== undefined) return releaseConfigCache;
+  const path = join(process.resourcesPath, "update-config.json");
+  try {
+    const raw = readFileSync(path, "utf8");
+    if (raw.length > 100_000) return (releaseConfigCache = null);
+    const value = JSON.parse(raw) as DesktopReleaseConfig;
+    releaseConfigCache = value && typeof value === "object" ? value : null;
+  } catch {
+    releaseConfigCache = null;
+  }
+  return releaseConfigCache;
+}
+
+function sanitizePackage(value: unknown): PendingPackage | null {
+  if (!value || typeof value !== "object") return null;
+  const item = value as Partial<PendingPackage>;
+  if (
+    typeof item.version !== "string" ||
+    typeof item.path !== "string" ||
+    typeof item.sha256 !== "string" ||
+    typeof item.downloadUrl !== "string" ||
+    item.verified !== true
+  ) {
+    return null;
+  }
+  const root = resolve(packagesDir());
+  const path = resolve(item.path);
+  if (!path.startsWith(`${root}\\`)) return null;
+  return {
+    version: item.version,
+    path,
+    sha256: item.sha256,
+    signature: typeof item.signature === "string" ? item.signature : null,
+    verified: true,
+    downloadUrl: item.downloadUrl,
+  };
 }
 
 function feedUrlForChannel(channel: DesktopUpdateChannel): string | null {
   const raw =
+    releaseConfig()?.feedUrl?.trim() ||
     process.env.ORRBIT_DESKTOP_UPDATE_FEED_URL?.trim() ||
     process.env.VITE_ORRBIT_DESKTOP_UPDATE_FEED_URL?.trim() ||
     "";
   if (!raw) return null;
   try {
     const url = new URL(raw);
+    if (app.isPackaged && url.protocol !== "https:") return null;
+    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) return null;
     url.searchParams.set("channel", channel);
     url.searchParams.set("platform", process.platform);
     url.searchParams.set("arch", process.arch);
@@ -270,7 +397,11 @@ function feedUrlForChannel(channel: DesktopUpdateChannel): string | null {
 }
 
 function publicKeyPem(): string | null {
-  return process.env.ORRBIT_DESKTOP_UPDATE_PUBLIC_KEY?.trim() || null;
+  return (
+    releaseConfig()?.publicKeyPem?.trim() ||
+    process.env.ORRBIT_DESKTOP_UPDATE_PUBLIC_KEY?.trim() ||
+    null
+  );
 }
 
 function pushHistory(
@@ -314,13 +445,29 @@ function emitStatus(state: DesktopUpdateState = readState()): DesktopUpdateStatu
   return status;
 }
 
+export function trustedUpdatePackageUrl(raw: string, feed: string, packaged = app.isPackaged): string | null {
+  return trustedPackageUrl({
+    raw,
+    feed,
+    packaged,
+    platform: process.platform,
+    trustedOrigins: (process.env.ORRBIT_DESKTOP_UPDATE_TRUSTED_ORIGINS ?? "")
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean)
+      .concat(releaseConfig()?.trustedOrigins?.filter((item) => typeof item === "string") ?? []),
+  });
+}
+
 function toStatus(state: DesktopUpdateState): DesktopUpdateStatus {
   const currentVersion = app.getVersion();
   const feedConfigured = Boolean(feedUrlForChannel(state.channel));
   const updateAvailable = Boolean(
     state.latestVersion && isNewerVersion(state.latestVersion, currentVersion),
   );
-  const readyToInstall = Boolean(state.pendingPackage?.verified);
+  const readyToInstall = Boolean(
+    state.pendingPackage?.verified && state.pendingPackage.version !== currentVersion,
+  );
   let unavailableReason: DesktopUpdateStatus["unavailableReason"] = null;
   let canInstall = false;
 
@@ -328,11 +475,16 @@ function toStatus(state: DesktopUpdateState): DesktopUpdateStatus {
     unavailableReason = "dev_build";
   } else if (!feedConfigured) {
     unavailableReason = "feed_unconfigured";
+  } else if (!publicKeyPem()) {
+    unavailableReason = "trust_unconfigured";
   } else if (!updateAvailable && !readyToInstall) {
     unavailableReason = "up_to_date";
   }
 
-  if (readyToInstall || (updateAvailable && state.downloadUrl)) {
+  if (
+    (readyToInstall || (updateAvailable && state.downloadUrl)) &&
+    (!app.isPackaged || Boolean(publicKeyPem()))
+  ) {
     canInstall = true;
   }
 
@@ -363,6 +515,18 @@ function toStatus(state: DesktopUpdateState): DesktopUpdateStatus {
     packagePath: state.pendingPackage?.path ?? null,
     lastError: state.lastError,
     snoozeUntil: state.snoozeUntil,
+    rollbackAvailable: Boolean(
+      state.awaitingHealthVersion === currentVersion &&
+        state.rollbackPackage?.verified &&
+        existsSync(state.rollbackPackage.path),
+    ),
+    awaitingStartupHealth: state.awaitingHealthVersion === currentVersion,
+    lifecycle:
+      state.awaitingHealthVersion === currentVersion
+        ? state.rollbackPackage
+          ? "rollback_available"
+          : "validating"
+        : state.lifecycle,
   };
 }
 
@@ -387,7 +551,19 @@ function notifyReady(version: string): void {
   broadcast(DESKTOP_UPDATE_CHANNELS.EVENT, { type: "update-ready", version });
 }
 
-async function checkForDesktopUpdate(options?: {
+function checkForDesktopUpdate(options?: {
+  manual?: boolean;
+  silent?: boolean;
+}): Promise<DesktopUpdateStatus> {
+  if (!checkInFlight) {
+    checkInFlight = runDesktopUpdateCheck(options).finally(() => {
+      checkInFlight = null;
+    });
+  }
+  return checkInFlight;
+}
+
+async function runDesktopUpdateCheck(options?: {
   manual?: boolean;
   silent?: boolean;
 }): Promise<DesktopUpdateStatus> {
@@ -398,6 +574,7 @@ async function checkForDesktopUpdate(options?: {
   const feedUrl = feedUrlForChannel(state.channel);
 
   state.downloadPhase = "checking";
+  state.lifecycle = "checking";
   state.lastError = null;
   writeState(state);
   emitStatus(state);
@@ -410,6 +587,7 @@ async function checkForDesktopUpdate(options?: {
     state.expectedSha256 = null;
     state.expectedSignature = null;
     state.downloadPhase = "idle";
+    state.lifecycle = "idle";
     pushHistory(state, {
       action: "checked",
       channel: state.channel,
@@ -428,9 +606,35 @@ async function checkForDesktopUpdate(options?: {
       signal: AbortSignal.timeout(15_000),
     });
     if (!response.ok) throw new Error(`Feed HTTP ${response.status}`);
-    const manifest = (await response.json()) as FeedManifest;
+    const manifestText = await response.text();
+    if (manifestText.length > 1_000_000) throw new Error("Update manifest is too large");
+    const manifest = JSON.parse(manifestText) as FeedManifest;
     const latest = typeof manifest.version === "string" ? manifest.version.trim() : "";
     if (!latest) throw new Error("Feed missing version");
+    const rawDownloadUrl =
+      (typeof manifest.downloadUrl === "string" && manifest.downloadUrl) ||
+      (typeof manifest.url === "string" && manifest.url) ||
+      "";
+    const trustedDownload = rawDownloadUrl
+      ? trustedUpdatePackageUrl(rawDownloadUrl, feedUrl)
+      : null;
+    if (rawDownloadUrl && !trustedDownload) throw new Error("Untrusted update package URL");
+    if (app.isPackaged) {
+      if (!publicKeyPem()) throw new Error("Update signing key is not configured");
+      if (!manifest.signature) throw new Error("Update manifest is missing a package signature");
+      if (manifest.compatibilityVersion !== ORRBIT_API_COMPATIBILITY_VERSION) {
+        throw new Error("Update is incompatible with this Orrbit API contract");
+      }
+      if ((manifest.dataCompatibilityVersion ?? 1) !== state.dataCompatibilityVersion) {
+        throw new Error("Update requires an unsupported local data migration");
+      }
+      if (manifest.platform && manifest.platform !== process.platform) {
+        throw new Error("Update is for a different operating system");
+      }
+      if (manifest.arch && manifest.arch !== process.arch) {
+        throw new Error("Update is for a different CPU architecture");
+      }
+    }
 
     if (
       !manual &&
@@ -440,6 +644,7 @@ async function checkForDesktopUpdate(options?: {
       // Never auto-apply or promote an older feed version.
       state.lastCheckedAt = new Date().toISOString();
       state.downloadPhase = "idle";
+      state.lifecycle = "idle";
       pushHistory(state, {
         action: "checked",
         channel: state.channel,
@@ -458,19 +663,29 @@ async function checkForDesktopUpdate(options?: {
       (typeof manifest.releaseNotes === "string" && manifest.releaseNotes) ||
       (typeof manifest.notes === "string" && manifest.notes) ||
       null;
-    state.downloadUrl =
-      (typeof manifest.downloadUrl === "string" && manifest.downloadUrl) ||
-      (typeof manifest.url === "string" && manifest.url) ||
-      null;
+    state.downloadUrl = trustedDownload;
     state.expectedSha256 =
       (typeof manifest.sha256 === "string" && manifest.sha256) ||
       (typeof manifest.checksum === "string" && manifest.checksum) ||
       null;
     state.expectedSignature =
       typeof manifest.signature === "string" ? manifest.signature : null;
+    state.expectedPackageSize =
+      typeof manifest.packageSizeBytes === "number" &&
+      Number.isSafeInteger(manifest.packageSizeBytes) &&
+      manifest.packageSizeBytes > 0
+        ? manifest.packageSizeBytes
+        : null;
+    state.minimumFreeStorageBytes =
+      typeof manifest.minimumFreeStorageBytes === "number" &&
+      Number.isSafeInteger(manifest.minimumFreeStorageBytes) &&
+      manifest.minimumFreeStorageBytes > 0
+        ? manifest.minimumFreeStorageBytes
+        : 512 * 1024 * 1024;
 
     const available = isNewerVersion(latest, currentVersion);
     state.downloadPhase = "idle";
+    state.lifecycle = available ? "available" : "idle";
     pushHistory(state, {
       action: "checked",
       channel: state.channel,
@@ -505,6 +720,7 @@ async function checkForDesktopUpdate(options?: {
     return status;
   } catch (error) {
     state.downloadPhase = "idle";
+    state.lifecycle = "failed";
     state.lastError = error instanceof Error ? error.message : "check_failed";
     pushHistory(state, {
       action: "checked",
@@ -521,7 +737,16 @@ async function checkForDesktopUpdate(options?: {
   }
 }
 
-async function downloadDesktopUpdate(options?: { silent?: boolean }): Promise<DesktopUpdateStatus> {
+function downloadDesktopUpdate(options?: { silent?: boolean }): Promise<DesktopUpdateStatus> {
+  if (!downloadInFlight) {
+    downloadInFlight = runDesktopUpdateDownload(options).finally(() => {
+      downloadInFlight = null;
+    });
+  }
+  return downloadInFlight;
+}
+
+async function runDesktopUpdateDownload(options?: { silent?: boolean }): Promise<DesktopUpdateStatus> {
   const silent = options?.silent ?? false;
   const state = readState();
   if (!state.downloadUrl || !state.latestVersion) {
@@ -530,24 +755,41 @@ async function downloadDesktopUpdate(options?: { silent?: boolean }): Promise<De
   if (!state.expectedSha256) {
     throw new Error("Update package is missing a checksum and cannot be trusted");
   }
+  const feedUrl = feedUrlForChannel(state.channel);
+  if (!feedUrl || !trustedUpdatePackageUrl(state.downloadUrl, feedUrl)) {
+    throw new Error("Update package URL is no longer trusted");
+  }
+  if (app.isPackaged && !state.expectedPackageSize) {
+    throw new Error("Update package size is required");
+  }
+  const disk = statfsSync(packagesDir());
+  const freeBytes = Number(disk.bavail) * Number(disk.bsize);
+  const requiredBytes = Math.max(
+    state.minimumFreeStorageBytes,
+    (state.expectedPackageSize ?? 0) * 2,
+  );
+  if (freeBytes < requiredBytes) throw new Error("Not enough free disk space for this update");
   if (state.pendingPackage?.verified && state.pendingPackage.version === state.latestVersion) {
     return emitStatus(state);
   }
 
-  if (downloadAbort) downloadAbort.abort();
   downloadAbort = new AbortController();
 
   safeUnlink(state.pendingPackage?.path);
   state.pendingPackage = null;
   state.pendingInstallMode = null;
   state.downloadPhase = "downloading";
+  state.lifecycle = "downloading";
   state.downloadBytes = 0;
   state.downloadTotalBytes = null;
   state.lastError = null;
   writeState(state);
   emitStatus(state);
 
-  const targetPath = join(packagesDir(), `orrbit-${state.latestVersion}-${Date.now()}.bin`);
+  const targetPath = join(
+    packagesDir(),
+    `orrbit-${state.latestVersion}-${Date.now()}${process.platform === "win32" ? ".exe" : ".bin"}`,
+  );
 
   try {
     const response = await fetch(state.downloadUrl, { signal: downloadAbort.signal });
@@ -570,8 +812,12 @@ async function downloadDesktopUpdate(options?: { silent?: boolean }): Promise<De
       }
     });
     await pipeline(nodeStream, createWriteStream(targetPath));
+    if (state.expectedPackageSize && received !== state.expectedPackageSize) {
+      throw new Error("Downloaded package size does not match the manifest");
+    }
 
     state.downloadPhase = "verifying";
+    state.lifecycle = "verifying";
     state.downloadBytes = received;
     writeState(state);
     emitStatus(state);
@@ -581,11 +827,14 @@ async function downloadDesktopUpdate(options?: { silent?: boolean }): Promise<De
       expectedSha256: state.expectedSha256,
       signatureBase64: state.expectedSignature,
       publicKeyPem: publicKeyPem(),
+      requireSignature: app.isPackaged,
+      requireAuthenticode: app.isPackaged && process.platform === "win32",
     });
 
     if (!verified.ok) {
       safeUnlink(targetPath);
       state.downloadPhase = "failed";
+      state.lifecycle = "failed";
       state.lastError = verified.reason;
       pushHistory(state, {
         action: "verify_failed",
@@ -609,6 +858,7 @@ async function downloadDesktopUpdate(options?: { silent?: boolean }): Promise<De
       downloadUrl: state.downloadUrl,
     };
     state.downloadPhase = "ready";
+    state.lifecycle = "waiting_install";
     state.lastError = null;
     pushHistory(state, {
       action: "verified",
@@ -635,11 +885,13 @@ async function downloadDesktopUpdate(options?: { silent?: boolean }): Promise<De
     if ((error as Error)?.name === "AbortError") {
       safeUnlink(targetPath);
       state.downloadPhase = "idle";
+      state.lifecycle = "available";
       writeState(state);
       return emitStatus(state);
     }
     safeUnlink(targetPath);
     state.downloadPhase = "failed";
+    state.lifecycle = "failed";
     state.lastError = error instanceof Error ? error.message : "download_failed";
     pushHistory(state, {
       action: "download_failed",
@@ -664,6 +916,7 @@ function scheduleInstall(mode: DesktopInstallBehavior): DesktopUpdateStatus {
     throw new Error("No verified update is ready to install");
   }
   state.pendingInstallMode = mode;
+  state.lifecycle = "waiting_install";
   state.snoozeUntil = null;
   pushHistory(state, {
     action: "install_scheduled",
@@ -713,6 +966,19 @@ async function applyPendingInstall(reason: "restart" | "close" | "now" | "idle")
   const state = readState();
   const pkg = state.pendingPackage;
   if (!pkg?.verified || !existsSync(pkg.path)) return false;
+  const root = resolve(packagesDir());
+  if (!resolve(pkg.path).startsWith(`${root}\\`)) return false;
+  if (!isNewerVersion(pkg.version, app.getVersion())) {
+    state.lastError = "Update is not newer than the installed version";
+    writeState(state);
+    return false;
+  }
+  const feedUrl = feedUrlForChannel(state.channel);
+  if (!feedUrl || !trustedUpdatePackageUrl(pkg.downloadUrl, feedUrl)) {
+    state.lastError = "Update package source is no longer trusted";
+    writeState(state);
+    return false;
+  }
 
   // Defense-in-depth: never trust the persisted `verified` flag alone. Re-verify
   // the package on disk (checksum + optional signature) immediately before
@@ -723,12 +989,15 @@ async function applyPendingInstall(reason: "restart" | "close" | "now" | "idle")
     expectedSha256: pkg.sha256,
     signatureBase64: pkg.signature,
     publicKeyPem: publicKeyPem(),
+    requireSignature: app.isPackaged,
+    requireAuthenticode: app.isPackaged && process.platform === "win32",
   });
   if (!recheck.ok) {
     safeUnlink(pkg.path);
     state.pendingPackage = null;
     state.pendingInstallMode = null;
     state.downloadPhase = "failed";
+    state.lifecycle = "failed";
     state.lastError = recheck.reason;
     pushHistory(state, {
       action: "verify_failed",
@@ -757,6 +1026,9 @@ async function applyPendingInstall(reason: "restart" | "close" | "now" | "idle")
   }
 
   applyingOnQuit = true;
+  state.lifecycle = "installing";
+  broadcast(DESKTOP_UPDATE_CHANNELS.EVENT, { type: "prepare-install", version: pkg.version });
+  await new Promise((resolveDelay) => setTimeout(resolveDelay, 500));
   pushHistory(state, {
     action: "install_started",
     channel: state.channel,
@@ -765,6 +1037,11 @@ async function applyPendingInstall(reason: "restart" | "close" | "now" | "idle")
     status: "completed",
     detail: reason,
   });
+  state.rollbackPackage =
+    state.lastKnownGoodPackage?.version === app.getVersion()
+      ? state.lastKnownGoodPackage
+      : null;
+  state.awaitingHealthVersion = pkg.version;
   state.pendingInstallMode = null;
   writeState(state);
 
@@ -773,13 +1050,105 @@ async function applyPendingInstall(reason: "restart" | "close" | "now" | "idle")
   } catch (error) {
     state.lastError = error instanceof Error ? error.message : "install_failed";
     state.pendingInstallMode = "ask";
+    state.lifecycle = "waiting_install";
     writeState(state);
     applyingOnQuit = false;
     return false;
   }
 
+  markRecoveryExit("update");
   app.quit();
   return true;
+}
+
+export async function markDesktopUpdateHealthy(): Promise<void> {
+  const state = readState();
+  if (
+    state.lifecycle === "rolling_back" &&
+    state.lastKnownGoodPackage?.version === app.getVersion()
+  ) {
+    state.lifecycle = "updated";
+    state.lastError = null;
+    writeState(state);
+    return;
+  }
+  const pkg = state.pendingPackage;
+  if (state.awaitingHealthVersion !== app.getVersion() || pkg?.version !== app.getVersion()) return;
+  const verified = await verifyUpdatePackage({
+    filePath: pkg.path,
+    expectedSha256: pkg.sha256,
+    signatureBase64: pkg.signature,
+    publicKeyPem: publicKeyPem(),
+    requireSignature: app.isPackaged,
+    requireAuthenticode: app.isPackaged && process.platform === "win32",
+  });
+  if (!verified.ok) {
+    state.lastError = `installed_package_${verified.reason}`;
+    writeState(state);
+    return;
+  }
+  const obsolete = state.lastKnownGoodPackage;
+  state.lastKnownGoodPackage = pkg;
+  state.pendingPackage = null;
+  state.rollbackPackage = null;
+  state.awaitingHealthVersion = null;
+  state.downloadPhase = "idle";
+  state.lifecycle = "updated";
+  state.lastError = null;
+  pushHistory(state, {
+    action: "validated",
+    channel: state.channel,
+    previousVersion: app.getVersion(),
+    targetVersion: app.getVersion(),
+    status: "completed",
+    detail: "startup_health_passed",
+  });
+  writeState(state);
+  if (obsolete?.path !== pkg.path) safeUnlink(obsolete?.path);
+  if (Notification.isSupported()) {
+    new Notification({
+      title: "Orrbit",
+      body: `Orrbit was updated successfully (${app.getVersion()}).`,
+    }).show();
+  }
+}
+
+async function rollbackDesktopUpdate(): Promise<DesktopUpdateStatus> {
+  const state = readState();
+  const pkg = state.rollbackPackage;
+  if (
+    !pkg?.verified ||
+    !existsSync(pkg.path) ||
+    state.awaitingHealthVersion !== app.getVersion() ||
+    state.dataCompatibilityVersion !== 1
+  ) {
+    throw new Error("No verified, data-compatible rollback is available");
+  }
+  const verified = await verifyUpdatePackage({
+    filePath: pkg.path,
+    expectedSha256: pkg.sha256,
+    signatureBase64: pkg.signature,
+    publicKeyPem: publicKeyPem(),
+    requireSignature: app.isPackaged,
+    requireAuthenticode: app.isPackaged && process.platform === "win32",
+  });
+  if (!verified.ok) throw new Error(`Rollback verification failed: ${verified.reason}`);
+  pushHistory(state, {
+    action: "rollback_started",
+    channel: state.channel,
+    previousVersion: app.getVersion(),
+    targetVersion: pkg.version,
+    status: "completed",
+    detail: "startup_health_failed",
+  });
+  state.awaitingHealthVersion = null;
+  state.pendingPackage = null;
+  state.lifecycle = "rolling_back";
+  writeState(state);
+  markRecoveryExit("update");
+  await runInstaller(pkg.path);
+  app.quit();
+  return toStatus(state);
 }
 
 function relaunchDesktopApp(): { ok: boolean } {
@@ -890,6 +1259,13 @@ export function registerDesktopUpdateHandlers(ipcMain: IpcMain): void {
     DESKTOP_UPDATE_CHANNELS.SET_CHANNEL,
     async (_event, channel: DesktopUpdateChannel) => {
       if (!CHANNELS.has(channel)) throw new Error("Invalid update channel");
+      if (
+        channel === "development" &&
+        app.isPackaged &&
+        releaseConfig()?.allowDevelopmentChannel !== true
+      ) {
+        throw new Error("Development updates are restricted to internal builds");
+      }
       const state = readState();
       const previous = state.channel;
       state.channel = channel;
@@ -928,20 +1304,7 @@ export function registerDesktopUpdateHandlers(ipcMain: IpcMain): void {
       await applyPendingInstall("now");
       return toStatus(readState());
     }
-    if (state.downloadUrl && isSafeExternalUrl(state.downloadUrl)) {
-      await shell.openExternal(state.downloadUrl);
-      pushHistory(state, {
-        action: "install_opened",
-        channel: state.channel,
-        previousVersion: app.getVersion(),
-        targetVersion: state.latestVersion,
-        status: "available",
-        detail: "browser",
-      });
-      writeState(state);
-      return emitStatus(state);
-    }
-    throw new Error("No desktop update is available to install");
+    throw new Error("No verified desktop update is available to install");
   });
 
   ipcMain.handle(
@@ -955,6 +1318,7 @@ export function registerDesktopUpdateHandlers(ipcMain: IpcMain): void {
   ipcMain.handle(DESKTOP_UPDATE_CHANNELS.SNOOZE, () => snoozeReadyReminder());
   ipcMain.handle(DESKTOP_UPDATE_CHANNELS.RELAUNCH, () => relaunchDesktopApp());
   ipcMain.handle(DESKTOP_UPDATE_CHANNELS.GET_HISTORY, () => readState().history);
+  ipcMain.handle(DESKTOP_UPDATE_CHANNELS.ROLLBACK, () => rollbackDesktopUpdate());
 
   ipcMain.handle(
     DESKTOP_UPDATE_CHANNELS.SET_CONTEXT,

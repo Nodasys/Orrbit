@@ -525,6 +525,16 @@ export async function createMessage(
         return finalizeMessageDto(userId, access.workspaceId, existing);
       }
     }
+    const existing = await prisma.message.findFirst({
+      where: {
+        authorId: userId,
+        channelId,
+        clientMessageId: input.clientMessageId,
+        deletedAt: null,
+      },
+      select: mentionMessageSelect,
+    });
+    if (existing) return finalizeMessageDto(userId, access.workspaceId, existing);
   }
 
   const mentionedUserIds = [...new Set(input.mentionedUserIds ?? [])];
@@ -584,11 +594,14 @@ export async function createMessage(
   const quoteById = new Map(quoteRows.map((q) => [q.id, q]));
   const spoilers = await resolveAttachmentSpoilers(attachmentIds, input.attachmentSpoilers);
 
-  const message = await prisma.$transaction(async (tx) => {
-    const created = await tx.message.create({
-      data: {
-        channelId,
-        authorId: userId,
+  let message: MentionMessageRow;
+  try {
+    message = await prisma.$transaction(async (tx) => {
+      const created = await tx.message.create({
+        data: {
+          channelId,
+          authorId: userId,
+          clientMessageId: input.clientMessageId ?? null,
         type: "text",
         parentId: input.parentId ?? null,
         replyToMessageId: input.replyToMessageId ?? null,
@@ -662,11 +675,26 @@ export async function createMessage(
       });
     }
 
-    return tx.message.findUniqueOrThrow({
-      where: { id: created.id },
-      select: mentionMessageSelect,
+      return tx.message.findUniqueOrThrow({
+        where: { id: created.id },
+        select: mentionMessageSelect,
+      });
     });
-  });
+  } catch (error) {
+    if (input.clientMessageId && (error as { code?: string }).code === "P2002") {
+      const existing = await prisma.message.findFirst({
+        where: {
+          authorId: userId,
+          channelId,
+          clientMessageId: input.clientMessageId,
+          deletedAt: null,
+        },
+        select: mentionMessageSelect,
+      });
+      if (existing) return finalizeMessageDto(userId, access.workspaceId, existing);
+    }
+    throw error;
+  }
 
   if (input.parentId) {
     await upsertThreadParticipant(userId, input.parentId);

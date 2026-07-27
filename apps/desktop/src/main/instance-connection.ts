@@ -2,6 +2,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { IpcMain } from "electron";
 import { app } from "electron";
+import { INSTANCE_CONNECTION_CHANNELS } from "../ipc-channels.js";
 
 export interface SavedInstanceConnection {
   id: string;
@@ -24,14 +25,6 @@ export const DEFAULT_INSTANCE_CONNECTION_SETTINGS: InstanceConnectionSettings = 
 
 const SETTINGS_FILE = () => join(app.getPath("userData"), "instance-connection.json");
 let writeQueue = Promise.resolve();
-
-export const INSTANCE_CONNECTION_CHANNELS = {
-  GET: "instance-connection:get",
-  SET: "instance-connection:set",
-  SET_ACTIVE: "instance-connection:set-active",
-  ADD: "instance-connection:add",
-  REMOVE: "instance-connection:remove",
-} as const;
 
 function asString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
@@ -69,7 +62,7 @@ export function sanitizeInstanceConnectionSettings(value: unknown): InstanceConn
   };
 }
 
-async function readSettings(): Promise<InstanceConnectionSettings> {
+export async function readInstanceConnectionSettings(): Promise<InstanceConnectionSettings> {
   try {
     return sanitizeInstanceConnectionSettings(JSON.parse(await readFile(SETTINGS_FILE(), "utf8")));
   } catch {
@@ -94,7 +87,7 @@ function queueWrite(settings: InstanceConnectionSettings): Promise<void> {
 }
 
 export function registerInstanceConnectionHandlers(ipcMain: IpcMain): void {
-  ipcMain.handle(INSTANCE_CONNECTION_CHANNELS.GET, () => readSettings());
+  ipcMain.handle(INSTANCE_CONNECTION_CHANNELS.GET, () => readInstanceConnectionSettings());
   ipcMain.handle(
     INSTANCE_CONNECTION_CHANNELS.SET,
     async (_event, next: InstanceConnectionSettings) => {
@@ -106,7 +99,7 @@ export function registerInstanceConnectionHandlers(ipcMain: IpcMain): void {
   ipcMain.handle(
     INSTANCE_CONNECTION_CHANNELS.SET_ACTIVE,
     async (_event, instanceId: string | null) => {
-      const current = await readSettings();
+      const current = await readInstanceConnectionSettings();
       const next = sanitizeInstanceConnectionSettings({
         ...current,
         activeInstanceId: instanceId,
@@ -119,8 +112,8 @@ export function registerInstanceConnectionHandlers(ipcMain: IpcMain): void {
     INSTANCE_CONNECTION_CHANNELS.ADD,
     async (_event, instance: SavedInstanceConnection) => {
       const sanitized = sanitizeInstance(instance);
-      if (!sanitized) return readSettings();
-      const current = await readSettings();
+      if (!sanitized) return readInstanceConnectionSettings();
+      const current = await readInstanceConnectionSettings();
       const instances = [
         sanitized,
         ...current.instances.filter((item) => item.id !== sanitized.id),
@@ -134,7 +127,7 @@ export function registerInstanceConnectionHandlers(ipcMain: IpcMain): void {
     },
   );
   ipcMain.handle(INSTANCE_CONNECTION_CHANNELS.REMOVE, async (_event, instanceId: string) => {
-    const current = await readSettings();
+    const current = await readInstanceConnectionSettings();
     const instances = current.instances.filter((item) => item.id !== instanceId);
     const next = sanitizeInstanceConnectionSettings({
       activeInstanceId: current.activeInstanceId === instanceId ? instances[0]?.id ?? null : current.activeInstanceId,

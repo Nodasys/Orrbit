@@ -1,6 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { app, BrowserWindow, session, type IpcMain } from "electron";
+import { MACHINE_CHANNELS } from "../ipc-channels.js";
 import type { AppMetadata, MachineSettings } from "../preload/bridge-types.js";
 
 /** Sync cache for before-input-event guards (must decide synchronously). */
@@ -77,15 +78,6 @@ export const DEFAULT_MACHINE_SETTINGS: MachineSettings = {
 
 const SETTINGS_FILE = () => join(app.getPath("userData"), "machine-settings.json");
 let writeQueue = Promise.resolve();
-
-export const MACHINE_CHANNELS = {
-  GET: "machine-settings:get",
-  SET: "machine-settings:set",
-  RESET: "machine-settings:reset",
-  CHANGED: "machine-settings:changed",
-  CLEAR_CACHE: "app:clear-cache",
-  METADATA: "app:metadata",
-} as const;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));

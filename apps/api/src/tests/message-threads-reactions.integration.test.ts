@@ -101,6 +101,23 @@ describe("emoji validation", () => {
   });
 });
 
+describe("channel message idempotency", () => {
+  it("returns the authoritative message for a repeated client identifier", async () => {
+    const clientMessageId = `test-${crypto.randomUUID()}`;
+    const first = await createMessage(ownerId, channelId, {
+      content: "Idempotent channel message",
+      clientMessageId,
+    });
+    const repeated = await createMessage(ownerId, channelId, {
+      content: "This retry must not create a duplicate",
+      clientMessageId,
+    });
+    assert.equal(repeated.id, first.id);
+    assert.equal(repeated.clientMessageId, clientMessageId);
+    assert.equal(repeated.content, "Idempotent channel message");
+  });
+});
+
 describe("inline replies", () => {
   it("stores replyToMessageId and appears in main feed", async () => {
     const root = await createMessage(ownerId, channelId, { content: "Deployment finished." });

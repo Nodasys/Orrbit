@@ -1,4 +1,4 @@
-import type { UserDTO, AuthTokensDTO } from "@orrbit/shared";
+import type { AuthResultDTO, Login2faInput, LoginInput, RegisterInput, UserDTO } from "@orrbit/shared";
 import type {
   AppMetadata,
   DesktopInstallBehavior,
@@ -8,19 +8,31 @@ import type {
   DesktopUpdatePreferences,
   DesktopUpdateStatus,
   DeepLinkPayload,
+  DeepLinkCommand,
   DesktopNativeAction,
   DesktopRendererState,
   InstanceConnectionSettings,
   MachineSettings,
+  OfflineAccountState,
+  OfflineAttachmentPlaceholder,
+  OfflineCacheRecord,
+  OfflineDraftRecord,
+  OfflineOutboxRecord,
   SavedInstanceConnection,
+  RecoveryStatus,
 } from "./bridge-types.js";
 
-/** Session payload persisted by the main process. */
+/** Renderer-safe session. Refresh credentials never cross the bridge. */
 export interface OrrbitSession {
   user: UserDTO;
-  tokens: AuthTokensDTO;
+  accessToken: string | null;
   sessionId: string;
 }
+
+export type OrrbitAuthResult = Omit<AuthResultDTO, "tokens"> & {
+  accessToken?: string;
+  sessionId?: string;
+};
 
 export type AppActivityState =
   | "active"
@@ -33,15 +45,65 @@ export interface OrrbitBridgeApi {
   platform: NodeJS.Platform;
   openExternalUrl: (url: string) => Promise<{ ok: boolean }>;
   session: {
-    get: () => Promise<OrrbitSession | null>;
-    set: (data: OrrbitSession) => Promise<void>;
+    restore: () => Promise<OrrbitSession | null>;
+    login: (input: LoginInput) => Promise<OrrbitAuthResult>;
+    login2fa: (input: Login2faInput) => Promise<OrrbitAuthResult>;
+    register: (input: RegisterInput) => Promise<OrrbitAuthResult>;
+    installAdministrator: (input: {
+      username: string;
+      displayName: string;
+      email: string;
+      password: string;
+      passwordConfirm: string;
+    }) => Promise<{ session: OrrbitSession; installationSessionToken: string }>;
+    refresh: () => Promise<OrrbitSession | null>;
+    updateUser: (user: UserDTO) => Promise<void>;
+    logout: () => Promise<void>;
     clear: () => Promise<void>;
+  };
+  recovery: {
+    get: () => Promise<RecoveryStatus>;
+    markHealthy: (context: {
+      activeView: string;
+      route: string;
+      selection: { kind: "channel" | "conversation" | "dm"; id: string | null } | null;
+    }) => Promise<RecoveryStatus>;
+    saveContext: (context: {
+      activeView: string;
+      route: string;
+      selection: { kind: "channel" | "conversation" | "dm"; id: string | null } | null;
+    }) => Promise<RecoveryStatus>;
+    repairCaches: () => Promise<{ ok: boolean }>;
+    restartSafe: () => Promise<void>;
+    restartSafeOnce: () => Promise<void>;
+    restartNormal: () => Promise<void>;
   };
   settings: {
     get: () => Promise<MachineSettings>;
     set: (patch: Partial<MachineSettings>) => Promise<MachineSettings>;
     reset: () => Promise<MachineSettings>;
     subscribe: (listener: (settings: MachineSettings) => void) => () => void;
+  };
+  offline: {
+    load: (accountId: string) => Promise<OfflineAccountState>;
+    putDraft: (record: OfflineDraftRecord) => Promise<void>;
+    deleteDraft: (accountId: string, key: string) => Promise<void>;
+    putOutbox: (record: OfflineOutboxRecord) => Promise<void>;
+    deleteOutbox: (accountId: string, clientMessageId: string) => Promise<void>;
+    putCache: (record: OfflineCacheRecord) => Promise<void>;
+    clearAccount: (accountId: string) => Promise<void>;
+    stageFile: (
+      accountId: string,
+      file: File,
+    ) => Promise<OfflineAttachmentPlaceholder>;
+    readFile: (accountId: string, id: string) => Promise<{
+      id: string;
+      name: string;
+      size: number;
+      type: string;
+      data: Uint8Array;
+    }>;
+    deleteFile: (accountId: string, id: string) => Promise<void>;
   };
   desktop: {
     setState: (state: DesktopRendererState) => Promise<DesktopRendererState>;
@@ -83,6 +145,7 @@ export interface OrrbitBridgeApi {
     snooze: () => Promise<DesktopUpdateStatus>;
     relaunch: () => Promise<{ ok: boolean }>;
     getHistory: () => Promise<DesktopUpdateHistoryEntry[]>;
+    rollback: () => Promise<DesktopUpdateStatus>;
     setContext: (patch: {
       composing?: boolean;
       transferring?: boolean;
@@ -125,9 +188,13 @@ export interface OrrbitBridgeApi {
       title: string;
       body: string;
       notificationId: string;
+      command: DeepLinkCommand;
       silent?: boolean;
     }) => Promise<{ ok: boolean; reason?: string }>;
-    onClick: (listener: (payload: { notificationId: string }) => void) => () => void;
+    onClick: (listener: (payload: {
+      notificationId: string;
+      command: DeepLinkCommand;
+    }) => void) => () => void;
     isWindowFocused?: () => boolean;
   };
 }

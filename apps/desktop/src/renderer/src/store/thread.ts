@@ -2,6 +2,8 @@ import { create } from "zustand";
 import type { MessageDTO, ThreadSummaryUpdateDTO } from "@orrbit/shared";
 import { api } from "../lib/api.js";
 import { socketManager } from "../lib/socket.js";
+import { outbox, type OutboxEvent } from "../lib/outbox.js";
+import { useAuthStore } from "./auth.js";
 
 interface ThreadState {
   activeThreadId: string | null;
@@ -18,8 +20,18 @@ interface ThreadState {
   sendThreadReply: (
     channelId: string,
     threadRootMessageId: string,
-    input: { content: string; mentionedUserIds?: string[]; mentionedChannelIds?: string[] },
+    input: {
+      content: string;
+      mentionedUserIds?: string[];
+      mentionedChannelIds?: string[];
+      attachmentIds?: string[];
+      localAttachmentIds?: string[];
+      attachmentSpoilers?: boolean[];
+      captions?: Array<string | null>;
+      temporary?: import("@orrbit/shared").TemporaryPolicyInput;
+    },
   ) => void;
+  applyOutboxEvent: (event: OutboxEvent) => void;
   upsertThreadReply: (threadRootMessageId: string, message: MessageDTO) => void;
   applyThreadSummary: (update: ThreadSummaryUpdateDTO) => void;
   restoreSubscriptions: () => void;
@@ -91,7 +103,9 @@ export const useThreadStore = create<ThreadState>((set, get) => ({
 
   sendThreadReply(channelId, threadRootMessageId, input) {
     set({ sendingReply: true, error: null });
-    const tempId = `thread-temp-${crypto.randomUUID()}`;
+    const tempId = `temp-${crypto.randomUUID()}`;
+    const user = useAuthStore.getState().user;
+    if (!user) return;
     const optimistic: MessageDTO = {
       id: tempId,
       clientTempId: tempId,
@@ -104,9 +118,9 @@ export const useThreadStore = create<ThreadState>((set, get) => ({
       type: "text",
       content: input.content,
       author: {
-        id: "me",
-        displayName: "You",
-        avatarUrl: null,
+        id: user.id,
+        displayName: user.displayName ?? user.email,
+        avatarUrl: user.avatarUrl ?? null,
       },
       isEdited: false,
       revisionCount: 0,
@@ -120,25 +134,13 @@ export const useThreadStore = create<ThreadState>((set, get) => ({
       updatedAt: new Date().toISOString(),
     };
     get().upsertThreadReply(threadRootMessageId, optimistic);
-
-    socketManager.sendThreadReply(channelId, threadRootMessageId, input, (response) => {
-      set({ sendingReply: false });
-      if (response?.ok && response.message) {
-        const persisted = response.message as MessageDTO;
-        set((state) => {
-          const existing = state.repliesByThread[threadRootMessageId] ?? [];
-          const filtered = existing.filter(
-            (item) => item.clientTempId !== tempId && item.id !== persisted.id,
-          );
-          return {
-            repliesByThread: {
-              ...state.repliesByThread,
-              [threadRootMessageId]: [...filtered, { ...persisted, deliveryState: "sent" }],
-            },
-          };
-        });
-        return;
-      }
+    void outbox.enqueue({
+      clientMessageId: tempId,
+      kind: "channel",
+      targetId: channelId,
+      payload: { ...input, parentId: threadRootMessageId },
+      createdAt: optimistic.createdAt,
+    }).catch(() => {
       set((state) => ({
         repliesByThread: {
           ...state.repliesByThread,
@@ -149,6 +151,112 @@ export const useThreadStore = create<ThreadState>((set, get) => ({
         error: "Failed to send reply",
       }));
     });
+  },
+
+  applyOutboxEvent(event) {
+    const user = useAuthStore.getState().user;
+    if (!user) return;
+    if (
+      event.type === "sent" &&
+      event.record.kind === "channel" &&
+      event.record.payload.parentId
+    ) {
+      const persisted = event.message as MessageDTO;
+      const rootId = event.record.payload.parentId;
+      set((state) => ({
+        sendingReply: false,
+        repliesByThread: {
+          ...state.repliesByThread,
+          [rootId]: [
+            ...(state.repliesByThread[rootId] ?? []).filter(
+              (item) =>
+                item.clientTempId !== event.record.clientMessageId &&
+                item.id !== persisted.id,
+            ),
+            { ...persisted, deliveryState: "sent" },
+          ],
+        },
+      }));
+      void window.orrbit.offline.deleteDraft(
+        event.record.accountId,
+        `channel:${event.record.targetId}:${rootId}`,
+      );
+      void api
+        .putChannelDraft(event.record.targetId, {
+          draftKey: rootId,
+          content: "",
+        })
+        .catch(() => undefined);
+      return;
+    }
+    const records =
+      event.type === "hydrated"
+        ? event.records.filter(
+            (record) => record.kind === "channel" && record.payload.parentId,
+          )
+        : event.type === "changed" &&
+            event.record.kind === "channel" &&
+            event.record.payload.parentId
+          ? [event.record]
+          : [];
+    for (const record of records) {
+      const rootId = record.payload.parentId!;
+      set((state) => {
+        const existing = state.repliesByThread[rootId] ?? [];
+        if (record.state === "cancelled") {
+          return {
+            repliesByThread: {
+              ...state.repliesByThread,
+              [rootId]: existing.filter(
+                (item) => item.clientTempId !== record.clientMessageId,
+              ),
+            },
+          };
+        }
+        const previous = existing.find(
+          (item) => item.clientTempId === record.clientMessageId,
+        );
+        const optimistic: MessageDTO = {
+          id: record.clientMessageId,
+          clientTempId: record.clientMessageId,
+          clientMessageId: record.clientMessageId,
+          channelId: record.targetId,
+          parentId: rootId,
+          replyToMessageId: record.payload.replyToMessageId ?? null,
+          replyTo: previous?.replyTo ?? null,
+          quotations: previous?.quotations ?? [],
+          forward: null,
+          type: "text",
+          content: record.payload.content,
+          author: {
+            id: user.id,
+            displayName: user.displayName ?? user.email,
+            avatarUrl: user.avatarUrl ?? null,
+          },
+          isEdited: record.updatedAt !== record.createdAt,
+          revisionCount: 0,
+          mentions: [],
+          channelReferences: [],
+          linkPreviews: [],
+          reactions: [],
+          attachments: previous?.attachments ?? [],
+          thread: null,
+          deliveryState: record.state === "failed" ? "failed" : "sending",
+          createdAt: record.createdAt,
+          updatedAt: record.updatedAt,
+        };
+        return {
+          repliesByThread: {
+            ...state.repliesByThread,
+            [rootId]: previous
+              ? existing.map((item) =>
+                  item.clientTempId === record.clientMessageId ? optimistic : item,
+                )
+              : [...existing, optimistic],
+          },
+        };
+      });
+    }
   },
 
   upsertThreadReply(threadRootMessageId, message) {

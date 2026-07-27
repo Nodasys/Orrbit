@@ -4,6 +4,7 @@ import { requireWorkspaceMembership } from "../../lib/permissions.js";
 
 const mentionMessageSelect = {
   id: true,
+  clientMessageId: true,
   channelId: true,
   parentId: true,
   replyToMessageId: true,

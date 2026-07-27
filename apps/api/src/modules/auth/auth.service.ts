@@ -554,14 +554,24 @@ export async function refresh(rawToken: string): Promise<AuthTokensDTO> {
     include: { user: true },
   });
 
-  if (
-    !stored ||
-    stored.revokedAt ||
-    stored.expiresAt < new Date() ||
-    stored.user.deletedAt ||
-    stored.user.disabledAt
-  ) {
+  if (!stored || stored.expiresAt < new Date() || stored.user.deletedAt || stored.user.disabledAt) {
     throw new UnauthorizedError("Invalid or expired refresh token");
+  }
+  if (stored.revokedAt) {
+    if (stored.sessionId) {
+      const now = new Date();
+      await prisma.$transaction([
+        prisma.refreshToken.updateMany({
+          where: { userId: stored.userId, sessionId: stored.sessionId, revokedAt: null },
+          data: { revokedAt: now },
+        }),
+        prisma.userSession.updateMany({
+          where: { id: stored.sessionId, userId: stored.userId, revokedAt: null },
+          data: { revokedAt: now },
+        }),
+      ]);
+    }
+    throw new UnauthorizedError("Refresh token reuse detected; session revoked");
   }
 
   if (stored.sessionId) {
@@ -577,6 +587,19 @@ export async function refresh(rawToken: string): Promise<AuthTokensDTO> {
     data: { revokedAt: new Date() },
   });
   if (claimed.count !== 1) {
+    if (stored.sessionId) {
+      const now = new Date();
+      await prisma.$transaction([
+        prisma.refreshToken.updateMany({
+          where: { userId: stored.userId, sessionId: stored.sessionId, revokedAt: null },
+          data: { revokedAt: now },
+        }),
+        prisma.userSession.updateMany({
+          where: { id: stored.sessionId, userId: stored.userId, revokedAt: null },
+          data: { revokedAt: now },
+        }),
+      ]);
+    }
     throw new UnauthorizedError("Refresh token has already been used");
   }
   return issueTokens(stored.user, undefined, stored.sessionId);

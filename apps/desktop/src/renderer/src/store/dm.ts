@@ -11,8 +11,8 @@ import {
   type ListDmConversationsQuery,
 } from "@orrbit/shared";
 import { api, ApiError } from "../lib/api.js";
-import { connectionManager } from "../lib/connection-manager.js";
-import { canSendMessages } from "../lib/connection-send-policy.js";
+import { outbox, type OutboxEvent } from "../lib/outbox.js";
+import { offlineAccountId } from "../lib/offline-account.js";
 import { socketManager } from "../lib/socket.js";
 import { useAuthStore } from "./auth.js";
 import { useUiStore } from "./ui.js";
@@ -44,7 +44,21 @@ interface DmState {
   messagesByConversation: Record<string, DmMessageDTO[]>;
   hasMoreByConversation: Record<string, boolean>;
   filter: DmFilter;
-  draftsByConversation: Record<string, { content: string; replyToMessageId: string | null }>;
+  draftsByConversation: Record<
+    string,
+    {
+      content: string;
+      replyToMessageId: string | null;
+      quotedMessageIds?: string[];
+      attachmentPlaceholders?: Array<{
+        id: string;
+        name: string;
+        size: number;
+        type: string;
+        missing?: boolean;
+      }>;
+    }
+  >;
   replyTargetByConversation: Record<string, DmMessageDTO | null>;
   quoteIdsByConversation: Record<string, string[]>;
   typingByConversation: Record<string, DmTypingUser[]>;
@@ -79,18 +93,30 @@ interface DmState {
       parentId?: string | null;
       quotedMessageIds?: string[];
       attachmentIds?: string[];
+      localAttachmentIds?: string[];
       attachmentSpoilers?: boolean[];
       captions?: Array<string | null>;
       temporary?: import("@orrbit/shared").TemporaryPolicyInput;
     },
   ) => void;
   retryMessage: (conversationId: string, clientMessageId: string) => void;
+  cancelPendingMessage: (clientMessageId: string) => void;
+  editQueuedMessage: (clientMessageId: string, content: string) => void;
+  applyOutboxEvent: (event: OutboxEvent) => void;
   syncMissedMessages: (after?: string) => Promise<void>;
   restoreSubscriptions: () => Promise<void>;
   setDraft: (
     conversationId: string,
     content: string,
     replyToMessageId?: string | null,
+    attachmentPlaceholders?: Array<{
+      id: string;
+      name: string;
+      size: number;
+      type: string;
+      missing?: boolean;
+    }>,
+    quotedMessageIds?: string[],
   ) => void;
   setReplyTarget: (conversationId: string, message: DmMessageDTO | null) => void;
   setQuoteTargets: (conversationId: string, messageIds: string[]) => void;
@@ -135,7 +161,7 @@ const initialState = {
   messagesByConversation: {} as Record<string, DmMessageDTO[]>,
   hasMoreByConversation: {} as Record<string, boolean>,
   filter: "all" as DmFilter,
-  draftsByConversation: {} as Record<string, { content: string; replyToMessageId: string | null }>,
+  draftsByConversation: {} as DmState["draftsByConversation"],
   replyTargetByConversation: {} as Record<string, DmMessageDTO | null>,
   quoteIdsByConversation: {} as Record<string, string[]>,
   typingByConversation: {} as Record<string, DmTypingUser[]>,
@@ -160,6 +186,11 @@ const initialState = {
 
 function accountUserId(): string | null {
   return useAuthStore.getState().user?.id ?? null;
+}
+
+function offlineAccountScope(): string | null {
+  const userId = accountUserId();
+  return userId ? offlineAccountId(userId) : null;
 }
 
 function peerDisplayName(conversation: DmConversationListItemDTO | DmConversationDetailDTO | null): string {
@@ -204,6 +235,27 @@ function toMessage(err: unknown): string {
   if (err instanceof ApiError) return err.message;
   if (err instanceof Error) return err.message;
   return "Unexpected error";
+}
+
+async function cachedDmRows<T>(key: string): Promise<T[] | null> {
+  const accountId = offlineAccountScope();
+  if (!accountId) return null;
+  const state = await window.orrbit.offline.load(accountId).catch(() => null);
+  const rows = state?.cache.find((item) => item.key === key)?.messages;
+  return Array.isArray(rows) ? (rows as T[]) : null;
+}
+
+function saveDmRows(key: string, targetId: string, messages: unknown[]): void {
+  const accountId = offlineAccountScope();
+  if (!accountId) return;
+  void window.orrbit.offline.putCache({
+    key,
+    accountId,
+    kind: "dm",
+    targetId,
+    updatedAt: new Date().toISOString(),
+    messages,
+  });
 }
 
 export const useDmStore = create<DmState>((set, get) => ({
@@ -619,8 +671,20 @@ export const useDmStore = create<DmState>((set, get) => ({
       if (!get().capabilities) void get().loadCapabilities();
       const page = await api.listDmConversations({ filter: nextFilter });
       set({ conversations: page.conversations, loadingConversations: false });
+      const accountId = accountUserId();
+      if (accountId) {
+        saveDmRows(`navigation:dm:${nextFilter}`, accountId, page.conversations);
+      }
     } catch (err) {
-      set({ loadingConversations: false, error: toMessage(err) });
+      const conversations =
+        (await cachedDmRows<DmConversationListItemDTO>(
+          `navigation:dm:${nextFilter}`,
+        )) ?? [];
+      set({
+        conversations,
+        loadingConversations: false,
+        error: conversations.length ? null : toMessage(err),
+      });
     }
   },
 
@@ -637,6 +701,61 @@ export const useDmStore = create<DmState>((set, get) => ({
     set({ activeConversationId: conversationId });
     useUiStore.getState().selectDm(conversationId);
     socketManager.joinDm(conversationId);
+
+    const uid = offlineAccountScope();
+    if (uid) {
+      const local = await window.orrbit.offline.load(uid).catch(() => null);
+      const draft = local?.drafts.find((item) => item.key === `dm:${conversationId}`);
+      if (
+        draft &&
+        !local?.outbox.some(
+          (item) =>
+            item.kind === "dm" &&
+            item.targetId === conversationId &&
+            item.payload.content === draft.content &&
+            item.state !== "cancelled",
+        )
+      ) {
+        set((state) => ({
+          draftsByConversation: {
+            ...state.draftsByConversation,
+            [conversationId]: {
+              content: draft.content,
+              replyToMessageId: draft.replyToMessageId ?? null,
+              quotedMessageIds: draft.quotedMessageIds ?? [],
+              attachmentPlaceholders: draft.attachmentPlaceholders ?? [],
+            },
+          },
+          quoteIdsByConversation: {
+            ...state.quoteIdsByConversation,
+            [conversationId]: draft.quotedMessageIds ?? [],
+          },
+        }));
+      }
+      const cached = local?.cache.find(
+        (item) => item.key === `messages:dm:${conversationId}`,
+      )?.messages;
+      if (cached?.length) {
+        const [detail, ...messages] = cached as [
+          DmConversationDetailDTO,
+          ...DmMessageDTO[],
+        ];
+        if (detail?.id === conversationId) {
+          set((state) => ({
+            activeDetail: detail,
+            loadingMessages: false,
+            messagesByConversation: {
+              ...state.messagesByConversation,
+              [conversationId]: messages.map(normalizeDmMessage),
+            },
+            hasMoreByConversation: {
+              ...state.hasMoreByConversation,
+              [conversationId]: false,
+            },
+          }));
+        }
+      }
+    }
 
     set({ loadingMessages: true, error: null });
     try {
@@ -656,7 +775,13 @@ export const useDmStore = create<DmState>((set, get) => ({
                 ...state.messagesByConversation,
                 [conversationId]: page.messages.map(normalizeDmMessage),
               };
-        const draftsPatch = draft
+        const localDraft = state.draftsByConversation[conversationId];
+        const draftsPatch =
+          draft &&
+          !localDraft?.content &&
+          !localDraft?.replyToMessageId &&
+          !(localDraft?.quotedMessageIds?.length ?? 0) &&
+          !(localDraft?.attachmentPlaceholders?.length ?? 0)
           ? {
               ...state.draftsByConversation,
               [conversationId]: {
@@ -678,6 +803,10 @@ export const useDmStore = create<DmState>((set, get) => ({
           conversations: upsertConversationList(state.conversations, detail),
         };
       });
+      saveDmRows(`messages:dm:${conversationId}`, conversationId, [
+        detail,
+        ...(page?.messages ?? get().messagesByConversation[conversationId] ?? []),
+      ]);
 
       const messages = get().messagesByConversation[conversationId] ?? [];
       const last = messages[messages.length - 1];
@@ -685,7 +814,12 @@ export const useDmStore = create<DmState>((set, get) => ({
         void get().markRead(conversationId, last.id);
       }
     } catch (err) {
-      set({ loadingMessages: false, error: toMessage(err) });
+      set({
+        loadingMessages: false,
+        error: get().messagesByConversation[conversationId]?.length
+          ? null
+          : toMessage(err),
+      });
     }
   },
 
@@ -705,8 +839,6 @@ export const useDmStore = create<DmState>((set, get) => ({
   },
 
   sendMessage(conversationId, input) {
-    const connection = connectionManager.getState();
-    if (!canSendMessages(connection.phase, connection.apiReachable)) return;
     const user = useAuthStore.getState().user;
     if (!user) return;
 
@@ -825,48 +957,6 @@ export const useDmStore = create<DmState>((set, get) => ({
       };
     });
 
-    void api.saveDmDraft(conversationId, { content: "", replyToMessageId: null }).catch(() => undefined);
-
-    const confirmPersisted = (persisted: DmMessageDTO) => {
-      const uid = accountUserId();
-      const normalized = { ...normalizeDmMessage(persisted), deliveryState: "sent" as const };
-      set((state) => {
-        const queuePatch = uid
-          ? {
-              sendQueueByUserId: {
-                ...state.sendQueueByUserId,
-                [uid]: (state.sendQueueByUserId[uid] ?? []).filter(
-                  (item) => item.clientMessageId !== clientMessageId,
-                ),
-              },
-            }
-          : {};
-        if (normalized.parentId) {
-          const rootId = normalized.parentId;
-          const existing = state.threadRepliesByRoot[rootId] ?? [];
-          const withoutTemp = existing.filter((item) => item.clientMessageId !== clientMessageId);
-          const withoutDuplicate = withoutTemp.filter((item) => item.id !== normalized.id);
-          return {
-            ...queuePatch,
-            threadRepliesByRoot: {
-              ...state.threadRepliesByRoot,
-              [rootId]: [...withoutDuplicate, normalized],
-            },
-          };
-        }
-        const existing = state.messagesByConversation[conversationId] ?? [];
-        const withoutTemp = existing.filter((item) => item.clientMessageId !== clientMessageId);
-        const withoutDuplicate = withoutTemp.filter((item) => item.id !== persisted.id);
-        return {
-          ...queuePatch,
-          messagesByConversation: {
-            ...state.messagesByConversation,
-            [conversationId]: [...withoutDuplicate, normalized],
-          },
-        };
-      });
-    };
-
     const markFailed = () => {
       set((state) => {
         if (parentId) {
@@ -899,30 +989,19 @@ export const useDmStore = create<DmState>((set, get) => ({
       replyToMessageId,
       parentId,
       quotedMessageIds,
-      clientMessageId,
       attachmentIds,
+      localAttachmentIds: input.localAttachmentIds,
       attachmentSpoilers,
       captions,
       temporary,
     };
-
-    const sendViaHttp = async () => {
-      const persisted = await api.createDmMessage(conversationId, payload);
-      confirmPersisted(persisted);
-    };
-
-    if (socketManager.connectionState === "connected") {
-      socketManager.sendDmMessage(conversationId, payload, (response) => {
-        if (response?.ok && response.message) {
-          confirmPersisted(response.message as DmMessageDTO);
-          return;
-        }
-        void sendViaHttp().catch(() => markFailed());
-      });
-      return;
-    }
-
-    void sendViaHttp().catch(() => markFailed());
+    void outbox.enqueue({
+      clientMessageId,
+      kind: "dm",
+      targetId: conversationId,
+      payload,
+      createdAt: optimistic.createdAt,
+    }).catch(() => markFailed());
   },
 
   retryMessage(conversationId, clientMessageId) {
@@ -931,92 +1010,124 @@ export const useDmStore = create<DmState>((set, get) => ({
     );
     if (!message || message.deliveryState !== "failed") return;
 
-    set((state) => ({
-      messagesByConversation: {
-        ...state.messagesByConversation,
-        [conversationId]: (state.messagesByConversation[conversationId] ?? []).map((item) =>
-          item.clientMessageId === clientMessageId
-            ? { ...item, deliveryState: "pending" as const }
-            : item,
-        ),
-      },
-    }));
+    void outbox.retry(clientMessageId);
+  },
 
-    const queued = (get().sendQueueByUserId[accountUserId() ?? ""] ?? []).find(
-      (item) => item.clientMessageId === clientMessageId,
-    );
-    const input = {
-      content: message.content,
-      replyToMessageId: message.replyTo?.id ?? null,
-      parentId: queued?.parentId ?? message.parentId ?? null,
-      quotedMessageIds: queued?.quotedMessageIds ?? [],
-      attachmentIds:
-        queued?.attachmentIds ??
-        (message.attachments ?? []).map((attachment) => attachment.id),
-      attachmentSpoilers: queued?.attachmentSpoilers ?? [],
-    };
+  cancelPendingMessage(clientMessageId) {
+    void outbox.cancel(clientMessageId);
+  },
 
-    const confirmPersisted = (persisted: DmMessageDTO) => {
-      const uid = accountUserId();
+  editQueuedMessage(clientMessageId, content) {
+    void outbox.edit(clientMessageId, content);
+  },
+
+  applyOutboxEvent(event) {
+    const user = useAuthStore.getState().user;
+    if (!user) return;
+    if (event.type === "sent" && event.record.kind === "dm") {
+      const persisted = normalizeDmMessage(event.message as DmMessageDTO);
+      const conversationId = event.record.targetId;
       set((state) => {
-        const existing = state.messagesByConversation[conversationId] ?? [];
-        const withoutTemp = existing.filter((item) => item.clientMessageId !== clientMessageId);
-        const withoutDuplicate = withoutTemp.filter((item) => item.id !== persisted.id);
+        const without = (state.messagesByConversation[conversationId] ?? []).filter(
+          (item) =>
+            item.clientMessageId !== event.record.clientMessageId &&
+            item.id !== persisted.id,
+        );
         return {
           messagesByConversation: {
             ...state.messagesByConversation,
             [conversationId]: [
-              ...withoutDuplicate,
-              { ...normalizeDmMessage(persisted), deliveryState: "sent" as const },
+              ...without,
+              { ...persisted, deliveryState: "sent" as const },
             ],
           },
-          sendQueueByUserId: uid
-            ? {
-                ...state.sendQueueByUserId,
-                [uid]: (state.sendQueueByUserId[uid] ?? []).filter(
-                  (item) => item.clientMessageId !== clientMessageId,
-                ),
-              }
-            : state.sendQueueByUserId,
+          sendQueueByUserId: {
+            ...state.sendQueueByUserId,
+            [user.id]: (state.sendQueueByUserId[user.id] ?? []).filter(
+              (item) => item.clientMessageId !== event.record.clientMessageId,
+            ),
+          },
         };
       });
-    };
-
-    const markFailed = () => {
-      set((state) => ({
-        messagesByConversation: {
-          ...state.messagesByConversation,
-          [conversationId]: (state.messagesByConversation[conversationId] ?? []).map((item) =>
-            item.clientMessageId === clientMessageId
-              ? { ...item, deliveryState: "failed" as const }
-              : item,
-          ),
-        },
-      }));
-    };
-
-    if (socketManager.connectionState === "connected") {
-      socketManager.sendDmMessage(
-        conversationId,
-        { ...input, clientMessageId },
-        (response) => {
-          if (response?.ok && response.message) {
-            confirmPersisted(response.message as DmMessageDTO);
-            return;
-          }
-          void api
-            .createDmMessage(conversationId, { ...input, clientMessageId })
-            .then(confirmPersisted)
-            .catch(() => markFailed());
-        },
+      void window.orrbit.offline.deleteDraft(
+        event.record.accountId,
+        `dm:${conversationId}`,
       );
+      void api
+        .saveDmDraft(conversationId, { content: "", replyToMessageId: null })
+        .catch(() => undefined);
       return;
     }
-
-    void api
-      .createDmMessage(conversationId, { ...input, clientMessageId })
-      .then(confirmPersisted)
-      .catch(() => markFailed());
+    const records =
+      event.type === "hydrated"
+        ? event.records.filter((record) => record.kind === "dm")
+        : event.type === "changed" && event.record.kind === "dm"
+          ? [event.record]
+          : [];
+    for (const record of records) {
+      if (record.lastErrorCode === "MISSING_ATTACHMENT") {
+        set({ error: "An attachment source file was moved or deleted." });
+      }
+      set((state) => {
+        const existing = state.messagesByConversation[record.targetId] ?? [];
+        if (record.state === "cancelled") {
+          return {
+            messagesByConversation: {
+              ...state.messagesByConversation,
+              [record.targetId]: existing.filter(
+                (item) => item.clientMessageId !== record.clientMessageId,
+              ),
+            },
+          };
+        }
+        const previous = existing.find(
+          (item) => item.clientMessageId === record.clientMessageId,
+        );
+        const optimistic: DmMessageDTO = {
+          id: record.clientMessageId,
+          conversationId: record.targetId,
+          senderId: user.id,
+          sender: {
+            id: user.id,
+            username: user.username ?? user.email,
+            displayName: user.displayName ?? user.email,
+            avatarUrl: user.avatarUrl ?? null,
+            customStatus: null,
+            presenceStatus: null,
+            nickname: null,
+          },
+          type: "text",
+          systemKind: null,
+          content: record.payload.content,
+          replyTo: previous?.replyTo ?? null,
+          parentId: record.payload.parentId ?? null,
+          quotations: previous?.quotations ?? [],
+          thread: null,
+          forward: null,
+          reactions: [],
+          attachments: previous?.attachments ?? [],
+          editedAt: record.updatedAt !== record.createdAt ? record.updatedAt : null,
+          revisionCount: 0,
+          deletedAt: null,
+          deletedForEveryone: false,
+          hiddenForMe: false,
+          clientMessageId: record.clientMessageId,
+          sequence: previous?.sequence ?? String(Date.parse(record.createdAt)),
+          createdAt: record.createdAt,
+          deliveryState: record.state === "failed" ? "failed" : "pending",
+        };
+        return {
+          messagesByConversation: {
+            ...state.messagesByConversation,
+            [record.targetId]: previous
+              ? existing.map((item) =>
+                  item.clientMessageId === record.clientMessageId ? optimistic : item,
+                )
+              : [...existing, optimistic],
+          },
+        };
+      });
+    }
   },
 
   async syncMissedMessages(after) {
@@ -1061,13 +1172,21 @@ export const useDmStore = create<DmState>((set, get) => ({
     await get().loadConversations();
   },
 
-  setDraft(conversationId, content, replyToMessageId = null) {
+  setDraft(
+    conversationId,
+    content,
+    replyToMessageId = null,
+    attachmentPlaceholders = [],
+    quotedMessageIds = [],
+  ) {
     set((state) => ({
       draftsByConversation: {
         ...state.draftsByConversation,
         [conversationId]: {
           content: content.slice(0, DM_LIMITS.DRAFT_MAX_LENGTH),
           replyToMessageId,
+          quotedMessageIds,
+          attachmentPlaceholders,
         },
       },
       conversations: state.conversations.map((item) =>
@@ -1085,6 +1204,28 @@ export const useDmStore = create<DmState>((set, get) => ({
         draftTimers.delete(conversationId);
         const draft = get().draftsByConversation[conversationId];
         if (!draft) return;
+        const uid = offlineAccountScope();
+        const hasDraft =
+          Boolean(draft.content || draft.replyToMessageId) ||
+          (draft.quotedMessageIds?.length ?? 0) > 0 ||
+          (draft.attachmentPlaceholders?.length ?? 0) > 0;
+        const pending = outbox.hasPending("dm", conversationId);
+        if (uid && hasDraft) {
+          void window.orrbit.offline.putDraft({
+            key: `dm:${conversationId}`,
+            accountId: uid,
+            kind: "dm",
+            targetId: conversationId,
+            content: draft.content,
+            replyToMessageId: draft.replyToMessageId,
+            quotedMessageIds: draft.quotedMessageIds,
+            attachmentPlaceholders: draft.attachmentPlaceholders,
+            updatedAt: new Date().toISOString(),
+          });
+        } else if (uid && !pending) {
+          void window.orrbit.offline.deleteDraft(uid, `dm:${conversationId}`);
+        }
+        if (!draft.content && pending) return;
         void api
           .saveDmDraft(conversationId, {
             content: draft.content,
@@ -1096,19 +1237,23 @@ export const useDmStore = create<DmState>((set, get) => ({
   },
 
   setReplyTarget(conversationId, message) {
+    const draft = get().draftsByConversation[conversationId] ?? {
+      content: "",
+      replyToMessageId: null,
+    };
     set((state) => ({
       replyTargetByConversation: {
         ...state.replyTargetByConversation,
         [conversationId]: message,
       },
-      draftsByConversation: {
-        ...state.draftsByConversation,
-        [conversationId]: {
-          content: state.draftsByConversation[conversationId]?.content ?? "",
-          replyToMessageId: message?.id ?? null,
-        },
-      },
     }));
+    get().setDraft(
+      conversationId,
+      draft.content,
+      message?.id ?? null,
+      draft.attachmentPlaceholders,
+      draft.quotedMessageIds,
+    );
   },
 
   typingStart(conversationId) {
@@ -1220,18 +1365,35 @@ export const useDmStore = create<DmState>((set, get) => ({
   },
 
   setQuoteTargets(conversationId, messageIds) {
+    const next = messageIds.slice(0, DM_LIMITS.MULTI_SELECT_LIMIT);
     set((state) => ({
       quoteIdsByConversation: {
         ...state.quoteIdsByConversation,
-        [conversationId]: messageIds.slice(0, DM_LIMITS.MULTI_SELECT_LIMIT),
+        [conversationId]: next,
       },
     }));
+    const draft = get().draftsByConversation[conversationId];
+    get().setDraft(
+      conversationId,
+      draft?.content ?? "",
+      draft?.replyToMessageId ?? null,
+      draft?.attachmentPlaceholders,
+      next,
+    );
   },
 
   clearQuoteTargets(conversationId) {
     set((state) => ({
       quoteIdsByConversation: { ...state.quoteIdsByConversation, [conversationId]: [] },
     }));
+    const draft = get().draftsByConversation[conversationId];
+    get().setDraft(
+      conversationId,
+      draft?.content ?? "",
+      draft?.replyToMessageId ?? null,
+      draft?.attachmentPlaceholders,
+      [],
+    );
   },
 
   enterSelectionMode(messageIds = []) {
@@ -1431,25 +1593,7 @@ export const useDmStore = create<DmState>((set, get) => ({
   },
 
   flushSendQueue() {
-    const uid = accountUserId();
-    if (!uid) return;
-    const queue = get().sendQueueByUserId[uid] ?? [];
-    if (queue.length === 0) return;
-
-    const pending = [...queue];
-    set((state) => ({
-      sendQueueByUserId: { ...state.sendQueueByUserId, [uid]: [] },
-    }));
-
-    for (const item of pending) {
-      const existing = (get().messagesByConversation[item.conversationId] ?? []).find(
-        (message) => message.clientMessageId === item.clientMessageId,
-      );
-      if (existing?.deliveryState === "sent") continue;
-      if (existing?.deliveryState === "failed" || existing?.deliveryState === "pending") {
-        get().retryMessage(item.conversationId, item.clientMessageId);
-      }
-    }
+    void outbox.flush();
   },
 
   reset() {

@@ -8,8 +8,10 @@ import { readMachineSettings, registerMachineSettingsHandlers } from "./machine-
 import { registerInstanceConnectionHandlers } from "./instance-connection.js";
 import { registerExternalLinkHandlers } from "./external-link.js";
 import { registerDesktopNotificationHandlers } from "./desktop-notifications.js";
-import { registerDesktopUpdateHandlers, prepareDesktopUpdatesBeforeWindow, registerDesktopUpdateLifecycle, setDesktopUpdateProgressReporter, startDesktopUpdateScheduler } from "./desktop-updates.js";
+import { registerOfflineStoreHandlers } from "./offline-store.js";
+import { registerDesktopUpdateHandlers, prepareDesktopUpdatesBeforeWindow, registerDesktopUpdateLifecycle, setDesktopUpdateProgressReporter, startDesktopUpdateScheduler, markDesktopUpdateHealthy } from "./desktop-updates.js";
 import { PRESENCE_IDLE_CHANNELS } from "./presence-idle.js";
+import { DEEP_LINK_CHANNELS } from "../ipc-channels.js";
 import {
   installDevToolsGuards,
   openDockedDevTools,
@@ -19,7 +21,6 @@ import {
 import {
   dispatchDeepLink,
   consumePendingDeepLink,
-  DEEP_LINK_CHANNELS,
   findDeepLink,
   flushPendingDeepLink,
   registerDeepLinkProtocol,
@@ -29,10 +30,16 @@ import {
 } from "./desktop-integration.js";
 import { DESKTOP_INTEGRATION_CHANNELS } from "./desktop-integration-channels.js";
 import { findDesktopLaunchAction } from "./desktop-integration-core.js";
+import {
+  attachRecoveryToWindow,
+  prepareAppRecovery,
+  registerRecoveryHandlers,
+} from "./app-recovery.js";
 
 // Before ready: AppUserModelID, product name, stable userData path.
 applyAppIdentity();
 registerDeepLinkProtocol();
+prepareAppRecovery();
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 let desktopIntegration: DesktopIntegration | null = null;
@@ -135,13 +142,14 @@ function createWindow(icon: Electron.NativeImage | undefined): BrowserWindow {
     autoHideMenuBar: true,
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
     webPreferences: {
-      preload: join(__dirname, "../preload/index.mjs"),
+      preload: join(__dirname, "../preload/index.cjs"),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
     },
   });
   mainWindow = win;
+  attachRecoveryToWindow(win);
   desktopIntegration?.attachWindow(win);
 
   win.once("ready-to-show", () => {
@@ -221,10 +229,12 @@ app.whenReady().then(async () => {
   }
 
   registerSessionHandlers(ipcMain);
+  registerRecoveryHandlers(ipcMain, markDesktopUpdateHealthy);
   registerMachineSettingsHandlers(ipcMain);
   registerInstanceConnectionHandlers(ipcMain);
   registerExternalLinkHandlers(ipcMain);
   registerDesktopNotificationHandlers();
+  registerOfflineStoreHandlers(ipcMain);
   registerDesktopUpdateHandlers(ipcMain);
   registerDevToolsHandlers(ipcMain);
   registerAppActivityHandlers();

@@ -10,6 +10,7 @@ import {
   shouldFlashForAttention,
   tooltipFor,
   visibleRecentConversations,
+  windowCloseAction,
 } from "./desktop-integration-core.js";
 
 const connectedState = sanitizeDesktopState({
@@ -145,4 +146,23 @@ test("accepts only explicit jump-list actions", () => {
   assert.equal(findDesktopLaunchAction(["Orrbit.exe", "--action=new-message"]), "new-message");
   assert.equal(findDesktopLaunchAction(["Orrbit.exe", "--action=quit"]), "quit");
   assert.equal(findDesktopLaunchAction(["Orrbit.exe", "--action=../../cmd"]), null);
+});
+
+test("window close hides by default but never blocks an explicit or system quit", () => {
+  assert.equal(
+    windowCloseAction({ isQuitting: false, behavior: "tray", hasTray: true }),
+    "hide",
+  );
+  assert.equal(
+    windowCloseAction({ isQuitting: false, behavior: "tray", hasTray: false }),
+    "minimize",
+  );
+  assert.equal(
+    windowCloseAction({ isQuitting: false, behavior: "quit", hasTray: true }),
+    "quit",
+  );
+  assert.equal(
+    windowCloseAction({ isQuitting: true, behavior: "tray", hasTray: true }),
+    "allow",
+  );
 });

@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { redactSensitive } from "@orrbit/shared";
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -19,7 +20,11 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   override componentDidCatch(error: Error, info: ErrorInfo): void {
     if (import.meta.env.DEV) {
-      console.error("[Orrbit] UI error boundary caught:", error, info.componentStack);
+      console.error(
+        "[Orrbit] UI error boundary caught:",
+        redactSensitive(error),
+        redactSensitive(info.componentStack),
+      );
     }
   }
 

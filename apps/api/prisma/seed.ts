@@ -833,7 +833,7 @@ async function main() {
     ]);
 
   console.log("Seed complete:");
-  console.log(`  User:          ${email} / ${password}`);
+  console.log(`  User:          ${email} / [password redacted]`);
   console.log(`  Workspace:     ${workspace.name} (${workspace.slug})`);
   console.log(`  Users:         ${users.length}`);
   console.log(`  Channels:      ${[...channels.keys()].join(", ")}`);

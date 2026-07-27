@@ -10,6 +10,9 @@ import type {
 import { LIMITS, isBlankMessageContent } from "@orrbit/shared";
 import { api } from "../lib/api.js";
 import { useChatStore } from "../store/chat.js";
+import { useAuthStore } from "../store/auth.js";
+import { offlineAccountId } from "../lib/offline-account.js";
+import { outbox } from "../lib/outbox.js";
 import { canSendMessages } from "../lib/connection-send-policy.js";
 import { useConnectionStore } from "../store/connection.js";
 import { useMessageUiStore } from "../store/messageUi.js";
@@ -30,6 +33,7 @@ import { VoiceRecorder } from "./composer/VoiceRecorder.js";
 import { ScheduleMessagePopover } from "./composer/ScheduleMessagePopover.js";
 import { TemporaryMessagePicker } from "./composer/TemporaryMessagePicker.js";
 import { ComposerMoreItem, ComposerMoreMenu } from "./composer/ComposerMoreMenu.js";
+import type { OfflineAttachmentPlaceholder } from "../../../preload/bridge-types.js";
 
 const EMPTY_QUOTE_IDS: string[] = [];
 const EMPTY_MESSAGES: MessageDTO[] = [];
@@ -56,6 +60,7 @@ export function MessageComposer({
   const sendGifMessage = useChatStore((s) => s.sendGifMessage);
   const sendThreadReply = useThreadStore((s) => s.sendThreadReply);
   const quoteIds = useChatStore((s) => s.quoteIdsByChannel[channelId] ?? EMPTY_QUOTE_IDS);
+  const setQuoteTargets = useChatStore((s) => s.setQuoteTargets);
   const clearQuoteTargets = useChatStore((s) => s.clearQuoteTargets);
   const messages = useChatStore((s) => s.messagesByChannel[channelId] ?? EMPTY_MESSAGES);
   const replyTarget = useMessageUiStore((s) => s.replyTarget);
@@ -65,8 +70,12 @@ export function MessageComposer({
   const channels = useChatStore((s) => s.channels);
   const connectionPhase = useConnectionStore((s) => s.phase);
   const apiReachable = useConnectionStore((s) => s.apiReachable);
+  const accountId = useAuthStore((s) =>
+    s.user ? offlineAccountId(s.user.id) : null,
+  );
   const canSend = canSendMessages(connectionPhase, apiReachable);
-  const composerBlocked = !canSend || disabled;
+  const composerBlocked = disabled;
+  const attachmentsBlocked = disabled || !canSend;
   const showWaitingHint = !canSend && connectionPhase !== "initializing";
 
   const [value, setValue] = useState("");
@@ -79,6 +88,7 @@ export function MessageComposer({
   const [scheduleFor, setScheduleFor] = useState<string | null>(null);
   const [scheduleTz, setScheduleTz] = useState<string>("");
   const [temporary, setTemporary] = useState<TemporaryPolicyInput | null>(null);
+  const [deferredFiles, setDeferredFiles] = useState<OfflineAttachmentPlaceholder[]>([]);
   const typingRef = useRef(false);
   const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const composerRef = useRef<MentionComposerHandle>(null);
@@ -86,17 +96,32 @@ export function MessageComposer({
   const dragDepth = useRef(0);
   const [dragOver, setDragOver] = useState(false);
   const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const skipNextDraftSave = useRef(false);
 
   const draftKey = threadRootMessageId ?? "main";
   const attachments = useComposerAttachments(
     { channelId },
-    { blocked: composerBlocked, capabilities },
+    { blocked: attachmentsBlocked, capabilities },
   );
 
   const gifsEnabled =
     gifSettings?.gifsEnabled !== false && gifSettings?.provider !== "disabled";
   const activeReply =
     !threadRootMessageId && replyTarget?.channelId === channelId ? replyTarget : null;
+
+  const handleFiles = async (files: File[]) => {
+    if (!files.length) return;
+    if (canSend) {
+      await attachments.uploadFiles(files);
+      return;
+    }
+    if (!accountId) return;
+    const available = files.slice(0, Math.max(0, 10 - deferredFiles.length));
+    for (const file of available) {
+      const staged = await window.orrbit.offline.stageFile(accountId, file);
+      setDeferredFiles((current) => [...current, staged]);
+    }
+  };
 
   useEffect(() => {
     void api.getComposerCapabilities().then((r) => setCapabilities(r.capabilities));
@@ -108,10 +133,72 @@ export function MessageComposer({
     setTemporary(null);
     setVoiceOpen(false);
     stopTyping();
-    void api.getChannelDraft(channelId, draftKey).then((r) => {
-      if (r.draft?.content) setValue(r.draft.content);
-    });
-  }, [channelId, draftKey]);
+    if (accountId) {
+      void window.orrbit.offline.load(accountId).then((state) => {
+        const local = state.drafts.find(
+          (item) => item.key === `channel:${channelId}:${draftKey}`,
+        );
+        if (
+          local &&
+          (local.content ||
+            local.replyToMessageId ||
+            local.scheduledFor ||
+            (local.quotedMessageIds?.length ?? 0) > 0 ||
+            (local.attachmentPlaceholders?.length ?? 0) > 0) &&
+          !state.outbox.some(
+            (item) =>
+              item.kind === "channel" &&
+              item.targetId === channelId &&
+              item.payload.content === local.content &&
+              item.state !== "cancelled",
+          )
+        ) {
+          setValue(local.content);
+          setScheduleFor(local.scheduledFor ?? null);
+          setScheduleTz(local.scheduleTimezone ?? "");
+          setQuoteTargets(channelId, local.quotedMessageIds ?? []);
+          if (local.replyToMessageId && !threadRootMessageId) {
+            const reply = messages.find(
+              (item) => item.id === local.replyToMessageId,
+            );
+            setReplyTarget(
+              reply
+                ? {
+                    messageId: reply.id,
+                    channelId: reply.channelId,
+                    authorName: reply.author.displayName,
+                    excerpt: reply.content.replace(/\s+/g, " ").trim().slice(0, 120),
+                    type: reply.type,
+                    deleted: false,
+                  }
+                : {
+                    messageId: local.replyToMessageId,
+                    channelId,
+                    authorName: "Message",
+                    excerpt: "Reply context",
+                    type: "text",
+                    deleted: false,
+                  },
+            );
+          }
+          const ids = new Set(
+            local.attachmentPlaceholders?.map((item) => item.id) ?? [],
+          );
+          setDeferredFiles(
+            state.attachments.filter((item) => ids.has(item.id)),
+          );
+        }
+      });
+    }
+    void api
+      .getChannelDraft(channelId, draftKey)
+      .then((r) => {
+        if (r.draft?.content) {
+          setValue((current) => current || r.draft!.content);
+        }
+      })
+      .catch(() => undefined);
+  }, [accountId, channelId, draftKey]);
 
   useEffect(() => {
     if (!activeWorkspaceId) {
@@ -131,13 +218,40 @@ export function MessageComposer({
     const batch = incomingFiles;
     onIncomingFilesConsumed?.();
     if (capabilities?.dragDropUploadsEnabled !== false) {
-      void attachments.uploadFiles(batch);
+      void handleFiles(batch);
     }
   }, [incomingFiles]);
 
   useEffect(() => {
+    if (skipNextDraftSave.current) {
+      skipNextDraftSave.current = false;
+      return;
+    }
     if (draftTimer.current) clearTimeout(draftTimer.current);
-    draftTimer.current = setTimeout(() => {
+    const save = () => {
+      if (accountId) {
+        void window.orrbit.offline.putDraft({
+          key: `channel:${channelId}:${draftKey}`,
+          accountId,
+          kind: "channel",
+          targetId: channelId,
+          workspaceId: activeWorkspaceId,
+          threadId: threadRootMessageId ?? null,
+          content: value,
+          replyToMessageId: activeReply?.messageId ?? null,
+          quotedMessageIds: quoteIds,
+          attachmentPlaceholders: deferredFiles.map((file) => ({
+            id: file.id,
+            name: file.name,
+            size: file.size,
+            type: file.type,
+            missing: file.missing,
+          })),
+          scheduledFor: scheduleFor,
+          scheduleTimezone: scheduleTz || null,
+          updatedAt: new Date().toISOString(),
+        });
+      }
       void api
         .putChannelDraft(channelId, {
           draftKey,
@@ -145,11 +259,27 @@ export function MessageComposer({
           replyToMessageId: activeReply?.messageId ?? null,
         })
         .catch(() => undefined);
-    }, 600);
-    return () => {
-      if (draftTimer.current) clearTimeout(draftTimer.current);
     };
-  }, [value, channelId, draftKey, activeReply?.messageId]);
+    draftTimer.current = setTimeout(save, 600);
+    return () => {
+      if (draftTimer.current) {
+        clearTimeout(draftTimer.current);
+        save();
+      }
+    };
+  }, [
+    value,
+    accountId,
+    activeWorkspaceId,
+    channelId,
+    draftKey,
+    threadRootMessageId,
+    activeReply?.messageId,
+    quoteIds,
+    deferredFiles,
+    scheduleFor,
+    scheduleTz,
+  ]);
 
   const startTyping = () => {
     if (!typingRef.current) {
@@ -185,11 +315,16 @@ export function MessageComposer({
     mentionedChannelIds: string[];
   }) => {
     const trimmed = payload.content.trim();
-    if (isBlankMessageContent(trimmed) && attachments.readyAttachments.length === 0) return;
+    if (
+      isBlankMessageContent(trimmed) &&
+      attachments.readyAttachments.length === 0 &&
+      deferredFiles.length === 0
+    ) return;
     if (composerBlocked || attachments.hasUploading) return;
     if (attachments.hasFailed) return;
 
     if (scheduleFor && capabilities?.scheduledMessagesEnabled) {
+      if (!canSend || deferredFiles.length > 0) return;
       void api
         .createScheduledMessage({
           channelId,
@@ -222,28 +357,23 @@ export function MessageComposer({
     }
 
     if (threadRootMessageId) {
-      if (isBlankMessageContent(trimmed) && attachments.readyAttachments.length === 0) return;
-      if (attachments.readyAttachments.length > 0) {
-        void api.createMessage(channelId, {
-          content: isBlankMessageContent(trimmed)
-            ? ""
-            : trimmed.slice(0, LIMITS.MESSAGE_MAX_LENGTH),
-          parentId: threadRootMessageId,
-          mentionedUserIds: payload.mentionedUserIds,
-          mentionedChannelIds: payload.mentionedChannelIds,
-          attachmentIds: attachments.attachmentIds,
-          attachmentSpoilers: attachments.attachmentSpoilers,
-          captions: attachments.captions,
-          temporary: temporary ?? undefined,
-          clientMessageId: `thread-${crypto.randomUUID()}`,
-        });
-      } else {
-        sendThreadReply(channelId, threadRootMessageId, {
-          content: trimmed.slice(0, LIMITS.MESSAGE_MAX_LENGTH),
-          mentionedUserIds: payload.mentionedUserIds,
-          mentionedChannelIds: payload.mentionedChannelIds,
-        });
-      }
+      if (
+        isBlankMessageContent(trimmed) &&
+        attachments.readyAttachments.length === 0 &&
+        deferredFiles.length === 0
+      ) return;
+      sendThreadReply(channelId, threadRootMessageId, {
+        content: isBlankMessageContent(trimmed)
+          ? ""
+          : trimmed.slice(0, LIMITS.MESSAGE_MAX_LENGTH),
+        mentionedUserIds: payload.mentionedUserIds,
+        mentionedChannelIds: payload.mentionedChannelIds,
+        attachmentIds: attachments.attachmentIds,
+        localAttachmentIds: deferredFiles.map((file) => file.id),
+        attachmentSpoilers: attachments.attachmentSpoilers,
+        captions: attachments.captions,
+        temporary: temporary ?? undefined,
+      });
     } else {
       sendMessage(channelId, {
         content: isBlankMessageContent(trimmed) ? "" : trimmed.slice(0, LIMITS.MESSAGE_MAX_LENGTH),
@@ -252,6 +382,7 @@ export function MessageComposer({
         replyToMessageId: activeReply?.messageId ?? null,
         quotedMessageIds: quoteIds,
         attachmentIds: attachments.attachmentIds,
+        localAttachmentIds: deferredFiles.map((file) => file.id),
         attachmentSpoilers: attachments.attachmentSpoilers,
         captions: attachments.captions,
         temporary: temporary ?? undefined,
@@ -260,11 +391,15 @@ export function MessageComposer({
       clearQuoteTargets(channelId);
     }
     setValue("");
+    skipNextDraftSave.current = true;
     attachments.clearPending();
+    setDeferredFiles([]);
     setTemporary(null);
     setVoiceOpen(false);
     stopTyping();
-    void api.putChannelDraft(channelId, { draftKey, content: "" });
+    if (!outbox.hasPending("channel", channelId)) {
+      void api.putChannelDraft(channelId, { draftKey, content: "" });
+    }
   };
 
   const onGifSelect = (gif: GifItemDTO) => {
@@ -313,7 +448,7 @@ export function MessageComposer({
         if (hasFolder) {
           return;
         }
-        if (files.length) void attachments.uploadFiles(files);
+        if (files.length) void handleFiles(files);
       }}
       onPaste={(event) => {
         if (capabilities?.clipboardImagesEnabled === false) return;
@@ -323,7 +458,7 @@ export function MessageComposer({
         if (pasted.text) {
           setValue((prev) => (prev ? `${prev}\n${pasted.text}` : pasted.text!));
         }
-        void attachments.uploadFiles(pasted.files);
+        void handleFiles(pasted.files);
       }}
     >
       <DropOverlay
@@ -387,6 +522,32 @@ export function MessageComposer({
         spoilersEnabled={capabilities?.spoilersEnabled !== false}
         originalEnabled={capabilities?.originalFileUploadsEnabled !== false}
       />
+      {deferredFiles.length > 0 && (
+        <div className="mb-2 space-y-1 rounded-md border border-border bg-bg-panel p-2">
+          {deferredFiles.map((file) => (
+            <div key={file.id} className="flex items-center justify-between gap-2 text-xs">
+              <span className={cn("truncate", file.missing && "text-danger")}>
+                {file.name}
+                {file.missing ? " — source file missing" : " — queued for upload"}
+              </span>
+              <button
+                type="button"
+                className="text-content-faint hover:text-danger"
+                onClick={() => {
+                  if (accountId) {
+                    void window.orrbit.offline.deleteFile(accountId, file.id);
+                  }
+                  setDeferredFiles((items) =>
+                    items.filter((item) => item.id !== file.id),
+                  );
+                }}
+              >
+                {t("common.cancel")}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
 
       {voiceOpen && capabilities?.voiceMessagesEnabled && (
         <div className="mb-2">
@@ -419,7 +580,7 @@ export function MessageComposer({
           onChange={(event) => {
             const files = [...(event.target.files ?? [])];
             event.target.value = "";
-            if (files.length) void attachments.uploadFiles(files);
+            if (files.length) void handleFiles(files);
           }}
         />
         <button
@@ -533,7 +694,9 @@ export function MessageComposer({
           onClick={() => composerRef.current?.submit()}
           disabled={
             composerBlocked ||
-            (isBlankMessageContent(value) && attachments.readyAttachments.length === 0) ||
+            (isBlankMessageContent(value) &&
+              attachments.readyAttachments.length === 0 &&
+              deferredFiles.length === 0) ||
             attachments.hasUploading ||
             attachments.hasFailed
           }

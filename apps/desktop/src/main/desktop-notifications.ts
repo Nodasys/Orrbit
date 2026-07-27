@@ -8,15 +8,16 @@ import {
   nativeImage,
   type NativeImage,
 } from "electron";
+import { BADGE_CHANNELS } from "../ipc-channels.js";
 import { ORRBIT_PRODUCT_NAME } from "./app-identity.js";
-
-const BADGE_CHANNELS = {
-  SET: "desktop:badge:set",
-  NOTIFY: "desktop:notification:show",
-  CLICK: "desktop:notification:click",
-} as const;
+import {
+  validateDeepLinkCommand,
+  type DeepLinkCommand,
+} from "./deep-link-url.js";
+import { rememberStableNotification } from "./desktop-notification-core.js";
 
 const overlayCache = new Map<string, NativeImage>();
+const shownNotifications = new Set<string>();
 
 function resolveNotificationIcon(): NativeImage | undefined {
   const resourcesPath = process.resourcesPath;
@@ -123,6 +124,7 @@ export function registerDesktopNotificationHandlers(): void {
         title: string;
         body: string;
         notificationId: string;
+        command: DeepLinkCommand;
         silent?: boolean;
       },
     ) => {
@@ -138,6 +140,10 @@ export function registerDesktopNotificationHandlers(): void {
         (payload.silent !== undefined && typeof payload.silent !== "boolean")
       ) {
         throw new Error("Invalid desktop notification payload");
+      }
+      validateDeepLinkCommand(payload.command);
+      if (!rememberStableNotification(shownNotifications, payload.notificationId)) {
+        return { ok: true, deduplicated: true };
       }
       if (!Notification.isSupported()) return { ok: false, reason: "unsupported" };
 
@@ -157,6 +163,7 @@ export function registerDesktopNotificationHandlers(): void {
           win.focus();
           win.webContents.send(BADGE_CHANNELS.CLICK, {
             notificationId: payload.notificationId,
+            command: payload.command,
           });
         }
       });
@@ -170,5 +177,3 @@ export function registerDesktopNotificationHandlers(): void {
 function appDockSetBadge(text: string): void {
   app.dock?.setBadge(text);
 }
-
-export { BADGE_CHANNELS };

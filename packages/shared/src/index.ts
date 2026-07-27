@@ -52,6 +52,7 @@ export * from "./utils/username.js";
 export * from "./utils/image-validation.js";
 export * from "./utils/image-crop-math.js";
 export * from "./utils/spoilers.js";
+export * from "./utils/redaction.js";
 
 export * from "./types/dto.js";
 export * from "./types/dm-dto.js";

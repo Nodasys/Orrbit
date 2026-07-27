@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useUiStore } from "../../store/ui.js";
 import { Button } from "../ui/Button.js";
+import { outbox } from "../../lib/outbox.js";
 
 /**
  * Non-blocking banner for desktop update-ready / available events.
@@ -51,6 +52,9 @@ export function DesktopUpdateHost() {
         setBanner({ kind: "ready", version: event.version });
       } else if (event.type === "update-available") {
         setBanner({ kind: "available", version: event.version });
+      } else if (event.type === "prepare-install") {
+        window.dispatchEvent(new Event("orrbit:flush-drafts"));
+        void outbox.flush();
       }
     });
 

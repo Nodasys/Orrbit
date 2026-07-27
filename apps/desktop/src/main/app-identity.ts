@@ -21,7 +21,12 @@ export function applyAppIdentity(): void {
   const previousUserData = app.getPath("userData");
   app.setName(ORRBIT_PRODUCT_NAME);
 
-  const nextUserData = join(app.getPath("appData"), ORRBIT_PRODUCT_NAME);
+  const hasUserDataOverride = process.argv.some(
+    (arg) => arg === "--user-data-dir" || arg.startsWith("--user-data-dir="),
+  );
+  const nextUserData = hasUserDataOverride
+    ? previousUserData
+    : join(app.getPath("appData"), ORRBIT_PRODUCT_NAME);
   if (previousUserData !== nextUserData) {
     migrateUserDataIfNeeded(previousUserData, nextUserData);
     app.setPath("userData", nextUserData);

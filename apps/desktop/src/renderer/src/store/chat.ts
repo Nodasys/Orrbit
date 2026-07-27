@@ -14,8 +14,8 @@ import {
   type WorkspaceMemberDTO,
 } from "@orrbit/shared";
 import { api, ApiError } from "../lib/api.js";
-import { connectionManager } from "../lib/connection-manager.js";
-import { canSendMessages } from "../lib/connection-send-policy.js";
+import { outbox, type OutboxEvent } from "../lib/outbox.js";
+import { offlineAccountId } from "../lib/offline-account.js";
 import { socketManager } from "../lib/socket.js";
 import { useAuthStore } from "./auth.js";
 
@@ -82,28 +82,17 @@ interface ChatState {
       replyToMessageId?: string | null;
       quotedMessageIds?: string[];
       attachmentIds?: string[];
+      localAttachmentIds?: string[];
       attachmentSpoilers?: boolean[];
       captions?: Array<string | null>;
       temporary?: import("@orrbit/shared").TemporaryPolicyInput;
     },
   ): void;
-  sendMessageViaHttp(
-    channelId: string,
-    input: {
-      content: string;
-      mentionedUserIds?: string[];
-      mentionedChannelIds?: string[];
-      replyToMessageId?: string | null;
-      quotedMessageIds?: string[];
-      attachmentIds?: string[];
-      attachmentSpoilers?: boolean[];
-      captions?: Array<string | null>;
-      temporary?: import("@orrbit/shared").TemporaryPolicyInput;
-    },
-    clientMessageId: string,
-  ): Promise<void>;
   toggleReaction: (channelId: string, messageId: string, emoji: string) => Promise<void>;
   retryMessage: (channelId: string, clientTempId: string) => void;
+  cancelPendingMessage: (clientTempId: string) => void;
+  editQueuedMessage: (clientTempId: string, content: string) => void;
+  applyOutboxEvent: (event: OutboxEvent) => void;
   sendGifMessage: (channelId: string, gif: import("@orrbit/shared").GifItemDTO, parentId?: string | null) => Promise<void>;
   syncMissedMessages: (channelId: string) => Promise<void>;
   restoreSubscriptions: () => Promise<void>;
@@ -186,6 +175,36 @@ function patchMessageFlag(
   return next;
 }
 
+async function cachedRows<T>(key: string): Promise<T[] | null> {
+  const userId = useAuthStore.getState().user?.id;
+  if (!userId) return null;
+  const accountId = offlineAccountId(userId);
+  const state = await window.orrbit.offline.load(accountId).catch(() => null);
+  const rows = state?.cache.find((item) => item.key === key)?.messages;
+  return Array.isArray(rows) ? (rows as T[]) : null;
+}
+
+function saveCachedRows(
+  key: string,
+  kind: "channel" | "dm",
+  targetId: string,
+  messages: unknown[],
+  workspaceId?: string | null,
+): void {
+  const userId = useAuthStore.getState().user?.id;
+  if (!userId) return;
+  const accountId = offlineAccountId(userId);
+  void window.orrbit.offline.putCache({
+    key,
+    accountId,
+    kind,
+    targetId,
+    workspaceId,
+    updatedAt: new Date().toISOString(),
+    messages,
+  });
+}
+
 export const useChatStore = create<ChatState>((set, get) => ({
   ...initialState,
 
@@ -213,6 +232,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
           const withoutPendingDuplicate = existing.filter((item) => {
             if (!item.clientTempId || item.deliveryState !== "sending") return true;
+            if (
+              normalized.clientMessageId &&
+              item.clientTempId === normalized.clientMessageId
+            ) {
+              return false;
+            }
             if (item.author.id !== normalized.author.id) return true;
             return item.content !== normalized.content;
           });
@@ -471,6 +496,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
     try {
       const workspaces = await api.listWorkspaces();
       set({ workspaces, loadingWorkspaces: false });
+      const accountId = useAuthStore.getState().user?.id;
+      if (accountId) saveCachedRows("navigation:workspaces", "channel", accountId, workspaces);
       const current = get().activeWorkspaceId;
       const target = current ?? workspaces[0]?.id ?? null;
       if (target && target !== current) {
@@ -479,7 +506,15 @@ export const useChatStore = create<ChatState>((set, get) => ({
         set({ channels: [], activeChannelId: null });
       }
     } catch (err) {
-      set({ loadingWorkspaces: false, error: toMessage(err) });
+      const workspaces =
+        (await cachedRows<WorkspaceDTO>("navigation:workspaces")) ?? [];
+      set({
+        workspaces,
+        loadingWorkspaces: false,
+        error: workspaces.length ? null : toMessage(err),
+      });
+      const target = get().activeWorkspaceId ?? workspaces[0]?.id;
+      if (target) await get().selectWorkspace(target);
     }
   },
 
@@ -501,11 +536,19 @@ export const useChatStore = create<ChatState>((set, get) => ({
     try {
       const channels = await api.listChannels(workspaceId);
       set({ channels, loadingChannels: false });
+      saveCachedRows(`navigation:channels:${workspaceId}`, "channel", workspaceId, channels, workspaceId);
       void get().loadWorkspaceMembers(workspaceId);
       const first = channels[0];
       if (first) await get().selectChannel(first.id);
     } catch (err) {
-      set({ loadingChannels: false, error: toMessage(err) });
+      const channels =
+        (await cachedRows<ChannelDTO>(`navigation:channels:${workspaceId}`)) ?? [];
+      set({
+        channels,
+        loadingChannels: false,
+        error: channels.length ? null : toMessage(err),
+      });
+      if (channels[0]) await get().selectChannel(channels[0].id);
     }
   },
 
@@ -538,8 +581,25 @@ export const useChatStore = create<ChatState>((set, get) => ({
         },
         hasMoreByChannel: { ...state.hasMoreByChannel, [channelId]: page.hasMore },
       }));
+      saveCachedRows(
+        `messages:channel:${channelId}`,
+        "channel",
+        channelId,
+        page.messages,
+        get().activeWorkspaceId,
+      );
     } catch (err) {
-      set({ loadingMessages: false, error: toMessage(err) });
+      const messages =
+        (await cachedRows<MessageDTO>(`messages:channel:${channelId}`)) ?? [];
+      set((state) => ({
+        loadingMessages: false,
+        error: messages.length ? null : toMessage(err),
+        messagesByChannel: {
+          ...state.messagesByChannel,
+          [channelId]: messages.map(normalizeMessageForStore),
+        },
+        hasMoreByChannel: { ...state.hasMoreByChannel, [channelId]: false },
+      }));
     }
   },
 
@@ -710,8 +770,6 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   sendMessage(channelId, input) {
-    const connection = connectionManager.getState();
-    if (!canSendMessages(connection.phase, connection.apiReachable)) return;
     const user = useAuthStore.getState().user;
     if (!user) return;
 
@@ -759,23 +817,6 @@ export const useChatStore = create<ChatState>((set, get) => ({
       };
     });
 
-    const confirmPersisted = (persisted: MessageDTO) => {
-      set((state) => {
-        const existing = state.messagesByChannel[channelId] ?? [];
-        const withoutTemp = existing.filter((item) => item.clientTempId !== tempId);
-        const withoutDuplicate = withoutTemp.filter((item) => item.id !== persisted.id);
-        return {
-          messagesByChannel: {
-            ...state.messagesByChannel,
-            [channelId]: [
-              ...withoutDuplicate,
-              { ...normalizeMessageForStore(persisted), deliveryState: "sent" as const },
-            ],
-          },
-        };
-      });
-    };
-
     const markFailed = () => {
       set((state) => ({
         messagesByChannel: {
@@ -798,6 +839,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       replyToMessageId: input.replyToMessageId ?? null,
       quotedMessageIds,
       attachmentIds,
+      localAttachmentIds: input.localAttachmentIds,
       attachmentSpoilers: input.attachmentSpoilers ?? [],
       captions: input.captions,
       temporary: input.temporary,
@@ -809,132 +851,136 @@ export const useChatStore = create<ChatState>((set, get) => ({
         quoteIdsByChannel: { ...state.quoteIdsByChannel, [channelId]: [] },
       }));
     }
-
-    if (socketManager.connectionState === "connected") {
-      socketManager.sendMessage(channelId, payload, (response) => {
-        if (response?.ok && response.message) {
-          confirmPersisted(response.message as MessageDTO);
-          return;
-        }
-        void get().sendMessageViaHttp(channelId, payload, tempId).catch(() => markFailed());
-      });
-      return;
-    }
-
-    void get()
-      .sendMessageViaHttp(channelId, payload, tempId)
-      .catch(() => markFailed());
-  },
-
-  async sendMessageViaHttp(
-    channelId: string,
-    input: {
-      content: string;
-      mentionedUserIds?: string[];
-      mentionedChannelIds?: string[];
-      replyToMessageId?: string | null;
-      quotedMessageIds?: string[];
-      attachmentIds?: string[];
-      attachmentSpoilers?: boolean[];
-      captions?: Array<string | null>;
-      temporary?: import("@orrbit/shared").TemporaryPolicyInput;
-    },
-    clientMessageId: string,
-  ) {
-    const persisted = await api.createMessage(channelId, {
-      ...input,
-      clientMessageId,
-    });
-    set((state) => {
-      const existing = state.messagesByChannel[channelId] ?? [];
-      const withoutTemp = existing.filter((item) => item.clientTempId !== clientMessageId);
-      const withoutDuplicate = withoutTemp.filter((item) => item.id !== persisted.id);
-      return {
-        messagesByChannel: {
-          ...state.messagesByChannel,
-          [channelId]: [
-            ...withoutDuplicate,
-            { ...normalizeMessageForStore(persisted), deliveryState: "sent" as const },
-          ],
-        },
-      };
-    });
+    void outbox.enqueue({
+      clientMessageId: tempId,
+      kind: "channel",
+      targetId: channelId,
+      workspaceId: get().activeWorkspaceId,
+      payload,
+      createdAt: optimistic.createdAt,
+    }).catch(() => markFailed());
   },
 
   retryMessage(channelId, clientTempId) {
-    const message = (get().messagesByChannel[channelId] ?? []).find(
-      (item) => item.clientTempId === clientTempId,
-    );
-    if (!message || message.deliveryState !== "failed") return;
+    void outbox.retry(clientTempId);
+  },
 
-    set((state) => ({
-      messagesByChannel: {
-        ...state.messagesByChannel,
-        [channelId]: (state.messagesByChannel[channelId] ?? []).map((item) =>
-          item.clientTempId === clientTempId
-            ? { ...item, deliveryState: "sending" as const }
-            : item,
-        ),
-      },
-    }));
+  cancelPendingMessage(clientTempId) {
+    void outbox.cancel(clientTempId);
+  },
 
-    const input = {
-      content: message.content,
-      replyToMessageId: message.replyToMessageId,
-    };
+  editQueuedMessage(clientTempId, content) {
+    void outbox.edit(clientTempId, content);
+  },
 
-    if (socketManager.connectionState === "connected") {
-      socketManager.sendMessage(
-        channelId,
-        { ...input, clientMessageId: clientTempId },
-        (response) => {
-          if (response?.ok && response.message) {
-            const persisted = response.message as MessageDTO;
-            set((state) => {
-              const existing = state.messagesByChannel[channelId] ?? [];
-              const withoutTemp = existing.filter((item) => item.clientTempId !== clientTempId);
-              const withoutDuplicate = withoutTemp.filter((item) => item.id !== persisted.id);
-              return {
-                messagesByChannel: {
-                  ...state.messagesByChannel,
-                  [channelId]: [
-                    ...withoutDuplicate,
-                    { ...normalizeMessageForStore(persisted), deliveryState: "sent" as const },
-                  ],
-                },
-              };
-            });
-            return;
-          }
-          void get().sendMessageViaHttp(channelId, input, clientTempId).catch(() => {
-            set((state) => ({
-              messagesByChannel: {
-                ...state.messagesByChannel,
-                [channelId]: (state.messagesByChannel[channelId] ?? []).map((item) =>
-                  item.clientTempId === clientTempId
-                    ? { ...item, deliveryState: "failed" as const }
-                    : item,
-                ),
-              },
-            }));
-          });
-        },
-      );
+  applyOutboxEvent(event) {
+    const user = useAuthStore.getState().user;
+    if (!user) return;
+    if (
+      event.type === "sent" &&
+      event.record.kind === "channel" &&
+      event.record.payload.parentId
+    ) {
       return;
     }
-
-    void get().sendMessageViaHttp(channelId, input, clientTempId).catch(() => {
-      set((state) => ({
-        messagesByChannel: {
-          ...state.messagesByChannel,
-          [channelId]: (state.messagesByChannel[channelId] ?? []).map((item) =>
-            item.clientTempId === clientTempId
-              ? { ...item, deliveryState: "failed" as const }
-              : item,
-          ),
-        },
-      }));
-    });
+    if (event.type === "sent" && event.record.kind === "channel") {
+      const persisted = event.message as MessageDTO;
+      const channelId = event.record.targetId;
+      set((state) => {
+        const existing = state.messagesByChannel[channelId] ?? [];
+        return {
+          messagesByChannel: {
+            ...state.messagesByChannel,
+            [channelId]: [
+              ...existing.filter(
+                (item) =>
+                  item.clientTempId !== event.record.clientMessageId &&
+                  item.id !== persisted.id,
+              ),
+              { ...normalizeMessageForStore(persisted), deliveryState: "sent" as const },
+            ],
+          },
+        };
+      });
+      void window.orrbit.offline.deleteDraft(
+        event.record.accountId,
+        `channel:${channelId}:main`,
+      );
+      void api
+        .putChannelDraft(channelId, { draftKey: "main", content: "" })
+        .catch(() => undefined);
+      return;
+    }
+    const records =
+      event.type === "hydrated"
+        ? event.records.filter(
+            (record) => record.kind === "channel" && !record.payload.parentId,
+          )
+        : event.type === "changed" &&
+            event.record.kind === "channel" &&
+            !event.record.payload.parentId
+          ? [event.record]
+          : [];
+    for (const record of records) {
+      if (record.lastErrorCode === "MISSING_ATTACHMENT") {
+        set({ error: "An attachment source file was moved or deleted." });
+      }
+      set((state) => {
+        const existing = state.messagesByChannel[record.targetId] ?? [];
+        if (record.state === "cancelled") {
+          return {
+            messagesByChannel: {
+              ...state.messagesByChannel,
+              [record.targetId]: existing.filter(
+                (item) => item.clientTempId !== record.clientMessageId,
+              ),
+            },
+          };
+        }
+        const optimistic: MessageDTO = {
+          id: record.clientMessageId,
+          clientTempId: record.clientMessageId,
+          clientMessageId: record.clientMessageId,
+          channelId: record.targetId,
+          parentId: record.payload.parentId ?? null,
+          replyToMessageId: record.payload.replyToMessageId ?? null,
+          replyTo: null,
+          quotations: [],
+          forward: null,
+          type: "text",
+          content: record.payload.content,
+          author: {
+            id: user.id,
+            displayName: user.displayName ?? user.email,
+            avatarUrl: user.avatarUrl ?? null,
+          },
+          isEdited: record.updatedAt !== record.createdAt,
+          revisionCount: 0,
+          mentions: [],
+          channelReferences: [],
+          linkPreviews: [],
+          reactions: [],
+          attachments: [],
+          thread: null,
+          deliveryState: record.state === "failed" ? "failed" : "sending",
+          createdAt: record.createdAt,
+          updatedAt: record.updatedAt,
+        };
+        const index = existing.findIndex(
+          (item) => item.clientTempId === record.clientMessageId,
+        );
+        const next =
+          index < 0
+            ? [...existing, optimistic]
+            : existing.map((item, itemIndex) => (itemIndex === index ? optimistic : item));
+        return {
+          messagesByChannel: {
+            ...state.messagesByChannel,
+            [record.targetId]: next,
+          },
+        };
+      });
+    }
   },
 
   async toggleReaction(channelId, messageId, emoji) {

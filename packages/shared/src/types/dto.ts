@@ -366,6 +366,7 @@ export interface MessageDTO {
   savedByMe?: boolean;
   deliveryState?: MessageDeliveryState;
   clientTempId?: string;
+  clientMessageId?: string | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -810,6 +810,7 @@ model Message {
   channel                Channel            @relation(fields: [channelId], references: [id], onDelete: Cascade)
   authorId               String             @db.Uuid
   author                 User               @relation(fields: [authorId], references: [id])
+  clientMessageId        String?
   type                   MessageContentType @default(text)
   encryptedContent       String             @db.Text
   contentIv              String
@@ -854,6 +855,7 @@ model Message {
   @@index([replyToMessageId])
   @@index([authorId])
   @@index([forwardedFromMessageId])
+  @@unique([authorId, channelId, clientMessageId])
 }
 
 model MessageRevision {

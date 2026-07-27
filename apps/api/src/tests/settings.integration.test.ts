@@ -83,7 +83,7 @@ after(async () => {
   await prisma.$disconnect();
 });
 
-test("login rotation keeps refresh tokens on one durable session", async () => {
+test("login rotation stays on one session and reuse revokes the token family", async () => {
   const owner = await prisma.user.findUniqueOrThrow({ where: { id: ownerId } });
   const result = await login(
     { identifier: owner.email, password },
@@ -109,6 +109,15 @@ test("login rotation keeps refresh tokens on one durable session", async () => {
     (await prisma.refreshToken.findUniqueOrThrow({ where: { id: first.id } }))
       .revokedAt,
   );
+  await assert.rejects(() => refresh(result.tokens!.refreshToken), /reuse detected/i);
+  assert.ok(
+    (
+      await prisma.userSession.findUniqueOrThrow({
+        where: { id: first.sessionId! },
+      })
+    ).revokedAt,
+  );
+  await assert.rejects(() => refresh(rotated.refreshToken), /reuse detected|revoked|expired/i);
 });
 
 test("profile and preference updates remain isolated per user", async () => {

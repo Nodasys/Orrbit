@@ -1,25 +1,24 @@
 import { app, BrowserWindow } from "electron";
+import { DEEP_LINK_CHANNELS } from "../ipc-channels.js";
 import {
   findDeepLink,
+  isAuthDeepLink,
   parseOrrbitDeepLink,
-  type DeepLinkAction,
+  type AuthDeepLinkAction,
+  type DeepLinkCommand,
   type DeepLinkPayload,
 } from "./deep-link-url.js";
 
-export { findDeepLink, parseOrrbitDeepLink };
-export type { DeepLinkAction, DeepLinkPayload };
+export { findDeepLink, isAuthDeepLink, parseOrrbitDeepLink };
+export type { AuthDeepLinkAction, DeepLinkCommand, DeepLinkPayload };
 
-export const DEEP_LINK_CHANNELS = {
-  RECEIVED: "orrbit:deep-link-received",
-  GET_PENDING: "orrbit:deep-link-get-pending",
-} as const;
-
-let pending: DeepLinkPayload | null = null;
+const PENDING_TTL_MS = 10 * 60 * 1_000;
+let pending: { payload: DeepLinkPayload; expiresAt: number } | null = null;
 
 export function dispatchDeepLink(payload: DeepLinkPayload): void {
   const window = BrowserWindow.getAllWindows()[0];
   if (!window || window.isDestroyed() || window.webContents.isLoading()) {
-    pending = payload;
+    pending = { payload, expiresAt: Date.now() + PENDING_TTL_MS };
     return;
   }
   window.webContents.send(DEEP_LINK_CHANNELS.RECEIVED, payload);
@@ -30,11 +29,19 @@ export function dispatchDeepLink(payload: DeepLinkPayload): void {
 
 export function flushPendingDeepLink(window: BrowserWindow): void {
   if (!pending || window.isDestroyed()) return;
-  window.webContents.send(DEEP_LINK_CHANNELS.RECEIVED, pending);
+  if (pending.expiresAt <= Date.now()) {
+    pending = null;
+    return;
+  }
+  const payload = pending.payload;
+  pending = null;
+  window.webContents.send(DEEP_LINK_CHANNELS.RECEIVED, payload);
 }
 
 export function consumePendingDeepLink(): DeepLinkPayload | null {
-  const payload = pending;
+  const payload = pending?.expiresAt && pending.expiresAt > Date.now()
+    ? pending.payload
+    : null;
   pending = null;
   return payload;
 }

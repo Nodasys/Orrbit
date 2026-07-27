@@ -1,0 +1,6 @@
+{
+  "feedUrl": "https://updates.example.com/desktop/feed.json",
+  "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nREPLACE_WITH_RELEASE_RSA_PUBLIC_KEY\n-----END PUBLIC KEY-----",
+  "trustedOrigins": ["https://cdn.example.com"],
+  "allowDevelopmentChannel": false
+}

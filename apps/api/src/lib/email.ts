@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { redactText } from "@orrbit/shared";
 import { env, isProd, smtpConfigured } from "../config/env.js";
 
 let transporter: nodemailer.Transporter | null = null;
@@ -33,7 +34,7 @@ export async function sendEmail(input: {
     console.info("\n[Orrbit email — development mode]");
     console.info(`To: ${input.to}`);
     console.info(`Subject: ${input.subject}`);
-    console.info(input.text);
+    console.info(redactText(input.text));
     console.info("");
     return;
   }

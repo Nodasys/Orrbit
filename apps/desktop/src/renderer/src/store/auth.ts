@@ -1,7 +1,5 @@
 import { create } from "zustand";
 import type {
-  AuthResultDTO,
-  AuthTokensDTO,
   Login2faInput,
   LoginInput,
   RegisterInput,
@@ -37,7 +35,7 @@ interface AuthState {
   login: (input: LoginInput) => Promise<boolean>;
   login2fa: (input: Omit<Login2faInput, "challengeToken">) => Promise<boolean>;
   register: (input: RegisterInput) => Promise<boolean>;
-  establishSession: (tokens: AuthTokensDTO) => Promise<void>;
+  establishSession: (session: OrrbitSession) => Promise<void>;
   logout: () => Promise<void>;
   updateUser: (user: UserDTO) => Promise<void>;
   clearError: () => void;
@@ -45,27 +43,25 @@ interface AuthState {
   clearLogin2faChallenge: () => void;
 }
 
-async function persistSession(
-  user: UserDTO,
-  tokens: AuthTokensDTO,
-): Promise<void> {
-  await window.orrbit.session.set({
-    user,
-    tokens,
-    sessionId: tokens.sessionId,
-  });
-}
-
 /** Apply an authenticated session: wire API tokens and connect the socket. */
 function activateSession(session: OrrbitSession): void {
-  api.setTokens(session.tokens);
-  void connectionManager.handleAuthenticated(session.tokens.accessToken);
+  if (!session.accessToken) return;
+  api.setTokens({ accessToken: session.accessToken, sessionId: session.sessionId });
+  void connectionManager.handleAuthenticated(session.accessToken);
 }
 
-function applyAuthResult(result: AuthResultDTO): AuthTokensDTO | null {
+function applyAuthResult(result: {
+  user: UserDTO;
+  accessToken?: string;
+  sessionId?: string;
+  requires2fa?: boolean;
+  challengeToken?: string;
+  emailVerificationRequired?: boolean;
+  pendingApproval?: boolean;
+}): OrrbitSession | null {
   if (result.requires2fa && result.challengeToken) return null;
-  if (result.emailVerificationRequired || !result.tokens) return null;
-  return result.tokens;
+  if (result.emailVerificationRequired || !result.accessToken || !result.sessionId) return null;
+  return { user: result.user, accessToken: result.accessToken, sessionId: result.sessionId };
 }
 
 export const useAuthStore = create<AuthState>((set, get) => {
@@ -74,9 +70,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
     if (tokens && user) {
       void connectionManager.handleAuthenticated(tokens.accessToken);
       set({ sessionId: tokens.sessionId });
-      void persistSession(user, tokens);
     } else if (!tokens) {
-      void window.orrbit.session.clear();
       connectionManager.handleLoggedOut();
       set({
         status: "unauthenticated",
@@ -85,6 +79,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
         emailVerificationPending: null,
         login2faChallenge: null,
       });
+      window.setTimeout(() => window.location.reload(), 0);
     }
   });
 
@@ -99,45 +94,27 @@ export const useAuthStore = create<AuthState>((set, get) => {
     login2faChallenge: null,
 
     async tryRestoreSession() {
-      const session = await window.orrbit.session.get();
+      const session = await window.orrbit.session.restore();
       if (!session) {
         set({ status: "unauthenticated" });
         return "unauthenticated";
       }
       activateSession(session);
-      set({ sessionId: session.sessionId ?? session.tokens.sessionId ?? null, status: "loading" });
-
-      if (!session.tokens.sessionId && !session.sessionId && session.tokens.refreshToken) {
-        try {
-          const refreshed = await api.refreshSession();
-          if (!refreshed) {
-            await window.orrbit.session.clear();
-            connectionManager.handleLoggedOut();
-            set({ status: "unauthenticated", user: null, sessionId: null });
-            return "unauthenticated";
-          }
-        } catch (err) {
-          if (isNetworkError(err)) return "unreachable";
-          await window.orrbit.session.clear();
-          connectionManager.handleLoggedOut();
-          set({ status: "unauthenticated", user: null, sessionId: null });
-          return "unauthenticated";
-        }
+      set({ sessionId: session.sessionId, status: "loading" });
+      if (!session.accessToken) {
+        set({ status: "authenticated", user: session.user });
+        return "unreachable";
       }
 
       try {
         const user = await api.me();
         set({ status: "authenticated", user });
-        const tokens = api.getTokens() ?? session.tokens;
-        if (tokens.sessionId) {
-          await persistSession(user, tokens);
-          set({ sessionId: tokens.sessionId });
-        }
+        await window.orrbit.session.updateUser(user);
         return "authenticated";
       } catch (err) {
         if (isNetworkError(err)) {
-          set({ status: "loading", user: session.user });
-          return "unreachable";
+          set({ status: "authenticated", user: session.user });
+          return "authenticated";
         }
         await window.orrbit.session.clear();
         connectionManager.handleLoggedOut();
@@ -147,33 +124,27 @@ export const useAuthStore = create<AuthState>((set, get) => {
     },
 
     async bootstrap() {
-      const session = await window.orrbit.session.get();
+      const session = await window.orrbit.session.restore();
       if (!session) {
         set({ status: "unauthenticated" });
         return;
       }
       activateSession(session);
-      set({ sessionId: session.sessionId ?? session.tokens.sessionId ?? null });
-
-      if (!session.tokens.sessionId && !session.sessionId && session.tokens.refreshToken) {
-        const refreshed = await api.refreshSession();
-        if (!refreshed) {
-          await window.orrbit.session.clear();
-          connectionManager.handleLoggedOut();
-          set({ status: "unauthenticated", user: null, sessionId: null });
-          return;
-        }
+      set({ sessionId: session.sessionId });
+      if (!session.accessToken) {
+        set({ status: "authenticated", user: session.user });
+        return;
       }
 
       try {
         const user = await api.me();
         set({ status: "authenticated", user });
-        const tokens = api.getTokens() ?? session.tokens;
-        if (tokens.sessionId) {
-          await persistSession(user, tokens);
-          set({ sessionId: tokens.sessionId });
+        await window.orrbit.session.updateUser(user);
+      } catch (err) {
+        if (isNetworkError(err)) {
+          set({ status: "authenticated", user: session.user });
+          return;
         }
-      } catch {
         await window.orrbit.session.clear();
         connectionManager.handleLoggedOut();
         set({
@@ -187,7 +158,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
     async login(input) {
       set({ submitting: true, error: null, login2faChallenge: null });
       try {
-        const result = await api.login(input);
+        const result = await window.orrbit.session.login(input);
         if (result.requires2fa && result.challengeToken) {
           set({
             submitting: false,
@@ -195,18 +166,16 @@ export const useAuthStore = create<AuthState>((set, get) => {
           });
           return false;
         }
-        const tokens = applyAuthResult(result);
-        if (!tokens) {
+        const session = applyAuthResult(result);
+        if (!session) {
           set({ submitting: false, error: "Unexpected login response" });
           return false;
         }
-        api.setTokens(tokens);
-        void connectionManager.handleAuthenticated(tokens.accessToken);
-        await persistSession(result.user, tokens);
+        activateSession(session);
         set({
           status: "authenticated",
           user: result.user,
-          sessionId: tokens.sessionId,
+          sessionId: session.sessionId,
           submitting: false,
         });
         return true;
@@ -224,22 +193,20 @@ export const useAuthStore = create<AuthState>((set, get) => {
       }
       set({ submitting: true, error: null });
       try {
-        const result = await api.login2fa({
+        const result = await window.orrbit.session.login2fa({
           challengeToken: challenge.challengeToken,
           code: input.code,
         });
-        const tokens = applyAuthResult(result);
-        if (!tokens) {
+        const session = applyAuthResult(result);
+        if (!session) {
           set({ submitting: false, error: "Unexpected login response" });
           return false;
         }
-        api.setTokens(tokens);
-        void connectionManager.handleAuthenticated(tokens.accessToken);
-        await persistSession(result.user, tokens);
+        activateSession(session);
         set({
           status: "authenticated",
           user: result.user,
-          sessionId: tokens.sessionId,
+          sessionId: session.sessionId,
           submitting: false,
           login2faChallenge: null,
         });
@@ -258,7 +225,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
         approvalPending: null,
       });
       try {
-        const result = await api.register(input);
+        const result = await window.orrbit.session.register(input);
         if (result.emailVerificationRequired) {
           set({
             submitting: false,
@@ -270,18 +237,16 @@ export const useAuthStore = create<AuthState>((set, get) => {
           set({ submitting: false, approvalPending: result.user });
           return true;
         }
-        const tokens = applyAuthResult(result);
-        if (!tokens) {
+        const session = applyAuthResult(result);
+        if (!session) {
           set({ submitting: false, error: "Unexpected registration response" });
           return false;
         }
-        api.setTokens(tokens);
-        void connectionManager.handleAuthenticated(tokens.accessToken);
-        await persistSession(result.user, tokens);
+        activateSession(session);
         set({
           status: "authenticated",
           user: result.user,
-          sessionId: tokens.sessionId,
+          sessionId: session.sessionId,
           submitting: false,
         });
         return true;
@@ -291,15 +256,14 @@ export const useAuthStore = create<AuthState>((set, get) => {
       }
     },
 
-    async establishSession(tokens) {
-      api.setTokens(tokens);
-      await connectionManager.handleAuthenticated(tokens.accessToken);
+    async establishSession(session) {
+      activateSession(session);
       const user = await api.me();
-      await persistSession(user, tokens);
+      await window.orrbit.session.updateUser(user);
       set({
         status: "authenticated",
         user,
-        sessionId: tokens.sessionId,
+        sessionId: session.sessionId,
         error: null,
       });
     },
@@ -308,7 +272,6 @@ export const useAuthStore = create<AuthState>((set, get) => {
       await api.logout();
       api.setTokens(null);
       connectionManager.handleLoggedOut();
-      await window.orrbit.session.clear();
       void import("./dm.js").then(({ useDmStore }) => useDmStore.getState().reset());
       set({
         status: "unauthenticated",
@@ -318,12 +281,12 @@ export const useAuthStore = create<AuthState>((set, get) => {
         approvalPending: null,
         login2faChallenge: null,
       });
+      window.setTimeout(() => window.location.reload(), 0);
     },
 
     async updateUser(user) {
       set({ user });
-      const tokens = api.getTokens();
-      if (tokens) await persistSession(user, tokens);
+      await window.orrbit.session.updateUser(user);
     },
 
     clearError() {

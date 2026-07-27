@@ -9,6 +9,8 @@ import {
   type MediaAttachmentDTO,
 } from "@orrbit/shared";
 import { useDmStore } from "../../store/dm.js";
+import { useAuthStore } from "../../store/auth.js";
+import { offlineAccountId } from "../../lib/offline-account.js";
 import { canSendMessages } from "../../lib/connection-send-policy.js";
 import { useConnectionStore } from "../../store/connection.js";
 import { composerSendButtonClass, composerShellClass } from "../../lib/fieldStyles.js";
@@ -16,6 +18,7 @@ import { cn } from "../../lib/cn.js";
 import { Icon } from "../ui/Icons.js";
 import { api } from "../../lib/api.js";
 import { filesFromDataTransfer, isFileDrag } from "../../lib/file-drag.js";
+import type { OfflineAttachmentPlaceholder } from "../../../../preload/bridge-types.js";
 
 const EMPTY_QUOTE_IDS: string[] = [];
 const EMPTY_MESSAGES: DmMessageDTO[] = [];
@@ -69,9 +72,11 @@ export function DmComposer({
   const sendBlockedReason = useDmStore((s) => s.activeDetail?.sendBlockedReason);
   const connectionPhase = useConnectionStore((s) => s.phase);
   const apiReachable = useConnectionStore((s) => s.apiReachable);
-  const canSend = canSendMessages(connectionPhase, apiReachable) && canSendDetail;
+  const canUpload = canSendMessages(connectionPhase, apiReachable) && canSendDetail;
+  const canQueue = canSendDetail;
   const [value, setValue] = useState(draft?.content ?? "");
   const [pending, setPending] = useState<PendingFile[]>([]);
+  const [deferredFiles, setDeferredFiles] = useState<OfflineAttachmentPlaceholder[]>([]);
   const [spoilerRanges, setSpoilerRanges] = useState<
     Array<{ id: string; start: number; end: number; text: string }>
   >([]);
@@ -99,6 +104,17 @@ export function DmComposer({
     });
     dragDepth.current = 0;
     setDragOver(false);
+    const userId = useAuthStore.getState().user?.id;
+    const accountId = userId ? offlineAccountId(userId) : null;
+    if (accountId) {
+      void window.orrbit.offline.load(accountId).then((state) => {
+        const local = state.drafts.find((item) => item.key === `dm:${conversationId}`);
+        const ids = new Set(
+          local?.attachmentPlaceholders?.map((item) => item.id) ?? [],
+        );
+        setDeferredFiles(state.attachments.filter((item) => ids.has(item.id)));
+      });
+    }
   }, [conversationId]);
 
   useEffect(() => {
@@ -110,7 +126,21 @@ export function DmComposer({
   }, [conversationId]);
 
   const uploadFiles = async (files: File[], sendAsDocument = false) => {
-    if (!canSend || files.length === 0) return;
+    if (files.length === 0) return;
+    if (!canUpload) {
+      const userId = useAuthStore.getState().user?.id;
+      const accountId = userId ? offlineAccountId(userId) : null;
+      if (!accountId) return;
+      const stagedFiles: OfflineAttachmentPlaceholder[] = [];
+      for (const file of files.slice(0, Math.max(0, 10 - deferredFiles.length))) {
+        const staged = await window.orrbit.offline.stageFile(accountId, file);
+        stagedFiles.push(staged);
+      }
+      const next = [...deferredFiles, ...stagedFiles];
+      setDeferredFiles(next);
+      setDraft(conversationId, value, replyTarget?.id ?? null, next, quoteIds);
+      return;
+    }
     const remaining = MEDIA_LIMITS.MAX_FILES_PER_MESSAGE - pendingCountRef.current;
     if (remaining <= 0) return;
     const slice = files.slice(0, remaining);
@@ -215,7 +245,12 @@ export function DmComposer({
   const submit = () => {
     const content = applySpoilerRanges(value, spoilerRanges).trim();
     const readyAttachments = pending.filter((item) => item.status === "ready" && item.attachment);
-    if ((isBlankMessageContent(content) && readyAttachments.length === 0) || !canSend) return;
+    if (
+      (isBlankMessageContent(content) &&
+        readyAttachments.length === 0 &&
+        deferredFiles.length === 0) ||
+      !canQueue
+    ) return;
     if (pending.some((item) => item.status === "uploading")) return;
 
     sendMessage(conversationId, {
@@ -226,11 +261,13 @@ export function DmComposer({
       parentId: threadRootId ?? null,
       quotedMessageIds: quoteIds,
       attachmentIds: readyAttachments.map((item) => item.attachment!.id),
+      localAttachmentIds: deferredFiles.map((item) => item.id),
       attachmentSpoilers: readyAttachments.map((item) => item.spoiler),
     });
     setValue("");
     setSpoilerRanges([]);
     clearQuoteTargets(conversationId);
+    setReplyTarget(conversationId, null);
     setPending((list) => {
       for (const item of list) {
         if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
@@ -238,6 +275,7 @@ export function DmComposer({
       return [];
     });
     pendingCountRef.current = 0;
+    setDeferredFiles([]);
     stopTyping();
     textareaRef.current?.focus();
   };
@@ -277,7 +315,7 @@ export function DmComposer({
   };
 
   const onDragEnter = (event: React.DragEvent) => {
-    if (!canSend || !isFileDrag(event)) return;
+    if (!isFileDrag(event)) return;
     event.preventDefault();
     event.stopPropagation();
     dragDepth.current += 1;
@@ -285,7 +323,7 @@ export function DmComposer({
   };
 
   const onDragOver = (event: React.DragEvent) => {
-    if (!canSend || !isFileDrag(event)) return;
+    if (!isFileDrag(event)) return;
     event.preventDefault();
     event.stopPropagation();
     event.dataTransfer.dropEffect = "copy";
@@ -305,7 +343,6 @@ export function DmComposer({
     event.stopPropagation();
     dragDepth.current = 0;
     setDragOver(false);
-    if (!canSend) return;
     const files = filesFromDataTransfer(event.dataTransfer);
     if (files.length) void uploadFiles(files);
   };
@@ -468,10 +505,46 @@ export function DmComposer({
       {!canSendDetail && sendBlockedReason && (
         <p className="mb-2 text-[11px] text-content-faint">{sendBlockedReason}</p>
       )}
+      {deferredFiles.length > 0 && (
+        <div className="mb-2 space-y-1 rounded-md border border-border bg-bg-panel p-2">
+          {deferredFiles.map((file) => (
+            <div key={file.id} className="flex items-center justify-between gap-2 text-xs">
+              <span className={cn("truncate", file.missing && "text-danger")}>
+                {file.name}
+                {file.missing ? " — source file missing" : " — queued for upload"}
+              </span>
+              <button
+                type="button"
+                className="text-content-faint hover:text-danger"
+                onClick={() => {
+                  const userId = useAuthStore.getState().user?.id;
+                  const accountId = userId ? offlineAccountId(userId) : null;
+                  if (accountId) {
+                    void window.orrbit.offline.deleteFile(accountId, file.id);
+                  }
+                  setDeferredFiles((items) => {
+                    const next = items.filter((item) => item.id !== file.id);
+                    setDraft(
+                      conversationId,
+                      value,
+                      replyTarget?.id ?? null,
+                      next,
+                      quoteIds,
+                    );
+                    return next;
+                  });
+                }}
+              >
+                {t("common.cancel")}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
       <div
         className={cn(
           composerShellClass,
-          !canSend && "opacity-70",
+          !canQueue && "opacity-70",
           dragOver && "ring-2 ring-brand/40",
         )}
       >
@@ -488,7 +561,7 @@ export function DmComposer({
         />
         <button
           type="button"
-          disabled={!canSend}
+          disabled={!canQueue}
           onClick={() => fileInputRef.current?.click()}
           className="rounded-md p-2 text-content-faint hover:bg-bg-hover hover:text-content"
           aria-label={t("dm.attachFile")}
@@ -497,7 +570,7 @@ export function DmComposer({
         </button>
         <button
           type="button"
-          disabled={!canSend}
+          disabled={!canQueue}
           onMouseDown={(event) => event.preventDefault()}
           onClick={wrapSelectionAsSpoiler}
           className="rounded-md p-2 text-content-faint hover:bg-bg-hover hover:text-content"
@@ -510,7 +583,7 @@ export function DmComposer({
           ref={textareaRef}
           rows={1}
           value={value}
-          disabled={!canSend}
+          disabled={!canQueue}
           placeholder={t("dm.composerPlaceholder")}
           onPaste={onPaste}
           onChange={(event) => {
@@ -528,7 +601,13 @@ export function DmComposer({
               }),
             );
             setValue(next);
-            setDraft(conversationId, next, replyTarget?.id ?? null);
+            setDraft(
+              conversationId,
+              next,
+              replyTarget?.id ?? null,
+              deferredFiles,
+              quoteIds,
+            );
             if (next.trim()) startTyping();
             else stopTyping();
           }}
@@ -557,10 +636,11 @@ export function DmComposer({
         <button
           type="button"
           disabled={
-            !canSend ||
+            !canQueue ||
             (isBlankMessageContent(value) &&
               spoilerRanges.length === 0 &&
-              !pending.some((item) => item.status === "ready")) ||
+              deferredFiles.length === 0 &&
+                !pending.some((item) => item.status === "ready")) ||
             pending.some((item) => item.status === "uploading")
           }
           onClick={submit}

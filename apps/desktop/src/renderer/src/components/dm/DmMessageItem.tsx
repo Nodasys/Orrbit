@@ -31,6 +31,8 @@ export function DmMessageItem({
   const setReplyTarget = useDmStore((s) => s.setReplyTarget);
   const toggleReaction = useDmStore((s) => s.toggleReaction);
   const retryMessage = useDmStore((s) => s.retryMessage);
+  const cancelPendingMessage = useDmStore((s) => s.cancelPendingMessage);
+  const editQueuedMessage = useDmStore((s) => s.editQueuedMessage);
   const editMessage = useDmStore((s) => s.editMessage);
   const startEdit = useDmStore((s) => s.startEditingMessage);
   const editingMessageId = useDmStore((s) => s.editingMessageId);
@@ -253,7 +255,12 @@ export function DmMessageItem({
                 <Button
                   size="sm"
                   onClick={() => {
-                    void editMessage(message.id, editDraft).then(() => startEdit(null));
+                    if (message.clientMessageId && message.deliveryState !== "sent") {
+                      editQueuedMessage(message.clientMessageId, editDraft);
+                      startEdit(null);
+                    } else {
+                      void editMessage(message.id, editDraft).then(() => startEdit(null));
+                    }
                   }}
                 >
                   {t("common.save", { defaultValue: "Save" })}
@@ -361,17 +368,37 @@ export function DmMessageItem({
             </EmojiPickerPopover>
           )}
           {message.deliveryState === "failed" && message.clientMessageId && (
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-auto px-1 py-0 text-[10px] text-danger"
-              onClick={() => retryMessage(conversationId, message.clientMessageId!)}
-            >
-              {t("common.retry")}
-            </Button>
+            <>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-auto px-1 py-0 text-[10px] text-danger"
+                onClick={() => retryMessage(conversationId, message.clientMessageId!)}
+              >
+                {t("common.retry")}
+              </Button>
+              <button
+                type="button"
+                className="text-[10px] text-content-faint hover:text-danger"
+                onClick={() => cancelPendingMessage(message.clientMessageId!)}
+              >
+                {t("common.cancel")}
+              </button>
+            </>
           )}
           {message.deliveryState === "pending" && (
-            <span className="text-[10px] text-content-faint">{t("common.sending")}</span>
+            <>
+              <span className="text-[10px] text-content-faint">{t("common.sending")}</span>
+              {message.clientMessageId && (
+                <button
+                  type="button"
+                  className="text-[10px] text-content-faint hover:text-danger"
+                  onClick={() => cancelPendingMessage(message.clientMessageId!)}
+                >
+                  {t("common.cancel")}
+                </button>
+              )}
+            </>
           )}
         </div>
       </div>

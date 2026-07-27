@@ -83,6 +83,9 @@ function emptyDesktopStatus(version: string, isPackaged: boolean): DesktopUpdate
     packagePath: null,
     lastError: null,
     snoozeUntil: null,
+    rollbackAvailable: false,
+    awaitingStartupHealth: false,
+    lifecycle: "idle",
   };
 }
 
@@ -275,6 +278,18 @@ function DesktopApplicationUpdates() {
     }
   };
 
+  const handleRollback = async () => {
+    if (!desktopUpdates) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await desktopUpdates.rollback();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Rollback failed");
+      setBusy(false);
+    }
+  };
+
   const displayedVersion = status?.currentVersion ?? appVersion ?? "—";
   const prefs = status?.preferences;
   const downloading =
@@ -287,6 +302,8 @@ function DesktopApplicationUpdates() {
       ? t("updates.app.hints.devBuild")
       : status?.unavailableReason === "feed_unconfigured"
         ? t("updates.app.hints.feedUnconfigured")
+        : status?.unavailableReason === "trust_unconfigured"
+          ? "Updates are disabled until a release signing public key is configured."
         : status?.unavailableReason === "up_to_date" && status.lastCheckedAt
           ? t("updates.app.hints.upToDate")
           : null;
@@ -437,6 +454,11 @@ function DesktopApplicationUpdates() {
             })}
           </p>
         )}
+        {status?.awaitingStartupHealth && (
+          <p className="border-t border-border px-4 py-3 text-sm text-content-muted">
+            This version is awaiting startup health validation.
+          </p>
+        )}
 
         {status?.pendingInstallMode && (
           <SettingsRow
@@ -490,6 +512,11 @@ function DesktopApplicationUpdates() {
           {status?.readyToInstall && bridgeReady && (
             <Button size="sm" variant="primary" onClick={() => setConfirmOpen(true)}>
               {t("updates.actions.install")}
+            </Button>
+          )}
+          {status?.rollbackAvailable && bridgeReady && (
+            <Button size="sm" variant="subtle" loading={busy} onClick={() => void handleRollback()}>
+              Roll back to last known good
             </Button>
           )}
           {status?.readyToInstall && bridgeReady && (

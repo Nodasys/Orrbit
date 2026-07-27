@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "./store/auth.js";
 import { useChatStore } from "./store/chat.js";
@@ -22,6 +22,11 @@ import { EntryAuthView } from "./views/entry/EntryAuthView.js";
 import { OnboardingView } from "./views/entry/OnboardingView.js";
 import type { DeepLinkPayload } from "../../preload/bridge-types.js";
 import { useDesktopIntegration } from "./hooks/useDesktopIntegration.js";
+import { outbox } from "./lib/outbox.js";
+import {
+  flushPendingActivation,
+  handleActivation,
+} from "./lib/activation-router.js";
 
 const SettingsPage = lazy(() =>
   import("./views/SettingsPage.js").then((m) => ({ default: m.SettingsPage })),
@@ -39,13 +44,16 @@ export function App() {
   const resetAccount = useSettingsStore((s) => s.resetAccount);
   const { t } = useTranslation();
   const { route, initialize, completeSetup } = useStartupStore();
+  const activeView = useUiStore((s) => s.activeView);
+  const activeSelection = useUiStore((s) => s.activeSelection);
   const [bootstrapped, setBootstrapped] = useState(false);
+  const markedHealthy = useRef(false);
+  const healthyTimer = useRef<number | null>(null);
 
   useEffect(() => startAppActivityBridge(), []);
 
   useEffect(() => {
-    const handle = (payload: DeepLinkPayload) =>
-      useStartupStore.getState().handleDeepLink(payload);
+    const handle = (payload: DeepLinkPayload) => handleActivation(payload);
     const unsubscribe = window.orrbit.deepLinks.subscribe(handle);
     void window.orrbit.deepLinks.getPending().then((payload) => {
       if (payload) handle(payload);
@@ -54,12 +62,39 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    void window.orrbit.recovery.get().then((recovery) => {
+      if (["workspace", "settings", "dm"].includes(recovery.lastContext.activeView ?? "")) {
+        useUiStore.setState({
+          activeView: recovery.lastContext.activeView as "workspace" | "settings" | "dm",
+          activeSelection: recovery.lastContext.selection,
+        });
+      }
+    });
     void hydrateMachine();
     void initialize().finally(() => setBootstrapped(true));
   }, [hydrateMachine, initialize]);
 
   useEffect(() => {
+    if (!bootstrapped || route === "loading") return;
+    const context = { activeView, route, selection: activeSelection };
+    void window.orrbit.recovery.saveContext(context);
+    if (!markedHealthy.current && healthyTimer.current === null) {
+      healthyTimer.current = window.setTimeout(() => {
+        const ui = useUiStore.getState();
+        const startup = useStartupStore.getState();
+        markedHealthy.current = true;
+        void window.orrbit.recovery.markHealthy({
+          activeView: ui.activeView,
+          route: startup.route,
+          selection: ui.activeSelection,
+        });
+      }, 5_000);
+    }
+  }, [activeSelection, activeView, bootstrapped, route]);
+
+  useEffect(() => {
     if (status === "authenticated") {
+      flushPendingActivation();
       const startup = useStartupStore.getState();
       if (!startup.bootstrap?.configured) {
         useStartupStore.setState({
@@ -95,6 +130,7 @@ export function App() {
 
   useEffect(() => {
     if (status === "unauthenticated") {
+      outbox.reset();
       resetChat();
       resetConversations();
       resetUi();

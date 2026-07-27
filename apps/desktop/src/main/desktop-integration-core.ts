@@ -1,4 +1,15 @@
 export type CloseBehavior = "tray" | "taskbar" | "quit" | "ask";
+export type WindowCloseAction = "hide" | "minimize" | "quit" | "allow";
+
+export function windowCloseAction(input: {
+  isQuitting: boolean;
+  behavior: Exclude<CloseBehavior, "ask">;
+  hasTray: boolean;
+}): WindowCloseAction {
+  if (input.isQuitting) return "allow";
+  if (input.behavior === "quit") return "quit";
+  return input.behavior === "taskbar" || !input.hasTray ? "minimize" : "hide";
+}
 export type NotificationPrivacy = "preview" | "sender" | "generic";
 export type ManualPresence = "online" | "away" | "do_not_disturb" | "invisible";
 export type DesktopConnection = "connected" | "connecting" | "disconnected";

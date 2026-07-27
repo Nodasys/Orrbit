@@ -112,8 +112,8 @@ export const useSetupStore = create<SetupState>((set, get) => ({
   },
 
   async createAdministrator(input) {
-    const { result } = await api.createInstallationAdministrator(input);
-    await useAuthStore.getState().establishSession(result.tokens);
+    const result = await window.orrbit.session.installAdministrator(input);
+    await useAuthStore.getState().establishSession(result.session);
     set({
       installationSessionToken: result.installationSessionToken,
       error: null,

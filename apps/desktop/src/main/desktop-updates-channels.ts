@@ -9,6 +9,7 @@ export const DESKTOP_UPDATE_CHANNELS = {
   SNOOZE: "orrbit:desktop-updates:snooze",
   RELAUNCH: "orrbit:desktop-updates:relaunch",
   GET_HISTORY: "orrbit:desktop-updates:get-history",
+  ROLLBACK: "orrbit:desktop-updates:rollback",
   SET_CONTEXT: "orrbit:desktop-updates:set-context",
   SET_NETWORK: "orrbit:desktop-updates:set-network",
   PROGRESS: "orrbit:desktop-updates:progress",

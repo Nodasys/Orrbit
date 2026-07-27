@@ -48,6 +48,8 @@ export function MessageItem({
   const { t } = useTranslation();
   const editMessage = useChatStore((s) => s.editMessage);
   const retryMessage = useChatStore((s) => s.retryMessage);
+  const cancelPendingMessage = useChatStore((s) => s.cancelPendingMessage);
+  const editQueuedMessage = useChatStore((s) => s.editQueuedMessage);
   const toggleReaction = useChatStore((s) => s.toggleReaction);
   const getMemberDisplayName = useChatStore((s) => s.getMemberDisplayName);
   const selectionMode = useChatStore((s) => s.selectionMode);
@@ -85,7 +87,11 @@ export function MessageItem({
   const submitEdit = async () => {
     const trimmed = draft.trim();
     if (trimmed && trimmed !== message.content) {
-      await editMessage(message.id, trimmed);
+      if (message.clientTempId && message.deliveryState !== "sent") {
+        editQueuedMessage(message.clientTempId, trimmed);
+      } else {
+        await editMessage(message.id, trimmed);
+      }
     }
     setEditing(false);
   };
@@ -276,7 +282,18 @@ export function MessageItem({
           <>
             <GifMessage gif={message.gifEmbed} autoplay={gifAutoplay} />
             {isOwn && message.deliveryState === "sending" && (
-              <p className="mt-0.5 text-xs text-content-faint">{t("message.sending")}</p>
+              <div className="mt-0.5 flex items-center gap-2 text-xs text-content-faint">
+                <span>{t("message.sending")}</span>
+                {message.clientTempId && (
+                  <button
+                    type="button"
+                    className="hover:text-danger"
+                    onClick={() => cancelPendingMessage(message.clientTempId!)}
+                  >
+                    {t("common.cancel")}
+                  </button>
+                )}
+              </div>
             )}
           </>
         ) : (
@@ -318,13 +335,22 @@ export function MessageItem({
               <div className="mt-1 flex items-center gap-2">
                 <span className="text-xs text-danger">{t("message.failedToSend")}</span>
                 {message.clientTempId && (
-                  <button
-                    type="button"
-                    onClick={() => retryMessage(message.channelId, message.clientTempId!)}
-                    className="text-xs font-medium text-brand hover:underline"
-                  >
-                    {t("message.retry")}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => retryMessage(message.channelId, message.clientTempId!)}
+                      className="text-xs font-medium text-brand hover:underline"
+                    >
+                      {t("message.retry")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => cancelPendingMessage(message.clientTempId!)}
+                      className="text-xs text-content-faint hover:text-danger"
+                    >
+                      {t("common.cancel")}
+                    </button>
+                  </>
                 )}
               </div>
             )}

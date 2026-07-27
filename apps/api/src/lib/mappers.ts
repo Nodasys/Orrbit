@@ -122,6 +122,7 @@ export function toChannelDTO(channel: ChannelRow): ChannelDTO {
 
 type MessageRow = {
   id: string;
+  clientMessageId?: string | null;
   channelId: string;
   parentId: string | null;
   replyToMessageId: string | null;
@@ -316,6 +317,7 @@ export function toMessageDTO(
 
   return {
     id: message.id,
+    clientMessageId: message.clientMessageId ?? null,
     channelId: message.channelId,
     parentId: message.parentId,
     replyToMessageId: message.replyToMessageId,

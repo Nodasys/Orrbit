@@ -1,4 +1,5 @@
 import { api } from "./api.js";
+import { redactSensitive } from "@orrbit/shared";
 import { config } from "./config.js";
 import { computeBackoffDelayMs } from "./connection-backoff.js";
 import { socketManager } from "./socket.js";
@@ -55,7 +56,7 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): 
 
 function logEvent(message: string, details?: Record<string, unknown>): void {
   if (!import.meta.env.DEV) return;
-  console.info("[connection]", message, details ?? {});
+  console.info("[connection]", message, redactSensitive(details ?? {}));
 }
 
 class ConnectionManager {

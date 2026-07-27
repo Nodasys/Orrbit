@@ -1,16 +1,5 @@
 import { BrowserWindow, ipcMain, powerMonitor, type IpcMainInvokeEvent } from "electron";
-
-export const APP_ACTIVITY_CHANNELS = {
-  GET: "app-activity:get",
-  CHANGED: "app-activity:changed",
-} as const;
-
-export type AppActivityState =
-  | "active"
-  | "unfocused"
-  | "hidden"
-  | "minimized"
-  | "system-suspended";
+import { APP_ACTIVITY_CHANNELS, type AppActivityState } from "../ipc-channels.js";
 
 let systemSuspended = false;
 let current: AppActivityState = "hidden";

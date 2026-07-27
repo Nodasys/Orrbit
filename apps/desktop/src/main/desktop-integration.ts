@@ -28,6 +28,7 @@ import {
   shouldFlashForAttention,
   tooltipFor,
   visibleRecentConversations,
+  windowCloseAction,
   type ByteProgress,
   type DesktopRendererState,
   type ManualPresence,
@@ -98,20 +99,32 @@ export class DesktopIntegration {
 
   attachWindow(win: BrowserWindow): void {
     win.on("close", (event) => {
-      if (this.isQuitting) return;
       const behavior = this.closeBehavior();
-      if (behavior === "quit") {
+      const action = windowCloseAction({
+        isQuitting: this.isQuitting,
+        behavior,
+        hasTray: Boolean(this.tray),
+      });
+      if (action === "allow") return;
+      if (action === "quit") {
         this.quit();
         return;
       }
       event.preventDefault();
-      if (behavior === "taskbar" || !this.tray) {
+      if (action === "minimize") {
         win.minimize();
       } else {
         win.hide();
         this.explainTrayOnce();
       }
     });
+    // Windows sends these before closing windows during logout/shutdown.
+    const onWindowsSessionEnd = win.on.bind(win) as (
+      event: string,
+      listener: () => void,
+    ) => BrowserWindow;
+    onWindowsSessionEnd("query-session-end", () => this.markQuitting());
+    onWindowsSessionEnd("session-end", () => this.markQuitting());
     win.on("focus", () => {
       if (this.flashing) {
         win.flashFrame(false);
@@ -220,7 +233,7 @@ export class DesktopIntegration {
     this.progress.clear();
   }
 
-  private closeBehavior(): MachineSettings["closeBehavior"] {
+  private closeBehavior(): Exclude<MachineSettings["closeBehavior"], "ask"> {
     if (this.settings.closeBehavior !== "ask") return this.settings.closeBehavior;
     const win = this.getWindow();
     if (!win) return "tray";
