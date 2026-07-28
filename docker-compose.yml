@@ -101,6 +101,7 @@ services:
       BACKUP_RESTORE_TEST_DAYS: ${BACKUP_RESTORE_TEST_DAYS:-7}
       METRICS_TOKEN: ${METRICS_TOKEN:-}
       OPERATOR_ALLOWED_IPS: ${OPERATOR_ALLOWED_IPS:-}
+      RELIABILITY_RESULTS_DIR: /app/data/reliability/results
 
     volumes:
       - orrbit-api-uploads:/app/apps/api/storage/uploads
@@ -109,6 +110,7 @@ services:
       - ./.env:/run/orrbit/config.env:ro
       - ./docker-compose.yml:/run/orrbit/deploy.yml:ro
       - ./data/secrets/backup-passphrase:/run/orrbit/backup-passphrase:ro
+      - ./data/reliability:/app/data/reliability:ro
 
   media-worker:
     build:

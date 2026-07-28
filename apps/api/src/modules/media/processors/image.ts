@@ -5,6 +5,8 @@ import { BadRequestError } from "../../../lib/errors.js";
 import { MEDIA_LIMITS } from "@orrbit/shared";
 
 export type ImageKind = "photo" | "screenshot" | "graphic" | "transparent";
+type SharpPipeline = ReturnType<typeof sharp>;
+type SharpStats = Awaited<ReturnType<SharpPipeline["stats"]>>;
 
 export interface ImageVariantOutput {
   buffer: Buffer;
@@ -25,7 +27,7 @@ export interface ProcessedImageResult {
   originalHeight: number;
 }
 
-function classifyImage(stats: sharp.Stats, hasAlpha: boolean, width: number, height: number): ImageKind {
+function classifyImage(stats: SharpStats, hasAlpha: boolean, width: number, height: number): ImageKind {
   if (hasAlpha) return "transparent";
   const entropy = stats.entropy ?? 0;
   const isSmall = width * height < 400_000;
@@ -35,7 +37,7 @@ function classifyImage(stats: sharp.Stats, hasAlpha: boolean, width: number, hei
 }
 
 async function encodeCandidates(
-  pipeline: sharp.Sharp,
+  pipeline: SharpPipeline,
   kind: ImageKind,
   maxDim: number,
 ): Promise<ImageVariantOutput> {
@@ -81,7 +83,7 @@ async function encodeCandidates(
 }
 
 export async function processImageBuffer(input: Buffer): Promise<ProcessedImageResult> {
-  let image: sharp.Sharp;
+  let image: SharpPipeline;
   try {
     image = sharp(input, {
       failOn: "error",

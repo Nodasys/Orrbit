@@ -1,0 +1,73 @@
+name: orrbit-reliability
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: orrbit
+      POSTGRES_PASSWORD: orrbit_reliability
+      POSTGRES_DB: orrbit_reliability_test
+    ports:
+      - "127.0.0.1:5444:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orrbit -d orrbit_reliability_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    labels:
+      orrbit.environment: reliability
+      orrbit.disposable: "true"
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    tmpfs:
+      - /data
+    labels:
+      orrbit.environment: reliability
+      orrbit.disposable: "true"
+
+  api:
+    build:
+      context: ../..
+      dockerfile: apps/api/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:4400:4000"
+    environment:
+      NODE_ENV: test
+      API_HOST: 0.0.0.0
+      API_PORT: 4000
+      PUBLIC_BASE_URL: http://127.0.0.1:4400
+      CORS_ORIGIN: http://127.0.0.1:5173
+      DATABASE_URL: postgresql://orrbit:orrbit_reliability@postgres:5432/orrbit_reliability_test?schema=public
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: reliability_access_secret_not_for_production
+      JWT_REFRESH_SECRET: reliability_refresh_secret_not_for_production
+      ENCRYPTION_MASTER_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      UPDATER_INTERNAL_TOKEN: reliability_updater_internal_token
+      MEDIA_INLINE_PROCESSING: "false"
+      ATTACHMENTS_STORAGE_DRIVER: local
+      ATTACHMENTS_LOCAL_PATH: /tmp/orrbit-media
+      ATTACHMENTS_TEMP_PATH: /tmp/orrbit-media/temp
+      BACKUP_ENABLED: "false"
+    tmpfs:
+      - /tmp/orrbit-media
+    labels:
+      orrbit.environment: reliability
+      orrbit.disposable: "true"
+
+volumes:
+  postgres-data:

@@ -2,7 +2,7 @@
 FROM postgres:16-bookworm AS postgres-client
 
 # Orrbit API image. Built from the monorepo root as build context.
-FROM node:20-bookworm-slim
+FROM node:22-bookworm-slim
 
 # openssl is required by Prisma at runtime; the build toolchain is a fallback
 # in case argon2/sharp have no prebuilt binary for the target platform.

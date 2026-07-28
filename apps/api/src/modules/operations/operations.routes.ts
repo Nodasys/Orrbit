@@ -30,6 +30,10 @@ import {
   updateFeatureFlag,
 } from "../feature-flags/feature-flag.service.js";
 import { enqueueDailyRetention } from "../lifecycle/retention.service.js";
+import {
+  getReliabilityResult,
+  listReliabilityResults,
+} from "./reliability-results.service.js";
 
 const reauthSchema = z.object({
   password: z.string().min(1).max(200),
@@ -102,6 +106,12 @@ const retentionPolicySchema = reauthSchema.extend({
   enabled: z.boolean(),
   protectedActionPrefixes: z.array(z.string().trim().min(1).max(100)).max(50),
 });
+const reliabilityQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+const reliabilityRunSchema = z.object({
+  runId: z.string().regex(/^[a-zA-Z0-9._-]{8,160}$/),
+});
 
 function serializeMediaSettings(settings: Awaited<ReturnType<typeof getMediaSettings>>) {
   return {
@@ -155,6 +165,16 @@ export async function operationsRoutes(app: FastifyInstance): Promise<void> {
     operator.get("/operations/overview", async (request) => {
       await requireOperator(request);
       return getOperationsOverview();
+    });
+    operator.get("/operations/reliability/results", async (request) => {
+      await requireOperator(request, INSTANCE_PERMISSIONS.VIEW_DIAGNOSTICS);
+      const { limit } = reliabilityQuerySchema.parse(request.query);
+      return { runs: await listReliabilityResults(limit) };
+    });
+    operator.get("/operations/reliability/results/:runId", async (request) => {
+      await requireOperator(request, INSTANCE_PERMISSIONS.VIEW_DIAGNOSTICS);
+      const { runId } = reliabilityRunSchema.parse(request.params);
+      return { run: await getReliabilityResult(runId) };
     });
     operator.get("/operations/backups", async (request) => {
       await requireOperator(request, INSTANCE_PERMISSIONS.MANAGE_BACKUPS);

@@ -18,9 +18,21 @@ let memberId = "";
 let workspaceId = "";
 let ownerToken = "";
 let memberToken = "";
+let previousOwnerId = "";
 
 before(async () => {
   await bootstrapInstanceAuthorization();
+  const previousOwner = await prisma.user.findFirst({
+    where: { isInstanceOwner: true },
+    select: { id: true },
+  });
+  if (previousOwner) {
+    previousOwnerId = previousOwner.id;
+    await prisma.user.update({
+      where: { id: previousOwner.id },
+      data: { isInstanceOwner: false },
+    });
+  }
   const passwordHash = await hashPassword(password);
   const [owner, member] = await Promise.all([
     prisma.user.create({
@@ -79,8 +91,17 @@ before(async () => {
 after(async () => {
   await app?.close();
   if (workspaceId) await prisma.workspace.delete({ where: { id: workspaceId } });
-  await prisma.securityAuditLog.deleteMany({ where: { userId: { in: [ownerId, memberId] } } });
-  await prisma.user.deleteMany({ where: { id: { in: [ownerId, memberId] } } });
+  const createdIds = [ownerId, memberId].filter(Boolean);
+  if (createdIds.length) {
+    await prisma.securityAuditLog.deleteMany({ where: { userId: { in: createdIds } } });
+    await prisma.user.deleteMany({ where: { id: { in: createdIds } } });
+  }
+  if (previousOwnerId) {
+    await prisma.user.update({
+      where: { id: previousOwnerId },
+      data: { isInstanceOwner: true },
+    });
+  }
   await prisma.$disconnect();
 });
 

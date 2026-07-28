@@ -174,6 +174,15 @@ describe("resumable upload integration", () => {
       import("../../app.js"),
       import("../../lib/tokens.js"),
     ]);
+    const previousInstallation = await prisma.installation.findUnique({
+      where: { id: "default" },
+      select: { state: true },
+    });
+    await prisma.installation.upsert({
+      where: { id: "default" },
+      create: { id: "default", state: "completed" },
+      update: { state: "completed" },
+    });
     const app = await buildApp();
     await app.ready();
     try {
@@ -204,6 +213,14 @@ describe("resumable upload integration", () => {
       assert.equal(ranged.headers["cache-control"], "private, no-store");
     } finally {
       await app.close();
+      if (previousInstallation) {
+        await prisma.installation.update({
+          where: { id: "default" },
+          data: { state: previousInstallation.state },
+        });
+      } else {
+        await prisma.installation.delete({ where: { id: "default" } });
+      }
     }
 
     const workspace = await prisma.workspace.create({

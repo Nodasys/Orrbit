@@ -47,6 +47,13 @@
     "test:image-editor": "node --import tsx --test packages/shared/src/utils/image-validation.test.ts apps/api/src/lib/image-upload.test.ts",
     "test:operations": "npm run test:operations --workspace @orrbit/api && node --import tsx --test apps/desktop/src/renderer/src/lib/outbox-core.test.ts",
     "test:operations-security": "npm run test:operations-security --workspace @orrbit/api",
+    "reliability:test": "node --import tsx --test scripts/reliability/reliability.test.ts",
+    "reliability:release": "npx tsx scripts/reliability/run.ts release",
+    "reliability:load": "npx tsx scripts/reliability/run.ts load",
+    "reliability:failure": "npx tsx scripts/reliability/run.ts failure",
+    "reliability:seed": "npx tsx scripts/reliability/seed.ts",
+    "reliability:up": "docker compose -p orrbit-reliability -f deploy/reliability/docker-compose.yml up --build -d",
+    "reliability:down": "docker compose -p orrbit-reliability -f deploy/reliability/docker-compose.yml down -v",
     "reset:installation": "npx dotenv-cli -e .env -- tsx scripts/reset-installation.ts",
     "setup:inspect": "npx dotenv-cli -e .env -- tsx scripts/inspect-installation.ts",
     "setup:reset": "npx dotenv-cli -e .env -- tsx scripts/reset-installation.ts",
@@ -77,6 +84,6 @@
     "typescript": "^5.6.3"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   }
 }

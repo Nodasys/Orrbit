@@ -28,7 +28,12 @@ import {
 import { offlineAccountId } from "../../../lib/offline-account.js";
 import { config } from "../../../lib/config.js";
 import { outbox } from "../../../lib/outbox.js";
-import { api, type OperationsBackup, type OperationsOverview } from "../../../lib/api.js";
+import {
+  api,
+  type OperationsBackup,
+  type OperationsOverview,
+  type OperationsReliabilityRun,
+} from "../../../lib/api.js";
 import { Button } from "../../ui/Button.js";
 import { OrrbitLogo } from "../../ui/OrrbitLogo.js";
 import { Spinner } from "../../ui/Spinner.js";
@@ -93,18 +98,22 @@ export function BackupsSection() {
   const { t } = useTranslation();
   const [overview, setOverview] = useState<OperationsOverview | null>(null);
   const [backups, setBackups] = useState<OperationsBackup[]>([]);
+  const [reliabilityRuns, setReliabilityRuns] = useState<OperationsReliabilityRun[]>([]);
+  const [selectedLog, setSelectedLog] = useState<{ runId: string; lines: string[] } | null>(null);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const load = async () => {
-    const [nextOverview, nextBackups] = await Promise.all([
+    const [nextOverview, nextBackups, nextReliability] = await Promise.all([
       api.getOperationsOverview(),
       api.listOperationsBackups(),
+      api.listOperationsReliabilityResults(),
     ]);
     setOverview(nextOverview);
     setBackups(nextBackups.backups);
+    setReliabilityRuns(nextReliability.runs);
   };
 
   useEffect(() => {
@@ -273,6 +282,77 @@ export function BackupsSection() {
             ))
         ) : (
           <p className="text-xs text-content-muted">No active alerts.</p>
+        )}
+      </div>
+      <div className="border-b border-border px-4 py-4">
+        <p className="mb-2 text-sm font-medium text-content">Reliability and release validation</p>
+        {reliabilityRuns.length ? (
+          <div className="space-y-2">
+            {reliabilityRuns.slice(0, 5).map((run) => {
+              const failed = run.scenarios.filter((scenario) => scenario.status === "failed").length;
+              const migration = run.scenarios.find((scenario) => scenario.category === "migration");
+              const backup = run.scenarios.find((scenario) => scenario.category === "backup");
+              return (
+                <div key={run.runId} className="rounded-md border border-border bg-bg px-3 py-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-semibold text-content">
+                        {run.category} · {run.status} · {run.environment}
+                      </p>
+                      <p className="mt-1 text-xs text-content-muted">
+                        {new Date(run.completedAt).toLocaleString()} · build {run.build} ·{" "}
+                        {run.commit.slice(0, 8)} · {(run.durationMs / 1000).toFixed(1)} s ·{" "}
+                        {failed} failed
+                      </p>
+                      <p className="mt-1 text-xs text-content-muted">
+                        Migration {migration?.status ?? "not run"} · backup {backup?.status ?? "not run"}
+                        {run.regressions.length
+                          ? ` · ${run.regressions.length} performance regression(s)`
+                          : ""}
+                      </p>
+                    </div>
+                    {run.logAvailable && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() =>
+                          void api
+                            .getOperationsReliabilityResult(run.runId)
+                            .then(({ run: detail }) =>
+                              setSelectedLog({ runId: run.runId, lines: detail.sanitizedLog }),
+                            )
+                            .catch((error) =>
+                              setFeedback(error instanceof Error ? error.message : "Log unavailable"),
+                            )
+                        }
+                      >
+                        Sanitized log
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="text-xs text-content-muted">
+            No persisted reliability run is available in this environment.
+          </p>
+        )}
+        {selectedLog && (
+          <div className="mt-3 rounded-md border border-border bg-bg p-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-content">
+                Sanitized log · {selectedLog.runId}
+              </p>
+              <Button size="sm" variant="ghost" onClick={() => setSelectedLog(null)}>
+                Close
+              </Button>
+            </div>
+            <pre className="max-h-64 overflow-auto whitespace-pre-wrap text-xs text-content-muted">
+              {selectedLog.lines.slice(-200).join("\n")}
+            </pre>
+          </div>
         )}
       </div>
       <SettingsRow

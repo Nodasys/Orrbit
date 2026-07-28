@@ -89,12 +89,14 @@ services:
       BACKUP_CONFIG_PATHS: /run/orrbit/config.env,/run/orrbit/deploy.yml
       BACKUP_STORAGE_SOURCE: ${BACKUP_STORAGE_SOURCE:-}
       BACKUP_REMOTE_DEST: ${BACKUP_REMOTE_DEST:-}
+      RELIABILITY_RESULTS_DIR: /data/reliability/results
     volumes:
       - ${ORRBIT_DATA_DIR}/uploads:/app/apps/api/storage/uploads
       - ${ORRBIT_DATA_DIR}/backups:/app/apps/api/storage/backups
       - ${ORRBIT_CONFIG_DIR}/backup-passphrase:/run/orrbit/backup-passphrase:ro
       - ${ORRBIT_CONFIG_DIR}/.env:/run/orrbit/config.env:ro
       - ./docker-compose.raspberry.yml:/run/orrbit/deploy.yml:ro
+      - ${ORRBIT_DATA_DIR}/reliability:/data/reliability:ro
     networks:
       - orrbit-internal
     command:

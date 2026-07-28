@@ -92,6 +92,7 @@ const envSchema = z.object({
   RECOMMENDED_CLIENT_VERSION: z.string().regex(/^\d+\.\d+\.\d+(?:[-+].*)?$/).default("0.1.0"),
   ALERT_WEBHOOK_URL: z.string().url().optional(),
   ALERT_COOLDOWN_MINUTES: z.coerce.number().int().positive().max(1440).default(60),
+  RELIABILITY_RESULTS_DIR: z.string().optional(),
 
   // Media / attachments
   ATTACHMENTS_ENABLED: z

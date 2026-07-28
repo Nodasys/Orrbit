@@ -184,6 +184,36 @@ export interface OperationsOverview {
   }>;
 }
 
+export interface OperationsReliabilityRun {
+  runId: string;
+  build: string;
+  commit: string;
+  environment: string;
+  category: string;
+  status: "passed" | "failed";
+  startedAt: string;
+  completedAt: string;
+  durationMs: number;
+  scenarios: Array<{
+    name: string;
+    category: string;
+    status: "passed" | "failed" | "skipped";
+    durationMs: number;
+    metrics?: Record<string, number | string | null>;
+  }>;
+  regressions: Array<{
+    metric: string;
+    baseline: number;
+    budget: number;
+    actual: number;
+  }>;
+  logAvailable: boolean;
+}
+
+export interface OperationsReliabilityResult extends OperationsReliabilityRun {
+  sanitizedLog: string[];
+}
+
 type TokensListener = (tokens: RuntimeTokens | null) => void;
 
 /**
@@ -2524,6 +2554,18 @@ export class ApiClient {
 
   getOperationsOverview(): Promise<OperationsOverview> {
     return this.request("/operations/overview");
+  }
+
+  listOperationsReliabilityResults(
+    limit = 20,
+  ): Promise<{ runs: OperationsReliabilityRun[] }> {
+    return this.request(`/operations/reliability/results?limit=${limit}`);
+  }
+
+  getOperationsReliabilityResult(
+    runId: string,
+  ): Promise<{ run: OperationsReliabilityResult }> {
+    return this.request(`/operations/reliability/results/${encodeURIComponent(runId)}`);
   }
 
   listOperationsBackups(): Promise<{ backups: OperationsBackup[] }> {

@@ -1,0 +1,78 @@
+name: Scheduled reliability
+
+on:
+  schedule:
+    - cron: "17 2 * * 2,5"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Workload or disposable failure injection
+        required: true
+        type: choice
+        default: load
+        options: [load, api, redis, postgres]
+
+permissions:
+  contents: read
+
+jobs:
+  disposable-stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ORRBIT_RELIABILITY_ENV: failure
+      ORRBIT_RELIABILITY_TARGET_URL: http://127.0.0.1:4400
+      ORRBIT_RELIABILITY_ALLOWED_HOSTS: 127.0.0.1:4400
+      ORRBIT_RELIABILITY_ARMED: I_UNDERSTAND_THIS_CREATES_TEST_TRAFFIC
+      ORRBIT_RELIABILITY_COMPOSE_PROJECT: orrbit-reliability
+      ORRBIT_RELIABILITY_ACCOUNTS_FILE: data/reliability/disposable-accounts.json
+      ORRBIT_RELIABILITY_BASELINE_FILE: scripts/reliability/baseline.json
+      DATABASE_URL: postgresql://orrbit:orrbit_reliability@127.0.0.1:5444/orrbit_reliability_test?schema=public
+      TEST_DATABASE_URL: postgresql://orrbit:orrbit_reliability@127.0.0.1:5444/orrbit_reliability_test?schema=public
+      REDIS_URL: redis://127.0.0.1:6380
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:shared
+      - run: npm run prisma:generate --workspace @orrbit/api
+      - run: npm run reliability:up
+      - name: Wait for disposable API
+        shell: bash
+        run: |
+          for attempt in {1..120}; do
+            curl -fsS http://127.0.0.1:4400/health && exit 0
+            sleep 2
+          done
+          exit 1
+      - run: npm run reliability:seed
+      - name: Run realistic load
+        if: github.event_name == 'schedule' || inputs.mode == 'load'
+        env:
+          ORRBIT_RELIABILITY_ENV: load
+          ORRBIT_RELIABILITY_MUTATING: "true"
+          ORRBIT_RELIABILITY_ITERATIONS: "20"
+        run: npm run reliability:load
+      - name: Inject selected failure
+        if: github.event_name == 'workflow_dispatch' && inputs.mode != 'load'
+        run: npm run reliability:failure -- ${{ inputs.mode }}
+      - name: Restore and verify disposable stack health
+        if: always()
+        shell: bash
+        run: |
+          docker compose -p orrbit-reliability -f deploy/reliability/docker-compose.yml up -d
+          curl --retry 30 --retry-all-errors --retry-delay 2 -fsS http://127.0.0.1:4400/health
+      - name: Upload sanitized reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scheduled-reliability-${{ github.run_id }}
+          path: data/reliability/results
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Remove disposable environment
+        if: always()
+        run: npm run reliability:down

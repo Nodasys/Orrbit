@@ -99,7 +99,7 @@ describe("instance authorization integration", { concurrency: 1 }, () => {
     assert.ok(permissions.permissions.includes(INSTANCE_PERMISSIONS.TRANSFER_OWNERSHIP));
   });
 
-  test("username availability treats case and whitespace as identical", async () => {
+  test("username availability rejects case and surrounding whitespace", async () => {
     const suffix = testSuffix();
     const normalized = testUsername("user", suffix);
     await prisma.user.create({
@@ -115,7 +115,8 @@ describe("instance authorization integration", { concurrency: 1 }, () => {
     });
     const upper = await checkUsernameAvailability(` ${normalized.toUpperCase()} `);
     assert.equal(upper.available, false);
-    assert.equal(upper.reason, "USERNAME_ALREADY_USED");
+    assert.equal(upper.valid, false);
+    assert.equal(upper.reason, "INVALID_USERNAME");
   });
 
   test("display names can duplicate without conflict", async () => {
