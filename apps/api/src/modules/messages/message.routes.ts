@@ -21,6 +21,7 @@ import * as pinService from "./pin.service.js";
 import * as savedService from "./saved.service.js";
 import { listUserEmojiUsage } from "./emoji-usage.service.js";
 import { listMentionsForUser } from "./mention.service.js";
+import { enforceDualRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
 
 export async function messageRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", authenticate);
@@ -43,6 +44,12 @@ export async function messageRoutes(app: FastifyInstance): Promise<void> {
 
   app.post("/channels/:channelId/messages/gif", async (request, reply) => {
     const { id } = requireUser(request);
+    await enforceDualRateLimit(
+      rateLimitKey("message-gif", id),
+      { limit: 10, windowSeconds: 10 },
+      { limit: 80, windowSeconds: 300 },
+      "MESSAGE_RATE_LIMITED",
+    );
     const { channelId } = channelIdParamSchema.parse(request.params);
     const input = createGifMessageSchema.parse(request.body);
     const message = await messageService.createGifMessage(id, channelId, input);
@@ -98,6 +105,12 @@ export async function messageRoutes(app: FastifyInstance): Promise<void> {
 
   app.post("/messages/:messageId/reactions", async (request, reply) => {
     const { id } = requireUser(request);
+    await enforceDualRateLimit(
+      rateLimitKey("reaction", id),
+      { limit: 30, windowSeconds: 10 },
+      { limit: 300, windowSeconds: 300 },
+      "REACTION_RATE_LIMITED",
+    );
     const { messageId } = messageIdParamSchema.parse(request.params);
     const input = toggleReactionSchema.parse(request.body);
     const result = await reactionService.toggleMessageReaction(

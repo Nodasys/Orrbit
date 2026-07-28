@@ -188,9 +188,13 @@ export const dmReportSchema = z.object({
   destination: z.literal("local_instance").default("local_instance"),
   comment: z.string().trim().max(1000).optional(),
   messageId: z.string().uuid().optional(),
+  channelMessageId: z.string().uuid().optional(),
   targetUserId: z.string().uuid().optional(),
   contextMessageIds: z.array(z.string().uuid()).max(20).optional(),
-});
+}).refine(
+  (value) => Boolean(value.messageId || value.channelMessageId || value.targetUserId),
+  { message: "A message or user must be reported" },
+);
 
 export const dmConversationIdParamSchema = z.object({
   conversationId: z.string().uuid(),

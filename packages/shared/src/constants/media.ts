@@ -16,10 +16,14 @@ export const MEDIA_PROCESSING_STATUSES = [
   "queued",
   "processing",
   "ready",
+  "quarantined",
+  "temporarily_unavailable",
   "failed",
   "cancelled",
   "expired",
   "pending_deletion",
+  "orphaned",
+  "deleted",
 ] as const;
 
 export type MediaProcessingStatus = (typeof MEDIA_PROCESSING_STATUSES)[number];

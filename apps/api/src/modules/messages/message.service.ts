@@ -25,6 +25,7 @@ import {
   NotFoundError,
 } from "../../lib/errors.js";
 import { env } from "../../config/env.js";
+import { enforceMessageAbuse } from "../../lib/abuse.js";
 import {
   assertCanEditChannelMessage,
   createRevisionFromChannelMessage,
@@ -561,6 +562,12 @@ export async function createMessage(
 
   const mentionedUserIds = [...new Set(input.mentionedUserIds ?? [])];
   const mentionedChannelIds = [...new Set(input.mentionedChannelIds ?? [])];
+  await enforceMessageAbuse({
+    userId,
+    scopeId: channelId,
+    content: input.content,
+    mentionCount: mentionedUserIds.length,
+  });
 
   await requireWorkspaceUsers(access.workspaceId, mentionedUserIds);
   await validateChannelReferences(userId, access.workspaceId, mentionedChannelIds);
@@ -579,6 +586,9 @@ export async function createMessage(
         id: { in: attachmentIds },
         uploaderId: userId,
         deletedAt: null,
+        retentionState: "active",
+        scanStatus: { in: ["clean", "unavailable"] },
+        status: { in: ["ready", "queued", "processing"] },
         OR: [{ channelId }, { channelId: null }],
       },
     });

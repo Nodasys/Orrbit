@@ -10,9 +10,11 @@ import {
 } from "./modules/sync/sync.service.js";
 import { runScheduledBackupIfDue } from "./modules/operations/backup.service.js";
 import { getOperationsOverview } from "./modules/operations/operations.service.js";
+import { reconcileMediaQuotaUsage } from "./modules/media/quota.service.js";
 
 async function main() {
   await bootstrapInstanceAuthorization();
+  await reconcileMediaQuotaUsage();
 
   const app = await buildApp();
 

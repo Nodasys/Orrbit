@@ -1740,36 +1740,74 @@ export class ApiClient {
     file: File,
     onProgress?: (ratio: number) => void,
     signal?: AbortSignal,
+    uploadSession?: import("@orrbit/shared").MediaUploadSessionDTO,
   ): Promise<import("@orrbit/shared").MediaUploadSessionDTO> {
-    return scheduleTransfer("message", (scheduledSignal) => new Promise((resolve, reject) => {
-      const formData = new FormData();
-      formData.append("file", file, file.name);
-      const xhr = new XMLHttpRequest();
-      xhr.open("POST", `${config.apiBase}/media/uploads/${sessionId}`);
-      const token = this.accessToken;
-      if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
-      if (this.sessionId) xhr.setRequestHeader("x-session-id", this.sessionId);
-      xhr.upload.onprogress = (event) => {
-        if (event.lengthComputable && onProgress) onProgress(event.loaded / event.total);
-      };
-      xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          try {
-            resolve(JSON.parse(xhr.responseText) as import("@orrbit/shared").MediaUploadSessionDTO);
-          } catch (err) {
-            reject(err);
-          }
-          return;
+    return scheduleTransfer("message", async (scheduledSignal) => {
+      const sendPart = (
+        method: "POST" | "PUT",
+        path: string,
+        part: Blob,
+        completedBytes: number,
+      ) =>
+        new Promise<import("@orrbit/shared").MediaUploadSessionDTO>((resolve, reject) => {
+          const formData = new FormData();
+          formData.append("file", part, file.name);
+          const xhr = new XMLHttpRequest();
+          xhr.open(method, `${config.apiBase}${path}`);
+          const token = this.accessToken;
+          if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+          if (this.sessionId) xhr.setRequestHeader("x-session-id", this.sessionId);
+          xhr.upload.onprogress = (event) => {
+            if (event.lengthComputable && onProgress) {
+              onProgress(Math.min(1, (completedBytes + event.loaded) / file.size));
+            }
+          };
+          xhr.onload = () => {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              try {
+                resolve(
+                  JSON.parse(xhr.responseText) as import("@orrbit/shared").MediaUploadSessionDTO,
+                );
+              } catch (err) {
+                reject(err);
+              }
+              return;
+            }
+            reject(new ApiError(xhr.status, "UPLOAD_FAILED", xhr.responseText || "Upload failed"));
+          };
+          xhr.onerror = () => reject(new ApiError(0, "NETWORK_ERROR", "Upload network error"));
+          xhr.onabort = () => reject(new ApiError(0, "ABORTED", "Upload cancelled"));
+          const abort = () => xhr.abort();
+          scheduledSignal.addEventListener("abort", abort, { once: true });
+          xhr.onloadend = () => scheduledSignal.removeEventListener("abort", abort);
+          xhr.send(formData);
+        });
+
+      if (!uploadSession?.chunkSizeBytes || !uploadSession.totalChunks) {
+        return sendPart("POST", `/media/uploads/${sessionId}`, file, 0);
+      }
+
+      const received = new Set(uploadSession.receivedChunkIndexes);
+      for (let index = 0; index < uploadSession.totalChunks; index += 1) {
+        const start = index * uploadSession.chunkSizeBytes;
+        const end = Math.min(file.size, start + uploadSession.chunkSizeBytes);
+        if (received.has(index)) {
+          onProgress?.(end / file.size);
+          continue;
         }
-        reject(new ApiError(xhr.status, "UPLOAD_FAILED", xhr.responseText || "Upload failed"));
-      };
-      xhr.onerror = () => reject(new ApiError(0, "NETWORK_ERROR", "Upload network error"));
-      xhr.onabort = () => reject(new ApiError(0, "ABORTED", "Upload cancelled"));
-      const abort = () => xhr.abort();
-      scheduledSignal.addEventListener("abort", abort, { once: true });
-      xhr.onloadend = () => scheduledSignal.removeEventListener("abort", abort);
-      xhr.send(formData);
-    }), signal);
+        await sendPart(
+          "PUT",
+          `/media/uploads/${sessionId}/chunks/${index}`,
+          file.slice(start, end),
+          start,
+        );
+      }
+      return this.request(`/media/uploads/${sessionId}/complete`, {
+        method: "POST",
+        body: "{}",
+        signal: scheduledSignal,
+      });
+    }, signal);
   }
 
   getMediaAttachment(

@@ -44,7 +44,12 @@ export async function forwardChannelMessages(
     }
     for (const link of message.mediaLinks) {
       const att = link.mediaAttachment;
-      if (att.deletedAt || att.status === "failed" || att.status === "cancelled") {
+      if (
+        att.deletedAt ||
+        att.retentionState !== "active" ||
+        !["clean", "unavailable"].includes(att.scanStatus) ||
+        !["ready", "queued", "processing"].includes(att.status)
+      ) {
         throw new BadRequestError("Cannot forward messages with unavailable attachments");
       }
     }

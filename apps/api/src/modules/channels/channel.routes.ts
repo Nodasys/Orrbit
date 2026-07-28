@@ -8,6 +8,7 @@ import {
 } from "@orrbit/shared";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import * as channelService from "./channel.service.js";
+import { enforceDualRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
 
 export async function channelRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", authenticate);
@@ -21,6 +22,12 @@ export async function channelRoutes(app: FastifyInstance): Promise<void> {
 
   app.post("/workspaces/:workspaceId/channels", async (request, reply) => {
     const { id } = requireUser(request);
+    await enforceDualRateLimit(
+      rateLimitKey("channel-create", id),
+      { limit: 5, windowSeconds: 60 },
+      { limit: 30, windowSeconds: 3_600 },
+      "CHANNEL_CREATE_RATE_LIMITED",
+    );
     const { workspaceId } = workspaceIdParamSchema.parse(request.params);
     const input = createChannelSchema.parse(request.body);
     const channel = await channelService.createChannel(id, workspaceId, input);

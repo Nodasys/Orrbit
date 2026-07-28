@@ -1,6 +1,5 @@
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import type { MultipartFile } from "@fastify/multipart";
+import { Prisma, type MediaUploadSession } from "@prisma/client";
 import {
   MEDIA_INLINE_SAFE_MIME,
   MEDIA_LIMITS,
@@ -8,11 +7,20 @@ import {
   type MediaUploadSessionDTO,
 } from "@orrbit/shared";
 import { env } from "../../config/env.js";
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "../../lib/errors.js";
 import { prisma } from "../../lib/prisma.js";
-import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { increment } from "../../lib/metrics.js";
+import { requireChannelAccess } from "../../lib/permissions.js";
 import { requireActiveDmMember } from "../dm/dm-access.js";
-import { scanBufferForMalware } from "./antivirus.js";
-import { newPublicId, sha256Hex, storeBlob } from "./blob.service.js";
+import { scanBufferForMalware, shouldQuarantineScan } from "./antivirus.js";
+import { newPublicId, releaseBlob, sha256Hex, storeBlob } from "./blob.service.js";
+import { enqueueMediaJob } from "./job-queue.js";
+import { toMediaAttachmentDTO } from "./media-mapper.js";
 import {
   categoryFromMimeOrExt,
   coerceVoiceCategory,
@@ -20,23 +28,32 @@ import {
   extensionOf,
   isBlockedExtension,
   isMacroEnabledOffice,
+  mimeTypesConsistent,
   sanitizeFilename,
 } from "./mime.js";
-import { inspectArchive } from "./processors/document.js";
-import { enqueueMediaJob } from "./job-queue.js";
 import { jobTypeForCategory, runMediaJob } from "./process.service.js";
-import { getMediaTempRoot } from "./storage/index.js";
-import { toMediaAttachmentDTO } from "./media-mapper.js";
-import { assertWithinUploadQuota } from "./quota.service.js";
+import { inspectArchive } from "./processors/document.js";
+import {
+  finalizeUploadQuota,
+  releaseUploadReservation,
+  reserveUploadQuota,
+} from "./quota.service.js";
+import { getStorageAdapter } from "./storage/index.js";
+
+type SessionWithRelations = Prisma.MediaUploadSessionGetPayload<{
+  include: { mediaAttachment: true; chunks: true };
+}>;
+
+const sessionInclude = { mediaAttachment: true, chunks: true } as const;
 
 async function readUploadBuffer(file: MultipartFile, maxBytes: number): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of file.file) {
-    const buf = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
-    size += buf.length;
+    const buffer = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
+    size += buffer.length;
     if (size > maxBytes) throw new BadRequestError("File exceeds size limit");
-    chunks.push(buf);
+    chunks.push(buffer);
   }
   return Buffer.concat(chunks);
 }
@@ -55,85 +72,130 @@ function maxBytesForCategory(category: string): number {
   }
 }
 
+function assertSessionOpen(session: MediaUploadSession): void {
+  if (session.status !== "uploading") throw new BadRequestError("Upload session is not open");
+  if (session.expiresAt <= new Date()) throw new BadRequestError("Upload session expired");
+}
+
+function assertIdempotencyMatches(
+  session: MediaUploadSession,
+  input: CreateMediaUploadSessionInput,
+): void {
+  if (
+    session.clientFilename !== input.filename ||
+    session.expectedSizeBytes !== BigInt(input.sizeBytes) ||
+    session.dmConversationId !== (input.dmConversationId ?? null) ||
+    session.channelId !== (input.channelId ?? null) ||
+    Boolean(session.chunkSizeBytes) !== Boolean(input.chunked)
+  ) {
+    throw new ConflictError("Idempotency key was already used for a different upload");
+  }
+}
+
+async function getOwnedSession(userId: string, sessionId: string): Promise<SessionWithRelations> {
+  let session = await prisma.mediaUploadSession.findFirst({
+    where: { id: sessionId, uploaderId: userId },
+    include: sessionInclude,
+  });
+  if (!session) throw new NotFoundError("Upload session not found");
+  if (
+    session.status === "processing" &&
+    !session.mediaAttachmentId &&
+    session.updatedAt < new Date(Date.now() - 15 * 60_000)
+  ) {
+    await prisma.mediaUploadSession.updateMany({
+      where: { id: session.id, status: "processing", mediaAttachmentId: null },
+      data: { status: "uploading" },
+    });
+    session = await prisma.mediaUploadSession.findUniqueOrThrow({
+      where: { id: session.id },
+      include: sessionInclude,
+    });
+  }
+  return session;
+}
+
 export async function createUploadSession(
   userId: string,
   input: CreateMediaUploadSessionInput,
 ): Promise<MediaUploadSessionDTO> {
   if (!env.ATTACHMENTS_ENABLED) throw new ForbiddenError("Attachments are disabled");
-
-  if (input.dmConversationId) {
-    await requireActiveDmMember(userId, input.dmConversationId);
-  }
-  if (input.channelId) {
-    const { requireChannelAccess } = await import("../../lib/permissions.js");
-    await requireChannelAccess(userId, input.channelId);
-  }
-
-  const existing = await prisma.mediaUploadSession.findUnique({
-    where: {
-      uploaderId_idempotencyKey: {
-        uploaderId: userId,
-        idempotencyKey: input.idempotencyKey,
-      },
-    },
-    include: { mediaAttachment: true },
-  });
-  if (existing) {
-    return toSessionDTO(existing);
-  }
-
   if (input.sizeBytes > env.ATTACHMENTS_MAX_FILE_SIZE) {
     throw new BadRequestError("File exceeds size limit");
   }
 
-  await assertWithinUploadQuota(userId, BigInt(input.sizeBytes));
+  let workspaceId: string | null = null;
+  if (input.dmConversationId) await requireActiveDmMember(userId, input.dmConversationId);
+  if (input.channelId) {
+    workspaceId = (await requireChannelAccess(userId, input.channelId)).workspaceId;
+  }
 
   const ext = extensionOf(input.filename);
   if (isBlockedExtension(ext)) throw new BadRequestError("File type is not allowed");
 
+  const existing = await prisma.mediaUploadSession.findUnique({
+    where: {
+      uploaderId_idempotencyKey: { uploaderId: userId, idempotencyKey: input.idempotencyKey },
+    },
+    include: sessionInclude,
+  });
+  if (existing) {
+    assertIdempotencyMatches(existing, input);
+    return toSessionDTO(existing);
+  }
+
   const chunkSize = input.chunked
     ? input.chunkSizeBytes ?? MEDIA_LIMITS.MAX_CHUNK_SIZE_BYTES
     : null;
-  const totalChunks =
-    input.chunked && chunkSize
-      ? Math.ceil(input.sizeBytes / chunkSize)
-      : null;
-
-  const expiresAt = new Date(
-    Date.now() + env.ATTACHMENTS_TEMP_RETENTION_HOURS * 3_600_000,
-  );
+  const totalChunks = chunkSize ? Math.ceil(input.sizeBytes / chunkSize) : null;
+  const expiresAt = new Date(Date.now() + env.ATTACHMENTS_TEMP_RETENTION_HOURS * 3_600_000);
   const publicId = newPublicId();
-  const tempKey = input.chunked
-    ? `attachments/temp/${userId}/${publicId}`
-    : null;
+  const reservedSizeBytes = BigInt(input.sizeBytes);
 
-  if (tempKey) {
-    await mkdir(join(getMediaTempRoot(), publicId), { recursive: true });
+  try {
+    const session = await prisma.$transaction(async (tx) => {
+      await reserveUploadQuota(tx, userId, workspaceId, reservedSizeBytes);
+      return tx.mediaUploadSession.create({
+        data: {
+          publicId,
+          uploaderId: userId,
+          workspaceId,
+          dmConversationId: input.dmConversationId ?? null,
+          channelId: input.channelId ?? null,
+          idempotencyKey: input.idempotencyKey,
+          clientFilename: input.filename,
+          clientMimeType: input.mimeType ?? null,
+          sendAsDocument: input.sendAsDocument ?? false,
+          spoiler: input.spoiler ?? false,
+          isVoiceMessage: input.isVoiceMessage ?? false,
+          expectedSizeBytes: reservedSizeBytes,
+          reservedSizeBytes,
+          chunkSizeBytes: chunkSize,
+          totalChunks,
+          tempStorageKey: chunkSize ? `attachments/temp/${publicId}` : null,
+          status: "uploading",
+          expiresAt,
+        },
+        include: sessionInclude,
+      });
+    });
+    increment("orrbit_media_upload_sessions_total");
+    return toSessionDTO(session);
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      const raced = await prisma.mediaUploadSession.findUnique({
+        where: {
+          uploaderId_idempotencyKey: { uploaderId: userId, idempotencyKey: input.idempotencyKey },
+        },
+        include: sessionInclude,
+      });
+      if (raced) {
+        assertIdempotencyMatches(raced, input);
+        return toSessionDTO(raced);
+      }
+    }
+    throw error;
   }
-
-  const session = await prisma.mediaUploadSession.create({
-    data: {
-      publicId,
-      uploaderId: userId,
-      dmConversationId: input.dmConversationId ?? null,
-      channelId: input.channelId ?? null,
-      idempotencyKey: input.idempotencyKey,
-      clientFilename: input.filename,
-      clientMimeType: input.mimeType ?? null,
-      sendAsDocument: input.sendAsDocument,
-      spoiler: input.spoiler ?? false,
-      isVoiceMessage: input.isVoiceMessage ?? false,
-      expectedSizeBytes: BigInt(input.sizeBytes),
-      chunkSizeBytes: chunkSize,
-      totalChunks,
-      tempStorageKey: tempKey,
-      status: "uploading",
-      expiresAt,
-    },
-    include: { mediaAttachment: true },
-  });
-
-  return toSessionDTO(session);
 }
 
 export async function uploadSimpleFile(
@@ -141,30 +203,17 @@ export async function uploadSimpleFile(
   sessionId: string,
   file: MultipartFile,
 ): Promise<MediaUploadSessionDTO> {
-  const session = await prisma.mediaUploadSession.findFirst({
-    where: { id: sessionId, uploaderId: userId },
-    include: { mediaAttachment: true },
-  });
-  if (!session) throw new NotFoundError("Upload session not found");
-  if (session.status !== "uploading") throw new BadRequestError("Upload session is not open");
-  if (session.expiresAt < new Date()) throw new BadRequestError("Upload session expired");
+  const session = await getOwnedSession(userId, sessionId);
   if (session.mediaAttachmentId) return toSessionDTO(session);
+  if (session.chunkSizeBytes) throw new BadRequestError("Session requires chunked upload");
+  assertSessionOpen(session);
 
-  const buffer = await readUploadBuffer(file, Number(session.expectedSizeBytes));
-  if (buffer.length !== Number(session.expectedSizeBytes) && buffer.length === 0) {
-    throw new BadRequestError("Empty upload");
-  }
-  if (buffer.length > Number(session.expectedSizeBytes)) {
-    throw new BadRequestError("Uploaded size exceeds declared size");
-  }
+  const expected = Number(session.expectedSizeBytes);
+  const buffer = await readUploadBuffer(file, expected);
+  if (buffer.length !== expected) throw new BadRequestError("Uploaded size does not match declared size");
 
-  const attachment = await finalizeUploadedBuffer(userId, session, buffer);
-  const refreshed = await prisma.mediaUploadSession.findUniqueOrThrow({
-    where: { id: session.id },
-    include: { mediaAttachment: true },
-  });
-  void attachment;
-  return toSessionDTO(refreshed);
+  await claimAndFinalize(session, buffer);
+  return toSessionDTO(await getOwnedSession(userId, sessionId));
 }
 
 export async function uploadChunk(
@@ -173,10 +222,8 @@ export async function uploadChunk(
   chunkIndex: number,
   file: MultipartFile,
 ): Promise<MediaUploadSessionDTO> {
-  const session = await prisma.mediaUploadSession.findFirst({
-    where: { id: sessionId, uploaderId: userId },
-  });
-  if (!session) throw new NotFoundError("Upload session not found");
+  const session = await getOwnedSession(userId, sessionId);
+  assertSessionOpen(session);
   if (!session.chunkSizeBytes || !session.totalChunks) {
     throw new BadRequestError("Session is not chunked");
   }
@@ -184,34 +231,66 @@ export async function uploadChunk(
     throw new BadRequestError("Invalid chunk index");
   }
 
-  const received = Array.isArray(session.receivedChunkIndexes)
-    ? (session.receivedChunkIndexes as number[])
-    : [];
-  if (received.includes(chunkIndex)) {
-    return toSessionDTO(
-      await prisma.mediaUploadSession.findUniqueOrThrow({
-        where: { id: session.id },
-        include: { mediaAttachment: true },
-      }),
-    );
+  const expectedChunkBytes = Math.min(
+    session.chunkSizeBytes,
+    Number(session.expectedSizeBytes) - chunkIndex * session.chunkSizeBytes,
+  );
+  const buffer = await readUploadBuffer(file, expectedChunkBytes);
+  if (buffer.length !== expectedChunkBytes) {
+    throw new BadRequestError("Chunk size does not match the upload session");
   }
 
-  const maxChunk = session.chunkSizeBytes;
-  const buffer = await readUploadBuffer(file, maxChunk);
-  const dir = join(getMediaTempRoot(), session.publicId);
-  await mkdir(dir, { recursive: true });
-  await writeFile(join(dir, `chunk-${chunkIndex}`), buffer);
+  const checksum = sha256Hex(buffer);
+  increment("orrbit_media_upload_chunk_bytes_total", undefined, buffer.length);
+  const existing = session.chunks.find((chunk) => chunk.chunkIndex === chunkIndex);
+  if (existing) {
+    if (existing.checksumSha256 !== checksum || existing.sizeBytes !== buffer.length) {
+      throw new BadRequestError("Chunk index was already uploaded with different content");
+    }
+    return toSessionDTO(session);
+  }
 
-  const next = [...received, chunkIndex].sort((a, b) => a - b);
-  const updated = await prisma.mediaUploadSession.update({
-    where: { id: session.id },
-    data: {
-      receivedChunkIndexes: next,
-      receivedSizeBytes: BigInt(Number(session.receivedSizeBytes) + buffer.length),
-    },
-    include: { mediaAttachment: true },
+  const storage = getStorageAdapter();
+  const storageKey = `attachments/temp/${session.publicId}/chunk-${chunkIndex}-${checksum}`;
+  await storage.putObject({
+    key: storageKey,
+    body: buffer,
+    contentType: "application/octet-stream",
+    contentLength: buffer.length,
   });
-  return toSessionDTO(updated);
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.mediaUploadChunk.create({
+        data: {
+          uploadSessionId: session.id,
+          chunkIndex,
+          sizeBytes: buffer.length,
+          checksumSha256: checksum,
+          storageKey,
+        },
+      });
+      await tx.mediaUploadSession.update({
+        where: { id: session.id },
+        data: { receivedSizeBytes: { increment: BigInt(buffer.length) } },
+      });
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      const raced = await prisma.mediaUploadChunk.findUnique({
+        where: { uploadSessionId_chunkIndex: { uploadSessionId: session.id, chunkIndex } },
+      });
+      if (raced?.checksumSha256 === checksum && raced.sizeBytes === buffer.length) {
+        return toSessionDTO(await getOwnedSession(userId, sessionId));
+      }
+      await storage.deleteObject(storageKey).catch(() => undefined);
+      throw new BadRequestError("Chunk index was already uploaded with different content");
+    }
+    await storage.deleteObject(storageKey).catch(() => undefined);
+    throw error;
+  }
+
+  return toSessionDTO(await getOwnedSession(userId, sessionId));
 }
 
 export async function completeChunkedUpload(
@@ -219,75 +298,80 @@ export async function completeChunkedUpload(
   sessionId: string,
   checksumSha256?: string,
 ): Promise<MediaUploadSessionDTO> {
-  const session = await prisma.mediaUploadSession.findFirst({
-    where: { id: sessionId, uploaderId: userId },
-    include: { mediaAttachment: true },
-  });
-  if (!session) throw new NotFoundError("Upload session not found");
+  const session = await getOwnedSession(userId, sessionId);
   if (session.mediaAttachmentId) return toSessionDTO(session);
+  assertSessionOpen(session);
   if (!session.totalChunks || !session.chunkSizeBytes) {
     throw new BadRequestError("Session is not chunked");
   }
+  if (session.chunks.length !== session.totalChunks) throw new BadRequestError("Missing chunks");
 
-  const received = Array.isArray(session.receivedChunkIndexes)
-    ? (session.receivedChunkIndexes as number[])
-    : [];
-  if (received.length !== session.totalChunks) {
+  const ordered = [...session.chunks].sort((a, b) => a.chunkIndex - b.chunkIndex);
+  if (ordered.some((chunk, index) => chunk.chunkIndex !== index)) {
     throw new BadRequestError("Missing chunks");
   }
 
-  const dir = join(getMediaTempRoot(), session.publicId);
+  const storage = getStorageAdapter();
   const parts: Buffer[] = [];
-  for (let i = 0; i < session.totalChunks; i++) {
-    parts.push(await readFile(join(dir, `chunk-${i}`)));
-  }
+  for (const chunk of ordered) parts.push(await storage.getObjectBuffer(chunk.storageKey));
   const buffer = Buffer.concat(parts);
+  if (buffer.length !== Number(session.expectedSizeBytes)) {
+    throw new BadRequestError("Uploaded size does not match declared size");
+  }
   if (checksumSha256 && sha256Hex(buffer).toLowerCase() !== checksumSha256.toLowerCase()) {
     throw new BadRequestError("Checksum mismatch");
   }
 
-  await finalizeUploadedBuffer(userId, session, buffer);
-  await rm(dir, { recursive: true, force: true });
-
-  return toSessionDTO(
-    await prisma.mediaUploadSession.findUniqueOrThrow({
-      where: { id: session.id },
-      include: { mediaAttachment: true },
-    }),
-  );
+  const finalized = await claimAndFinalize(session, buffer);
+  if (finalized) {
+    await Promise.all(ordered.map((chunk) => storage.deleteObject(chunk.storageKey)));
+    await prisma.mediaUploadChunk.deleteMany({ where: { uploadSessionId: session.id } });
+  }
+  return toSessionDTO(await getOwnedSession(userId, sessionId));
 }
 
 export async function cancelUploadSession(userId: string, sessionId: string): Promise<void> {
-  const session = await prisma.mediaUploadSession.findFirst({
-    where: { id: sessionId, uploaderId: userId },
+  const session = await getOwnedSession(userId, sessionId);
+  if (session.mediaAttachmentId || session.status === "cancelled") return;
+  const claimed = await prisma.mediaUploadSession.updateMany({
+    where: { id: session.id, status: "uploading" },
+    data: { status: "cancelled", cancelledAt: new Date(), reservedSizeBytes: 0n },
   });
-  if (!session) throw new NotFoundError("Upload session not found");
-  await prisma.mediaUploadSession.update({
-    where: { id: session.id },
-    data: { status: "cancelled" },
-  });
-  if (session.publicId) {
-    await rm(join(getMediaTempRoot(), session.publicId), { recursive: true, force: true }).catch(
-      () => undefined,
-    );
-  }
+  if (claimed.count === 0) throw new BadRequestError("Upload session cannot be cancelled");
+
+  await releaseUploadReservation(session);
+  const storage = getStorageAdapter();
+  await Promise.all(session.chunks.map((chunk) => storage.deleteObject(chunk.storageKey)));
+  await prisma.mediaUploadChunk.deleteMany({ where: { uploadSessionId: session.id } });
 }
 
-async function finalizeUploadedBuffer(
-  userId: string,
-  session: {
-    id: string;
-    dmConversationId: string | null;
-    channelId: string | null;
-    clientFilename: string;
-    clientMimeType: string | null;
-    sendAsDocument: boolean;
-    spoiler?: boolean;
-    isVoiceMessage?: boolean;
-    expectedSizeBytes: bigint;
-  },
+async function claimAndFinalize(
+  session: SessionWithRelations,
   buffer: Buffer,
-) {
+): Promise<boolean> {
+  const claimed = await prisma.mediaUploadSession.updateMany({
+    where: { id: session.id, status: "uploading", mediaAttachmentId: null },
+    data: { status: "processing" },
+  });
+  if (claimed.count === 0) {
+    const current = await prisma.mediaUploadSession.findUnique({ where: { id: session.id } });
+    if (current?.mediaAttachmentId || current?.status === "processing") return false;
+    throw new BadRequestError("Upload is already being finalized");
+  }
+
+  try {
+    await finalizeUploadedBuffer(session, buffer);
+  } catch (error) {
+    await prisma.mediaUploadSession.updateMany({
+      where: { id: session.id, status: "processing", mediaAttachmentId: null },
+      data: { status: "uploading" },
+    });
+    throw error;
+  }
+  return true;
+}
+
+async function finalizeUploadedBuffer(session: SessionWithRelations, buffer: Buffer): Promise<void> {
   const sanitized = sanitizeFilename(session.clientFilename);
   const clientExt = extensionOf(sanitized);
   const detected = await detectMimeFromBuffer(buffer, clientExt);
@@ -295,8 +379,9 @@ async function finalizeUploadedBuffer(
   if (isBlockedExtension(detected.ext) || isBlockedExtension(clientExt)) {
     throw new BadRequestError("File type is not allowed");
   }
-
-  // Reject executable masquerading: PE/ELF magic.
+  if (!mimeTypesConsistent(session.clientMimeType, detected.mime, session.isVoiceMessage)) {
+    throw new BadRequestError("Declared MIME type does not match file contents");
+  }
   if (
     (buffer.length >= 2 && buffer[0] === 0x4d && buffer[1] === 0x5a) ||
     (buffer.length >= 4 &&
@@ -308,28 +393,34 @@ async function finalizeUploadedBuffer(
     throw new BadRequestError("Executable files are not allowed");
   }
 
-  await scanBufferForMalware(buffer);
-  if (detected.mime === "application/zip" || detected.ext === "zip") {
-    inspectArchive(buffer);
+  const category = coerceVoiceCategory(
+    categoryFromMimeOrExt(detected.mime, detected.ext),
+    {
+      isVoiceMessage: session.isVoiceMessage,
+      filename: sanitized,
+      clientMimeType: session.clientMimeType,
+      detectedMime: detected.mime,
+      detectedExt: detected.ext,
+    },
+  );
+  if (buffer.length > maxBytesForCategory(category)) {
+    throw new BadRequestError("File exceeds category size limit");
   }
+  if (detected.mime === "application/zip" || detected.ext === "zip") inspectArchive(buffer);
 
-  let category = coerceVoiceCategory(categoryFromMimeOrExt(detected.mime, detected.ext), {
-    isVoiceMessage: session.isVoiceMessage,
-    filename: sanitized,
-    clientMimeType: session.clientMimeType,
-    detectedMime: detected.mime,
-    detectedExt: detected.ext,
-  });
-
-  const maxBytes = maxBytesForCategory(category);
-  if (buffer.length > maxBytes) throw new BadRequestError("File exceeds category size limit");
-
+  const scan = await scanBufferForMalware(buffer);
+  const riskyWithoutScan =
+    ["document", "archive", "other"].includes(category) ||
+    detected.mime === "image/svg+xml" ||
+    isMacroEnabledOffice(clientExt);
+  const quarantined = shouldQuarantineScan(scan, riskyWithoutScan);
   const checksum = sha256Hex(buffer);
   const blob = await storeBlob({
     buffer,
     mimeType: detected.mime,
-    category:
-      category === "image"
+    category: quarantined
+      ? "quarantine"
+      : category === "image"
         ? "images"
         : category === "video"
           ? "videos"
@@ -337,62 +428,91 @@ async function finalizeUploadedBuffer(
             ? "audio"
             : "documents",
     ext: detected.ext,
-    userId,
+    userId: session.uploaderId,
   });
 
   const needsProcessing =
+    !quarantined &&
     !session.sendAsDocument &&
     (category === "image" || category === "video" || category === "audio" || category === "voice");
-
-  // Instant Discord-style UX: browser-playable originals are displayable immediately.
-  // Optimization still runs in the background and swaps variants when done.
   const availableImmediately =
-    !needsProcessing ||
-    category === "image" ||
-    MEDIA_INLINE_SAFE_MIME.has(detected.mime);
+    !needsProcessing || category === "image" || MEDIA_INLINE_SAFE_MIME.has(detected.mime);
+  const status = quarantined ? "quarantined" : availableImmediately ? "ready" : "queued";
 
-  const attachment = await prisma.mediaAttachment.create({
-    data: {
-      publicId: newPublicId(),
-      uploaderId: userId,
-      dmConversationId: session.dmConversationId,
-      channelId: session.channelId,
-      originalFilename: session.clientFilename,
-      sanitizedFilename: sanitized,
-      clientMimeType: session.clientMimeType,
-      detectedMimeType: detected.mime,
-      mediaCategory: category,
-      fileExtension: detected.ext,
-      primaryBlobId: blob.id,
-      originalBlobId: blob.id,
-      originalSizeBytes: BigInt(buffer.length),
-      optimizedSizeBytes: session.sendAsDocument ? BigInt(buffer.length) : null,
-      checksumSha256: checksum,
-      status: availableImmediately ? "ready" : "queued",
-      progress: availableImmediately ? 100 : 0,
-      sendAsDocument: session.sendAsDocument,
-      hasMacros: isMacroEnabledOffice(detected.ext),
-      referenceCount: 0,
-    },
-  });
-
-  await prisma.mediaUploadSession.update({
-    where: { id: session.id },
-    data: {
-      status: availableImmediately ? "ready" : "queued",
-      receivedSizeBytes: BigInt(buffer.length),
-      mediaAttachmentId: attachment.id,
-    },
-  });
-
-  if (needsProcessing) {
-    const jobId = await enqueueMediaJob({
-      mediaAttachmentId: attachment.id,
-      jobType: jobTypeForCategory(category),
+  let attachmentId: string;
+  try {
+    const attachment = await prisma.$transaction(async (tx) => {
+      const created = await tx.mediaAttachment.create({
+        data: {
+          publicId: newPublicId(),
+          uploaderId: session.uploaderId,
+          workspaceId: session.workspaceId,
+          dmConversationId: session.dmConversationId,
+          channelId: session.channelId,
+          originalFilename: session.clientFilename,
+          sanitizedFilename: sanitized,
+          clientMimeType: session.clientMimeType,
+          detectedMimeType: detected.mime,
+          mediaCategory: category,
+          fileExtension: detected.ext,
+          primaryBlobId: quarantined ? null : blob.id,
+          originalBlobId: blob.id,
+          originalSizeBytes: BigInt(buffer.length),
+          optimizedSizeBytes: !quarantined && session.sendAsDocument ? BigInt(buffer.length) : null,
+          checksumSha256: checksum,
+          status,
+          progress: quarantined ? 0 : availableImmediately ? 100 : 0,
+          processingError: quarantined ? scan.reason ?? "File quarantined" : null,
+          scanStatus: scan.status,
+          scannedAt: scan.status === "unavailable" ? null : new Date(),
+          scanError: scan.status === "unavailable" ? scan.reason?.slice(0, 500) : null,
+          retentionState: quarantined ? "temporary" : "active",
+          expiresAt: quarantined
+            ? new Date(Date.now() + env.ATTACHMENTS_TEMP_RETENTION_HOURS * 3_600_000)
+            : null,
+          sendAsDocument: session.sendAsDocument,
+          hasMacros: isMacroEnabledOffice(clientExt),
+          referenceCount: 0,
+        },
+      });
+      await finalizeUploadQuota(tx, session, quarantined ? 0n : BigInt(buffer.length));
+      await tx.mediaUploadSession.update({
+        where: { id: session.id },
+        data: {
+          status,
+          receivedSizeBytes: BigInt(buffer.length),
+          reservedSizeBytes: 0n,
+          mediaAttachmentId: created.id,
+          finalizedAt: new Date(),
+        },
+      });
+      return created;
     });
-    if (env.MEDIA_INLINE_PROCESSING && category === "image") {
-      // Process images inline for snappy DM UX; video/audio stay on the worker.
-      void runMediaJob(jobId);
+    attachmentId = attachment.id;
+  } catch (error) {
+    await releaseBlob(blob.id);
+    throw error;
+  }
+
+  increment("orrbit_media_attachments_finalized_total", {
+    status,
+  });
+  if (quarantined) return;
+  if (needsProcessing) {
+    try {
+      const jobId = await enqueueMediaJob({
+        mediaAttachmentId: attachmentId,
+        jobType: jobTypeForCategory(category),
+      });
+      if (env.MEDIA_INLINE_PROCESSING && category === "image") void runMediaJob(jobId);
+    } catch (error) {
+      await prisma.mediaAttachment.update({
+        where: { id: attachmentId },
+        data: {
+          status: "failed",
+          processingError: error instanceof Error ? error.message.slice(0, 1000) : "Queue failed",
+        },
+      });
     }
   } else if (
     category === "document" ||
@@ -400,26 +520,18 @@ async function finalizeUploadedBuffer(
     category === "other" ||
     session.sendAsDocument
   ) {
-    // Documents are ready for download immediately; enrich/search asynchronously.
     const { enqueueDocumentEnrichment } = await import("./document-extract.service.js");
-    void enqueueDocumentEnrichment(attachment.id);
+    void enqueueDocumentEnrichment(attachmentId);
   }
-
-  return attachment;
 }
 
-function toSessionDTO(session: {
-  id: string;
-  publicId: string;
-  status: string;
-  expectedSizeBytes: bigint;
-  receivedSizeBytes: bigint;
-  chunkSizeBytes: number | null;
-  totalChunks: number | null;
-  receivedChunkIndexes: unknown;
-  expiresAt: Date;
-  mediaAttachment: Parameters<typeof toMediaAttachmentDTO>[0] | null;
-}): MediaUploadSessionDTO {
+export function toSessionDTO(session: SessionWithRelations): MediaUploadSessionDTO {
+  const indexes =
+    session.chunks.length > 0
+      ? session.chunks.map((chunk) => chunk.chunkIndex).sort((a, b) => a - b)
+      : Array.isArray(session.receivedChunkIndexes)
+        ? (session.receivedChunkIndexes as number[])
+        : [];
   return {
     id: session.id,
     publicId: session.publicId,
@@ -428,9 +540,7 @@ function toSessionDTO(session: {
     receivedSizeBytes: Number(session.receivedSizeBytes),
     chunkSizeBytes: session.chunkSizeBytes,
     totalChunks: session.totalChunks,
-    receivedChunkIndexes: Array.isArray(session.receivedChunkIndexes)
-      ? (session.receivedChunkIndexes as number[])
-      : [],
+    receivedChunkIndexes: indexes,
     expiresAt: session.expiresAt.toISOString(),
     attachment: session.mediaAttachment ? toMediaAttachmentDTO(session.mediaAttachment) : null,
   };

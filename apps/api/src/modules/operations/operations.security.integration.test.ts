@@ -118,6 +118,31 @@ test("destructive operator actions require reauthentication", async () => {
   assert.equal(wrong.statusCode, 401);
 });
 
+test("media cleanup preview is operator-only and cleanup requires reauthentication", async () => {
+  const denied = await app.inject({
+    method: "GET",
+    url: "/api/operations/media/cleanup-preview",
+    headers: { authorization: `Bearer ${memberToken}` },
+  });
+  assert.equal(denied.statusCode, 403);
+
+  const preview = await app.inject({
+    method: "GET",
+    url: "/api/operations/media/cleanup-preview",
+    headers: { authorization: `Bearer ${ownerToken}` },
+  });
+  assert.equal(preview.statusCode, 200);
+  assert.equal(preview.json().dryRun, true);
+
+  const cleanup = await app.inject({
+    method: "POST",
+    url: "/api/operations/media/cleanup",
+    headers: { authorization: `Bearer ${ownerToken}` },
+    payload: {},
+  });
+  assert.equal(cleanup.statusCode, 400);
+});
+
 test("no arbitrary shell or SQL operator routes exist and metrics require a separate token", async () => {
   for (const route of ["/api/operations/shell", "/api/operations/sql", "/api/operations/command"]) {
     const response = await app.inject({

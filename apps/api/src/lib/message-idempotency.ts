@@ -11,7 +11,7 @@ export async function getIdempotentMessageId(
   channelId: string,
   clientMessageId: string,
 ): Promise<string | null> {
-  return redis.get(idempotencyKey(userId, channelId, clientMessageId));
+  return redis.get(idempotencyKey(userId, channelId, clientMessageId)).catch(() => null);
 }
 
 export async function rememberIdempotentMessageId(
@@ -25,5 +25,5 @@ export async function rememberIdempotentMessageId(
     messageId,
     "EX",
     IDEMPOTENCY_TTL_SECONDS,
-  );
+  ).catch(() => undefined);
 }

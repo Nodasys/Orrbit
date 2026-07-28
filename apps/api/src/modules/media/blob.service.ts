@@ -1,6 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "../../lib/prisma.js";
 import { getStorageAdapter, mediaCategoryPrefix } from "./storage/index.js";
+import { Prisma, type MediaBlob } from "@prisma/client";
+import { recordPhysicalBytesInTransaction } from "./quota.service.js";
 
 export function sha256Hex(buffer: Buffer): string {
   return createHash("sha256").update(buffer).digest("hex");
@@ -11,7 +13,7 @@ export function newPublicId(): string {
 }
 
 export function buildStorageKey(
-  category: "images" | "videos" | "audio" | "documents" | "thumbnails" | "previews" | "temp" | "originals",
+  category: "images" | "videos" | "audio" | "documents" | "thumbnails" | "previews" | "temp" | "originals" | "quarantine",
   id: string,
   ext: string,
 ): string {
@@ -22,7 +24,7 @@ export function buildStorageKey(
 export async function storeBlob(params: {
   buffer: Buffer;
   mimeType: string;
-  category: "images" | "videos" | "audio" | "documents" | "thumbnails" | "previews" | "originals";
+  category: "images" | "videos" | "audio" | "documents" | "thumbnails" | "previews" | "originals" | "quarantine";
   ext: string;
   userId?: string;
 }): Promise<{ id: string; checksumSha256: string; sizeBytes: bigint; storageKey: string; reused: boolean }> {
@@ -57,17 +59,76 @@ export async function storeBlob(params: {
     contentLength: params.buffer.length,
   });
 
-  const created = await prisma.mediaBlob.create({
-    data: {
-      checksumSha256,
-      sizeBytes: BigInt(params.buffer.length),
-      mimeType: params.mimeType,
-      storageKey,
-      storageDriver: storage.driver,
-      referenceCount: 1,
-      createdByUserId: params.userId ?? null,
-    },
-  });
+  if (existing?.deletedAt) {
+    const resurrected = await prisma.$transaction(async (tx) => {
+      const claimed = await tx.mediaBlob.updateMany({
+        where: { id: existing.id, deletedAt: { not: null } },
+        data: {
+          sizeBytes: BigInt(params.buffer.length),
+          mimeType: params.mimeType,
+          storageKey,
+          storageDriver: storage.driver,
+          encryptionState: storage.driver === "s3" ? "sse-s3" : "external_unverified",
+          referenceCount: 1,
+          createdByUserId: params.userId ?? null,
+          deletedAt: null,
+          eligibleForDeletionAt: null,
+        },
+      });
+      if (claimed.count === 0) return null;
+      await recordPhysicalBytesInTransaction(tx, BigInt(params.buffer.length));
+      return tx.mediaBlob.findUniqueOrThrow({ where: { id: existing.id } });
+    });
+    if (resurrected) {
+      return {
+        id: resurrected.id,
+        checksumSha256,
+        sizeBytes: resurrected.sizeBytes,
+        storageKey: resurrected.storageKey,
+        reused: false,
+      };
+    }
+    await storage.deleteObject(storageKey).catch(() => undefined);
+    return storeBlob(params);
+  }
+
+  let created: MediaBlob;
+  try {
+    created = await prisma.$transaction(async (tx) => {
+      await recordPhysicalBytesInTransaction(tx, BigInt(params.buffer.length));
+      return tx.mediaBlob.create({
+        data: {
+          checksumSha256,
+          sizeBytes: BigInt(params.buffer.length),
+          mimeType: params.mimeType,
+          storageKey,
+          storageDriver: storage.driver,
+          encryptionState: storage.driver === "s3" ? "sse-s3" : "external_unverified",
+          referenceCount: 1,
+          createdByUserId: params.userId ?? null,
+        },
+      });
+    });
+  } catch (error) {
+    await storage.deleteObject(storageKey).catch(() => undefined);
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      const raced = await prisma.mediaBlob.findUnique({ where: { checksumSha256 } });
+      if (raced && !raced.deletedAt) {
+        const reused = await prisma.mediaBlob.update({
+          where: { id: raced.id },
+          data: { referenceCount: { increment: 1 }, eligibleForDeletionAt: null },
+        });
+        return {
+          id: reused.id,
+          checksumSha256,
+          sizeBytes: reused.sizeBytes,
+          storageKey: reused.storageKey,
+          reused: true,
+        };
+      }
+    }
+    throw error;
+  }
 
   return {
     id: created.id,
@@ -80,10 +141,12 @@ export async function storeBlob(params: {
 
 export async function releaseBlob(blobId: string | null | undefined): Promise<void> {
   if (!blobId) return;
-  const blob = await prisma.mediaBlob.update({
-    where: { id: blobId },
+  await prisma.mediaBlob.updateMany({
+    where: { id: blobId, referenceCount: { gt: 0 } },
     data: { referenceCount: { decrement: 1 } },
   });
+  const blob = await prisma.mediaBlob.findUnique({ where: { id: blobId } });
+  if (!blob) return;
   if (blob.referenceCount <= 0) {
     const graceDays = 7;
     await prisma.mediaBlob.update({
@@ -101,9 +164,12 @@ export async function hardDeleteBlob(blobId: string): Promise<void> {
   if (!blob) return;
   if (blob.referenceCount > 0) return;
   const storage = getStorageAdapter();
-  await storage.deleteObject(blob.storageKey).catch(() => undefined);
-  await prisma.mediaBlob.update({
-    where: { id: blobId },
-    data: { deletedAt: new Date(), storageKey: `${blob.storageKey}.deleted` },
+  await storage.deleteObject(blob.storageKey);
+  await prisma.$transaction(async (tx) => {
+    await tx.mediaBlob.update({
+      where: { id: blobId },
+      data: { deletedAt: new Date(), storageKey: `${blob.storageKey}.deleted` },
+    });
+    await recordPhysicalBytesInTransaction(tx, -blob.sizeBytes);
   });
 }

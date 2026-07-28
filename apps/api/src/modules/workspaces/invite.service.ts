@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import type {
   CreateWorkspaceInviteInput,
   InvitePreviewDTO,
@@ -12,6 +12,7 @@ import {
   requireWorkspacePermission,
 } from "../../lib/permissions.js";
 import { recordAuditEvent } from "../settings/audit.service.js";
+import { decryptString, encryptString } from "../../lib/encryption.js";
 
 function inviteExpirationDate(expiresIn: CreateWorkspaceInviteInput["expiresIn"]): Date | null {
   const now = Date.now();
@@ -46,10 +47,55 @@ function generateInviteCode(): string {
   return randomBytes(24).toString("base64url");
 }
 
+export function hashInviteToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+function decryptedInviteCode(invite: {
+  code: string;
+  codeCiphertext: string | null;
+  codeIv: string | null;
+  codeAuthTag: string | null;
+  codeKeyVersion: number | null;
+}): string {
+  if (
+    invite.codeCiphertext &&
+    invite.codeIv &&
+    invite.codeAuthTag &&
+    invite.codeKeyVersion != null
+  ) {
+    return decryptString({
+      ciphertext: invite.codeCiphertext,
+      iv: invite.codeIv,
+      authTag: invite.codeAuthTag,
+      keyVersion: invite.codeKeyVersion,
+    });
+  }
+  return invite.code;
+}
+
+async function upgradeLegacyInvite(id: string, token: string): Promise<void> {
+  const encrypted = encryptString(token);
+  await prisma.workspaceInvite.updateMany({
+    where: { id, codeCiphertext: null },
+    data: {
+      code: hashInviteToken(token),
+      codeCiphertext: encrypted.ciphertext,
+      codeIv: encrypted.iv,
+      codeAuthTag: encrypted.authTag,
+      codeKeyVersion: encrypted.keyVersion,
+    },
+  });
+}
+
 function toInviteDTO(invite: {
   id: string;
   workspaceId: string;
   code: string;
+  codeCiphertext: string | null;
+  codeIv: string | null;
+  codeAuthTag: string | null;
+  codeKeyVersion: number | null;
   createdBy: { id: string; displayName: string | null; username: string | null };
   expiresAt: Date | null;
   maxUses: number | null;
@@ -60,7 +106,7 @@ function toInviteDTO(invite: {
   return {
     id: invite.id,
     workspaceId: invite.workspaceId,
-    code: invite.code,
+    code: decryptedInviteCode(invite),
     createdBy: {
       id: invite.createdBy.id,
       displayName:
@@ -80,6 +126,10 @@ const inviteSelect = {
   id: true,
   workspaceId: true,
   code: true,
+  codeCiphertext: true,
+  codeIv: true,
+  codeAuthTag: true,
+  codeKeyVersion: true,
   expiresAt: true,
   maxUses: true,
   usesCount: true,
@@ -116,6 +166,11 @@ export async function listInvites(
     orderBy: { createdAt: "desc" },
     select: inviteSelect,
   });
+  await Promise.all(
+    invites
+      .filter((invite) => !invite.codeCiphertext)
+      .map((invite) => upgradeLegacyInvite(invite.id, invite.code)),
+  );
   return invites.map(toInviteDTO);
 }
 
@@ -136,10 +191,16 @@ export async function createInvite(
     }
   }
 
+  const code = generateInviteCode();
+  const encrypted = encryptString(code);
   const invite = await prisma.workspaceInvite.create({
     data: {
       workspaceId,
-      code: generateInviteCode(),
+      code: hashInviteToken(code),
+      codeCiphertext: encrypted.ciphertext,
+      codeIv: encrypted.iv,
+      codeAuthTag: encrypted.authTag,
+      codeKeyVersion: encrypted.keyVersion,
       createdById: userId,
       expiresAt: inviteExpirationDate(input.expiresIn),
       maxUses: inviteMaxUses(input.maxUses),
@@ -191,9 +252,12 @@ export async function revokeInvite(
 }
 
 export async function getInvitePreview(code: string): Promise<InvitePreviewDTO> {
-  const invite = await prisma.workspaceInvite.findUnique({
-    where: { code },
+  const invite = await prisma.workspaceInvite.findFirst({
+    where: { OR: [{ code: hashInviteToken(code) }, { code }] },
     select: {
+      id: true,
+      code: true,
+      codeCiphertext: true,
       expiresAt: true,
       maxUses: true,
       usesCount: true,
@@ -211,6 +275,7 @@ export async function getInvitePreview(code: string): Promise<InvitePreviewDTO> 
   if (!invite || invite.workspace.deletedAt) {
     throw new NotFoundError("Invite not found");
   }
+  if (!invite.codeCiphertext && invite.code === code) await upgradeLegacyInvite(invite.id, code);
 
   const expired = invite.expiresAt ? invite.expiresAt.getTime() < Date.now() : false;
   const revoked = invite.revokedAt !== null;
@@ -231,10 +296,12 @@ export async function acceptInvite(
   userId: string,
   code: string,
 ): Promise<{ workspaceId: string; alreadyMember: boolean }> {
-  const invite = await prisma.workspaceInvite.findUnique({
-    where: { code },
+  const invite = await prisma.workspaceInvite.findFirst({
+    where: { OR: [{ code: hashInviteToken(code) }, { code }] },
     select: {
       id: true,
+      code: true,
+      codeCiphertext: true,
       workspaceId: true,
       expiresAt: true,
       maxUses: true,
@@ -246,26 +313,30 @@ export async function acceptInvite(
   if (!invite || invite.workspace.deletedAt) {
     throw new NotFoundError("Invite not found");
   }
+  if (!invite.codeCiphertext && invite.code === code) await upgradeLegacyInvite(invite.id, code);
   if (!isInviteActive(invite)) {
     throw new BadRequestError("This invite is no longer valid");
   }
 
-  const existing = await prisma.workspaceMember.findUnique({
-    where: {
-      workspaceId_userId: { workspaceId: invite.workspaceId, userId },
-    },
-    select: { id: true },
-  });
-  if (existing) {
-    return { workspaceId: invite.workspaceId, alreadyMember: true };
-  }
-
-  await prisma.$transaction(async (tx) => {
-    const fresh = await tx.workspaceInvite.findUnique({
-      where: { id: invite.id },
-      select: { usesCount: true, maxUses: true, revokedAt: true, expiresAt: true },
+  const alreadyMember = await prisma.$transaction(async (tx) => {
+    const existing = await tx.workspaceMember.findUnique({
+      where: {
+        workspaceId_userId: { workspaceId: invite.workspaceId, userId },
+      },
+      select: { id: true },
     });
-    if (!fresh || !isInviteActive(fresh)) {
+    if (existing) return true;
+
+    const consumed = await tx.workspaceInvite.updateMany({
+      where: {
+        id: invite.id,
+        revokedAt: null,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+        ...(invite.maxUses === null ? {} : { usesCount: { lt: invite.maxUses } }),
+      },
+      data: { usesCount: { increment: 1 } },
+    });
+    if (consumed.count !== 1) {
       throw new BadRequestError("This invite is no longer valid");
     }
 
@@ -276,11 +347,20 @@ export async function acceptInvite(
         role: "member",
       },
     });
-    await tx.workspaceInvite.update({
-      where: { id: invite.id },
-      data: { usesCount: { increment: 1 } },
+    await tx.workspaceInviteAcceptance.create({
+      data: { inviteId: invite.id, userId },
     });
+    return false;
   });
 
-  return { workspaceId: invite.workspaceId, alreadyMember: false };
+  if (!alreadyMember) {
+    await recordAuditEvent({
+      actorId: userId,
+      workspaceId: invite.workspaceId,
+      action: "invite.accepted",
+      targetType: "workspace_invite",
+      targetId: invite.id,
+    });
+  }
+  return { workspaceId: invite.workspaceId, alreadyMember };
 }

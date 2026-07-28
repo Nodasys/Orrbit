@@ -13,6 +13,7 @@ import { AVATAR_MAX_BYTES } from "./modules/settings/avatar.service.js";
 import { WORKSPACE_ICON_MAX_BYTES } from "./modules/workspaces/workspace-icon.service.js";
 import { assertWritesAllowed } from "./modules/operations/operations.service.js";
 import { increment, observe } from "./lib/metrics.js";
+import { isPublicUploadPath } from "./lib/public-upload-path.js";
 
 const apiRoot = dirname(fileURLToPath(import.meta.url));
 
@@ -90,6 +91,8 @@ export async function buildApp(): Promise<FastifyInstance> {
     root: storageRoot,
     prefix: "/uploads/",
     decorateReply: false,
+    // Only profile/workspace artwork is public. Message media always uses authenticated routes.
+    allowedPath: isPublicUploadPath,
   });
 
   app.setErrorHandler(errorHandler);

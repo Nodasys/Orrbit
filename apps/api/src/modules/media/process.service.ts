@@ -10,6 +10,7 @@ import { inspectPdf } from "./processors/document.js";
 import { completeJob, failJob, updateJobProgress } from "./job-queue.js";
 import { emitMediaAttachmentUpdated } from "./media-emitter.js";
 import { toMediaAttachmentDTO } from "./media-mapper.js";
+import { BadRequestError, NotFoundError } from "../../lib/errors.js";
 
 function categoryStorage(
   category: MediaCategory,
@@ -277,7 +278,9 @@ export async function runMediaJob(jobId: string): Promise<void> {
     await enqueueDocumentEnrichment(attachment.id);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Processing failed";
-    await failJob(jobId, message);
+    await failJob(jobId, message, {
+      retryable: !(err instanceof BadRequestError || err instanceof NotFoundError),
+    });
     await notifyAttachment(attachment.id);
   }
 }
@@ -301,7 +304,14 @@ async function notifyAttachment(attachmentId: string): Promise<void> {
 
 export async function retryAttachmentProcessing(attachmentId: string, userId: string): Promise<void> {
   const attachment = await prisma.mediaAttachment.findFirst({
-    where: { id: attachmentId, uploaderId: userId, deletedAt: null },
+    where: {
+      id: attachmentId,
+      uploaderId: userId,
+      deletedAt: null,
+      retentionState: "active",
+      scanStatus: { in: ["clean", "unavailable"] },
+      status: "failed",
+    },
   });
   if (!attachment) return;
   await prisma.mediaAttachment.update({

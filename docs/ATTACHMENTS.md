@@ -2,14 +2,15 @@
 
 Orrbit stores media as independent **MediaAttachment** entities. Message rows only hold encrypted text plus **MediaMessageLink** relations. Binary content lives in object storage (local filesystem or S3/MinIO), never in Postgres.
 
-Legacy channel `Attachment` (encrypted `.enc` blobs) is unchanged. New uploads for DMs use this media domain.
+Legacy channel `Attachment` (encrypted `.enc` blobs) is unchanged. New channel and DM uploads use this media domain.
 
 ## Architecture
 
 ```
 Client → POST /api/media/uploads (session)
       → POST /api/media/uploads/:id (bytes) or chunked PUT
-API    → magic-byte MIME detect → checksum → MediaBlob (dedupe)
+API    → exact-size assemble → magic-byte MIME detect → risk scan/quarantine
+      → checksum → MediaBlob (private dedupe)
       → MediaAttachment + MediaProcessingJob
 Worker → Sharp / FFmpeg optimize → variants → status ready
       → socket media.attachment.updated
@@ -20,8 +21,8 @@ Processes:
 
 | Process | Role |
 |---------|------|
-| `apps/api` | Auth, upload sessions, metadata, optional inline image processing |
-| `media-worker` | Image/video/audio jobs, cleanup, Redis queue consumer |
+| `apps/api` | Auth, atomic quota reservation, upload sessions, metadata, delivery |
+| `media-worker` | Image/video/audio jobs, bounded cleanup, PostgreSQL queue consumer with Redis acceleration |
 
 ## Database
 
@@ -29,20 +30,24 @@ Processes:
 - `MediaAttachment` — metadata, processing state, variant blob FKs
 - `MediaMessageLink` — message ↔ attachment (order, caption)
 - `MediaUploadSession` — resumable/idempotent uploads
+- `MediaUploadChunk` — one authoritative row per chunk (works with local or S3 storage)
+- `MediaQuotaUsage` — locked user/workspace/server stored and reserved-byte counters
 - `MediaProcessingJob` — queue row with retries
 - `MediaStorageSettings` — admin quotas/profiles
 
-Migration: `apps/api/prisma/migrations/20260716160000_media_attachments`
+Foundation migration: `apps/api/prisma/migrations/20260728220000_media_quota_abuse_foundation`
 
 ## Upload lifecycle
 
 1. Client validates size locally.
 2. `POST /api/media/uploads` with `idempotencyKey`.
 3. `POST /api/media/uploads/:sessionId` (multipart) or chunked `PUT …/chunks/:n` + `POST …/complete`.
-4. Server detects MIME from bytes, rejects blocked/executables, optional antivirus hook.
-5. Exact checksum dedupe reuses `MediaBlob` without revealing other users’ ownership.
-6. Job queued (`queued` → `processing` → `ready` / `failed`).
-7. Temporary chunks deleted after assemble; originals deleted after successful optimize unless retention is on.
+4. Every chunk must have the exact expected size. Repeated identical chunk writes are idempotent; conflicting writes are rejected.
+5. Completion is compare-and-set claimed, verifies exact total size and optional SHA-256, then deletes chunk objects only after commit.
+6. Server detects MIME from bytes, rejects blocked/executables, and records an explicit scan result.
+7. Rejected files and risky documents/archives/SVGs when scanning is unavailable are quarantined and cannot be linked or downloaded. Safe image/video/audio may proceed with `scanStatus=unavailable`.
+8. Exact checksum dedupe reuses `MediaBlob` without revealing other users’ ownership.
+9. Job queued (`queued` → `processing` → `ready` / `failed`).
 
 `sendAsDocument: true` skips destructive image/video/audio re-encode (file kept as uploaded).
 
@@ -77,18 +82,19 @@ Migration: `apps/api/prisma/migrations/20260716160000_media_attachments`
 
 `ATTACHMENTS_STORAGE_DRIVER=local|s3`
 
-Keys under `attachments/{images,videos,audio,documents,thumbnails,previews,temp,originals}/…` with non-guessable IDs.
+Keys under `attachments/{images,videos,audio,documents,thumbnails,previews,temp,originals,quarantine}/…` with non-guessable IDs.
 
-S3/MinIO via `S3_*` env vars. Application code only uses `StorageAdapter`.
+S3/MinIO uses `S3_*` variables and requests SSE-S3 (`AES256`) for every object. Local storage records `external_unverified`; use an encrypted host volume/filesystem when at-rest encryption is required. Application code only uses `StorageAdapter`.
 
 ## Security
 
-- Auth on every upload/status/download.
-- DM membership required when `dmConversationId` is set.
+- Message media is excluded from `/uploads`; only avatars and workspace icons remain public.
+- Auth and current DM/channel membership are checked on every upload/status/download. Membership removal takes effect immediately because downloads are `private, no-store`.
 - Never trust client MIME/filename.
 - Path traversal blocked; Content-Disposition + nosniff; unsafe types download as attachment.
 - SVG sanitized or rasterized; HTML/JS never inline-rendered.
-- Rate limits on upload endpoints; quotas via `MediaStorageSettings`.
+- Redis-atomic burst and sustained limits cover session/byte volume, chunks, completion and downloads. Redis failure is fail-closed with `503 ABUSE_PROTECTION_UNAVAILABLE`.
+- Session creation reserves user/workspace/server quota under PostgreSQL advisory locks. Cancellation, expiry and finalization release it; startup and cleanup reconcile counters.
 - Dedup must not leak “someone else already uploaded this.”
 
 ## API (authenticated)
@@ -106,6 +112,8 @@ S3/MinIO via `S3_*` env vars. Application code only uses `StorageAdapter`.
 | POST | `/api/media/attachments/:id/retry` | Re-queue |
 | GET | `/api/media/quota` | User quota |
 | GET | `/api/media/metrics` | Storage metrics |
+| GET | `/api/operations/media/cleanup-preview` | Operator-only dry-run cleanup report |
+| POST | `/api/operations/media/cleanup` | Reauthenticated bounded cleanup |
 
 DM send: `POST /api/dm/conversations/:id/messages` accepts `attachmentIds[]` (content may be empty).
 
@@ -126,6 +134,9 @@ npm run dev:media-worker
 
 # Tests
 npm run test:media
+npm run test:abuse
+TEST_DATABASE_URL=postgresql://.../orrbit_media_test npm run test:media:quota
+TEST_DATABASE_URL=postgresql://.../orrbit_media_test npm run test:media:uploads
 npm run build:shared && npm run test:dm
 
 # Docker
@@ -135,11 +146,20 @@ docker compose up -d --build api media-worker
 ## System dependencies
 
 - Node 20+
-- Redis (job list + existing app use)
+- Redis (rate limits and queue acceleration; PostgreSQL remains authoritative for jobs)
 - Postgres
 - **ffmpeg / ffprobe** on media-worker hosts
 - **libvips** (Sharp) — usually bundled; OS package helps on slim images
 - Optional: ClamAV via `ANTIVIRUS_ENABLED` + `ANTIVIRUS_COMMAND`
+
+## Retention, backup, and operations
+
+- The worker runs cleanup every 15 minutes in batches. Operators should preview before manual cleanup; dry-run never mutates database rows or objects.
+- Expired/cancelled sessions release reservations and remove recorded chunk objects. Attachments first enter `pending_deletion`; shared blobs are released once per distinct blob ID and deleted only after their reference count reaches zero and the grace period expires.
+- Unreferenced blobs left by a process crash are reported, marked orphaned after one hour, then reclaimed by a later bounded pass.
+- Local media is inside the uploads backup source. For S3/MinIO, set `BACKUP_STORAGE_SOURCE` to an rclone source; a database-only backup cannot restore media.
+- Monitor `/api/operations/overview` and `/api/metrics` for active/abandoned uploads, quarantine count, pending reports, stored/reserved bytes, processing backlog, rate-limit rejection/fail-closed counters, storage space and backup state.
+- Recovery order is PostgreSQL, encryption/config secrets, media storage, API, then media-worker. Run quota reconciliation after any manual storage/database repair (API startup does this automatically).
 
 ## Optimized photo vs original document
 
@@ -148,17 +168,19 @@ docker compose up -d --build api media-worker
 | Default image/video/audio | Server re-encodes; drops original after success (unless retention) |
 | `sendAsDocument: true` | Bytes preserved; optional PDF inspect only |
 
-## Incomplete / deferred
+## Deliberate limits
 
-- Full admin UI for `MediaStorageSettings` (API/settings row exists; UI is minimal/metrics endpoints only)
+- Quotas are enforced and visible in the operator API; editing `MediaStorageSettings` still uses database/admin tooling rather than a dedicated form.
 - Lazy H.264 compatibility generation on first play of AV1
 - VMAF-driven encode loops (hooks exist via adaptive CRF candidates; no VMAF binary required)
-- Channel message integration (schema has `channelMessageId` reserved)
 - Perceptual-hash merge suggestions UI (hash stored for images; no auto-merge)
+- Local application-level file encryption is not implemented because it would break efficient range reads; deploy local storage on an encrypted volume. S3 uses SSE-S3.
 
 ## Troubleshooting
 
-- Jobs stuck `queued`: ensure `media-worker` is running and Redis is reachable; API with `MEDIA_INLINE_PROCESSING=true` still processes images without the worker.
+- Jobs stuck `queued`: ensure `media-worker` is running. Redis loss increases polling latency but does not lose durable PostgreSQL jobs.
+- Uploads return `503 ABUSE_PROTECTION_UNAVAILABLE`: restore Redis; abuse-sensitive writes deliberately fail closed.
+- Risky files remain quarantined: configure and verify `ANTIVIRUS_COMMAND`, then retry with a new upload after scanner recovery.
 - Video fails: install ffmpeg; check `MEDIA_PROCESSING_TIMEOUT_MS`.
 - Sharp install fails: `npm rebuild sharp` on the target arch.
 - Uploads 413: raise `ATTACHMENTS_MAX_FILE_SIZE` and Fastify multipart ceiling (already tied to that env).

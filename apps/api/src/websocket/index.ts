@@ -51,6 +51,7 @@ import { dmRoom } from "../modules/dm/dm-emitter.js";
 import { createDmMessageSchema } from "@orrbit/shared";
 import { assertWritesAllowed } from "../modules/operations/operations.service.js";
 import { increment, gauge } from "../lib/metrics.js";
+import { enforceDualRateLimit, rateLimitKey } from "../lib/rate-limit.js";
 
 interface SocketData {
   userId: string;
@@ -77,6 +78,12 @@ export function initSocketServer(httpServer: HttpServer): IOServer {
   io.use(async (socket, next) => {
     increment("orrbit_websocket_connection_attempts_total");
     try {
+      await enforceDualRateLimit(
+        rateLimitKey("websocket-connect", socket.handshake.address),
+        { limit: 20, windowSeconds: 60 },
+        { limit: 100, windowSeconds: 3_600 },
+        "WEBSOCKET_CONNECTION_RATE_LIMITED",
+      );
       const token = socket.handshake.auth?.token as string | undefined;
       if (!token) throw new Error("Missing auth token");
 
@@ -135,6 +142,12 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
   ]);
   socket.use(async ([event], next) => {
     try {
+      await enforceDualRateLimit(
+        rateLimitKey("websocket-event", userId),
+        { limit: mutatingEvents.has(event) ? 40 : 120, windowSeconds: 10 },
+        { limit: mutatingEvents.has(event) ? 500 : 2_000, windowSeconds: 300 },
+        "WEBSOCKET_EVENT_RATE_LIMITED",
+      );
       if (mutatingEvents.has(event)) await assertWritesAllowed();
       next();
     } catch (error) {

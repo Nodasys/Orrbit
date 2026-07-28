@@ -162,7 +162,7 @@ export function useComposerAttachments(
                   : item,
               ),
             );
-          });
+          }, undefined, session);
           if (!completed.attachment) throw new Error("Upload produced no attachment");
           const ready =
             completed.attachment.status === "ready" ||
@@ -177,9 +177,13 @@ export function useComposerAttachments(
                     status:
                       completed.attachment!.status === "ready"
                         ? "ready"
-                        : completed.attachment!.status === "failed"
-                          ? "failed"
-                          : "processing",
+                        : completed.attachment!.status === "queued" ||
+                            completed.attachment!.status === "processing"
+                          ? "processing"
+                          : "failed",
+                    error: ready
+                      ? undefined
+                      : completed.attachment!.processingError ?? "File is unavailable",
                     attachment: completed.attachment!,
                     sessionId: session.id,
                   }

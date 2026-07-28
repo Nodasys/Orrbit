@@ -188,6 +188,22 @@ export function isMacroEnabledOffice(ext: string): boolean {
   return ["docm", "xlsm", "pptm"].includes(ext.toLowerCase());
 }
 
+export function mimeTypesConsistent(
+  clientMimeType: string | null | undefined,
+  detectedMimeType: string,
+  isVoiceMessage = false,
+): boolean {
+  const client = clientMimeType?.split(";")[0]?.trim().toLowerCase();
+  const detected = detectedMimeType.toLowerCase();
+  if (!client || client === "application/octet-stream" || client === detected) return true;
+  if (client === "image/jpg" && detected === "image/jpeg") return true;
+  return (
+    isVoiceMessage &&
+    ((client === "audio/webm" && detected === "video/webm") ||
+      (client === "audio/mp4" && detected === "video/mp4"))
+  );
+}
+
 /** ZIP local file header signature used for archive bomb heuristics. */
 export function looksLikeZip(buffer: Buffer): boolean {
   return buffer.length >= 4 && buffer[0] === 0x50 && buffer[1] === 0x4b;

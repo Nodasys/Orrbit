@@ -5,6 +5,7 @@ import {
   coerceVoiceCategory,
   detectMimeFromBuffer,
   isBlockedExtension,
+  mimeTypesConsistent,
   sanitizeFilename,
 } from "./mime.js";
 import { inspectArchive } from "./processors/document.js";
@@ -71,5 +72,11 @@ describe("media mime helpers", () => {
     header.writeUInt16LE(0, 26);
     header.writeUInt16LE(0, 28);
     assert.throws(() => inspectArchive(header));
+  });
+
+  it("rejects declared MIME mismatches but permits recorder voice aliases", () => {
+    assert.equal(mimeTypesConsistent("image/jpeg", "image/png"), false);
+    assert.equal(mimeTypesConsistent("application/octet-stream", "image/png"), true);
+    assert.equal(mimeTypesConsistent("audio/webm", "video/webm", true), true);
   });
 });

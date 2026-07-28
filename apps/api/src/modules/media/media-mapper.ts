@@ -41,6 +41,8 @@ export function toMediaAttachmentDTO(row: AttachmentRow): MediaAttachmentDTO {
     status: row.status as MediaProcessingStatus as MediaAttachmentDTO["status"],
     progress: row.progress,
     processingError: row.processingError,
+    scanStatus: row.scanStatus,
+    retentionState: row.retentionState,
     sendAsDocument: row.sendAsDocument,
     isSpoiler: Boolean(row.isSpoiler),
     pageCount: row.pageCount,

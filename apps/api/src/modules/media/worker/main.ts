@@ -22,7 +22,7 @@ export async function startMediaWorkerLoop(): Promise<void> {
   console.log(`[media-worker] started as ${workerId}`);
 
   const cleanupTimer = setInterval(() => {
-    void areNonEssentialJobsPaused().then((paused) => paused ? undefined : runMediaCleanup()).catch((err: unknown) => {
+    void areNonEssentialJobsPaused().then((paused) => paused ? undefined : runMediaCleanup({ dryRun: false, batchLimit: 100 })).catch((err: unknown) => {
       console.error("[media-worker] cleanup failed", err instanceof Error ? err.message : err);
     });
     void areNonEssentialJobsPaused().then((paused) => paused ? undefined : expireTemporaryPolicies()).catch((err: unknown) => {

@@ -33,6 +33,7 @@ import { isPrismaUniqueViolation, mapPrismaUniqueViolation } from "../../lib/pri
 import { getBuiltinRoleId } from "../instance-admin/instance-roles.seed.js";
 import { AUTH_ERROR_CODES, BUILTIN_INSTANCE_ROLE_KEYS } from "@orrbit/shared";
 import { smtpConfigured } from "../../config/env.js";
+import { hashInviteToken } from "../workspaces/invite.service.js";
 
 export interface SessionMetadata {
   name: string;
@@ -197,8 +198,13 @@ export async function register(
   }
 
   const invitation = input.invitationToken
-    ? await prisma.workspaceInvite.findUnique({
-        where: { code: input.invitationToken },
+    ? await prisma.workspaceInvite.findFirst({
+        where: {
+          OR: [
+            { code: hashInviteToken(input.invitationToken) },
+            { code: input.invitationToken },
+          ],
+        },
         select: {
           id: true,
           workspaceId: true,

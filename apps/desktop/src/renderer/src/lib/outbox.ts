@@ -1,4 +1,4 @@
-import type { DmMessageDTO, MessageDTO } from "@orrbit/shared";
+import { MEDIA_LIMITS, type DmMessageDTO, type MessageDTO } from "@orrbit/shared";
 import type { OfflineOutboxRecord } from "../../../preload/bridge-types.js";
 import { api, ApiError } from "./api.js";
 import { computeBackoffDelayMs } from "./connection-backoff.js";
@@ -238,11 +238,15 @@ class Outbox {
             mimeType: source.type || undefined,
             sizeBytes: source.size,
             idempotencyKey: `offline-${id}`,
-            chunked: false,
+            chunked: source.size > MEDIA_LIMITS.MAX_CHUNK_SIZE_BYTES,
           });
           const completed =
-            session.attachment ?? (await api.uploadMediaFile(session.id, file)).attachment;
+            session.attachment ??
+            (await api.uploadMediaFile(session.id, file, undefined, undefined, session)).attachment;
           if (!completed) throw new Error("Deferred attachment upload did not complete");
+          if (!["ready", "queued", "processing"].includes(completed.status)) {
+            throw new Error(completed.processingError ?? "Deferred attachment is unavailable");
+          }
           attachmentIds.push(completed.id);
         }
         sending = {

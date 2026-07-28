@@ -18,6 +18,8 @@ export interface MediaAttachmentDTO {
   status: MediaProcessingStatus;
   progress: number;
   processingError: string | null;
+  scanStatus?: "pending" | "clean" | "suspicious" | "rejected" | "unavailable" | "quarantined";
+  retentionState?: "active" | "temporary" | "pending_deletion" | "deleted" | "orphaned";
   sendAsDocument: boolean;
   pageCount: number | null;
   sheetCount: number | null;
@@ -56,7 +58,11 @@ export interface MediaUploadSessionDTO {
 
 export interface MediaQuotaDTO {
   usedBytes: number;
+  reservedBytes: number;
   maxUserBytes: number | null;
+  workspaceUsedBytes: number;
+  workspaceReservedBytes: number;
+  maxWorkspaceBytes: number | null;
   maxServerBytes: number | null;
   serverUsedBytes: number;
   byCategory: Record<MediaCategory, number>;

@@ -80,6 +80,7 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       STORAGE_DRIVER: local
       STORAGE_LOCAL_DIR: ./storage/uploads
+      MEDIA_INLINE_PROCESSING: "false"
       ORRBIT_SELF_HOSTED: "true"
       BACKUP_ENABLED: "true"
       BACKUP_ROOT: ./storage/backups
@@ -109,6 +110,35 @@ services:
       timeout: 10s
       retries: 5
       start_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  media-worker:
+    image: orrbit-rpi-api:latest
+    container_name: orrbit-rpi-media-worker
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    env_file:
+      - ${ORRBIT_CONFIG_DIR:?ORRBIT_CONFIG_DIR is required}/.env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-orrbit}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-orrbit}?schema=public
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      STORAGE_DRIVER: local
+      STORAGE_LOCAL_DIR: ./storage/uploads
+      MEDIA_INLINE_PROCESSING: "false"
+      MEDIA_WORKER_ID: rpi-media-worker
+      ORRBIT_MEDIA_WORKER: "1"
+    volumes:
+      - ${ORRBIT_DATA_DIR}/uploads:/app/apps/api/storage/uploads
+    networks:
+      - orrbit-internal
+    command: ["npx", "tsx", "src/modules/media/worker/main.ts"]
     logging:
       driver: json-file
       options:

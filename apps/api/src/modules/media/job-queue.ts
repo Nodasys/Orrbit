@@ -4,6 +4,7 @@ import { REDIS_MEDIA_QUEUE_KEY } from "@orrbit/shared";
 import { prisma } from "../../lib/prisma.js";
 import { redis } from "../../lib/redis.js";
 import { env } from "../../config/env.js";
+import { increment } from "../../lib/metrics.js";
 
 export async function enqueueMediaJob(params: {
   mediaAttachmentId: string;
@@ -20,12 +21,13 @@ export async function enqueueMediaJob(params: {
       runAfter: params.runAfter ?? new Date(),
     },
   });
-  await redis.lpush(REDIS_MEDIA_QUEUE_KEY, job.id);
+  // PostgreSQL is authoritative; Redis only lowers queue latency.
+  await redis.lpush(REDIS_MEDIA_QUEUE_KEY, job.id).catch(() => undefined);
   return job.id;
 }
 
 export async function claimNextJob(workerId: string): Promise<string | null> {
-  const jobId = await redis.rpop(REDIS_MEDIA_QUEUE_KEY);
+  const jobId = await redis.rpop(REDIS_MEDIA_QUEUE_KEY).catch(() => null);
   if (!jobId) {
     // Recover stuck queued jobs after restart (DB is source of truth).
     const pending = await prisma.mediaProcessingJob.findFirst({
@@ -92,12 +94,17 @@ export async function completeJob(jobId: string): Promise<void> {
       lockedBy: null,
     },
   });
+  increment("orrbit_media_jobs_completed_total");
 }
 
-export async function failJob(jobId: string, error: string): Promise<void> {
+export async function failJob(
+  jobId: string,
+  error: string,
+  options: { retryable?: boolean } = {},
+): Promise<void> {
   const job = await prisma.mediaProcessingJob.findUnique({ where: { id: jobId } });
   if (!job) return;
-  const retry = job.attempts < job.maxAttempts;
+  const retry = (options.retryable ?? true) && job.attempts < job.maxAttempts;
   const status: MediaProcessingStatus = retry ? "queued" : "failed";
   const backoffMs = Math.min(60_000, 2 ** job.attempts * 1000);
   await prisma.mediaProcessingJob.update({
@@ -111,10 +118,12 @@ export async function failJob(jobId: string, error: string): Promise<void> {
     },
   });
   if (retry) {
+    increment("orrbit_media_job_retries_total");
     setTimeout(() => {
-      void redis.lpush(REDIS_MEDIA_QUEUE_KEY, jobId);
+      void redis.lpush(REDIS_MEDIA_QUEUE_KEY, jobId).catch(() => undefined);
     }, backoffMs);
   } else {
+    increment("orrbit_media_jobs_failed_total");
     await prisma.mediaAttachment.update({
       where: { id: job.mediaAttachmentId },
       data: { status: "failed", processingError: error.slice(0, 1000), progress: 0 },

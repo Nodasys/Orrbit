@@ -13,6 +13,7 @@ import { decryptMessageContent, toEncryptedMessageFields } from "../../lib/messa
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { redis } from "../../lib/redis.js";
 import { increment } from "../../lib/metrics.js";
+import { enforceMessageAbuse } from "../../lib/abuse.js";
 import { requireActiveDmMember, requireDmMessageAccess } from "./dm-access.js";
 import { snapshotExcerptFromContent, toDmMessageDTO } from "./dm-mapper.js";
 import {
@@ -159,7 +160,9 @@ export async function createDmMessage(
     if (block) throw new ForbiddenError("Messaging is blocked");
   }
 
-  const cachedId = await redis.get(idemKey(userId, conversationId, input.clientMessageId));
+  const cachedId = await redis
+    .get(idemKey(userId, conversationId, input.clientMessageId))
+    .catch(() => null);
   if (cachedId) {
     const existing = await prisma.dmMessage.findUnique({
       where: { id: cachedId },
@@ -188,9 +191,15 @@ export async function createDmMessage(
       byUnique.id,
       "EX",
       IDEMPOTENCY_TTL,
-    );
+    ).catch(() => undefined);
     return toDmMessageDTO(byUnique, userId);
   }
+
+  await enforceMessageAbuse({
+    userId,
+    scopeId: conversationId,
+    content: input.content,
+  });
 
   if (input.replyToMessageId) {
     const replyTarget = await prisma.dmMessage.findFirst({
@@ -252,16 +261,14 @@ export async function createDmMessage(
         id: { in: attachmentIds },
         uploaderId: userId,
         deletedAt: null,
+        retentionState: "active",
+        scanStatus: { in: ["clean", "unavailable"] },
+        status: { in: ["ready", "queued", "processing"] },
         OR: [{ dmConversationId: conversationId }, { dmConversationId: null }],
       },
     });
     if (attachments.length !== attachmentIds.length) {
       throw new BadRequestError("One or more attachments are invalid");
-    }
-    for (const attachment of attachments) {
-      if (attachment.status === "failed" || attachment.status === "cancelled") {
-        throw new BadRequestError("Cannot send a failed attachment");
-      }
     }
   }
 
@@ -363,7 +370,7 @@ export async function createDmMessage(
     created.id,
     "EX",
     IDEMPOTENCY_TTL,
-  );
+  ).catch(() => undefined);
   increment("orrbit_messages_accepted_total");
 
   const dto = await toDmMessageDTO(created, userId);

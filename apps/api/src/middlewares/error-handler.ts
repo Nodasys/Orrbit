@@ -39,6 +39,9 @@ export function errorHandler(
       error.details && typeof error.details === "object"
         ? (error.details as Record<string, unknown>)
         : undefined;
+    if (error.statusCode === 429 && typeof details?.retryAfterSeconds === "number") {
+      reply.header("Retry-After", String(Math.max(1, Math.ceil(details.retryAfterSeconds))));
+    }
     reply.status(error.statusCode).send({
       error: {
         code: typeof details?.code === "string" ? details.code : error.code,

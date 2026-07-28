@@ -27,7 +27,7 @@ import {
   updateGroupSchema,
 } from "@orrbit/shared";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
-import { enforceRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
+import { enforceDualRateLimit, enforceRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
 import { TooManyRequestsError } from "../../lib/errors.js";
 import { recordSecurityAudit } from "../../lib/security-audit.js";
 import * as conversationService from "./conversation.service.js";
@@ -88,13 +88,23 @@ export async function dmRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.post("/dm/conversations/direct", async (request) => {
-    await enforceRateLimit(rateLimitKey("dm-start", requireUser(request).id), 30, 60);
+    await enforceDualRateLimit(
+      rateLimitKey("dm-start", requireUser(request).id),
+      { limit: 10, windowSeconds: 60 },
+      { limit: 50, windowSeconds: 3_600 },
+      "DM_START_RATE_LIMITED",
+    );
     const body = resolveDirectConversationSchema.parse(request.body);
     return conversationService.resolveOrCreateDirect(requireUser(request).id, body);
   });
 
   app.post("/dm/conversations/group", async (request) => {
-    await enforceRateLimit(rateLimitKey("dm-group", requireUser(request).id), 10, 60);
+    await enforceDualRateLimit(
+      rateLimitKey("dm-group", requireUser(request).id),
+      { limit: 5, windowSeconds: 60 },
+      { limit: 20, windowSeconds: 3_600 },
+      "DM_GROUP_RATE_LIMITED",
+    );
     const body = createGroupConversationSchema.parse(request.body);
     return conversationService.createGroupConversation(requireUser(request).id, body);
   });
@@ -218,7 +228,12 @@ export async function dmRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.post("/dm/messages/:messageId/reactions", async (request) => {
-    await enforceRateLimit(rateLimitKey("dm-react", requireUser(request).id), 60, 60);
+    await enforceDualRateLimit(
+      rateLimitKey("dm-react", requireUser(request).id),
+      { limit: 30, windowSeconds: 10 },
+      { limit: 300, windowSeconds: 300 },
+      "REACTION_RATE_LIMITED",
+    );
     const { messageId } = dmMessageIdParamSchema.parse(request.params);
     const body = toggleDmReactionSchema.parse(request.body);
     const reactions = await reactionService.toggleDmReaction(
@@ -440,6 +455,14 @@ export async function dmRoutes(app: FastifyInstance): Promise<void> {
     await enforceRateLimit(rateLimitKey("dm-report", requireUser(request).id), 10, 3600);
     const body = dmReportSchema.parse(request.body);
     return profileExtras.createReport(requireUser(request).id, body);
+  });
+
+  app.post("/reports", async (request) => {
+    await enforceRateLimit(rateLimitKey("content-report", requireUser(request).id), 10, 3600);
+    return profileExtras.createReport(
+      requireUser(request).id,
+      dmReportSchema.parse(request.body),
+    );
   });
 
   app.get("/dm/privacy", async (request) => loadDmPrivacy(requireUser(request).id));

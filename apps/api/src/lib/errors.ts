@@ -47,13 +47,13 @@ export class ConflictError extends AppError {
 }
 
 export class TooManyRequestsError extends AppError {
-  constructor(message = "Too many requests", code = "TOO_MANY_REQUESTS") {
-    super(429, code, message);
+  constructor(message = "Too many requests", code = "TOO_MANY_REQUESTS", details?: unknown) {
+    super(429, code, message, details);
   }
 }
 
 export class ServiceUnavailableError extends AppError {
-  constructor(message = "Service unavailable") {
-    super(503, "SERVICE_UNAVAILABLE", message);
+  constructor(message = "Service unavailable", code = "SERVICE_UNAVAILABLE", details?: unknown) {
+    super(503, code, message, details);
   }
 }

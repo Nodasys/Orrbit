@@ -178,6 +178,13 @@ enum DmReportDestination {
   local_instance
 }
 
+enum AbuseReportStatus {
+  pending
+  reviewing
+  resolved
+  dismissed
+}
+
 // ---------------------------------------------------------------------------
 // Users & auth
 // ---------------------------------------------------------------------------
@@ -592,16 +599,16 @@ model DataExportJob {
 // ---------------------------------------------------------------------------
 
 model Channel {
-  id          String      @id @default(uuid()) @db.Uuid
-  workspaceId String      @db.Uuid
-  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  name        String
-  topic       String?
-  type        ChannelType @default(public)
-  createdById String      @db.Uuid
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
-  deletedAt   DateTime?
+  id                  String                      @id @default(uuid()) @db.Uuid
+  workspaceId         String                      @db.Uuid
+  workspace           Workspace                   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name                String
+  topic               String?
+  type                ChannelType                 @default(public)
+  createdById         String                      @db.Uuid
+  createdAt           DateTime                    @default(now())
+  updatedAt           DateTime                    @updatedAt
+  deletedAt           DateTime?
   permissionOverrides ChannelPermissionOverride[]
 
   members             ChannelMember[]
@@ -856,38 +863,38 @@ model Message {
   temporaryPolicy    TemporaryMessagePolicy?
   scheduledSource    ScheduledMessage?         @relation("ScheduledDeliveryMessage")
 
+  @@unique([authorId, channelId, clientMessageId])
   @@index([channelId, createdAt])
   @@index([parentId])
   @@index([replyToMessageId])
   @@index([authorId])
   @@index([forwardedFromMessageId])
-  @@unique([authorId, channelId, clientMessageId])
 }
 
 model OperationalState {
-  id                     String   @id @default("default")
-  maintenanceMode        Boolean  @default(false)
+  id                     String    @id @default("default")
+  maintenanceMode        Boolean   @default(false)
   maintenanceMessage     String?
   maintenanceEstimatedAt DateTime?
-  nonEssentialJobsPaused Boolean  @default(false)
-  updatedByUserId        String?  @db.Uuid
-  updatedAt              DateTime @updatedAt
-  createdAt              DateTime @default(now())
+  nonEssentialJobsPaused Boolean   @default(false)
+  updatedByUserId        String?   @db.Uuid
+  updatedAt              DateTime  @updatedAt
+  createdAt              DateTime  @default(now())
 }
 
 model OperationalAlert {
-  id          String    @id @default(uuid()) @db.Uuid
-  key         String    @unique
-  severity    String
-  status      String    @default("active")
-  title       String
-  remediation String
-  details     Json      @default("{}")
-  firstSeenAt DateTime  @default(now())
-  lastSeenAt  DateTime  @default(now())
-  recoveredAt DateTime?
+  id             String    @id @default(uuid()) @db.Uuid
+  key            String    @unique
+  severity       String
+  status         String    @default("active")
+  title          String
+  remediation    String
+  details        Json      @default("{}")
+  firstSeenAt    DateTime  @default(now())
+  lastSeenAt     DateTime  @default(now())
+  recoveredAt    DateTime?
   lastNotifiedAt DateTime?
-  updatedAt   DateTime  @updatedAt
+  updatedAt      DateTime  @updatedAt
 
   @@index([status, severity, lastSeenAt])
 }
@@ -907,12 +914,12 @@ model ChannelPermissionOverride {
 }
 
 model SyncScope {
-  id           String      @id @default(uuid()) @db.Uuid
+  id           String       @id @default(uuid()) @db.Uuid
   kind         String
-  scopeId      String      @db.Uuid
-  nextSequence BigInt      @default(0)
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  scopeId      String       @db.Uuid
+  nextSequence BigInt       @default(0)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
   events       SyncEvent[]
   cursors      SyncCursor[]
 
@@ -921,21 +928,21 @@ model SyncScope {
 }
 
 model SyncEvent {
-  id            String    @id @default(uuid()) @db.Uuid
-  syncScopeId   String    @db.Uuid
-  syncScope     SyncScope @relation(fields: [syncScopeId], references: [id], onDelete: Cascade)
-  sequence      BigInt
-  type          String
-  workspaceId   String?   @db.Uuid
-  conversationId String?  @db.Uuid
-  entityType    String
-  entityId      String    @db.Uuid
-  entityVersion Int?
-  actorId       String?   @db.Uuid
-  payload       Json      @default("{}")
-  schemaVersion Int       @default(1)
-  createdAt     DateTime  @default(now())
-  publishedAt   DateTime?
+  id             String    @id @default(uuid()) @db.Uuid
+  syncScopeId    String    @db.Uuid
+  syncScope      SyncScope @relation(fields: [syncScopeId], references: [id], onDelete: Cascade)
+  sequence       BigInt
+  type           String
+  workspaceId    String?   @db.Uuid
+  conversationId String?   @db.Uuid
+  entityType     String
+  entityId       String    @db.Uuid
+  entityVersion  Int?
+  actorId        String?   @db.Uuid
+  payload        Json      @default("{}")
+  schemaVersion  Int       @default(1)
+  createdAt      DateTime  @default(now())
+  publishedAt    DateTime?
 
   @@unique([syncScopeId, sequence])
   @@index([syncScopeId, sequence])
@@ -1062,6 +1069,10 @@ model WorkspaceInvite {
   workspaceId            String                      @db.Uuid
   workspace              Workspace                   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   code                   String                      @unique
+  codeCiphertext         String?
+  codeIv                 String?
+  codeAuthTag            String?
+  codeKeyVersion         Int?
   createdById            String                      @db.Uuid
   createdBy              User                        @relation(fields: [createdById], references: [id], onDelete: Cascade)
   expiresAt              DateTime?
@@ -1872,15 +1883,23 @@ model DmReport {
   conversationId    String?             @db.Uuid
   conversation      DmConversation?     @relation(fields: [conversationId], references: [id], onDelete: SetNull)
   messageId         String?             @db.Uuid
+  channelMessageId  String?             @db.Uuid
+  workspaceId       String?             @db.Uuid
   reason            DmReportReason
   destination       DmReportDestination @default(local_instance)
   comment           String?             @db.VarChar(1000)
   contextMessageIds Json                @default("[]")
+  status            AbuseReportStatus   @default(pending)
+  reviewedById      String?             @db.Uuid
+  reviewedAt        DateTime?
+  resolutionNote    String?             @db.VarChar(1000)
   createdAt         DateTime            @default(now())
 
   @@index([reporterId, createdAt])
   @@index([targetUserId, createdAt])
   @@index([conversationId])
+  @@index([workspaceId, createdAt])
+  @@index([status, createdAt])
 }
 
 // ---------------------------------------------------------------------------
@@ -1904,10 +1923,37 @@ enum MediaProcessingStatus {
   queued
   processing
   ready
+  quarantined
+  temporarily_unavailable
   failed
   cancelled
   expired
   pending_deletion
+  orphaned
+  deleted
+}
+
+enum MediaScanStatus {
+  pending
+  clean
+  suspicious
+  rejected
+  unavailable
+  quarantined
+}
+
+enum MediaRetentionState {
+  active
+  temporary
+  pending_deletion
+  deleted
+  orphaned
+}
+
+enum MediaQuotaScope {
+  user
+  workspace
+  server
 }
 
 enum MediaJobType {
@@ -1964,6 +2010,7 @@ model MediaBlob {
   mimeType              String
   storageKey            String
   storageDriver         String    @default("local")
+  encryptionState       String    @default("external_unverified")
   referenceCount        Int       @default(0)
   createdByUserId       String?   @db.Uuid
   createdBy             User?     @relation("MediaBlobCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
@@ -1991,6 +2038,7 @@ model MediaAttachment {
   publicId                 String                @unique
   uploaderId               String                @db.Uuid
   uploader                 User                  @relation("MediaAttachmentUploader", fields: [uploaderId], references: [id], onDelete: Cascade)
+  workspaceId              String?               @db.Uuid
   dmConversationId         String?               @db.Uuid
   dmConversation           DmConversation?       @relation(fields: [dmConversationId], references: [id], onDelete: Cascade)
   channelId                String?               @db.Uuid
@@ -2030,6 +2078,10 @@ model MediaAttachment {
   status                   MediaProcessingStatus @default(pending)
   progress                 Int                   @default(0)
   processingError          String?
+  scanStatus               MediaScanStatus       @default(pending)
+  scannedAt                DateTime?
+  scanError                String?               @db.VarChar(500)
+  retentionState           MediaRetentionState   @default(active)
   sendAsDocument           Boolean               @default(false)
   pageCount                Int?
   sheetCount               Int?
@@ -2062,6 +2114,7 @@ model MediaAttachment {
   bulkJobItems    BulkDownloadJobItem[]
 
   @@index([uploaderId, createdAt])
+  @@index([workspaceId, createdAt])
   @@index([dmConversationId, createdAt])
   @@index([channelId, createdAt])
   @@index([status, createdAt])
@@ -2182,6 +2235,7 @@ model MediaUploadSession {
   publicId             String                @unique
   uploaderId           String                @db.Uuid
   uploader             User                  @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
+  workspaceId          String?               @db.Uuid
   dmConversationId     String?               @db.Uuid
   dmConversation       DmConversation?       @relation(fields: [dmConversationId], references: [id], onDelete: Cascade)
   channelId            String?               @db.Uuid
@@ -2193,6 +2247,7 @@ model MediaUploadSession {
   spoiler              Boolean               @default(false)
   isVoiceMessage       Boolean               @default(false)
   expectedSizeBytes    BigInt
+  reservedSizeBytes    BigInt                @default(0)
   receivedSizeBytes    BigInt                @default(0)
   chunkSizeBytes       Int?
   totalChunks          Int?
@@ -2204,10 +2259,43 @@ model MediaUploadSession {
   createdAt            DateTime              @default(now())
   updatedAt            DateTime              @updatedAt
   expiresAt            DateTime
+  finalizedAt          DateTime?
+  cancelledAt          DateTime?
+  chunks               MediaUploadChunk[]
 
   @@unique([uploaderId, idempotencyKey])
   @@index([status, expiresAt])
   @@index([uploaderId, createdAt])
+  @@index([workspaceId, status])
+}
+
+model MediaUploadChunk {
+  id              String             @id @default(uuid()) @db.Uuid
+  uploadSessionId String             @db.Uuid
+  uploadSession   MediaUploadSession @relation(fields: [uploadSessionId], references: [id], onDelete: Cascade)
+  chunkIndex      Int
+  sizeBytes       Int
+  checksumSha256  String
+  storageKey      String
+  createdAt       DateTime           @default(now())
+
+  @@unique([uploadSessionId, chunkIndex])
+  @@index([uploadSessionId, createdAt])
+}
+
+model MediaQuotaUsage {
+  id                    String          @id @default(uuid()) @db.Uuid
+  scopeType             MediaQuotaScope
+  scopeId               String
+  storedBytes           BigInt          @default(0)
+  reservedBytes         BigInt          @default(0)
+  uploadWindowStartedAt DateTime        @default(now())
+  uploadWindowBytes     BigInt          @default(0)
+  updatedAt             DateTime        @updatedAt
+  createdAt             DateTime        @default(now())
+
+  @@unique([scopeType, scopeId])
+  @@index([scopeType, storedBytes])
 }
 
 model MediaProcessingJob {
@@ -2234,29 +2322,33 @@ model MediaProcessingJob {
 }
 
 model MediaStorageSettings {
-  id                    String   @id @default(uuid()) @db.Uuid
-  maxFileSizeBytes      BigInt   @default(104857600)
-  maxImageBytes         BigInt   @default(26214400)
-  maxVideoBytes         BigInt   @default(524288000)
-  maxAudioBytes         BigInt   @default(52428800)
-  maxDocumentBytes      BigInt   @default(104857600)
-  maxFilesPerMessage    Int      @default(10)
-  maxUserStorageBytes   BigInt?
-  maxServerStorageBytes BigInt?
-  allowedExtensionsCsv  String   @default("")
-  blockedExtensionsCsv  String   @default("exe,bat,cmd,com,msi,scr,js,vbs,ps1,dll")
-  imageQualityProfile   String   @default("balanced")
-  videoQualityProfile   String   @default("economy")
-  maxVideoResolution    Int      @default(1080)
-  maxVideoDurationSec   Int      @default(600)
-  av1Enabled            Boolean  @default(false)
-  originalRetention     Boolean  @default(false)
-  tempRetentionHours    Int      @default(1)
-  deletedGraceDays      Int      @default(7)
-  antivirusEnabled      Boolean  @default(false)
-  storageWarningPercent Int      @default(85)
-  updatedAt             DateTime @updatedAt
-  createdAt             DateTime @default(now())
+  id                           String   @id @default(uuid()) @db.Uuid
+  maxFileSizeBytes             BigInt   @default(104857600)
+  maxImageBytes                BigInt   @default(26214400)
+  maxVideoBytes                BigInt   @default(524288000)
+  maxAudioBytes                BigInt   @default(52428800)
+  maxDocumentBytes             BigInt   @default(104857600)
+  maxFilesPerMessage           Int      @default(10)
+  maxUserStorageBytes          BigInt?
+  maxWorkspaceStorageBytes     BigInt?
+  maxServerStorageBytes        BigInt?
+  maxTemporaryBytes            BigInt   @default(2147483648)
+  maxUserDailyUploadBytes      BigInt   @default(2147483648)
+  maxWorkspaceDailyUploadBytes BigInt   @default(10737418240)
+  allowedExtensionsCsv         String   @default("")
+  blockedExtensionsCsv         String   @default("exe,bat,cmd,com,msi,scr,js,vbs,ps1,dll")
+  imageQualityProfile          String   @default("balanced")
+  videoQualityProfile          String   @default("economy")
+  maxVideoResolution           Int      @default(1080)
+  maxVideoDurationSec          Int      @default(600)
+  av1Enabled                   Boolean  @default(false)
+  originalRetention            Boolean  @default(false)
+  tempRetentionHours           Int      @default(1)
+  deletedGraceDays             Int      @default(7)
+  antivirusEnabled             Boolean  @default(false)
+  storageWarningPercent        Int      @default(85)
+  updatedAt                    DateTime @updatedAt
+  createdAt                    DateTime @default(now())
 }
 
 // ---------------------------------------------------------------------------

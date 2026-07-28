@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import {
   completeChunkedUploadSchema,
   createMediaUploadSessionSchema,
@@ -6,7 +7,7 @@ import {
   type MediaVariantKind,
 } from "@orrbit/shared";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
-import { enforceRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
+import { enforceDualRateLimit, enforceRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
 import { BadRequestError, NotFoundError } from "../../lib/errors.js";
 import { env } from "../../config/env.js";
 import * as uploadService from "./upload.service.js";
@@ -15,17 +16,29 @@ import * as quotaService from "./quota.service.js";
 import { retryAttachmentProcessing } from "./process.service.js";
 import { prisma } from "../../lib/prisma.js";
 import { toMediaAttachmentDTO } from "./media-mapper.js";
-import { runMediaCleanup } from "./cleanup.service.js";
-import { getStorageAdapter } from "./storage/index.js";
-import { MEDIA_INLINE_SAFE_MIME } from "@orrbit/shared";
+
+const mediaQuotaQuerySchema = z.object({ workspaceId: z.string().uuid().optional() });
 
 export async function mediaRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", authenticate);
 
   app.post("/media/uploads", async (request) => {
-    await enforceRateLimit(rateLimitKey("media-session", requireUser(request).id), 60, 60);
     const body = createMediaUploadSessionSchema.parse(request.body);
-    return uploadService.createUploadSession(requireUser(request).id, body);
+    const userId = requireUser(request).id;
+    await enforceDualRateLimit(
+      rateLimitKey("media-session", userId),
+      { limit: 20, windowSeconds: 60 },
+      { limit: 100, windowSeconds: 3_600 },
+      "MEDIA_UPLOAD_RATE_LIMITED",
+    );
+    await enforceDualRateLimit(
+      rateLimitKey("media-upload-bytes", userId),
+      { limit: 512, windowSeconds: 60 },
+      { limit: 4_096, windowSeconds: 3_600 },
+      "MEDIA_UPLOAD_VOLUME_RATE_LIMITED",
+      Math.max(1, Math.ceil(body.sizeBytes / 1_048_576)),
+    );
+    return uploadService.createUploadSession(userId, body);
   });
 
   app.post("/media/uploads/:sessionId", async (request) => {
@@ -51,6 +64,7 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.post("/media/uploads/:sessionId/complete", async (request) => {
+    await enforceRateLimit(rateLimitKey("media-complete", requireUser(request).id), 60, 60);
     const { sessionId } = request.params as { sessionId: string };
     const body = completeChunkedUploadSchema.parse(request.body ?? {});
     return uploadService.completeChunkedUpload(
@@ -70,23 +84,10 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
     const { sessionId } = request.params as { sessionId: string };
     const session = await prisma.mediaUploadSession.findFirst({
       where: { id: sessionId, uploaderId: requireUser(request).id },
-      include: { mediaAttachment: true },
+      include: { mediaAttachment: true, chunks: true },
     });
     if (!session) throw new NotFoundError("Upload session not found");
-    return {
-      id: session.id,
-      publicId: session.publicId,
-      status: session.status,
-      expectedSizeBytes: Number(session.expectedSizeBytes),
-      receivedSizeBytes: Number(session.receivedSizeBytes),
-      chunkSizeBytes: session.chunkSizeBytes,
-      totalChunks: session.totalChunks,
-      receivedChunkIndexes: session.receivedChunkIndexes,
-      expiresAt: session.expiresAt.toISOString(),
-      attachment: session.mediaAttachment
-        ? toMediaAttachmentDTO(session.mediaAttachment)
-        : null,
-    };
+    return uploadService.toSessionDTO(session);
   });
 
   app.get("/media/attachments/:attachmentId", async (request) => {
@@ -107,63 +108,14 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
       throw new BadRequestError("Invalid variant");
     }
 
-    const attachment = await deliveryService.assertCanAccessAttachment(userId, attachmentId);
-    const blobField =
-      variant === "thumbnail"
-        ? attachment.thumbnailBlobId
-        : variant === "preview"
-          ? attachment.previewBlobId
-          : variant === "fullscreen"
-            ? attachment.fullscreenBlobId
-            : variant === "poster"
-              ? attachment.posterBlobId
-              : variant === "original"
-                ? attachment.originalBlobId
-                : variant === "compatibility"
-                  ? attachment.compatibilityBlobId
-                  : attachment.primaryBlobId;
-    const blobId = blobField ?? attachment.primaryBlobId;
-    if (!blobId) throw new NotFoundError("Media variant not ready");
-    const blob = await prisma.mediaBlob.findFirst({ where: { id: blobId, deletedAt: null } });
-    if (!blob) throw new NotFoundError("Media blob missing");
-
-    const inline =
-      MEDIA_INLINE_SAFE_MIME.has(blob.mimeType) &&
-      !attachment.sendAsDocument &&
-      !["document", "archive", "other"].includes(attachment.mediaCategory);
-    const filename = attachment.sanitizedFilename.replace(/"/g, "");
-    reply.header("X-Content-Type-Options", "nosniff");
-    reply.header(
-      "Content-Disposition",
-      `${inline ? "inline" : "attachment"}; filename="${filename}"`,
+    await deliveryService.streamAttachmentVariant(
+      userId,
+      attachmentId,
+      variant,
+      reply,
+      request.headers.range,
     );
-    reply.header("Cache-Control", "private, max-age=3600");
-    reply.header("Accept-Ranges", "bytes");
-    reply.type(blob.mimeType);
-
-    const storage = getStorageAdapter();
-    const size = Number(blob.sizeBytes);
-    const rangeHeader = request.headers.range;
-
-    if (rangeHeader?.startsWith("bytes=")) {
-      const match = rangeHeader.match(/bytes=(\d*)-(\d*)/);
-      if (match) {
-        const start = match[1] ? Number(match[1]) : 0;
-        const end = match[2] ? Number(match[2]) : size - 1;
-        if (start >= size || end >= size || start > end) {
-          return reply.code(416).header("Content-Range", `bytes */${size}`).send();
-        }
-        const obj = await storage.getObjectRange(blob.storageKey, start, end);
-        return reply
-          .code(206)
-          .header("Content-Range", `bytes ${start}-${end}/${size}`)
-          .header("Content-Length", String(end - start + 1))
-          .send(obj.body);
-      }
-    }
-
-    const obj = await storage.getObject(blob.storageKey);
-    return reply.header("Content-Length", String(size)).send(obj.body);
+    return reply;
   });
 
   app.post("/media/attachments/:attachmentId/retry", async (request) => {
@@ -177,15 +129,21 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.get("/media/quota", async (request) => {
-    return quotaService.getQuotaForUser(requireUser(request).id);
+    const { workspaceId } = mediaQuotaQuerySchema.parse(request.query);
+    if (workspaceId) {
+      const { requireWorkspaceMembership } = await import("../../lib/permissions.js");
+      await requireWorkspaceMembership(requireUser(request).id, workspaceId);
+    }
+    return quotaService.getQuotaForUser(requireUser(request).id, workspaceId);
   });
 
   app.get("/media/metrics", async (request) => {
-    return quotaService.getStorageMetrics(requireUser(request).id);
+    const { workspaceId } = mediaQuotaQuerySchema.parse(request.query);
+    if (workspaceId) {
+      const { requireWorkspaceMembership } = await import("../../lib/permissions.js");
+      await requireWorkspaceMembership(requireUser(request).id, workspaceId);
+    }
+    return quotaService.getStorageMetrics(requireUser(request).id, workspaceId);
   });
 
-  app.post("/media/admin/cleanup", async (request) => {
-    await enforceRateLimit(rateLimitKey("media-cleanup", requireUser(request).id), 5, 3600);
-    return runMediaCleanup();
-  });
 }

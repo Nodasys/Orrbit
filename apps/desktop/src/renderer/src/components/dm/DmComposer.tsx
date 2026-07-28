@@ -176,7 +176,7 @@ export function DmComposer({
           spoiler: false,
           isVoiceMessage,
           idempotencyKey: `dm-${conversationId}-${localId}`,
-          chunked: false,
+          chunked: file.size > MEDIA_LIMITS.MAX_CHUNK_SIZE_BYTES,
         });
         const completed = await api.uploadMediaFile(session.id, file, (ratio) => {
           setPending((list) =>
@@ -184,8 +184,11 @@ export function DmComposer({
               item.localId === localId ? { ...item, progress: ratio, sessionId: session.id } : item,
             ),
           );
-        });
+        }, undefined, session);
         if (!completed.attachment) throw new Error("Upload produced no attachment");
+        if (!["ready", "queued", "processing"].includes(completed.attachment.status)) {
+          throw new Error(completed.attachment.processingError ?? "File is unavailable");
+        }
         setPending((list) =>
           list.map((item) =>
             item.localId === localId

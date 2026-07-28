@@ -224,7 +224,7 @@ export function alertNotificationTransition(
 
 async function buildOverview() {
   const databaseStarted = performance.now();
-  const [database, redisResult, storage, backups, state, jobs, sync, migrations, updates, incidents, recentErrors, queues] =
+  const [database, redisResult, storage, backups, state, jobs, sync, migrations, updates, incidents, recentErrors, queues, mediaState] =
     await Promise.all([
       prisma.$queryRaw<Array<{ size: bigint; connections: bigint }>>`
         SELECT pg_database_size(current_database()) AS size,
@@ -284,6 +284,22 @@ async function buildOverview() {
         redis.llen("orrbit:media:jobs").catch(() => 0),
         redis.llen("orrbit:bulk:jobs").catch(() => 0),
         redis.llen("orrbit:scheduled:jobs").catch(() => 0),
+      ]),
+      Promise.all([
+        prisma.mediaUploadSession.count({
+          where: { status: { in: ["uploading", "processing"] }, expiresAt: { gt: new Date() } },
+        }),
+        prisma.mediaUploadSession.count({
+          where: { status: { in: ["uploading", "processing"] }, expiresAt: { lt: new Date() } },
+        }),
+        prisma.mediaAttachment.count({
+          where: { status: "quarantined", deletedAt: null },
+        }),
+        prisma.dmReport.count({ where: { status: { in: ["pending", "reviewing"] } } }),
+        prisma.mediaQuotaUsage.findUnique({
+          where: { scopeType_scopeId: { scopeType: "server", scopeId: "global" } },
+          select: { storedBytes: true, reservedBytes: true },
+        }),
       ]),
     ]);
 
@@ -372,6 +388,14 @@ async function buildOverview() {
       queued: queuedJobs,
       failed: failedJobs,
       redisQueues: { media: queues[0], bulk: queues[1], scheduled: queues[2] },
+    },
+    media: {
+      activeUploads: mediaState[0],
+      abandonedUploads: mediaState[1],
+      quarantinedAttachments: mediaState[2],
+      pendingReports: mediaState[3],
+      trackedStoredBytes: Number(mediaState[4]?.storedBytes ?? 0n),
+      trackedReservedBytes: Number(mediaState[4]?.reservedBytes ?? 0n),
     },
     resources: {
       cpuCount: cpus().length,

@@ -13,6 +13,7 @@ import { BadRequestError } from "../../lib/errors.js";
 import * as workspaceService from "./workspace.service.js";
 import * as inviteService from "./invite.service.js";
 import * as workspaceIconService from "./workspace-icon.service.js";
+import { enforceDualRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
 
 export async function workspaceRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", authenticate);
@@ -25,6 +26,12 @@ export async function workspaceRoutes(app: FastifyInstance): Promise<void> {
 
   app.post("/workspaces", async (request, reply) => {
     const { id } = requireUser(request);
+    await enforceDualRateLimit(
+      rateLimitKey("workspace-create", id),
+      { limit: 3, windowSeconds: 60 },
+      { limit: 10, windowSeconds: 86_400 },
+      "WORKSPACE_CREATE_RATE_LIMITED",
+    );
     const input = createWorkspaceSchema.parse(request.body);
     const workspace = await workspaceService.createWorkspace(id, input);
     return reply.status(201).send({ workspace });
@@ -85,6 +92,12 @@ export async function workspaceRoutes(app: FastifyInstance): Promise<void> {
 
   app.post("/workspaces/:workspaceId/invites", async (request, reply) => {
     const { id } = requireUser(request);
+    await enforceDualRateLimit(
+      rateLimitKey("invite-create", id),
+      { limit: 5, windowSeconds: 60 },
+      { limit: 30, windowSeconds: 3_600 },
+      "INVITE_CREATE_RATE_LIMITED",
+    );
     const { workspaceId } = workspaceIdParamSchema.parse(request.params);
     const invite = await inviteService.createInvite(
       id,
@@ -102,6 +115,12 @@ export async function workspaceRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.get("/invites/:code", async (request) => {
+    await enforceDualRateLimit(
+      rateLimitKey("invite-preview", request.ip),
+      { limit: 15, windowSeconds: 60 },
+      { limit: 100, windowSeconds: 3_600 },
+      "INVITE_LOOKUP_RATE_LIMITED",
+    );
     const { code } = inviteCodeParamSchema.parse(request.params);
     const invite = await inviteService.getInvitePreview(code);
     return { invite };
@@ -109,6 +128,12 @@ export async function workspaceRoutes(app: FastifyInstance): Promise<void> {
 
   app.post("/invites/:code/accept", async (request) => {
     const { id } = requireUser(request);
+    await enforceDualRateLimit(
+      rateLimitKey("invite-accept", `${request.ip}:${id}`),
+      { limit: 5, windowSeconds: 60 },
+      { limit: 20, windowSeconds: 3_600 },
+      "INVITE_ACCEPT_RATE_LIMITED",
+    );
     const { code } = inviteCodeParamSchema.parse(request.params);
     const result = await inviteService.acceptInvite(id, code);
     return result;
