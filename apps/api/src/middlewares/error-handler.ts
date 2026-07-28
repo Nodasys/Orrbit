@@ -53,7 +53,7 @@ export function errorHandler(
   if (error instanceof ZodError) {
     const fields = zodFieldErrors(error);
     if (!isProd) {
-      request.log.warn({ fields, body: request.body }, "Request validation failed");
+      request.log.warn({ fields }, "Request validation failed");
     }
     reply.status(400).send({
       error: {
@@ -101,6 +101,17 @@ export function errorHandler(
   }
 
   request.log.error(error);
+  void recordSecurityAudit({
+    userId: request.authUser?.id ?? null,
+    action: "application.error",
+    ipAddress: request.ip,
+    userAgent: request.headers["user-agent"],
+    metadata: {
+      method: request.method,
+      path: request.routeOptions.url,
+      reason: "Internal server error",
+    },
+  }).catch(() => undefined);
   reply.status(500).send({
     error: {
       code: "INTERNAL_ERROR",

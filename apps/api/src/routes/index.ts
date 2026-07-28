@@ -28,6 +28,7 @@ import { composerRoutes } from "../modules/composer/composer.routes.js";
 import { profileRoutes } from "../modules/profile/profile.routes.js";
 import { statusRoutes } from "../modules/status/status.routes.js";
 import { syncRoutes } from "../modules/sync/sync.routes.js";
+import { operationsRoutes } from "../modules/operations/operations.routes.js";
 
 /** Register all HTTP routes under the /api prefix. */
 export async function registerRoutes(app: FastifyInstance): Promise<void> {
@@ -62,6 +63,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       await api.register(systemRoutes);
       await api.register(statusRoutes);
       await api.register(syncRoutes);
+      await api.register(operationsRoutes);
       await api.register(updatesRoutes);
       await api.register(instanceAdminRoutes);
     },

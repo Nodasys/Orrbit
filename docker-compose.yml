@@ -77,10 +77,29 @@ services:
       IMAGE_WORKER_CONCURRENCY: ${IMAGE_WORKER_CONCURRENCY:-2}
       MEDIA_INLINE_PROCESSING: ${MEDIA_INLINE_PROCESSING:-true}
       FFMPEG_THREADS: ${FFMPEG_THREADS:-1}
+      BACKUP_ENABLED: ${BACKUP_ENABLED:-false}
+      BACKUP_ROOT: ./storage/backups
+      BACKUP_PASSPHRASE_FILE: /run/orrbit/backup-passphrase
+      BACKUP_CONFIG_PATHS: /run/orrbit/config.env,/run/orrbit/deploy.yml
+      BACKUP_STORAGE_SOURCE: ${BACKUP_STORAGE_SOURCE:-}
+      BACKUP_REMOTE_DEST: ${BACKUP_REMOTE_DEST:-}
+      BACKUP_DAILY_RETENTION: ${BACKUP_DAILY_RETENTION:-7}
+      BACKUP_WEEKLY_RETENTION: ${BACKUP_WEEKLY_RETENTION:-4}
+      BACKUP_MONTHLY_RETENTION: ${BACKUP_MONTHLY_RETENTION:-6}
+      BACKUP_RPO_HOURS: ${BACKUP_RPO_HOURS:-24}
+      BACKUP_RTO_MINUTES: ${BACKUP_RTO_MINUTES:-120}
+      BACKUP_SCHEDULE_UTC: ${BACKUP_SCHEDULE_UTC:-02:00}
+      BACKUP_RESTORE_TEST_DAYS: ${BACKUP_RESTORE_TEST_DAYS:-7}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      OPERATOR_ALLOWED_IPS: ${OPERATOR_ALLOWED_IPS:-}
 
     volumes:
       - orrbit-api-uploads:/app/apps/api/storage/uploads
+      - orrbit-api-backups:/app/apps/api/storage/backups
       - ./VERSION:/app/VERSION
+      - ./.env:/run/orrbit/config.env:ro
+      - ./docker-compose.yml:/run/orrbit/deploy.yml:ro
+      - ./data/secrets/backup-passphrase:/run/orrbit/backup-passphrase:ro
 
   media-worker:
     build:
@@ -137,6 +156,7 @@ services:
       UPDATE_MANIFEST_SOURCE: ${UPDATE_MANIFEST_SOURCE:-local}
       UPDATE_CHANNEL: ${UPDATE_CHANNEL:-stable}
       UPDATER_PORT: 4001
+      UPDATER_HOST: 0.0.0.0
       UPDATER_INTERNAL_TOKEN: ${UPDATER_INTERNAL_TOKEN:-dev_updater_internal_token_change_me}
       UPDATE_API_HEALTH_URL: http://api:4000
       UPDATE_MAX_PACKAGE_BYTES: ${UPDATE_MAX_PACKAGE_BYTES:-536870912}
@@ -151,4 +171,5 @@ volumes:
   orrbit-postgres-data:
   orrbit-redis-data:
   orrbit-api-uploads:
+  orrbit-api-backups:
   orrbit-update-data:

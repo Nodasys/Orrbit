@@ -40,6 +40,8 @@
     "test:media": "node --import tsx --test packages/shared/src/constants/media.test.ts apps/api/src/modules/media/mime.test.ts apps/api/src/modules/media/media.integration.test.ts",
     "dev:media-worker": "npm run media-worker --workspace @orrbit/api",
     "test:image-editor": "node --import tsx --test packages/shared/src/utils/image-validation.test.ts apps/api/src/lib/image-upload.test.ts",
+    "test:operations": "npm run test:operations --workspace @orrbit/api && node --import tsx --test apps/desktop/src/renderer/src/lib/outbox-core.test.ts",
+    "test:operations-security": "npm run test:operations-security --workspace @orrbit/api",
     "reset:installation": "npx dotenv-cli -e .env -- tsx scripts/reset-installation.ts",
     "setup:inspect": "npx dotenv-cli -e .env -- tsx scripts/inspect-installation.ts",
     "setup:reset": "npx dotenv-cli -e .env -- tsx scripts/reset-installation.ts",

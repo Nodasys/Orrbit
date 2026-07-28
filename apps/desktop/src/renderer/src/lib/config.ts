@@ -17,6 +17,7 @@ export function resetRuntimeEndpoints(): void {
 }
 
 export const config = {
+  clientVersion: import.meta.env.VITE_APP_VERSION ?? "0.1.0",
   get apiUrl() {
     return runtimeApiUrl;
   },

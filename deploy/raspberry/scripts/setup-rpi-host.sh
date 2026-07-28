@@ -138,7 +138,7 @@ EOF
 #!/usr/bin/env bash
 set -euo pipefail
 ORRBIT_HOME="${ORRBIT_HOME:-/home/laxyny/orrbit}"
-exec "\$ORRBIT_HOME/app/deploy/raspberry/scripts/backup-rpi.sh"
+exec "\$ORRBIT_HOME/app/deploy/raspberry/scripts/backup-rpi.sh" "\$@"
 EOF
   sudo tee "$bin_dir/orrbit-health" >/dev/null <<EOF
 #!/usr/bin/env bash

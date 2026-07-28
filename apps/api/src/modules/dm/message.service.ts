@@ -12,6 +12,7 @@ import { prisma } from "../../lib/prisma.js";
 import { decryptMessageContent, toEncryptedMessageFields } from "../../lib/message-crypto.js";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { redis } from "../../lib/redis.js";
+import { increment } from "../../lib/metrics.js";
 import { requireActiveDmMember, requireDmMessageAccess } from "./dm-access.js";
 import { snapshotExcerptFromContent, toDmMessageDTO } from "./dm-mapper.js";
 import {
@@ -164,7 +165,10 @@ export async function createDmMessage(
       where: { id: cachedId },
       include: messageInclude,
     });
-    if (existing) return toDmMessageDTO(existing, userId);
+    if (existing) {
+      increment("orrbit_message_idempotency_hits_total");
+      return toDmMessageDTO(existing, userId);
+    }
   }
 
   const byUnique = await prisma.dmMessage.findUnique({
@@ -178,6 +182,7 @@ export async function createDmMessage(
     include: messageInclude,
   });
   if (byUnique) {
+    increment("orrbit_message_idempotency_hits_total");
     await redis.set(
       idemKey(userId, conversationId, input.clientMessageId),
       byUnique.id,
@@ -359,6 +364,7 @@ export async function createDmMessage(
     "EX",
     IDEMPOTENCY_TTL,
   );
+  increment("orrbit_messages_accepted_total");
 
   const dto = await toDmMessageDTO(created, userId);
   if (input.temporary) {

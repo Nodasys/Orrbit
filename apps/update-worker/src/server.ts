@@ -144,8 +144,8 @@ export async function buildServer() {
 export async function startServer(): Promise<void> {
   const app = await buildServer();
   await app.listen({
-    host: "127.0.0.1",
+    host: config.host,
     port: config.port,
   });
-  logger.info("Update worker listening", { host: "127.0.0.1", port: config.port });
+  logger.info("Update worker listening", { host: config.host, port: config.port });
 }

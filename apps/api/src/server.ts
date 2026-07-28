@@ -8,6 +8,8 @@ import {
   compactSyncEvents,
   dispatchPendingSyncEvents,
 } from "./modules/sync/sync.service.js";
+import { runScheduledBackupIfDue } from "./modules/operations/backup.service.js";
+import { getOperationsOverview } from "./modules/operations/operations.service.js";
 
 async function main() {
   await bootstrapInstanceAuthorization();
@@ -25,6 +27,11 @@ async function main() {
     void compactSyncEvents().catch((error) => app.log.error(error));
   }, 24 * 60 * 60 * 1_000);
   compactTimer.unref();
+  const operationsTimer = setInterval(() => {
+    void getOperationsOverview(true).catch((error) => app.log.error(error));
+    void runScheduledBackupIfDue().catch((error) => app.log.error(error));
+  }, 60_000);
+  operationsTimer.unref();
 
   await app.listen({ host: env.API_HOST, port: env.API_PORT });
   app.log.info(`Orrbit API listening on http://${env.API_HOST}:${env.API_PORT}`);
@@ -34,6 +41,7 @@ async function main() {
     try {
       clearInterval(syncTimer);
       clearInterval(compactTimer);
+      clearInterval(operationsTimer);
       await io.close();
       await app.close();
       await disconnectPrisma();

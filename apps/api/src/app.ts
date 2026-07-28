@@ -11,6 +11,8 @@ import { errorHandler } from "./middlewares/error-handler.js";
 import { registerRoutes } from "./routes/index.js";
 import { AVATAR_MAX_BYTES } from "./modules/settings/avatar.service.js";
 import { WORKSPACE_ICON_MAX_BYTES } from "./modules/workspaces/workspace-icon.service.js";
+import { assertWritesAllowed } from "./modules/operations/operations.service.js";
+import { increment, observe } from "./lib/metrics.js";
 
 const apiRoot = dirname(fileURLToPath(import.meta.url));
 
@@ -25,6 +27,36 @@ export async function buildApp(): Promise<FastifyInstance> {
             options: { colorize: true, translateTime: "HH:MM:ss" },
           },
         },
+  });
+
+  const requestStarted = new WeakMap<object, number>();
+  app.addHook("onRequest", async (request) => {
+    requestStarted.set(request, performance.now());
+    if (
+      !["GET", "HEAD", "OPTIONS"].includes(request.method) &&
+      !request.url.startsWith("/api/operations/") &&
+      !request.url.startsWith("/api/auth/") &&
+      !request.url.startsWith("/api/installation/")
+    ) {
+      await assertWritesAllowed();
+    }
+  });
+  app.addHook("onResponse", async (request, reply) => {
+    const route = request.routeOptions.url || "unmatched";
+    const labels = {
+      method: request.method,
+      route,
+      status: String(reply.statusCode),
+    };
+    increment("orrbit_http_requests_total", labels);
+    if (reply.statusCode >= 500) increment("orrbit_http_errors_total", labels);
+    const started = requestStarted.get(request);
+    if (started !== undefined) {
+      observe("orrbit_http_request_duration_seconds", (performance.now() - started) / 1000, {
+        method: request.method,
+        route,
+      });
+    }
   });
 
   await app.register(cors, {

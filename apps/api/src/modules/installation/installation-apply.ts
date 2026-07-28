@@ -1,10 +1,9 @@
-import { mkdir, writeFile, readFile, copyFile } from "node:fs/promises";
+import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
-import * as tar from "tar";
 import type { BackupTestResultDTO } from "@orrbit/shared";
-import { readStorageMarker } from "./installation-storage.js";
+import { createBackup } from "../operations/backup.service.js";
 
 const apiRoot = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(apiRoot, "../../../..");
@@ -73,30 +72,13 @@ export async function applyBackupConfig(config: {
 
 export async function runTestBackup(): Promise<BackupTestResultDTO> {
   try {
-    const storage = await readStorageMarker();
-    const backupRoot = storage?.root
-      ? join(storage.root, "backups")
-      : join(repoRoot, "data", "orrbit", "backups");
-    await mkdir(backupRoot, { recursive: true });
-    const backupId = `setup-${Date.now()}`;
-    const staging = join(backupRoot, `${backupId}-staging`);
-    await mkdir(staging, { recursive: true });
-    const versionFile = join(repoRoot, "VERSION");
-    try {
-      await copyFile(versionFile, join(staging, "version.txt"));
-    } catch {
-      await writeFile(join(staging, "version.txt"), "0.0.0\n");
-    }
-    await writeFile(
-      join(staging, "backup-manifest.json"),
-      JSON.stringify({ backupId, createdAt: new Date().toISOString(), source: "installation-test" }),
-    );
-    const archivePath = join(backupRoot, `${backupId}.tar.gz`);
-    await tar.create({ gzip: true, file: archivePath, cwd: staging, portable: true }, [
-      "version.txt",
-      "backup-manifest.json",
-    ]);
-    return { ok: true, message: "Test backup completed successfully", backupId, nextScheduledAt: null };
+    const backup = await createBackup("manual", true);
+    return {
+      ok: true,
+      message: "Encrypted PostgreSQL, storage, and configuration backup verified successfully",
+      backupId: backup.backupId,
+      nextScheduledAt: null,
+    };
   } catch (error) {
     return {
       ok: false,

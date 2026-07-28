@@ -63,6 +63,34 @@ const envSchema = z.object({
     .default("false")
     .transform((value) => value === "true" || value === "1"),
 
+  BACKUP_ENABLED: z
+    .string()
+    .optional()
+    .default("false")
+    .transform((value) => value === "true" || value === "1"),
+  BACKUP_ROOT: z.string().default("./storage/backups"),
+  BACKUP_PASSPHRASE_FILE: z.string().optional(),
+  BACKUP_CONFIG_PATHS: z.string().default(""),
+  BACKUP_STORAGE_SOURCE: z.string().optional(),
+  BACKUP_REMOTE_DEST: z.string().optional(),
+  BACKUP_DAILY_RETENTION: z.coerce.number().int().min(1).max(90).default(7),
+  BACKUP_WEEKLY_RETENTION: z.coerce.number().int().min(1).max(52).default(4),
+  BACKUP_MONTHLY_RETENTION: z.coerce.number().int().min(1).max(24).default(6),
+  BACKUP_RPO_HOURS: z.coerce.number().int().positive().default(24),
+  BACKUP_RTO_MINUTES: z.coerce.number().int().positive().default(120),
+  BACKUP_SCHEDULE_UTC: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default("02:00"),
+  BACKUP_RESTORE_TEST_DAYS: z.coerce.number().int().positive().max(90).default(7),
+  METRICS_TOKEN: z.preprocess(
+    (value) => value === "" ? undefined : value,
+    z.string().min(24).optional(),
+  ),
+  OPERATOR_ALLOWED_IPS: z
+    .string()
+    .default("")
+    .transform((value) => value.split(",").map((entry) => entry.trim()).filter(Boolean)),
+  ALERT_WEBHOOK_URL: z.string().url().optional(),
+  ALERT_COOLDOWN_MINUTES: z.coerce.number().int().positive().max(1440).default(60),
+
   // Media / attachments
   ATTACHMENTS_ENABLED: z
     .string()

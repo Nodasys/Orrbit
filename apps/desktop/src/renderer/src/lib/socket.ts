@@ -48,7 +48,7 @@ class SocketManager {
     }
 
     this.socket = io(config.socketUrl, {
-      auth: { token: accessToken },
+      auth: { token: accessToken, clientVersion: config.clientVersion },
       transports: ["websocket"],
       autoConnect: true,
       reconnection: false,

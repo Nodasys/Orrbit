@@ -34,7 +34,13 @@ set -a
 source '$ORRBIT_HOME/config/.env'
 set +a
 cd '$ORRBIT_HOME/app/deploy/raspberry'
+if [[ ! -f '$ORRBIT_HOME/config/backup-passphrase' ]]; then
+  openssl rand -base64 48 >'$ORRBIT_HOME/config/backup-passphrase'
+  chmod 600 '$ORRBIT_HOME/config/backup-passphrase'
+fi
 docker compose -f docker-compose.raspberry.yml build api
+docker compose -f docker-compose.raspberry.yml run --rm --no-deps api \
+  npx tsx src/modules/operations/backup.cli.ts create pre_update --protected
 docker compose -f docker-compose.raspberry.yml up -d
 EOF
 

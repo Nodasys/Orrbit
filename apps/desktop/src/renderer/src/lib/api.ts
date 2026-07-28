@@ -105,6 +105,80 @@ interface RuntimeTokens {
   sessionId: string;
 }
 
+export interface OperationsBackup {
+  backupId: string;
+  createdAt: string;
+  backendVersion: string;
+  databaseSchemaVersion: string;
+  kind: string;
+  protected: boolean;
+  archiveSizeBytes: number;
+  archiveSha256: string;
+  remoteCopiedAt: string | null;
+  lastRestoreTest?: {
+    at: string;
+    result: "passed" | "failed";
+    durationMs: number;
+    reason?: string;
+  };
+}
+
+export interface OperationsOverview {
+  generatedAt: string;
+  version: string;
+  database: { ok: boolean; latencyMs: number; sizeBytes?: number; activeConnections?: number };
+  redis: { ok: boolean; latencyMs: number; memoryBytes?: number };
+  storage: { ok: boolean; totalBytes: number; freeBytes: number };
+  websocket: { activeConnections: number };
+  jobs: {
+    queued: number;
+    failed: number;
+    redisQueues?: { media: number; bulk: number; scheduled: number };
+  };
+  resources?: {
+    cpuCount: number;
+    loadAverage: number[];
+    memoryTotalBytes: number;
+    memoryFreeBytes: number;
+    processMemoryBytes: number;
+  };
+  synchronization: { unpublished: number; oldestUnpublishedAt: string | null };
+  backup: {
+    enabled: boolean;
+    activeOperation: string | null;
+    configuredRpoHours: number;
+    configuredRtoMinutes: number;
+    measuredRestoreMinutes: number | null;
+    latest: OperationsBackup | null;
+    offHostConfigured: boolean;
+  };
+  maintenance: {
+    enabled: boolean;
+    message: string | null;
+    estimatedEndAt: string | null;
+    nonEssentialJobsPaused: boolean;
+  };
+  migration: { name: string; appliedAt: string } | null;
+  deployments: Array<{
+    id: string;
+    previousVersion: string;
+    targetVersion: string;
+    status: string;
+    startedAt: string;
+    completedAt: string | null;
+  }>;
+  incidents?: Array<{ id: string; title: string; lifecycle: string; updatedAt: string }>;
+  recentErrors?: Array<{ id: string; at: string; metadata: unknown }>;
+  alerts: Array<{
+    key: string;
+    severity: string;
+    status: string;
+    title: string;
+    remediation: string;
+    lastSeenAt: string;
+  }>;
+}
+
 type TokensListener = (tokens: RuntimeTokens | null) => void;
 
 /**
@@ -177,6 +251,7 @@ export class ApiClient {
 
     if (this.accessToken) headers.set("Authorization", `Bearer ${this.accessToken}`);
     if (this.sessionId) headers.set("x-session-id", this.sessionId);
+    headers.set("x-client-version", config.clientVersion);
     return fetch(`${config.apiBase}${path}`, { ...init, headers });
   }
 
@@ -2337,6 +2412,61 @@ export class ApiClient {
   ): Promise<{ maintenance: StatusMaintenanceDTO }> {
     return this.request(`/status/maintenance/${maintenanceId}`, {
       method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  }
+
+  getOperationsAccess(): Promise<{ allowed: boolean }> {
+    return this.request("/operations/access");
+  }
+
+  getOperationsOverview(): Promise<OperationsOverview> {
+    return this.request("/operations/overview");
+  }
+
+  listOperationsBackups(): Promise<{ backups: OperationsBackup[] }> {
+    return this.request("/operations/backups");
+  }
+
+  createOperationsBackup(input: {
+    password: string;
+    code?: string;
+  }): Promise<{ backup: OperationsBackup }> {
+    return this.request("/operations/backups", {
+      method: "POST",
+      body: JSON.stringify({ ...input, kind: "manual", protected: true }),
+    });
+  }
+
+  verifyOperationsBackup(
+    backupId: string,
+    input: { password: string; code?: string },
+  ): Promise<{ backup: OperationsBackup }> {
+    return this.request(`/operations/backups/${backupId}/verify`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  testOperationsRestore(
+    backupId: string,
+    input: { password: string; code?: string },
+  ): Promise<{ backup: OperationsBackup }> {
+    return this.request(`/operations/backups/${backupId}/restore-test`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  setOperationsMaintenance(input: {
+    enabled: boolean;
+    message?: string;
+    estimatedEndAt?: string | null;
+    password: string;
+    code?: string;
+  }): Promise<{ maintenance: OperationsOverview["maintenance"] }> {
+    return this.request("/operations/maintenance", {
+      method: "POST",
       body: JSON.stringify(input),
     });
   }

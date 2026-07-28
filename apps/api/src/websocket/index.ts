@@ -49,6 +49,8 @@ import { setDmTyping } from "../modules/dm/typing.service.js";
 import { requireActiveDmMember } from "../modules/dm/dm-access.js";
 import { dmRoom } from "../modules/dm/dm-emitter.js";
 import { createDmMessageSchema } from "@orrbit/shared";
+import { assertWritesAllowed } from "../modules/operations/operations.service.js";
+import { increment, gauge } from "../lib/metrics.js";
 
 interface SocketData {
   userId: string;
@@ -73,6 +75,7 @@ export function initSocketServer(httpServer: HttpServer): IOServer {
 
   // Handshake authentication: token supplied via socket.handshake.auth.token.
   io.use(async (socket, next) => {
+    increment("orrbit_websocket_connection_attempts_total");
     try {
       const token = socket.handshake.auth?.token as string | undefined;
       if (!token) throw new Error("Missing auth token");
@@ -98,8 +101,11 @@ export function initSocketServer(httpServer: HttpServer): IOServer {
 
       socket.data.userId = user.id;
       socket.data.displayName = user.displayName;
+      const clientVersion = String(socket.handshake.auth?.clientVersion ?? "unknown").slice(0, 40);
+      increment("orrbit_websocket_client_connections_total", { version: clientVersion });
       next();
     } catch (err) {
+      increment("orrbit_websocket_auth_failures_total");
       next(err instanceof Error ? err : new Error("Unauthorized"));
     }
   });
@@ -114,6 +120,27 @@ export function initSocketServer(httpServer: HttpServer): IOServer {
 
 async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<void> {
   const { userId, displayName } = socket.data;
+  gauge("orrbit_websocket_connections", io.engine.clientsCount);
+  socket.onAny((event) => increment("orrbit_websocket_events_received_total", { event }));
+  socket.onAnyOutgoing((event) => increment("orrbit_websocket_events_sent_total", { event }));
+  const mutatingEvents = new Set<string>([
+    SOCKET_EVENTS.MESSAGE_SEND,
+    SOCKET_EVENTS.THREAD_REPLY_SEND,
+    SOCKET_EVENTS.REACTION_TOGGLE,
+    SOCKET_EVENTS.CONVERSATION_MESSAGE_SEND,
+    SOCKET_EVENTS.CONVERSATION_STATUS_UPDATE,
+    SOCKET_EVENTS.CONVERSATION_ASSIGNMENT_UPDATE,
+    SOCKET_EVENTS.DM_MESSAGE_SEND,
+    SOCKET_EVENTS.DM_REACTION_TOGGLE,
+  ]);
+  socket.use(async ([event], next) => {
+    try {
+      if (mutatingEvents.has(event)) await assertWritesAllowed();
+      next();
+    } catch (error) {
+      next(error instanceof Error ? error : new Error("Maintenance mode"));
+    }
+  });
 
   socket.join(userRoom(userId));
   const wentOnline = await addConnection(userId);
@@ -528,7 +555,9 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
     }
   });
 
-  socket.on("disconnect", async () => {
+  socket.on("disconnect", async (reason) => {
+    increment("orrbit_websocket_disconnects_total", { reason });
+    gauge("orrbit_websocket_connections", Math.max(0, io.engine.clientsCount - 1));
     const wentOffline = await removeConnection(userId);
     if (wentOffline) {
       await presenceService.markUserLastSeen(userId);
@@ -546,6 +575,9 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
 
 function emitError(socket: OrrbitSocket, err: unknown, ack?: (res: unknown) => void): void {
   const message = err instanceof Error ? err.message : "Unexpected error";
+  increment("orrbit_websocket_errors_total", {
+    reason: err instanceof Error ? err.name : "unknown",
+  });
   ack?.({ ok: false, error: message });
   socket.emit(SOCKET_EVENTS.ERROR, { message });
 }

@@ -81,8 +81,18 @@ services:
       STORAGE_DRIVER: local
       STORAGE_LOCAL_DIR: ./storage/uploads
       ORRBIT_SELF_HOSTED: "true"
+      BACKUP_ENABLED: "true"
+      BACKUP_ROOT: ./storage/backups
+      BACKUP_PASSPHRASE_FILE: /run/orrbit/backup-passphrase
+      BACKUP_CONFIG_PATHS: /run/orrbit/config.env,/run/orrbit/deploy.yml
+      BACKUP_STORAGE_SOURCE: ${BACKUP_STORAGE_SOURCE:-}
+      BACKUP_REMOTE_DEST: ${BACKUP_REMOTE_DEST:-}
     volumes:
       - ${ORRBIT_DATA_DIR}/uploads:/app/apps/api/storage/uploads
+      - ${ORRBIT_DATA_DIR}/backups:/app/apps/api/storage/backups
+      - ${ORRBIT_CONFIG_DIR}/backup-passphrase:/run/orrbit/backup-passphrase:ro
+      - ${ORRBIT_CONFIG_DIR}/.env:/run/orrbit/config.env:ro
+      - ./docker-compose.raspberry.yml:/run/orrbit/deploy.yml:ro
     networks:
       - orrbit-internal
     command:

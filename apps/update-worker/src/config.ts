@@ -36,6 +36,7 @@ const envSchema = z.object({
   UPDATE_MANIFEST_SOURCE: z.enum(["local", "http"]).default("local"),
   UPDATE_CHANNEL: z.enum(UPDATE_CHANNELS).default("stable"),
   UPDATER_PORT: z.coerce.number().int().positive().default(4001),
+  UPDATER_HOST: z.string().default("127.0.0.1"),
   UPDATER_INTERNAL_TOKEN: z.string().min(16, "UPDATER_INTERNAL_TOKEN must be at least 16 characters"),
   UPDATE_API_HEALTH_URL: z.string().url().default("http://127.0.0.1:4000"),
   UPDATE_MAX_PACKAGE_BYTES: z.coerce
@@ -68,6 +69,7 @@ export const config = {
   manifestSource: raw.UPDATE_MANIFEST_SOURCE,
   channel: raw.UPDATE_CHANNEL,
   port: raw.UPDATER_PORT,
+  host: raw.UPDATER_HOST,
   internalToken: raw.UPDATER_INTERNAL_TOKEN,
   apiHealthBaseUrl: raw.UPDATE_API_HEALTH_URL.replace(/\/$/, ""),
   maxPackageBytes: raw.UPDATE_MAX_PACKAGE_BYTES,

@@ -13,6 +13,7 @@ export interface BackupMetadata {
   files: string[];
   archivePath: string;
   sizeBytes: number;
+  fullDataBackupId: string;
 }
 
 const BACKUP_ENTRIES = [
@@ -62,6 +63,22 @@ export async function assertSufficientDiskSpace(requiredBytes: number): Promise<
 }
 
 export async function createBackup(previousVersion: string): Promise<BackupMetadata> {
+  const response = await fetch(
+    `${process.env.UPDATE_API_HEALTH_URL?.replace(/\/$/, "") ?? "http://127.0.0.1:4000"}/api/operations/internal/pre-update-backup`,
+    {
+      method: "POST",
+      headers: { "x-updater-internal-token": process.env.UPDATER_INTERNAL_TOKEN ?? "" },
+      signal: AbortSignal.timeout(30 * 60_000),
+    },
+  );
+  if (!response.ok) {
+    throw new Error(`Full pre-update backup failed (${response.status})`);
+  }
+  const fullDataBackupId = (
+    (await response.json()) as { backup?: { backupId?: string } }
+  ).backup?.backupId;
+  if (!fullDataBackupId) throw new Error("Full pre-update backup returned no identifier");
+
   const backupId = randomUUID();
   const archivePath = backupArchiveFor(backupId);
   const tempDir = join(paths.backupsDir, `${backupId}-staging`);
@@ -72,6 +89,7 @@ export async function createBackup(previousVersion: string): Promise<BackupMetad
     backupId,
     createdAt: new Date().toISOString(),
     previousVersion,
+    fullDataBackupId,
   };
 
   for (const entry of BACKUP_ENTRIES) {
@@ -116,6 +134,7 @@ export async function createBackup(previousVersion: string): Promise<BackupMetad
     files: includedFiles,
     archivePath,
     sizeBytes: archiveStat.size,
+    fullDataBackupId,
   };
 }
 

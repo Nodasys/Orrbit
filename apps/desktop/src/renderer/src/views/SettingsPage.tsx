@@ -34,15 +34,17 @@ export function SettingsPage() {
   const [query, setQuery] = useState("");
   const [updatesAllowed, setUpdatesAllowed] = useState(false);
   const [instanceAdminAllowed, setInstanceAdminAllowed] = useState(false);
+  const [operatorAllowed, setOperatorAllowed] = useState(false);
   const resolvedSection = resolveSettingsSectionId(settingsSection);
   const filteredNav = useMemo(() => {
     const items = filterSettingsNav(query);
     return items.filter((item) => {
       if (item.id === "management.updates") return updatesAllowed;
       if (item.id === "instance.membersRoles") return instanceAdminAllowed;
+      if (item.id === "data.backups") return operatorAllowed;
       return true;
     });
-  }, [query, updatesAllowed, instanceAdminAllowed]);
+  }, [query, updatesAllowed, instanceAdminAllowed, operatorAllowed]);
   const activeItem = findSettingsNavItem(resolvedSection);
 
   useEffect(() => {
@@ -63,6 +65,10 @@ export function SettingsPage() {
         setInstanceAdminAllowed(allowed);
       })
       .catch(() => setInstanceAdminAllowed(false));
+    void api
+      .getOperationsAccess()
+      .then(({ allowed }) => setOperatorAllowed(allowed))
+      .catch(() => setOperatorAllowed(false));
   }, []);
 
   useEffect(() => {

@@ -1,3 +1,6 @@
+# Keep backup/restore tooling on the same major version as the database image.
+FROM postgres:16-bookworm AS postgres-client
+
 # Orrbit API image. Built from the monorepo root as build context.
 FROM node:20-bookworm-slim
 
@@ -11,9 +14,16 @@ RUN apt-get update \
     make \
     g++ \
     ca-certificates \
+    libpq5 \
+    libreadline8 \
+    rclone \
     ffmpeg \
     libvips42 \
   && rm -rf /var/lib/apt/lists/*
+
+COPY --from=postgres-client /usr/lib/postgresql/16/bin/pg_dump /usr/local/bin/pg_dump
+COPY --from=postgres-client /usr/lib/postgresql/16/bin/pg_restore /usr/local/bin/pg_restore
+COPY --from=postgres-client /usr/lib/postgresql/16/bin/psql /usr/local/bin/psql
 
 WORKDIR /app
 

@@ -19,7 +19,10 @@
     "encrypt:messages": "tsx prisma/scripts/encrypt-existing-messages.ts",
     "prisma:studio": "dotenv -e ../../.env -- prisma studio",
     "prisma:seed": "tsx prisma/seed.ts",
-    "media-worker": "tsx src/modules/media/worker/main.ts"
+    "media-worker": "tsx src/modules/media/worker/main.ts",
+    "operations": "tsx src/modules/operations/backup.cli.ts",
+    "test:operations": "node --import tsx --test --test-force-exit src/modules/operations/operations.test.ts",
+    "test:operations-security": "dotenv -e ../../.env -- node --import tsx --test --test-force-exit src/modules/operations/operations.security.integration.test.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

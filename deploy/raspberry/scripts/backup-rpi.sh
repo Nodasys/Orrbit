@@ -2,17 +2,14 @@
 set -euo pipefail
 
 ORRBIT_HOME="${ORRBIT_HOME:-/home/laxyny/orrbit}"
-ORRBIT_DATA_DIR="${ORRBIT_DATA_DIR:-$ORRBIT_HOME/data}"
-STAMP="$(date +%Y%m%d-%H%M%S)"
-BACKUP_DIR="$ORRBIT_DATA_DIR/backups/$STAMP"
+ORRBIT_CONFIG_DIR="${ORRBIT_CONFIG_DIR:-$ORRBIT_HOME/config}"
+COMPOSE_DIR="$ORRBIT_HOME/app/deploy/raspberry"
 
-mkdir -p "$BACKUP_DIR"
+set -a
+# shellcheck disable=SC1090
+source "$ORRBIT_CONFIG_DIR/.env"
+set +a
 
-echo "Creating PostgreSQL backup..."
-docker exec orrbit-rpi-postgres pg_dump -U orrbit orrbit | gzip >"$BACKUP_DIR/postgres.sql.gz"
-
-echo "Archiving uploads..."
-tar -czf "$BACKUP_DIR/uploads.tar.gz" -C "$ORRBIT_DATA_DIR" uploads
-
-echo "Backup written to $BACKUP_DIR"
-echo "(.env is not included by default)"
+cd "$COMPOSE_DIR"
+docker compose --env-file "$ORRBIT_CONFIG_DIR/.env" -f docker-compose.raspberry.yml \
+  exec -T api npx tsx src/modules/operations/backup.cli.ts create "${1:-manual}" --protected

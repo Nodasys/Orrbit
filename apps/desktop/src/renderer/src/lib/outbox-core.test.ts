@@ -52,5 +52,6 @@ test("a delayed or failed message blocks later messages in the same conversation
 test("permanent validation failures stop while network/server failures remain retryable", () => {
   assert.equal(isPermanentOutboxError({ status: 403, code: "FORBIDDEN" }), true);
   assert.equal(isPermanentOutboxError({ status: 503, code: "UNAVAILABLE" }), false);
+  assert.equal(isPermanentOutboxError({ status: 503, code: "MAINTENANCE_MODE" }), false);
   assert.equal(isPermanentOutboxError(new TypeError("network")), false);
 });

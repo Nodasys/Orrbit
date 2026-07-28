@@ -15,6 +15,7 @@ import {
   rememberIdempotentMessageId,
 } from "../../lib/message-idempotency.js";
 import { prisma } from "../../lib/prisma.js";
+import { increment } from "../../lib/metrics.js";
 import { toMessageDTO } from "../../lib/mappers.js";
 import { decryptMessageContent, toEncryptedMessageFields } from "../../lib/message-crypto.js";
 import {
@@ -539,6 +540,7 @@ export async function createMessage(
         select: mentionMessageSelect,
       });
       if (existing) {
+        increment("orrbit_message_idempotency_hits_total");
         return finalizeMessageDto(userId, access.workspaceId, existing);
       }
     }
@@ -551,7 +553,10 @@ export async function createMessage(
       },
       select: mentionMessageSelect,
     });
-    if (existing) return finalizeMessageDto(userId, access.workspaceId, existing);
+    if (existing) {
+      increment("orrbit_message_idempotency_hits_total");
+      return finalizeMessageDto(userId, access.workspaceId, existing);
+    }
   }
 
   const mentionedUserIds = [...new Set(input.mentionedUserIds ?? [])];
@@ -726,7 +731,10 @@ export async function createMessage(
         },
         select: mentionMessageSelect,
       });
-      if (existing) return finalizeMessageDto(userId, access.workspaceId, existing);
+      if (existing) {
+        increment("orrbit_message_idempotency_hits_total");
+        return finalizeMessageDto(userId, access.workspaceId, existing);
+      }
     }
     throw error;
   }
@@ -761,6 +769,7 @@ export async function createMessage(
   if (input.clientMessageId) {
     await rememberIdempotentMessageId(userId, channelId, input.clientMessageId, message.id);
   }
+  increment("orrbit_messages_accepted_total");
 
   let replyToAuthorId: string | null = null;
   if (input.replyToMessageId) {

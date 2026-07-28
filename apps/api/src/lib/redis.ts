@@ -6,7 +6,9 @@ import { env } from "../config/env.js";
  * A separate duplicated connection should be used for pub/sub subscribers.
  */
 export const redis = new Redis(env.REDIS_URL, {
-  maxRetriesPerRequest: null,
+  maxRetriesPerRequest: 1,
+  connectTimeout: 2_000,
+  commandTimeout: 2_000,
   lazyConnect: false,
 });
 

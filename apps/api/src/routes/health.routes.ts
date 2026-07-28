@@ -9,9 +9,23 @@ import { redis } from "../lib/redis.js";
 
 const apiRoot = dirname(fileURLToPath(import.meta.url));
 
+async function bounded<T>(operation: Promise<T>, timeoutMs = 2_000): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      operation,
+      new Promise<T>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error("Dependency check timed out")), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 async function checkDatabase(): Promise<"connected" | "disconnected"> {
   try {
-    await prisma.$queryRaw`SELECT 1`;
+    await bounded(prisma.$queryRaw`SELECT 1`);
     return "connected";
   } catch {
     return "disconnected";
@@ -20,7 +34,7 @@ async function checkDatabase(): Promise<"connected" | "disconnected"> {
 
 async function checkRedis(): Promise<"connected" | "disconnected"> {
   try {
-    const pong = await redis.ping();
+    const pong = await bounded(redis.ping());
     return pong === "PONG" ? "connected" : "disconnected";
   } catch {
     return "disconnected";

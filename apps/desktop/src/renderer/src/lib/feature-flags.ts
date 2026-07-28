@@ -32,7 +32,7 @@ const DEFAULTS: Record<FeatureFlagId, boolean> = {
   keyboardShortcuts: true,
   featureRequests: false,
   systemStatus: true,
-  backupsUi: false,
+  backupsUi: true,
   diagnosticsUi: true,
   usageAnalytics: false,
   profileDiscovery: false,

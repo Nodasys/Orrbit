@@ -28,6 +28,7 @@ import {
 import { config } from "../../../lib/config.js";
 import { offlineAccountId } from "../../../lib/offline-account.js";
 import { outbox } from "../../../lib/outbox.js";
+import { api, type OperationsBackup, type OperationsOverview } from "../../../lib/api.js";
 import { Button } from "../../ui/Button.js";
 import { OrrbitLogo } from "../../ui/OrrbitLogo.js";
 import { Spinner } from "../../ui/Spinner.js";
@@ -90,26 +91,220 @@ export function DataStorageSection() {
 
 export function BackupsSection() {
   const { t } = useTranslation();
-  const setSettingsSection = useUiStore((s) => s.setSettingsSection);
+  const [overview, setOverview] = useState<OperationsOverview | null>(null);
+  const [backups, setBackups] = useState<OperationsBackup[]>([]);
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  const load = async () => {
+    const [nextOverview, nextBackups] = await Promise.all([
+      api.getOperationsOverview(),
+      api.listOperationsBackups(),
+    ]);
+    setOverview(nextOverview);
+    setBackups(nextBackups.backups);
+  };
+
+  useEffect(() => {
+    void load().catch((error) => setFeedback(error instanceof Error ? error.message : "Operator data unavailable"));
+  }, []);
+
+  const run = async (name: string, action: () => Promise<unknown>) => {
+    setBusy(name);
+    setFeedback(null);
+    try {
+      await action();
+      setPassword("");
+      setCode("");
+      await load();
+      setFeedback(`${name} completed.`);
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : `${name} failed.`);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const latest = backups[0] ?? overview?.backup.latest ?? null;
+  const bytes = (value?: number) =>
+    value === undefined ? "—" : `${(value / 1024 / 1024).toFixed(value > 1024 ** 3 ? 1 : 0)} MB`;
+  const state = (ok?: boolean) => (ok ? "Healthy" : "Unavailable");
 
   return (
     <SettingsSection
       title={t("settings.nav.backups", { defaultValue: "Backups" })}
-      description="Canonical home for instance backup controls."
+      description="Infrastructure operator dashboard. Workspace roles do not grant access."
+      action={
+        <Button size="sm" variant="subtle" onClick={() => void load()} disabled={Boolean(busy)}>
+          Refresh
+        </Button>
+      }
     >
-      <ComingLaterRow
-        label="Backup schedule"
-        reason={featureReason("backupsUi")}
-      />
-      <ComingLaterRow
-        label="Restore from backup"
-        reason="Restore remains available in the setup wizard for authorized operators."
-      />
-      <SectionNavLink
-        label={t("settings.nav.updates", { defaultValue: "Updates" })}
-        description={t("updates.description")}
-        onClick={() => setSettingsSection("management.updates")}
-      />
+      {feedback && (
+        <p className="border-b border-border px-4 py-3 text-xs text-content-muted" role="status">
+          {feedback}
+        </p>
+      )}
+      <SettingsRow label="Overall system" description={`Backend ${overview?.version ?? "—"}`}>
+        <span className="text-sm text-content">
+          {overview && overview.database.ok && overview.storage.ok ? "Operational" : "Attention required"}
+        </span>
+      </SettingsRow>
+      <SettingsRow label="PostgreSQL" description={`${overview?.database.latencyMs ?? "—"} ms · ${bytes(overview?.database.sizeBytes)}`}>
+        {state(overview?.database.ok)}
+      </SettingsRow>
+      <SettingsRow label="Redis" description={`${overview?.redis.latencyMs ?? "—"} ms · rebuildable state`}>
+        {state(overview?.redis.ok)}
+      </SettingsRow>
+      <SettingsRow label="Storage" description={`${bytes(overview?.storage.freeBytes)} free of ${bytes(overview?.storage.totalBytes)}`}>
+        {state(overview?.storage.ok)}
+      </SettingsRow>
+      <SettingsRow
+        label="Server resources"
+        description={`${overview?.resources?.cpuCount ?? "—"} CPU · load ${overview?.resources?.loadAverage[0]?.toFixed(2) ?? "—"} · ${bytes(overview?.resources?.memoryFreeBytes)} memory free`}
+      >
+        {bytes(overview?.resources?.processMemoryBytes)} API RSS
+      </SettingsRow>
+      <SettingsRow
+        label="WebSockets and jobs"
+        description={`${overview?.websocket.activeConnections ?? 0} connections · ${overview?.jobs.queued ?? 0} queued · ${overview?.jobs.failed ?? 0} failed`}
+      >
+        {overview?.jobs.failed ? "Attention" : "Healthy"}
+      </SettingsRow>
+      <SettingsRow
+        label="Recovery objectives"
+        description={`Configured: RPO ${overview?.backup.configuredRpoHours ?? "—"} h, RTO ${overview?.backup.configuredRtoMinutes ?? "—"} min. Measured restore: ${overview?.backup.measuredRestoreMinutes ?? "not tested"} min.`}
+      >
+        {overview?.backup.offHostConfigured ? "Off-host configured" : "Off-host required"}
+      </SettingsRow>
+      <SettingsRow
+        label="Latest valid backup"
+        description={latest ? `${new Date(latest.createdAt).toLocaleString()} · ${bytes(latest.archiveSizeBytes)} · ${latest.kind}` : "No valid backup exists"}
+      >
+        {latest?.lastRestoreTest?.result === "passed" ? "Restore-tested" : "Verification required"}
+      </SettingsRow>
+      <SettingsRow
+        label="Current migration"
+        description={overview?.migration ? `${overview.migration.name} · ${new Date(overview.migration.appliedAt).toLocaleString()}` : "No migration metadata"}
+      >
+        {overview?.synchronization.unpublished ?? 0} sync events pending
+      </SettingsRow>
+      <div className="border-b border-border px-4 py-4">
+        <p className="mb-3 text-sm font-medium text-content">Operator reauthentication</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <input
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder="Password"
+            className="h-10 rounded-md border border-border bg-bg px-3 text-sm text-content"
+            aria-label="Operator password"
+          />
+          <input
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+            placeholder="2FA code (when enabled)"
+            className="h-10 rounded-md border border-border bg-bg px-3 text-sm text-content"
+            aria-label="Two-factor code"
+          />
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            loading={busy === "Backup"}
+            disabled={!password || Boolean(busy)}
+            onClick={() => void run("Backup", () => api.createOperationsBackup({ password, code: code || undefined }))}
+          >
+            Create protected backup
+          </Button>
+          <Button
+            size="sm"
+            variant="subtle"
+            loading={busy === "Verification"}
+            disabled={!password || !latest || Boolean(busy)}
+            onClick={() => latest && void run("Verification", () => api.verifyOperationsBackup(latest.backupId, { password, code: code || undefined }))}
+          >
+            Verify latest
+          </Button>
+          <Button
+            size="sm"
+            variant="subtle"
+            loading={busy === "Restore test"}
+            disabled={!password || !latest || Boolean(busy)}
+            onClick={() => latest && void run("Restore test", () => api.testOperationsRestore(latest.backupId, { password, code: code || undefined }))}
+          >
+            Isolated restore test
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            loading={busy === "Maintenance"}
+            disabled={!password || Boolean(busy)}
+            onClick={() =>
+              void run("Maintenance", () =>
+                api.setOperationsMaintenance({
+                  enabled: !overview?.maintenance.enabled,
+                  message: overview?.maintenance.enabled ? undefined : "Scheduled server maintenance",
+                  password,
+                  code: code || undefined,
+                }),
+              )
+            }
+          >
+            {overview?.maintenance.enabled ? "Exit maintenance" : "Enter maintenance"}
+          </Button>
+        </div>
+      </div>
+      <div className="border-b border-border px-4 py-4">
+        <p className="mb-2 text-sm font-medium text-content">Current alerts</p>
+        {overview?.alerts.filter((alert) => alert.status === "active").length ? (
+          overview.alerts
+            .filter((alert) => alert.status === "active")
+            .map((alert) => (
+              <div key={alert.key} className="mb-2 rounded-md border border-border bg-bg px-3 py-2">
+                <p className="text-xs font-semibold uppercase text-content">{alert.severity}: {alert.title}</p>
+                <p className="mt-1 text-xs text-content-muted">{alert.remediation}</p>
+              </div>
+            ))
+        ) : (
+          <p className="text-xs text-content-muted">No active alerts.</p>
+        )}
+      </div>
+      <SettingsRow
+        label="Production restore"
+        description="Run the host restore command while application writers are stopped. The previous database and storage are retained as recovery copies."
+      >
+        CLI only
+      </SettingsRow>
+      <SettingsRow
+        label="Recent deployments"
+        description={overview?.deployments.slice(0, 3).map((item) => `${item.targetVersion}: ${item.status}`).join(" · ") || "No deployment history"}
+      >
+        {overview?.deployments.length ?? 0}
+      </SettingsRow>
+      <SettingsRow
+        label="Active incidents and sanitized errors"
+        description={`${overview?.incidents?.map((incident) => incident.title).join(" · ") || "No active incidents"} · ${overview?.recentErrors?.length ?? 0} recent server errors`}
+      >
+        Aggregate only
+      </SettingsRow>
+      <SettingsRow
+        label="Backup history"
+        description={backups.slice(0, 5).map((backup) => `${backup.backupId} (${backup.kind})`).join(" · ") || "Empty"}
+      >
+        {backups.length}
+      </SettingsRow>
+      <SettingsRow
+        label="Private data"
+        description="Metrics and alerts contain aggregate operational data only; message contents and raw secrets are excluded."
+      >
+        Sanitized
+      </SettingsRow>
     </SettingsSection>
   );
 }

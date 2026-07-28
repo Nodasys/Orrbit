@@ -5,6 +5,7 @@ import { runMediaCleanup } from "../cleanup.service.js";
 import { processDueScheduledMessages } from "../../composer/scheduled.service.js";
 import { expireTemporaryPolicies } from "../../composer/temporary.service.js";
 import { claimNextBulkJob, runBulkDownloadJob } from "../bulk-download.service.js";
+import { areNonEssentialJobsPaused } from "../../operations/operations.service.js";
 
 const IMAGE_SLOTS = Math.max(1, env.IMAGE_WORKER_CONCURRENCY);
 const VIDEO_SLOTS = Math.max(1, env.VIDEO_WORKER_CONCURRENCY);
@@ -21,23 +22,27 @@ export async function startMediaWorkerLoop(): Promise<void> {
   console.log(`[media-worker] started as ${workerId}`);
 
   const cleanupTimer = setInterval(() => {
-    void runMediaCleanup().catch((err: unknown) => {
+    void areNonEssentialJobsPaused().then((paused) => paused ? undefined : runMediaCleanup()).catch((err: unknown) => {
       console.error("[media-worker] cleanup failed", err instanceof Error ? err.message : err);
     });
-    void expireTemporaryPolicies().catch((err: unknown) => {
+    void areNonEssentialJobsPaused().then((paused) => paused ? undefined : expireTemporaryPolicies()).catch((err: unknown) => {
       console.error("[media-worker] temporary expire failed", err instanceof Error ? err.message : err);
     });
   }, 15 * 60_000);
 
   // Higher priority than media: poll scheduled delivery frequently.
   const scheduledTimer = setInterval(() => {
-    void processDueScheduledMessages(10).catch((err: unknown) => {
+    void areNonEssentialJobsPaused().then((paused) => paused ? undefined : processDueScheduledMessages(10)).catch((err: unknown) => {
       console.error("[media-worker] scheduled delivery failed", err instanceof Error ? err.message : err);
     });
   }, 5_000);
 
   while (!stopping) {
     try {
+      if (await areNonEssentialJobsPaused()) {
+        await sleep(1_000);
+        continue;
+      }
       // Bulk archives are lowest priority and never starve messaging/media.
       if (runningBulk < 1) {
         const bulkId = await claimNextBulkJob();
