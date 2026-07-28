@@ -1,6 +1,8 @@
 import type { UnreadSummaryDTO } from "@orrbit/shared";
 import { prisma } from "../../lib/prisma.js";
 import { emitUnreadStateUpdated } from "../../websocket/emitter.js";
+import { requireChannelAccess } from "../../lib/permissions.js";
+import { appendSyncEvent, dispatchSyncEvent } from "../sync/sync.service.js";
 
 export async function getUnreadSummary(userId: string): Promise<UnreadSummaryDTO> {
   const [channelStates, conversationStates, dmStates, importantNotifications] = await Promise.all([
@@ -138,7 +140,34 @@ export async function markChannelRead(
   channelId: string,
   lastReadMessageId?: string,
 ): Promise<UnreadSummaryDTO> {
-  await prisma.channelReadState.upsert({
+  await requireChannelAccess(userId, channelId);
+  const [current, requested] = await Promise.all([
+    prisma.channelReadState.findUnique({
+      where: { userId_channelId: { userId, channelId } },
+      select: { lastReadMessageId: true },
+    }),
+    lastReadMessageId
+      ? prisma.message.findFirst({
+          where: { id: lastReadMessageId, channelId, deletedAt: null },
+          select: { createdAt: true },
+        })
+      : null,
+  ]);
+  const currentMessage = current?.lastReadMessageId
+    ? await prisma.message.findUnique({
+        where: { id: current.lastReadMessageId },
+        select: { createdAt: true },
+      })
+    : null;
+  if (
+    lastReadMessageId &&
+    (!requested ||
+      (currentMessage && currentMessage.createdAt > requested.createdAt))
+  ) {
+    return getUnreadSummary(userId);
+  }
+  const eventId = await prisma.$transaction(async (tx) => {
+    await tx.channelReadState.upsert({
     where: { userId_channelId: { userId, channelId } },
     create: {
       userId,
@@ -154,9 +183,9 @@ export async function markChannelRead(
       lastReadMessageId: lastReadMessageId ?? undefined,
       lastReadAt: new Date(),
     },
-  });
+    });
 
-  await prisma.notification.updateMany({
+    await tx.notification.updateMany({
     where: {
       userId,
       channelId,
@@ -166,12 +195,25 @@ export async function markChannelRead(
     data: { readAt: new Date() },
   });
 
-  await prisma.messageMention.updateMany({
+    await tx.messageMention.updateMany({
     where: { mentionedUserId: userId, channelId, readAt: null },
     data: { readAt: new Date() },
+    });
+    return (
+      await appendSyncEvent(tx, {
+        scopeKind: "user",
+        scopeId: userId,
+        type: "read_marker.updated",
+        entityType: "channel_read_state",
+        entityId: channelId,
+        actorId: userId,
+        payload: { channelId, lastReadMessageId: lastReadMessageId ?? null },
+      })
+    ).id;
   });
 
   const summary = await getUnreadSummary(userId);
+  await dispatchSyncEvent(eventId);
   emitUnreadStateUpdated(userId, summary);
   return summary;
 }

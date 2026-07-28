@@ -39,6 +39,7 @@ export const createMessageSchema = z.object({
 
 export const updateMessageSchema = z.object({
   content: z.string().trim().min(1).max(LIMITS.MESSAGE_MAX_LENGTH),
+  expectedVersion: z.number().int().positive(),
 });
 
 export const listMessagesQuerySchema = z.object({

@@ -7,6 +7,7 @@ import * as installationService from "../modules/installation/installation.servi
 import * as usernameService from "../modules/auth/username.service.js";
 import { login } from "../modules/auth/auth.service.js";
 import { assertDestructiveTestDatabase } from "./destructive-test-database.js";
+import { Prisma } from "@prisma/client";
 
 assertDestructiveTestDatabase();
 
@@ -33,12 +34,12 @@ async function resetInstallationRow(): Promise<void> {
       completedSteps: [],
       selectedLanguage: null,
       administratorUserId: null,
-      instanceConfig: null,
-      storageConfig: null,
-      networkConfig: null,
-      startupConfig: null,
-      backupConfig: null,
-      validationProgress: null,
+      instanceConfig: Prisma.DbNull,
+      storageConfig: Prisma.DbNull,
+      networkConfig: Prisma.DbNull,
+      startupConfig: Prisma.DbNull,
+      backupConfig: Prisma.DbNull,
+      validationProgress: Prisma.DbNull,
       failureStage: null,
       diagnosticReference: null,
       installedVersion: null,
@@ -363,6 +364,7 @@ describe("installation wizard", { concurrency: 1 }, () => {
       { identifier: email, password: adminPassword },
       { name: "test", ipAddress: testMetadata().ipAddress, userAgent: "test" },
     );
+    assert.ok(session.tokens);
     assert.ok(session.tokens.accessToken);
   });
 

@@ -8,7 +8,8 @@ import { env } from "../../config/env.js";
 import { prisma } from "../../lib/prisma.js";
 import { encryptBuffer, decryptBuffer } from "../../lib/encryption.js";
 import { NotFoundError, ForbiddenError } from "../../lib/errors.js";
-import { requireChannelAccess } from "../../lib/permissions.js";
+import { requireChannelPermission } from "../../lib/permissions.js";
+import { WORKSPACE_PERMISSIONS } from "@orrbit/shared";
 
 const apiRoot = dirname(fileURLToPath(import.meta.url));
 const attachmentRoot = join(resolve(apiRoot, "../../../", env.STORAGE_LOCAL_DIR), "attachments");
@@ -45,7 +46,11 @@ export async function uploadMessageAttachment(
     },
   });
   if (!message) throw new NotFoundError("Message not found");
-  await requireChannelAccess(userId, message.channelId);
+  await requireChannelPermission(
+    userId,
+    message.channelId,
+    WORKSPACE_PERMISSIONS.UPLOAD_FILES,
+  );
 
   const buffer = await readUploadBuffer(file);
   const encrypted = encryptBuffer(buffer);
@@ -91,7 +96,11 @@ export async function getAttachmentForDownload(userId: string, attachmentId: str
 
   if (attachment.message) {
     if (attachment.message.deletedAt) throw new NotFoundError("Attachment not found");
-    await requireChannelAccess(userId, attachment.message.channelId);
+    await requireChannelPermission(
+      userId,
+      attachment.message.channelId,
+      WORKSPACE_PERMISSIONS.DOWNLOAD_FILES,
+    );
   } else if (attachment.uploaderId !== userId) {
     throw new ForbiddenError("You do not have access to this attachment");
   }

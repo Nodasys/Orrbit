@@ -12,6 +12,7 @@ import type {
   ThreadSummaryUpdateDTO,
   UnreadSummaryDTO,
   UpdateProgressDTO,
+  SyncEventDTO,
 } from "@orrbit/shared";
 
 /**
@@ -198,4 +199,16 @@ export function emitProfileUpdated(payload: {
 /** Safe public status changed — clients should refetch /status (no infra payload). */
 export function emitStatusUpdated(): void {
   io?.emit(SOCKET_EVENTS.STATUS_UPDATED, { updatedAt: new Date().toISOString() });
+}
+
+export function emitDurableSyncEvent(event: SyncEventDTO): void {
+  const room =
+    event.scopeKind === "workspace"
+      ? workspaceRoom(event.scopeId)
+      : userRoom(event.scopeId);
+  io?.to(room).emit(SOCKET_EVENTS.SYNC_EVENT, event);
+}
+
+export function revokeWorkspaceRoom(userId: string, workspaceId: string): void {
+  void io?.in(userRoom(userId)).socketsLeave(workspaceRoom(workspaceId));
 }

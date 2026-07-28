@@ -204,6 +204,7 @@ export interface WorkspaceDTO {
   foldersEnabled: boolean;
   ownerId: string;
   role: WorkspaceRoleName;
+  effectivePermissions?: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -343,6 +344,7 @@ export interface ThreadSummaryDTO {
 
 export interface MessageDTO {
   id: string;
+  version?: number;
   channelId: string;
   parentId: string | null;
   replyToMessageId: string | null;

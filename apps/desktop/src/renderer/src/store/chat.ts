@@ -7,6 +7,7 @@ import {
   type CreateChannelInput,
   type DisplayPresenceStatus,
   type MessageDTO,
+  type SyncEventDTO,
   type ReactionUpdatedDTO,
   type ThreadSummaryUpdateDTO,
   type TypingUpdateDTO,
@@ -96,6 +97,7 @@ interface ChatState {
   sendGifMessage: (channelId: string, gif: import("@orrbit/shared").GifItemDTO, parentId?: string | null) => Promise<void>;
   syncMissedMessages: (channelId: string) => Promise<void>;
   restoreSubscriptions: () => Promise<void>;
+  applySyncEvent: (event: SyncEventDTO | { type: "sync.snapshot" }) => Promise<void>;
   editMessage: (messageId: string, content: string) => Promise<void>;
   deleteMessage: (messageId: string) => Promise<void>;
   setQuoteTargets: (channelId: string, messageIds: string[]) => void;
@@ -499,11 +501,21 @@ export const useChatStore = create<ChatState>((set, get) => ({
       const accountId = useAuthStore.getState().user?.id;
       if (accountId) saveCachedRows("navigation:workspaces", "channel", accountId, workspaces);
       const current = get().activeWorkspaceId;
-      const target = current ?? workspaces[0]?.id ?? null;
+      const target =
+        current && workspaces.some((workspace) => workspace.id === current)
+          ? current
+          : workspaces[0]?.id ?? null;
       if (target && target !== current) {
         await get().selectWorkspace(target);
       } else if (!target) {
-        set({ channels: [], activeChannelId: null });
+        set({
+          activeWorkspaceId: null,
+          channels: [],
+          activeChannelId: null,
+          messagesByChannel: {},
+          workspaceMembers: [],
+          myWorkspaceMember: null,
+        });
       }
     } catch (err) {
       const workspaces =
@@ -861,6 +873,84 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }).catch(() => markFailed());
   },
 
+  async applySyncEvent(event) {
+    if (!("scopeKind" in event)) {
+      await get().loadWorkspaces();
+      return;
+    }
+    if (event.scopeKind === "workspace" && event.scopeId !== get().activeWorkspaceId) {
+      return;
+    }
+    if (event.type === "message.deleted") {
+      set((state) => ({
+        messagesByChannel: Object.fromEntries(
+          Object.entries(state.messagesByChannel).map(([channelId, messages]) => [
+            channelId,
+            messages.filter((message) => message.id !== event.entityId),
+          ]),
+        ),
+      }));
+      return;
+    }
+    if (
+      event.type.startsWith("message.") ||
+      event.type.startsWith("reaction.") ||
+      event.type.startsWith("thread.")
+    ) {
+      const channelId = String(event.payload.channelId ?? "");
+      if (!channelId || channelId !== get().activeChannelId) return;
+      const page = await api.listMessages(channelId, {
+        around: event.entityId,
+        limit: LIMITS.MESSAGE_PAGE_SIZE,
+      });
+      set((state) => {
+        const current = state.messagesByChannel[channelId] ?? [];
+        const incoming = page.messages.map(normalizeMessageForStore);
+        const incomingIds = new Set(incoming.map((message) => message.id));
+        return {
+          messagesByChannel: {
+            ...state.messagesByChannel,
+            [channelId]: [
+              ...current.filter((message) => !incomingIds.has(message.id)),
+              ...incoming,
+            ].sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+          },
+        };
+      });
+      return;
+    }
+    if (event.type.startsWith("channel.")) {
+      const workspaceId = get().activeWorkspaceId;
+      if (workspaceId) set({ channels: await api.listChannels(workspaceId) });
+      return;
+    }
+    if (event.type.startsWith("member.") || event.type.startsWith("role.")) {
+      await get().loadWorkspaces();
+      const workspaceId = get().activeWorkspaceId;
+      if (workspaceId) await get().loadWorkspaceMembers(workspaceId);
+      return;
+    }
+    if (event.type === "workspace.access.revoked") {
+      const revokedWorkspaceId = String(event.payload.workspaceId ?? event.entityId);
+      if (get().activeWorkspaceId === revokedWorkspaceId) {
+        const channelIds = new Set(get().channels.map((channel) => channel.id));
+        set((state) => ({
+          activeWorkspaceId: null,
+          activeChannelId: null,
+          channels: [],
+          workspaceMembers: [],
+          myWorkspaceMember: null,
+          messagesByChannel: Object.fromEntries(
+            Object.entries(state.messagesByChannel).filter(
+              ([channelId]) => !channelIds.has(channelId),
+            ),
+          ),
+        }));
+      }
+      await get().loadWorkspaces();
+    }
+  },
+
   retryMessage(channelId, clientTempId) {
     void outbox.retry(clientTempId);
   },
@@ -1139,7 +1229,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   async editMessage(messageId, content) {
     try {
-      await api.updateMessage(messageId, content);
+      const message = Object.values(get().messagesByChannel)
+        .flat()
+        .find((item) => item.id === messageId);
+      await api.updateMessage(messageId, content, message?.version ?? 1);
       // The message:updated broadcast will reconcile local state.
     } catch (err) {
       set({ error: toMessage(err) });

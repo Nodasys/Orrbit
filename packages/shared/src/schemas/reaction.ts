@@ -8,6 +8,7 @@ export const toggleReactionSchema = z.object({
     .min(1)
     .max(32)
     .refine(isValidReactionEmoji, { message: "Invalid emoji" }),
+  active: z.boolean().optional(),
 });
 
 export const reactionEmojiParamSchema = z.object({

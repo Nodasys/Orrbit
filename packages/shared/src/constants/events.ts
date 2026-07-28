@@ -115,6 +115,7 @@ export const SOCKET_EVENTS = {
 
   // public system status (safe payloads only)
   STATUS_UPDATED: "status.updated",
+  SYNC_EVENT: "sync:event",
 } as const;
 
 export type SocketEventName =

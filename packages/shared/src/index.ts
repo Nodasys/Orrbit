@@ -25,6 +25,7 @@ export * from "./schemas/invite.js";
 export * from "./schemas/channel.js";
 export * from "./schemas/message.js";
 export * from "./schemas/socket.js";
+export * from "./schemas/sync.js";
 export * from "./schemas/conversation.js";
 export * from "./schemas/organization.js";
 export * from "./schemas/settings.js";

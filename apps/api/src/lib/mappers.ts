@@ -81,6 +81,7 @@ type WorkspaceRow = {
 export function toWorkspaceDTO(
   workspace: WorkspaceRow,
   role: WorkspaceRoleName,
+  effectivePermissions?: string[],
 ): WorkspaceDTO {
   return {
     id: workspace.id,
@@ -93,6 +94,7 @@ export function toWorkspaceDTO(
     foldersEnabled: workspace.foldersEnabled ?? true,
     ownerId: workspace.ownerId,
     role,
+    effectivePermissions,
     createdAt: workspace.createdAt.toISOString(),
     updatedAt: workspace.updatedAt.toISOString(),
   };
@@ -122,6 +124,7 @@ export function toChannelDTO(channel: ChannelRow): ChannelDTO {
 
 type MessageRow = {
   id: string;
+  version: number;
   clientMessageId?: string | null;
   channelId: string;
   parentId: string | null;
@@ -317,6 +320,7 @@ export function toMessageDTO(
 
   return {
     id: message.id,
+    version: message.version,
     clientMessageId: message.clientMessageId ?? null,
     channelId: message.channelId,
     parentId: message.parentId,

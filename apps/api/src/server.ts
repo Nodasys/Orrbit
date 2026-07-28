@@ -4,6 +4,10 @@ import { bootstrapInstanceAuthorization } from "./modules/instance-admin/instanc
 import { initSocketServer } from "./websocket/index.js";
 import { disconnectPrisma } from "./lib/prisma.js";
 import { disconnectRedis } from "./lib/redis.js";
+import {
+  compactSyncEvents,
+  dispatchPendingSyncEvents,
+} from "./modules/sync/sync.service.js";
 
 async function main() {
   await bootstrapInstanceAuthorization();
@@ -13,6 +17,14 @@ async function main() {
   // Ensure the underlying HTTP server exists before attaching Socket.IO.
   await app.ready();
   const io = initSocketServer(app.server);
+  const syncTimer = setInterval(() => {
+    void dispatchPendingSyncEvents().catch((error) => app.log.error(error));
+  }, 1_000);
+  syncTimer.unref();
+  const compactTimer = setInterval(() => {
+    void compactSyncEvents().catch((error) => app.log.error(error));
+  }, 24 * 60 * 60 * 1_000);
+  compactTimer.unref();
 
   await app.listen({ host: env.API_HOST, port: env.API_PORT });
   app.log.info(`Orrbit API listening on http://${env.API_HOST}:${env.API_PORT}`);
@@ -20,6 +32,8 @@ async function main() {
   const shutdown = async (signal: string) => {
     app.log.info(`Received ${signal}, shutting down...`);
     try {
+      clearInterval(syncTimer);
+      clearInterval(compactTimer);
       await io.close();
       await app.close();
       await disconnectPrisma();

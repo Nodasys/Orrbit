@@ -956,10 +956,10 @@ export class ApiClient {
     return data.message;
   }
 
-  async updateMessage(messageId: string, content: string): Promise<MessageDTO> {
+  async updateMessage(messageId: string, content: string, expectedVersion: number): Promise<MessageDTO> {
     const data = await this.request<{ message: MessageDTO }>(`/messages/${messageId}`, {
       method: "PATCH",
-      body: JSON.stringify({ content }),
+      body: JSON.stringify({ content, expectedVersion }),
     });
     return data.message;
   }
@@ -1720,6 +1720,41 @@ export class ApiClient {
     if (!res.ok) throw await this.parseError(res);
     return res.blob();
     }, signal);
+  }
+
+  listSyncScopes(): Promise<{ scopes: import("@orrbit/shared").SyncScopeDTO[] }> {
+    return this.request("/sync/scopes");
+  }
+
+  listSyncEvents(
+    scopeKind: import("@orrbit/shared").SyncScopeKind,
+    scopeId: string,
+    after: string,
+  ): Promise<{
+    events: import("@orrbit/shared").SyncEventDTO[];
+    cursor: string;
+    retainedFrom: string;
+  }> {
+    return this.request(`/sync/${scopeKind}/${scopeId}/events?after=${after}&limit=500`);
+  }
+
+  getSyncSnapshot(
+    scopeKind: import("@orrbit/shared").SyncScopeKind,
+    scopeId: string,
+  ): Promise<Record<string, unknown> & { cursor: string }> {
+    return this.request(`/sync/${scopeKind}/${scopeId}/snapshot`);
+  }
+
+  confirmSyncCursor(input: {
+    scopeKind: import("@orrbit/shared").SyncScopeKind;
+    scopeId: string;
+    deviceId: string;
+    sequence: string;
+  }): Promise<void> {
+    return this.request("/sync/cursors", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
   }
 
   retryMediaAttachment(

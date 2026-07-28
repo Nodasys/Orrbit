@@ -78,6 +78,18 @@ export function initSocketServer(httpServer: HttpServer): IOServer {
       if (!token) throw new Error("Missing auth token");
 
       const payload = verifyAccessToken(token);
+      if (payload.sid) {
+        const session = await prisma.userSession.findFirst({
+          where: {
+            id: payload.sid,
+            userId: payload.sub,
+            revokedAt: null,
+            OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+          },
+          select: { id: true },
+        });
+        if (!session) throw new Error("Session revoked");
+      }
       const user = await prisma.user.findUnique({
         where: { id: payload.sub },
         select: { id: true, displayName: true, deletedAt: true },

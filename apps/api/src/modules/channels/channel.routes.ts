@@ -3,6 +3,7 @@ import {
   channelIdParamSchema,
   createChannelSchema,
   updateChannelSchema,
+  channelPermissionOverrideSchema,
   workspaceIdParamSchema,
 } from "@orrbit/shared";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
@@ -49,5 +50,17 @@ export async function channelRoutes(app: FastifyInstance): Promise<void> {
     const { channelId } = channelIdParamSchema.parse(request.params);
     await channelService.deleteChannel(id, channelId);
     return reply.status(204).send();
+  });
+
+  app.put("/channels/:channelId/permissions", async (request) => {
+    const { id } = requireUser(request);
+    const { channelId } = channelIdParamSchema.parse(request.params);
+    return {
+      override: await channelService.setChannelPermissionOverride(
+        id,
+        channelId,
+        channelPermissionOverrideSchema.parse(request.body),
+      ),
+    };
   });
 }

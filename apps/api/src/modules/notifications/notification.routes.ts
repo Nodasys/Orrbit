@@ -25,6 +25,7 @@ import {
 } from "./unread.service.js";
 import { prisma } from "../../lib/prisma.js";
 import { NotFoundError } from "../../lib/errors.js";
+import { requireChannelAccess } from "../../lib/permissions.js";
 
 export async function notificationRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", authenticate);
@@ -131,9 +132,10 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
     const body = followThreadSchema.parse(request.body);
     const root = await prisma.message.findFirst({
       where: { id: threadRootMessageId, deletedAt: null, parentId: null },
-      select: { id: true },
+      select: { id: true, channelId: true },
     });
     if (!root) throw new NotFoundError("Thread not found");
+    await requireChannelAccess(user.id, root.channelId);
     await prisma.threadParticipant.upsert({
       where: {
         userId_threadRootMessageId: { userId: user.id, threadRootMessageId },

@@ -9,8 +9,10 @@ import { ConflictError, NotFoundError } from "../../lib/errors.js";
 import {
   requireWorkspaceMembership,
   requireWorkspacePermission,
+  requireCanGrantPermissions,
 } from "../../lib/permissions.js";
 import { recordAuditEvent } from "../settings/audit.service.js";
+import { appendSyncEvent, dispatchSyncEvent } from "../sync/sync.service.js";
 
 function toDTO(role: {
   id: string;
@@ -61,17 +63,36 @@ export async function createRole(
   input: CreateWorkspaceRoleInput,
 ) {
   await requireWorkspacePermission(actorId, workspaceId, "roles.manage");
+  await requireCanGrantPermissions(actorId, workspaceId, input.permissions);
   try {
-    const role = await prisma.workspaceRoleDefinition.create({
-      data: {
+    const { role, eventId } = await prisma.$transaction(async (tx) => {
+      const role = await tx.workspaceRoleDefinition.create({
+        data: {
+          workspaceId,
+          name: input.name,
+          color: input.color,
+          sortOrder: input.sortOrder,
+          permissions: input.permissions,
+        },
+        include: { _count: { select: { members: true } } },
+      });
+      await tx.workspace.update({
+        where: { id: workspaceId },
+        data: { permissionVersion: { increment: 1 } },
+      });
+      const event = await appendSyncEvent(tx, {
+        scopeKind: "workspace",
+        scopeId: workspaceId,
         workspaceId,
-        name: input.name,
-        color: input.color,
-        sortOrder: input.sortOrder,
-        permissions: input.permissions,
-      },
-      include: { _count: { select: { members: true } } },
+        type: "role.created",
+        entityType: "workspace_role",
+        entityId: role.id,
+        actorId,
+        payload: {},
+      });
+      return { role, eventId: event.id };
     });
+    await dispatchSyncEvent(eventId);
     await recordAuditEvent({
       actorId,
       workspaceId,
@@ -96,13 +117,34 @@ export async function updateRole(
   input: UpdateWorkspaceRoleInput,
 ) {
   await requireWorkspacePermission(actorId, workspaceId, "roles.manage");
+  if (input.permissions) {
+    await requireCanGrantPermissions(actorId, workspaceId, input.permissions);
+  }
   await requireRole(workspaceId, roleId);
   try {
-    const role = await prisma.workspaceRoleDefinition.update({
-      where: { id: roleId },
-      data: input,
-      include: { _count: { select: { members: true } } },
+    const { role, eventId } = await prisma.$transaction(async (tx) => {
+      const role = await tx.workspaceRoleDefinition.update({
+        where: { id: roleId },
+        data: input,
+        include: { _count: { select: { members: true } } },
+      });
+      await tx.workspace.update({
+        where: { id: workspaceId },
+        data: { permissionVersion: { increment: 1 } },
+      });
+      const event = await appendSyncEvent(tx, {
+        scopeKind: "workspace",
+        scopeId: workspaceId,
+        workspaceId,
+        type: "role.updated",
+        entityType: "workspace_role",
+        entityId: roleId,
+        actorId,
+        payload: {},
+      });
+      return { role, eventId: event.id };
     });
+    await dispatchSyncEvent(eventId);
     await recordAuditEvent({
       actorId,
       workspaceId,
@@ -127,7 +169,26 @@ export async function deleteRole(
 ): Promise<void> {
   await requireWorkspacePermission(actorId, workspaceId, "roles.manage");
   const role = await requireRole(workspaceId, roleId);
-  await prisma.workspaceRoleDefinition.delete({ where: { id: roleId } });
+  const eventId = await prisma.$transaction(async (tx) => {
+    await tx.workspaceRoleDefinition.delete({ where: { id: roleId } });
+    await tx.workspace.update({
+      where: { id: workspaceId },
+      data: { permissionVersion: { increment: 1 } },
+    });
+    return (
+      await appendSyncEvent(tx, {
+        scopeKind: "workspace",
+        scopeId: workspaceId,
+        workspaceId,
+        type: "role.deleted",
+        entityType: "workspace_role",
+        entityId: roleId,
+        actorId,
+        payload: {},
+      })
+    ).id;
+  });
+  await dispatchSyncEvent(eventId);
   await recordAuditEvent({
     actorId,
     workspaceId,

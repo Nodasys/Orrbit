@@ -1,6 +1,9 @@
 import i18n from "../i18n/index.js";
 import type { ChannelDTO, WorkspaceDTO, WorkspaceMemberDTO } from "@orrbit/shared";
-import { roleAtLeast } from "@orrbit/shared";
+import {
+  hasEffectiveWorkspacePermission,
+  WORKSPACE_PERMISSIONS,
+} from "@orrbit/shared";
 import type { ContextMenuEntry } from "../store/contextMenu.js";
 import { useAuthStore } from "../store/auth.js";
 import { useChatStore } from "../store/chat.js";
@@ -38,9 +41,11 @@ function currentWorkspace(): WorkspaceDTO | null {
   return workspaces.find((workspace) => workspace.id === activeWorkspaceId) ?? null;
 }
 
-function canManageWorkspace(): boolean {
+function canManageWorkspace(permission: string): boolean {
   const workspace = currentWorkspace();
-  return workspace ? roleAtLeast(workspace.role, "admin") : false;
+  return workspace
+    ? hasEffectiveWorkspacePermission(workspace, permission)
+    : false;
 }
 
 function isOwner(): boolean {
@@ -50,7 +55,9 @@ function isOwner(): boolean {
 
 export function buildWorkspaceContextMenu(): ContextMenuEntry[] {
   const openWorkspaceSettings = useWorkspaceSettingsStore.getState().openWorkspaceSettings;
-  const canManage = canManageWorkspace();
+  const canInvite = canManageWorkspace(WORKSPACE_PERMISSIONS.CREATE_INVITES);
+  const canManageMembers = canManageWorkspace(WORKSPACE_PERMISSIONS.MANAGE_MEMBERS);
+  const canManageRoles = canManageWorkspace(WORKSPACE_PERMISSIONS.MANAGE_ROLES);
   const owner = isOwner();
 
   const entries: ContextMenuEntry[] = [
@@ -68,19 +75,19 @@ export function buildWorkspaceContextMenu(): ContextMenuEntry[] {
     {
       type: "action",
       label: t("contextMenus.inviteMembers"),
-      disabled: !canManage,
+      disabled: !canInvite,
       onClick: () => openWorkspaceSettings("invitations"),
     },
     {
       type: "action",
       label: t("contextMenus.manageMembers"),
-      disabled: !canManage,
+      disabled: !canManageMembers,
       onClick: () => openWorkspaceSettings("members"),
     },
     {
       type: "action",
       label: t("contextMenus.rolesPermissions"),
-      disabled: !canManage,
+      disabled: !canManageRoles,
       onClick: () => openWorkspaceSettings("roles"),
     },
   ];
@@ -112,7 +119,7 @@ export function buildWorkspaceContextMenu(): ContextMenuEntry[] {
 }
 
 export function buildChannelContextMenu(channel: ChannelDTO): ContextMenuEntry[] {
-  const canManage = canManageWorkspace();
+  const canManage = canManageWorkspace(WORKSPACE_PERMISSIONS.MANAGE_CHANNELS);
   const openWorkspaceSettings = useWorkspaceSettingsStore.getState().openWorkspaceSettings;
 
   return [
@@ -158,19 +165,21 @@ export function buildChannelContextMenu(channel: ChannelDTO): ContextMenuEntry[]
 
 /** Right-click on the Channels section header / empty area. */
 export function buildChannelsSectionContextMenu(): ContextMenuEntry[] {
-  const canManage = canManageWorkspace();
+  const canManage = canManageWorkspace(WORKSPACE_PERMISSIONS.MANAGE_CHANNELS);
+  const canInvite = canManageWorkspace(WORKSPACE_PERMISSIONS.CREATE_INVITES);
   const openWorkspaceSettings = useWorkspaceSettingsStore.getState().openWorkspaceSettings;
 
   return [
     {
       type: "action",
       label: t("contextMenus.createChannel"),
+      disabled: !canManage,
       onClick: () => useUiStore.getState().setCreateChannelOpen(true),
     },
     {
       type: "action",
       label: t("contextMenus.manageChannels"),
-      disabled: !canManage,
+      disabled: !canInvite,
       onClick: () => openWorkspaceSettings("channels"),
     },
     { type: "separator" },
@@ -185,7 +194,7 @@ export function buildChannelsSectionContextMenu(): ContextMenuEntry[] {
 
 /** Right-click on the Folders section (create-folder API not shipped yet). */
 export function buildFoldersSectionContextMenu(): ContextMenuEntry[] {
-  const canManage = canManageWorkspace();
+  const canManage = canManageWorkspace(WORKSPACE_PERMISSIONS.CREATE_INVITES);
   const openWorkspaceSettings = useWorkspaceSettingsStore.getState().openWorkspaceSettings;
 
   return [
@@ -211,7 +220,7 @@ export function buildFoldersSectionContextMenu(): ContextMenuEntry[] {
 
 /** Right-click on the Conversations filters section. */
 export function buildConversationsSectionContextMenu(): ContextMenuEntry[] {
-  const canManage = canManageWorkspace();
+  const canManage = canManageWorkspace(WORKSPACE_PERMISSIONS.MANAGE_MEMBERS);
   const openWorkspaceSettings = useWorkspaceSettingsStore.getState().openWorkspaceSettings;
 
   return [
@@ -239,7 +248,10 @@ export function buildConversationsSectionContextMenu(): ContextMenuEntry[] {
 export function buildMemberContextMenu(member: WorkspaceMemberDTO): ContextMenuEntry[] {
   const currentUserId = useAuthStore.getState().user?.id;
   const isSelf = member.user.id === currentUserId;
-  const canManage = canManageWorkspace() && !isSelf && member.role !== "owner";
+  const canManage =
+    canManageWorkspace(WORKSPACE_PERMISSIONS.MANAGE_MEMBERS) &&
+    !isSelf &&
+    member.role !== "owner";
 
   if (isSelf) {
     return buildPersonalContextMenu();

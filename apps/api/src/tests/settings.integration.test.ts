@@ -22,6 +22,7 @@ import {
   createRole,
   updateRole,
 } from "../modules/workspace-admin/role.service.js";
+import { notificationPreferencesSchema } from "@orrbit/shared";
 
 const suffix = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 const password = "SettingsTest123456!";
@@ -133,7 +134,9 @@ test("profile and preference updates remain isolated per user", async () => {
   });
   assert.deepEqual((await getPreferences(memberId)).preferences, {});
 
-  const notifications = await updateNotificationPreferences(ownerId, {
+  const notifications = await updateNotificationPreferences(
+    ownerId,
+    notificationPreferencesSchema.parse({
     desktop: true,
     browser: false,
     mentionsOnly: true,
@@ -146,12 +149,13 @@ test("profile and preference updates remain isolated per user", async () => {
     durationSeconds: 5,
     doNotDisturb: null,
     workspaceOverrides: {},
-    channelOverrides: {},
-  });
+      channelOverrides: {},
+    }),
+  );
   assert.equal(notifications.mentionsOnly, true);
 });
 
-test("custom roles can grant bounded workspace permissions", async () => {
+test("custom role managers cannot grant permissions they do not hold", async () => {
   const managerRole = await createRole(ownerId, workspaceId, {
     name: "Member Manager",
     color: "#f97316",
@@ -165,11 +169,20 @@ test("custom roles can grant bounded workspace permissions", async () => {
   });
   assert.equal(member.customRoleId, managerRole.id);
 
+  await assert.rejects(
+    createRole(memberId, workspaceId, {
+      name: "Escalated Observer",
+      color: "#64748b",
+      sortOrder: 10,
+      permissions: { "audit.view": true },
+    }),
+    /audit\.view permission/,
+  );
   const createdByMember = await createRole(memberId, workspaceId, {
     name: "Observer",
     color: "#64748b",
     sortOrder: 10,
-    permissions: { "audit.view": true },
+    permissions: {},
   });
   const updated = await updateRole(memberId, workspaceId, createdByMember.id, {
     sortOrder: 12,

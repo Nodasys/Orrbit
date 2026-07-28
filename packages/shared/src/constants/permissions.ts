@@ -10,6 +10,12 @@ export const WORKSPACE_PERMISSIONS = {
   SEND_MESSAGES: "send.messages",
   VIEW_CHANNELS: "view.channels",
   DELETE_MESSAGES: "delete.messages",
+  READ_MESSAGE_HISTORY: "read.message_history",
+  MANAGE_MESSAGES: "manage.messages",
+  UPLOAD_FILES: "upload.files",
+  DOWNLOAD_FILES: "download.files",
+  USE_MENTIONS: "use.mentions",
+  CREATE_THREADS: "create.threads",
   VIEW_AUDIT: "view.audit",
   USE_GIFS: "use.gifs",
   UPLOAD_GIFS: "upload.gifs",
@@ -31,6 +37,11 @@ const ROLE_PERMISSIONS: Record<WorkspaceRoleName, ReadonlySet<WorkspacePermissio
     WORKSPACE_PERMISSIONS.SEND_MESSAGES,
     WORKSPACE_PERMISSIONS.VIEW_CHANNELS,
     WORKSPACE_PERMISSIONS.USE_GIFS,
+    WORKSPACE_PERMISSIONS.READ_MESSAGE_HISTORY,
+    WORKSPACE_PERMISSIONS.UPLOAD_FILES,
+    WORKSPACE_PERMISSIONS.DOWNLOAD_FILES,
+    WORKSPACE_PERMISSIONS.USE_MENTIONS,
+    WORKSPACE_PERMISSIONS.CREATE_THREADS,
   ]),
   admin: new Set([
     WORKSPACE_PERMISSIONS.MANAGE_CHANNELS,
@@ -40,6 +51,12 @@ const ROLE_PERMISSIONS: Record<WorkspaceRoleName, ReadonlySet<WorkspacePermissio
     WORKSPACE_PERMISSIONS.SEND_MESSAGES,
     WORKSPACE_PERMISSIONS.VIEW_CHANNELS,
     WORKSPACE_PERMISSIONS.DELETE_MESSAGES,
+    WORKSPACE_PERMISSIONS.READ_MESSAGE_HISTORY,
+    WORKSPACE_PERMISSIONS.MANAGE_MESSAGES,
+    WORKSPACE_PERMISSIONS.UPLOAD_FILES,
+    WORKSPACE_PERMISSIONS.DOWNLOAD_FILES,
+    WORKSPACE_PERMISSIONS.USE_MENTIONS,
+    WORKSPACE_PERMISSIONS.CREATE_THREADS,
     WORKSPACE_PERMISSIONS.VIEW_AUDIT,
     WORKSPACE_PERMISSIONS.USE_GIFS,
     WORKSPACE_PERMISSIONS.UPLOAD_GIFS,
@@ -93,4 +110,13 @@ export function hasWorkspacePermission(
     return true;
   }
   return false;
+}
+
+export function hasEffectiveWorkspacePermission(
+  workspace: { role: WorkspaceRoleName; effectivePermissions?: string[] },
+  permission: string,
+): boolean {
+  return workspace.effectivePermissions
+    ? workspace.effectivePermissions.includes(normalizePermission(permission))
+    : roleHasPermission(workspace.role, permission);
 }

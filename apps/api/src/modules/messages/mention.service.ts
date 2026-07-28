@@ -1,9 +1,14 @@
 import type { MessageDTO } from "@orrbit/shared";
 import { prisma } from "../../lib/prisma.js";
-import { requireWorkspaceMembership } from "../../lib/permissions.js";
+import {
+  requireChannelPermission,
+  requireWorkspaceMembership,
+} from "../../lib/permissions.js";
+import { WORKSPACE_PERMISSIONS } from "@orrbit/shared";
 
 const mentionMessageSelect = {
   id: true,
+  version: true,
   clientMessageId: true,
   channelId: true,
   parentId: true,
@@ -157,11 +162,21 @@ async function getAccessibleChannelIds(
   });
 
   const accessible = new Set<string>();
-  for (const channel of channels) {
-    if (channel.type === "public" || isAdmin || channel.members.length > 0) {
-      accessible.add(channel.id);
-    }
-  }
+  await Promise.all(
+    channels.map(async (channel) => {
+      if (!(channel.type === "public" || isAdmin || channel.members.length > 0)) return;
+      try {
+        await requireChannelPermission(
+          userId,
+          channel.id,
+          WORKSPACE_PERMISSIONS.READ_MESSAGE_HISTORY,
+        );
+        accessible.add(channel.id);
+      } catch {
+        // Access filtering intentionally treats any resolution failure as denial.
+      }
+    }),
+  );
   return accessible;
 }
 

@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { AppError } from "../lib/errors.js";
 import { isProd } from "../config/env.js";
 import { mapPrismaUniqueViolation } from "../lib/prisma-errors.js";
+import { recordSecurityAudit } from "../lib/security-audit.js";
 
 function zodFieldErrors(error: ZodError): Record<string, string> {
   const fields: Record<string, string> = {};
@@ -21,6 +22,19 @@ export function errorHandler(
   reply: FastifyReply,
 ): void {
   if (error instanceof AppError) {
+    if (error.code === "FORBIDDEN") {
+      void recordSecurityAudit({
+        userId: request.authUser?.id ?? null,
+        action: "authorization.rejected",
+        ipAddress: request.ip,
+        userAgent: request.headers["user-agent"],
+        metadata: {
+          method: request.method,
+          path: request.routeOptions.url,
+          reason: error.message.slice(0, 200),
+        },
+      }).catch(() => undefined);
+    }
     const details =
       error.details && typeof error.details === "object"
         ? (error.details as Record<string, unknown>)

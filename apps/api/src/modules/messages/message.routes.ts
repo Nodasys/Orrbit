@@ -100,7 +100,12 @@ export async function messageRoutes(app: FastifyInstance): Promise<void> {
     const { id } = requireUser(request);
     const { messageId } = messageIdParamSchema.parse(request.params);
     const input = toggleReactionSchema.parse(request.body);
-    const result = await reactionService.toggleMessageReaction(id, messageId, input.emoji);
+    const result = await reactionService.toggleMessageReaction(
+      id,
+      messageId,
+      input.emoji,
+      input.active,
+    );
     return reply.send(result);
   });
 

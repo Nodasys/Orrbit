@@ -1,4 +1,5 @@
 import type { MessageRevisionDTO } from "@orrbit/shared";
+import type { Prisma } from "@prisma/client";
 import { env } from "../../config/env.js";
 import { decryptMessageContent } from "../../lib/message-crypto.js";
 import { ForbiddenError, NotFoundError } from "../../lib/errors.js";
@@ -80,17 +81,18 @@ export async function createRevisionFromChannelMessage(
     encryptionKeyVersion: number;
   },
   editorId: string,
+  db: Prisma.TransactionClient | typeof prisma = prisma,
 ): Promise<number> {
   if (!env.CHANNEL_EDIT_HISTORY_ENABLED) return 0;
 
-  const last = await prisma.messageRevision.findFirst({
+  const last = await db.messageRevision.findFirst({
     where: { messageId: message.id },
     orderBy: { revisionNumber: "desc" },
     select: { revisionNumber: true },
   });
   const revisionNumber = (last?.revisionNumber ?? 0) + 1;
 
-  await prisma.messageRevision.create({
+  await db.messageRevision.create({
     data: {
       messageId: message.id,
       revisionNumber,
@@ -102,16 +104,16 @@ export async function createRevisionFromChannelMessage(
     },
   });
 
-  const count = await prisma.messageRevision.count({ where: { messageId: message.id } });
+  const count = await db.messageRevision.count({ where: { messageId: message.id } });
   if (count > env.CHANNEL_MAX_REVISIONS) {
-    const oldest = await prisma.messageRevision.findMany({
+    const oldest = await db.messageRevision.findMany({
       where: { messageId: message.id },
       orderBy: { revisionNumber: "asc" },
       take: count - env.CHANNEL_MAX_REVISIONS,
       select: { id: true },
     });
     if (oldest.length > 0) {
-      await prisma.messageRevision.deleteMany({
+      await db.messageRevision.deleteMany({
         where: { id: { in: oldest.map((r) => r.id) } },
       });
     }

@@ -28,6 +28,11 @@ import {
   getUnreadSummary,
   publishUnreadSummary,
 } from "./unread.service.js";
+import {
+  requireChannelAccess,
+  requireWorkspaceMembership,
+} from "../../lib/permissions.js";
+import { appendSyncEvent, dispatchSyncEvent } from "../sync/sync.service.js";
 
 export interface CreateNotificationInput {
   userId: string;
@@ -369,15 +374,34 @@ export async function muteTarget(
   targetId: string,
   minutes: number | null,
 ): Promise<void> {
+  if (targetType === "workspace") {
+    await requireWorkspaceMembership(userId, targetId);
+  } else {
+    await requireChannelAccess(userId, targetId);
+  }
   const mutedUntil =
     minutes === null ? null : new Date(Date.now() + minutes * 60_000);
-  await prisma.notificationMute.upsert({
-    where: {
-      userId_targetType_targetId: { userId, targetType, targetId },
-    },
-    create: { userId, targetType, targetId, mutedUntil },
-    update: { mutedUntil },
+  const eventId = await prisma.$transaction(async (tx) => {
+    const mute = await tx.notificationMute.upsert({
+      where: {
+        userId_targetType_targetId: { userId, targetType, targetId },
+      },
+      create: { userId, targetType, targetId, mutedUntil },
+      update: { mutedUntil },
+    });
+    return (
+      await appendSyncEvent(tx, {
+        scopeKind: "user",
+        scopeId: userId,
+        type: "conversation.muted",
+        entityType: "notification_mute",
+        entityId: mute.id,
+        actorId: userId,
+        payload: { targetType, targetId, mutedUntil: mutedUntil?.toISOString() ?? null },
+      })
+    ).id;
   });
+  await dispatchSyncEvent(eventId);
 }
 
 export async function unmuteTarget(
@@ -385,9 +409,30 @@ export async function unmuteTarget(
   targetType: "workspace" | "channel",
   targetId: string,
 ): Promise<void> {
-  await prisma.notificationMute.deleteMany({
-    where: { userId, targetType, targetId },
+  if (targetType === "workspace") {
+    await requireWorkspaceMembership(userId, targetId);
+  } else {
+    await requireChannelAccess(userId, targetId);
+  }
+  const mute = await prisma.notificationMute.findUnique({
+    where: { userId_targetType_targetId: { userId, targetType, targetId } },
   });
+  if (!mute) return;
+  const eventId = await prisma.$transaction(async (tx) => {
+    await tx.notificationMute.delete({ where: { id: mute.id } });
+    return (
+      await appendSyncEvent(tx, {
+        scopeKind: "user",
+        scopeId: userId,
+        type: "conversation.unmuted",
+        entityType: "notification_mute",
+        entityId: mute.id,
+        actorId: userId,
+        payload: { targetType, targetId },
+      })
+    ).id;
+  });
+  await dispatchSyncEvent(eventId);
 }
 
 export async function getEffectivePreferences(

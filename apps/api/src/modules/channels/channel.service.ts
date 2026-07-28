@@ -1,12 +1,22 @@
-import { roleAtLeast, type ChannelDTO, type CreateChannelInput, type UpdateChannelInput } from "@orrbit/shared";
+import {
+  roleAtLeast,
+  WORKSPACE_PERMISSIONS,
+  type ChannelDTO,
+  type CreateChannelInput,
+  type UpdateChannelInput,
+  type ChannelPermissionOverrideInput,
+} from "@orrbit/shared";
 import { prisma } from "../../lib/prisma.js";
 import { toChannelDTO } from "../../lib/mappers.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import {
   requireChannelAccess,
   requireWorkspaceMembership,
-  requireWorkspaceRole,
+  requireWorkspacePermission,
+  requireCanGrantPermissions,
 } from "../../lib/permissions.js";
+import { appendSyncEvent, dispatchSyncEvent } from "../sync/sync.service.js";
+import { recordAuditEvent } from "../settings/audit.service.js";
 
 export async function listChannels(
   userId: string,
@@ -36,7 +46,11 @@ export async function createChannel(
   workspaceId: string,
   input: CreateChannelInput,
 ): Promise<ChannelDTO> {
-  await requireWorkspaceMembership(userId, workspaceId);
+  await requireWorkspacePermission(
+    userId,
+    workspaceId,
+    WORKSPACE_PERMISSIONS.MANAGE_CHANNELS,
+  );
 
   const existing = await prisma.channel.findUnique({
     where: { workspaceId_name: { workspaceId, name: input.name } },
@@ -46,17 +60,30 @@ export async function createChannel(
     throw new ConflictError("A channel with this name already exists");
   }
 
-  const channel = await prisma.channel.create({
-    data: {
+  const { channel, eventId } = await prisma.$transaction(async (tx) => {
+    const channel = await tx.channel.create({
+      data: {
+        workspaceId,
+        name: input.name,
+        topic: input.topic ?? null,
+        type: input.type,
+        createdById: userId,
+        members: { create: { userId } },
+      },
+    });
+    const event = await appendSyncEvent(tx, {
+      scopeKind: "workspace",
+      scopeId: workspaceId,
       workspaceId,
-      name: input.name,
-      topic: input.topic ?? null,
-      type: input.type,
-      createdById: userId,
-      members: { create: { userId } },
-    },
+      type: "channel.created",
+      entityType: "channel",
+      entityId: channel.id,
+      actorId: userId,
+      payload: {},
+    });
+    return { channel, eventId: event.id };
   });
-
+  await dispatchSyncEvent(eventId);
   return toChannelDTO(channel);
 }
 
@@ -75,7 +102,11 @@ export async function updateChannel(
   input: UpdateChannelInput,
 ): Promise<ChannelDTO> {
   const access = await requireChannelAccess(userId, channelId);
-  await requireWorkspaceRole(userId, access.workspaceId, "admin");
+  await requireWorkspacePermission(
+    userId,
+    access.workspaceId,
+    WORKSPACE_PERMISSIONS.MANAGE_CHANNELS,
+  );
 
   if (input.name) {
     const existing = await prisma.channel.findFirst({
@@ -90,14 +121,28 @@ export async function updateChannel(
     if (existing) throw new ConflictError("A channel with this name already exists");
   }
 
-  const channel = await prisma.channel.update({
-    where: { id: channelId },
-    data: {
-      name: input.name,
-      topic: input.topic,
-      type: input.type,
-    },
+  const { channel, eventId } = await prisma.$transaction(async (tx) => {
+    const channel = await tx.channel.update({
+      where: { id: channelId },
+      data: {
+        name: input.name,
+        topic: input.topic,
+        type: input.type,
+      },
+    });
+    const event = await appendSyncEvent(tx, {
+      scopeKind: "workspace",
+      scopeId: access.workspaceId,
+      workspaceId: access.workspaceId,
+      type: "channel.updated",
+      entityType: "channel",
+      entityId: channelId,
+      actorId: userId,
+      payload: {},
+    });
+    return { channel, eventId: event.id };
   });
+  await dispatchSyncEvent(eventId);
   return toChannelDTO(channel);
 }
 
@@ -106,7 +151,11 @@ export async function deleteChannel(
   channelId: string,
 ): Promise<void> {
   const access = await requireChannelAccess(userId, channelId);
-  await requireWorkspaceRole(userId, access.workspaceId, "admin");
+  await requireWorkspacePermission(
+    userId,
+    access.workspaceId,
+    WORKSPACE_PERMISSIONS.MANAGE_CHANNELS,
+  );
 
   const channel = await prisma.channel.findUniqueOrThrow({
     where: { id: channelId },
@@ -117,8 +166,84 @@ export async function deleteChannel(
     throw new ForbiddenError("The default general channel cannot be deleted");
   }
 
-  await prisma.channel.update({
-    where: { id: channelId },
-    data: { deletedAt: new Date() },
+  const eventId = await prisma.$transaction(async (tx) => {
+    await tx.channel.update({
+      where: { id: channelId },
+      data: { deletedAt: new Date() },
+    });
+    return (
+      await appendSyncEvent(tx, {
+        scopeKind: "workspace",
+        scopeId: access.workspaceId,
+        workspaceId: access.workspaceId,
+        type: "channel.deleted",
+        entityType: "channel",
+        entityId: channelId,
+        actorId: userId,
+        payload: {},
+      })
+    ).id;
   });
+  await dispatchSyncEvent(eventId);
+}
+
+export async function setChannelPermissionOverride(
+  userId: string,
+  channelId: string,
+  input: ChannelPermissionOverrideInput,
+) {
+  const access = await requireChannelAccess(userId, channelId);
+  await requireWorkspacePermission(
+    userId,
+    access.workspaceId,
+    WORKSPACE_PERMISSIONS.MANAGE_ROLES,
+  );
+  await requireCanGrantPermissions(userId, access.workspaceId, input.permissions);
+  const subjectExists =
+    input.subjectType === "member"
+      ? await prisma.workspaceMember.count({
+          where: { id: input.subjectId, workspaceId: access.workspaceId },
+        })
+      : await prisma.workspaceRoleDefinition.count({
+          where: { id: input.subjectId, workspaceId: access.workspaceId },
+        });
+  if (!subjectExists) throw new NotFoundError("Permission subject not found");
+  const { override, eventId } = await prisma.$transaction(async (tx) => {
+    const override = await tx.channelPermissionOverride.upsert({
+      where: {
+        channelId_subjectType_subjectId: {
+          channelId,
+          subjectType: input.subjectType,
+          subjectId: input.subjectId,
+        },
+      },
+      create: { channelId, ...input },
+      update: { permissions: input.permissions },
+    });
+    await tx.workspace.update({
+      where: { id: access.workspaceId },
+      data: { permissionVersion: { increment: 1 } },
+    });
+    const event = await appendSyncEvent(tx, {
+      scopeKind: "workspace",
+      scopeId: access.workspaceId,
+      workspaceId: access.workspaceId,
+      type: "channel.permissions.updated",
+      entityType: "channel",
+      entityId: channelId,
+      actorId: userId,
+      payload: { subjectType: input.subjectType, subjectId: input.subjectId },
+    });
+    return { override, eventId: event.id };
+  });
+  await dispatchSyncEvent(eventId);
+  await recordAuditEvent({
+    actorId: userId,
+    workspaceId: access.workspaceId,
+    action: "channel.permissions_updated",
+    targetType: "channel",
+    targetId: channelId,
+    metadata: { subjectType: input.subjectType, subjectId: input.subjectId },
+  });
+  return override;
 }

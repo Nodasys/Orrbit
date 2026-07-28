@@ -489,6 +489,7 @@ model Workspace {
   createdAt            DateTime            @default(now())
   updatedAt            DateTime            @updatedAt
   deletedAt            DateTime?
+  permissionVersion    Int                 @default(1)
 
   members                  WorkspaceMember[]
   channels                 Channel[]
@@ -519,6 +520,7 @@ model WorkspaceMember {
   role                 WorkspaceRole            @default(member)
   customRoleId         String?                  @db.Uuid
   customRole           WorkspaceRoleDefinition? @relation(fields: [customRoleId], references: [id], onDelete: SetNull)
+  permissionOverrides  Json                     @default("{}")
   workspaceDisplayName String?
   nicknameUpdatedAt    DateTime?
   createdAt            DateTime                 @default(now())
@@ -559,6 +561,8 @@ model AuditEvent {
   targetType  String?
   targetId    String?
   metadata    Json       @default("{}")
+  result      String     @default("success")
+  reason      String?
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
@@ -598,6 +602,7 @@ model Channel {
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
   deletedAt   DateTime?
+  permissionOverrides ChannelPermissionOverride[]
 
   members             ChannelMember[]
   messages            Message[]
@@ -832,6 +837,7 @@ model Message {
   createdAt              DateTime           @default(now())
   updatedAt              DateTime           @updatedAt
   deletedAt              DateTime?
+  version                Int                @default(1)
 
   reactions          MessageReaction[]
   attachments        Attachment[]
@@ -856,6 +862,72 @@ model Message {
   @@index([authorId])
   @@index([forwardedFromMessageId])
   @@unique([authorId, channelId, clientMessageId])
+}
+
+model ChannelPermissionOverride {
+  id          String   @id @default(uuid()) @db.Uuid
+  channelId   String   @db.Uuid
+  channel     Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  subjectType String
+  subjectId   String   @db.Uuid
+  permissions Json     @default("{}")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([channelId, subjectType, subjectId])
+  @@index([channelId])
+}
+
+model SyncScope {
+  id           String      @id @default(uuid()) @db.Uuid
+  kind         String
+  scopeId      String      @db.Uuid
+  nextSequence BigInt      @default(0)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  events       SyncEvent[]
+  cursors      SyncCursor[]
+
+  @@unique([kind, scopeId])
+  @@index([kind, scopeId])
+}
+
+model SyncEvent {
+  id            String    @id @default(uuid()) @db.Uuid
+  syncScopeId   String    @db.Uuid
+  syncScope     SyncScope @relation(fields: [syncScopeId], references: [id], onDelete: Cascade)
+  sequence      BigInt
+  type          String
+  workspaceId   String?   @db.Uuid
+  conversationId String?  @db.Uuid
+  entityType    String
+  entityId      String    @db.Uuid
+  entityVersion Int?
+  actorId       String?   @db.Uuid
+  payload       Json      @default("{}")
+  schemaVersion Int       @default(1)
+  createdAt     DateTime  @default(now())
+  publishedAt   DateTime?
+
+  @@unique([syncScopeId, sequence])
+  @@index([syncScopeId, sequence])
+  @@index([publishedAt, createdAt])
+  @@index([workspaceId, createdAt])
+}
+
+model SyncCursor {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  deviceId    String
+  syncScopeId String    @db.Uuid
+  syncScope   SyncScope @relation(fields: [syncScopeId], references: [id], onDelete: Cascade)
+  sequence    BigInt
+  updatedAt   DateTime  @updatedAt
+  createdAt   DateTime  @default(now())
+
+  @@unique([userId, deviceId, syncScopeId])
+  @@index([syncScopeId, sequence])
+  @@index([userId, updatedAt])
 }
 
 model MessageRevision {

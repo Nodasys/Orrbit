@@ -34,11 +34,13 @@ import { usePresenceActivity } from "../hooks/usePresenceActivity.js";
 import { usePreventWindowFileNavigation } from "../hooks/usePreventWindowFileNavigation.js";
 import { useConnectionStore } from "../store/connection.js";
 import { useNotificationStore } from "../store/notifications.js";
+import { syncManager } from "../lib/sync-manager.js";
 
 export function AppShell() {
   const accountId = useAuthStore((s) =>
     s.user ? offlineAccountId(s.user.id) : null,
   );
+  const syncAccountId = useAuthStore((s) => s.user?.id ?? null);
   const loadWorkspaces = useChatStore((s) => s.loadWorkspaces);
   const attachChannelRealtime = useChatStore((s) => s.attachRealtime);
   const attachConversationRealtime = useConversationStore((s) => s.attachRealtime);
@@ -92,6 +94,19 @@ export function AppShell() {
   }, [accountId]);
 
   useEffect(() => {
+    if (!syncAccountId) {
+      syncManager.reset();
+      return;
+    }
+    syncManager.activate(syncAccountId);
+    return syncManager.subscribe((event) =>
+      useChatStore
+        .getState()
+        .applySyncEvent("scopeKind" in event ? event : { type: "sync.snapshot" }),
+    );
+  }, [syncAccountId]);
+
+  useEffect(() => {
     if (!accountId) return;
     const flushDrafts = () => {
       const drafts = useDmStore.getState().draftsByConversation;
@@ -132,6 +147,7 @@ export function AppShell() {
       await useConversationStore.getState().restoreSubscriptions();
       await useDmStore.getState().restoreSubscriptions();
       useThreadStore.getState().restoreSubscriptions();
+      await syncManager.recover();
       await useNotificationStore.getState().refreshSummary();
       await useNotificationStore.getState().flushPendingActions();
       await outbox.flush();

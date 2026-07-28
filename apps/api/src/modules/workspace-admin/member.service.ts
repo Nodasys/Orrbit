@@ -16,10 +16,13 @@ import { toUserDTO } from "../../lib/mappers.js";
 import {
   requireWorkspaceMembership,
   requireWorkspacePermission,
+  requireCanManageMember,
 } from "../../lib/permissions.js";
 import { recordAuditEvent } from "../settings/audit.service.js";
 import * as redisPresence from "../../websocket/presence.js";
 import { resolveVisibleEmail, canSeeJoinedAt, canSeeLastActive, canSeePresence } from "../dm/privacy.resolver.js";
+import { appendSyncEvent, dispatchSyncEvent } from "../sync/sync.service.js";
+import { revokeWorkspaceRoom } from "../../websocket/emitter.js";
 
 async function toMemberDTO(
   viewerId: string,
@@ -125,6 +128,7 @@ export async function addMember(
   if (input.role === "owner") {
     throw new ForbiddenError("Workspace ownership must be transferred explicitly");
   }
+  await requireCanManageMember(actorId, workspaceId, input.role);
   await validateCustomRole(workspaceId, input.customRoleId);
   const user = await prisma.user.findFirst({
     where: { email: input.email, deletedAt: null, disabledAt: null },
@@ -138,15 +142,33 @@ export async function addMember(
     where: { workspaceId_userId: { workspaceId, userId: user.id } },
   });
   if (existing) throw new ConflictError("User is already a workspace member");
-  const member = await prisma.workspaceMember.create({
-    data: {
+  const { member, eventId } = await prisma.$transaction(async (tx) => {
+    const member = await tx.workspaceMember.create({
+      data: {
+        workspaceId,
+        userId: user.id,
+        role: input.role,
+        customRoleId: input.customRoleId,
+      },
+      include: { user: true },
+    });
+    await tx.workspace.update({
+      where: { id: workspaceId },
+      data: { permissionVersion: { increment: 1 } },
+    });
+    const event = await appendSyncEvent(tx, {
+      scopeKind: "workspace",
+      scopeId: workspaceId,
       workspaceId,
-      userId: user.id,
-      role: input.role,
-      customRoleId: input.customRoleId,
-    },
-    include: { user: true },
+      type: "member.added",
+      entityType: "workspace_member",
+      entityId: member.id,
+      actorId,
+      payload: { userId: user.id, role: member.role },
+    });
+    return { member, eventId: event.id };
   });
+  await dispatchSyncEvent(eventId);
   await recordAuditEvent({
     actorId,
     workspaceId,
@@ -176,12 +198,32 @@ export async function updateMember(
   if (target.role === "owner" || input.role === "owner") {
     throw new ForbiddenError("The workspace owner role cannot be changed here");
   }
+  await requireCanManageMember(actorId, workspaceId, target.role);
+  if (input.role) await requireCanManageMember(actorId, workspaceId, input.role);
   await validateCustomRole(workspaceId, input.customRoleId);
-  const member = await prisma.workspaceMember.update({
-    where: { id: memberId },
-    data: input,
-    include: { user: true },
+  const { member, eventId } = await prisma.$transaction(async (tx) => {
+    const member = await tx.workspaceMember.update({
+      where: { id: memberId },
+      data: input,
+      include: { user: true },
+    });
+    await tx.workspace.update({
+      where: { id: workspaceId },
+      data: { permissionVersion: { increment: 1 } },
+    });
+    const event = await appendSyncEvent(tx, {
+      scopeKind: "workspace",
+      scopeId: workspaceId,
+      workspaceId,
+      type: "member.roles.updated",
+      entityType: "workspace_member",
+      entityId: member.id,
+      actorId,
+      payload: { userId: member.userId, role: member.role },
+    });
+    return { member, eventId: event.id };
   });
+  await dispatchSyncEvent(eventId);
   await recordAuditEvent({
     actorId,
     workspaceId,
@@ -210,7 +252,36 @@ export async function removeMember(
   if (target.role === "owner") {
     throw new ForbiddenError("The workspace owner cannot be removed");
   }
-  await prisma.workspaceMember.delete({ where: { id: memberId } });
+  await requireCanManageMember(actorId, workspaceId, target.role);
+  const eventIds = await prisma.$transaction(async (tx) => {
+    await tx.workspaceMember.delete({ where: { id: memberId } });
+    await tx.workspace.update({
+      where: { id: workspaceId },
+      data: { permissionVersion: { increment: 1 } },
+    });
+    const workspaceEvent = await appendSyncEvent(tx, {
+        scopeKind: "workspace",
+        scopeId: workspaceId,
+        workspaceId,
+        type: "member.removed",
+        entityType: "workspace_member",
+        entityId: memberId,
+        actorId,
+        payload: { userId: target.userId },
+      });
+    const userEvent = await appendSyncEvent(tx, {
+      scopeKind: "user",
+      scopeId: target.userId,
+      type: "workspace.access.revoked",
+      entityType: "workspace",
+      entityId: workspaceId,
+      actorId,
+      payload: { workspaceId },
+    });
+    return [workspaceEvent.id, userEvent.id];
+  });
+  revokeWorkspaceRoom(target.userId, workspaceId);
+  await Promise.all(eventIds.map(dispatchSyncEvent));
   await recordAuditEvent({
     actorId,
     workspaceId,

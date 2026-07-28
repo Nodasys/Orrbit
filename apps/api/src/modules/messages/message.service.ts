@@ -1,7 +1,6 @@
 import {
   LIMITS,
   WORKSPACE_PERMISSIONS,
-  roleAtLeast,
   excerptForSnapshot,
   redactSpoilers,
   type CreateMessageInput,
@@ -18,7 +17,12 @@ import {
 import { prisma } from "../../lib/prisma.js";
 import { toMessageDTO } from "../../lib/mappers.js";
 import { decryptMessageContent, toEncryptedMessageFields } from "../../lib/message-crypto.js";
-import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "../../lib/errors.js";
 import { env } from "../../config/env.js";
 import {
   assertCanEditChannelMessage,
@@ -26,17 +30,14 @@ import {
 } from "./revision.service.js";
 import {
   requireChannelAccess,
-  requireWorkspaceMembership,
+  requireChannelPermission,
   requireWorkspacePermission,
   requireWorkspaceUsers,
 } from "../../lib/permissions.js";
 import {
-  emitMessageDeleted,
-  emitMessageNew,
-  emitMessageUpdated,
-  emitThreadReplyNew,
-  emitThreadSummaryUpdated,
-} from "../../websocket/emitter.js";
+  appendSyncEvent,
+  dispatchSyncEvent,
+} from "../sync/sync.service.js";
 import {
   getAccessibleChannelIds,
   getMemberDisplayNames,
@@ -231,6 +232,11 @@ export async function listMessages(
   query: ListMessagesQuery,
 ): Promise<MessagePageDTO> {
   const access = await requireChannelAccess(userId, channelId);
+  await requireChannelPermission(
+    userId,
+    channelId,
+    WORKSPACE_PERMISSIONS.READ_MESSAGE_HISTORY,
+  );
 
   if (query.around) {
     const anchor = await prisma.message.findFirst({
@@ -315,6 +321,11 @@ export async function listThreadReplies(
   if (!root) throw new NotFoundError("Thread not found");
 
   const access = await requireChannelAccess(userId, root.channelId);
+  await requireChannelPermission(
+    userId,
+    root.channelId,
+    WORKSPACE_PERMISSIONS.READ_MESSAGE_HISTORY,
+  );
   const rootId = root.id;
 
   let cursorDate: Date | undefined;
@@ -367,30 +378,16 @@ export async function getThreadRootMessage(
   });
   if (!root) throw new NotFoundError("Thread not found");
   const access = await requireChannelAccess(userId, root.channelId);
+  await requireChannelPermission(
+    userId,
+    root.channelId,
+    WORKSPACE_PERMISSIONS.READ_MESSAGE_HISTORY,
+  );
   const [messages] = await Promise.all([
     mapMessagesForUser(userId, access.workspaceId, [root]),
     markThreadRead(userId, threadRootMessageId),
   ]);
   return messages[0]!;
-}
-
-async function emitThreadSummary(
-  channelId: string,
-  threadRootMessageId: string,
-): Promise<void> {
-  const root = await prisma.message.findFirst({
-    where: { id: threadRootMessageId },
-    select: { threadReplyCount: true, lastThreadReplyAt: true },
-  });
-  if (!root) return;
-  const participants = await getThreadParticipants(threadRootMessageId);
-  emitThreadSummaryUpdated({
-    channelId,
-    threadRootMessageId,
-    replyCount: root.threadReplyCount,
-    lastReplyAt: root.lastThreadReplyAt?.toISOString() ?? null,
-    participants,
-  });
 }
 
 export async function finalizeMessageDto(
@@ -434,6 +431,13 @@ export async function createGifMessage(
   input: CreateGifMessageInput,
 ): Promise<MessageDTO> {
   const access = await requireChannelAccess(userId, channelId);
+  await requireChannelPermission(
+    userId,
+    channelId,
+    input.parentId
+      ? WORKSPACE_PERMISSIONS.CREATE_THREADS
+      : WORKSPACE_PERMISSIONS.SEND_MESSAGES,
+  );
   await requireWorkspacePermission(userId, access.workspaceId, WORKSPACE_PERMISSIONS.USE_GIFS);
   const context = await resolveGifContext(access.workspaceId);
   if (!context.gifsEnabled || context.configuredMode === "disabled") {
@@ -448,7 +452,7 @@ export async function createGifMessage(
     await validateThreadRoot(userId, channelId, input.parentId);
   }
 
-  const message = await prisma.$transaction(async (tx) => {
+  const { message, syncEventId } = await prisma.$transaction(async (tx) => {
     const created = await tx.message.create({
       data: {
         channelId,
@@ -481,7 +485,18 @@ export async function createGifMessage(
         },
       });
     }
-    return created;
+    const event = await appendSyncEvent(tx, {
+      scopeKind: "workspace",
+      scopeId: access.workspaceId,
+      workspaceId: access.workspaceId,
+      type: input.parentId ? "thread.reply.created" : "message.created",
+      entityType: "message",
+      entityId: created.id,
+      entityVersion: created.version,
+      actorId: userId,
+      payload: { channelId, parentId: input.parentId ?? null },
+    });
+    return { message: created, syncEventId: event.id };
   });
 
   if (input.parentId) {
@@ -498,12 +513,7 @@ export async function createGifMessage(
   });
 
   const dto = await finalizeMessageDto(userId, access.workspaceId, message);
-  if (input.parentId) {
-    emitThreadReplyNew(input.parentId, dto);
-    await emitThreadSummary(channelId, input.parentId);
-  } else {
-    emitMessageNew(channelId, dto);
-  }
+  await dispatchSyncEvent(syncEventId);
   return dto;
 }
 
@@ -513,6 +523,13 @@ export async function createMessage(
   input: CreateMessageInput,
 ): Promise<MessageDTO> {
   const access = await requireChannelAccess(userId, channelId);
+  await requireChannelPermission(
+    userId,
+    channelId,
+    input.parentId
+      ? WORKSPACE_PERMISSIONS.CREATE_THREADS
+      : WORKSPACE_PERMISSIONS.SEND_MESSAGES,
+  );
 
   if (input.clientMessageId) {
     const existingId = await getIdempotentMessageId(userId, channelId, input.clientMessageId);
@@ -595,6 +612,7 @@ export async function createMessage(
   const spoilers = await resolveAttachmentSpoilers(attachmentIds, input.attachmentSpoilers);
 
   let message: MentionMessageRow;
+  let syncEventId: string | null = null;
   try {
     message = await prisma.$transaction(async (tx) => {
       const created = await tx.message.create({
@@ -675,10 +693,27 @@ export async function createMessage(
       });
     }
 
-      return tx.message.findUniqueOrThrow({
+      const result = await tx.message.findUniqueOrThrow({
         where: { id: created.id },
         select: mentionMessageSelect,
       });
+      const event = await appendSyncEvent(tx, {
+        scopeKind: "workspace",
+        scopeId: access.workspaceId,
+        workspaceId: access.workspaceId,
+        type: input.parentId ? "thread.reply.created" : "message.created",
+        entityType: "message",
+        entityId: result.id,
+        entityVersion: result.version,
+        actorId: userId,
+        payload: {
+          channelId,
+          parentId: input.parentId ?? null,
+          clientMessageId: input.clientMessageId ?? null,
+        },
+      });
+      syncEventId = event.id;
+      return result;
     });
   } catch (error) {
     if (input.clientMessageId && (error as { code?: string }).code === "P2002") {
@@ -701,6 +736,7 @@ export async function createMessage(
   }
 
   const dto = await finalizeMessageDto(userId, access.workspaceId, message);
+  if (syncEventId) await dispatchSyncEvent(syncEventId);
   if (input.temporary) {
     const { createTemporaryPolicyForMessage } = await import("../composer/temporary.service.js");
     dto.temporary = await createTemporaryPolicyForMessage({
@@ -708,12 +744,6 @@ export async function createMessage(
       channelMessageId: message.id,
       temporary: input.temporary,
     });
-  }
-  if (input.parentId) {
-    emitThreadReplyNew(input.parentId, dto);
-    await emitThreadSummary(channelId, input.parentId);
-  } else {
-    emitMessageNew(channelId, dto);
   }
   void indexMessageLinks({
     messageId: message.id,
@@ -782,6 +812,7 @@ export async function updateMessage(
       contentIv: true,
       contentAuthTag: true,
       encryptionKeyVersion: true,
+      version: true,
     },
   });
   if (!existing) {
@@ -790,12 +821,44 @@ export async function updateMessage(
 
   const access = await requireChannelAccess(userId, existing.channelId);
   await assertCanEditChannelMessage(userId, existing);
-  await createRevisionFromChannelMessage(existing, userId);
+  if (existing.version !== input.expectedVersion) {
+    throw new ConflictError("Message was edited on another device", {
+      code: "STALE_WRITE",
+      currentVersion: existing.version,
+    });
+  }
 
-  const updated = await prisma.message.update({
-    where: { id: messageId },
-    data: { ...toEncryptedMessageFields(input.content), editedAt: new Date() },
-    select: mentionMessageSelect,
+  const { updated, syncEventId } = await prisma.$transaction(async (tx) => {
+    await createRevisionFromChannelMessage(existing, userId, tx);
+    const changed = await tx.message.updateMany({
+      where: { id: messageId, version: input.expectedVersion, deletedAt: null },
+      data: {
+        ...toEncryptedMessageFields(input.content),
+        editedAt: new Date(),
+        version: { increment: 1 },
+      },
+    });
+    if (changed.count !== 1) {
+      throw new ConflictError("Message was edited on another device", {
+        code: "STALE_WRITE",
+      });
+    }
+    const updated = await tx.message.findUniqueOrThrow({
+      where: { id: messageId },
+      select: mentionMessageSelect,
+    });
+    const event = await appendSyncEvent(tx, {
+      scopeKind: "workspace",
+      scopeId: access.workspaceId,
+      workspaceId: access.workspaceId,
+      type: "message.updated",
+      entityType: "message",
+      entityId: messageId,
+      entityVersion: updated.version,
+      actorId: userId,
+      payload: { channelId: existing.channelId },
+    });
+    return { updated, syncEventId: event.id };
   });
 
   const [accessibleChannelIds, memberDisplayNames] = await Promise.all([
@@ -808,7 +871,7 @@ export async function updateMessage(
     memberDisplayNames,
     currentUserId: userId,
   });
-  emitMessageUpdated(existing.channelId, dto);
+  await dispatchSyncEvent(syncEventId);
   return dto;
 }
 
@@ -825,13 +888,14 @@ export async function deleteMessage(userId: string, messageId: string): Promise<
 
   const isAuthor = existing.authorId === userId;
   if (!isAuthor) {
-    const membership = await requireWorkspaceMembership(userId, access.workspaceId);
-    if (!roleAtLeast(membership.role, "admin")) {
-      throw new ForbiddenError("You can only delete your own messages");
-    }
+    await requireWorkspacePermission(
+      userId,
+      access.workspaceId,
+      WORKSPACE_PERMISSIONS.MANAGE_MESSAGES,
+    );
   }
 
-  await prisma.$transaction(async (tx) => {
+  const syncEventId = await prisma.$transaction(async (tx) => {
     await tx.message.update({
       where: { id: messageId },
       data: { deletedAt: new Date() },
@@ -848,13 +912,19 @@ export async function deleteMessage(userId: string, messageId: string): Promise<
         });
       }
     }
+    const event = await appendSyncEvent(tx, {
+      scopeKind: "workspace",
+      scopeId: access.workspaceId,
+      workspaceId: access.workspaceId,
+      type: "message.deleted",
+      entityType: "message",
+      entityId: messageId,
+      actorId: userId,
+      payload: { channelId: existing.channelId, parentId: existing.parentId },
+    });
+    return event.id;
   });
+  await dispatchSyncEvent(syncEventId);
 
-  if (existing.parentId) {
-    emitMessageDeleted(existing.channelId, messageId);
-    await emitThreadSummary(existing.channelId, existing.parentId);
-    return;
-  }
-
-  emitMessageDeleted(existing.channelId, messageId);
+  return;
 }

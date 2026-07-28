@@ -13,6 +13,8 @@ import {
   requireWorkspaceRole,
 } from "../../lib/permissions.js";
 import { recordAuditEvent } from "../settings/audit.service.js";
+import { appendSyncEvent, dispatchSyncEvent } from "../sync/sync.service.js";
+import { resolvePermissionDocuments } from "../../lib/permission-resolution.js";
 
 function slugify(input: string): string {
   return input
@@ -38,11 +40,24 @@ async function uniqueSlug(base: string): Promise<string> {
 export async function listWorkspaces(userId: string): Promise<WorkspaceDTO[]> {
   const memberships = await prisma.workspaceMember.findMany({
     where: { userId, workspace: { deletedAt: null } },
-    include: { workspace: true },
+    include: { workspace: true, customRole: true },
     orderBy: { workspace: { createdAt: "asc" } },
   });
 
-  return memberships.map((m) => toWorkspaceDTO(m.workspace, m.role));
+  return memberships.map((membership) =>
+    toWorkspaceDTO(
+      membership.workspace,
+      membership.role,
+      Object.values(WORKSPACE_PERMISSIONS).filter((permission) =>
+        resolvePermissionDocuments(
+          membership.role,
+          membership.customRole?.permissions,
+          membership.permissionOverrides,
+          permission,
+        ),
+      ),
+    ),
+  );
 }
 
 export async function createWorkspace(
@@ -52,25 +67,38 @@ export async function createWorkspace(
   const requestedSlug = input.slug ? slugify(input.slug) : slugify(input.name);
   const slug = await uniqueSlug(requestedSlug);
 
-  const workspace = await prisma.workspace.create({
-    data: {
-      name: input.name,
-      slug,
-      ownerId: userId,
-      members: { create: { userId, role: "owner" } },
-      gifSettings: { create: {} },
-      // Every workspace starts with a #general channel the creator belongs to.
-      channels: {
-        create: {
-          name: "general",
-          topic: "Team-wide discussion",
-          type: "public",
-          createdById: userId,
-          members: { create: { userId } },
+  const { workspace, eventId } = await prisma.$transaction(async (tx) => {
+    const workspace = await tx.workspace.create({
+      data: {
+        name: input.name,
+        slug,
+        ownerId: userId,
+        members: { create: { userId, role: "owner" } },
+        gifSettings: { create: {} },
+        channels: {
+          create: {
+            name: "general",
+            topic: "Team-wide discussion",
+            type: "public",
+            createdById: userId,
+            members: { create: { userId } },
+          },
         },
       },
-    },
+    });
+    const event = await appendSyncEvent(tx, {
+      scopeKind: "workspace",
+      scopeId: workspace.id,
+      workspaceId: workspace.id,
+      type: "workspace.created",
+      entityType: "workspace",
+      entityId: workspace.id,
+      actorId: userId,
+      payload: {},
+    });
+    return { workspace, eventId: event.id };
   });
+  await dispatchSyncEvent(eventId);
 
   await recordAuditEvent({
     actorId: userId,
@@ -105,14 +133,28 @@ export async function updateWorkspace(
   );
 
   try {
-    const workspace = await prisma.workspace.update({
-      where: { id: workspaceId },
-      data: {
-        name: input.name,
-        description: input.description,
-        visibility: input.visibility,
-      },
+    const { workspace, eventId } = await prisma.$transaction(async (tx) => {
+      const workspace = await tx.workspace.update({
+        where: { id: workspaceId },
+        data: {
+          name: input.name,
+          description: input.description,
+          visibility: input.visibility,
+        },
+      });
+      const event = await appendSyncEvent(tx, {
+        scopeKind: "workspace",
+        scopeId: workspaceId,
+        workspaceId,
+        type: "workspace.updated",
+        entityType: "workspace",
+        entityId: workspaceId,
+        actorId: userId,
+        payload: {},
+      });
+      return { workspace, eventId: event.id };
     });
+    await dispatchSyncEvent(eventId);
     await recordAuditEvent({
       actorId: userId,
       workspaceId,
@@ -141,13 +183,27 @@ export async function updateWorkspaceFeatures(
     WORKSPACE_PERMISSIONS.MANAGE_WORKSPACE,
   );
 
-  const workspace = await prisma.workspace.update({
-    where: { id: workspaceId },
-    data: {
-      conversationsEnabled: input.conversationsEnabled,
-      foldersEnabled: input.foldersEnabled,
-    },
+  const { workspace, eventId } = await prisma.$transaction(async (tx) => {
+    const workspace = await tx.workspace.update({
+      where: { id: workspaceId },
+      data: {
+        conversationsEnabled: input.conversationsEnabled,
+        foldersEnabled: input.foldersEnabled,
+      },
+    });
+    const event = await appendSyncEvent(tx, {
+      scopeKind: "workspace",
+      scopeId: workspaceId,
+      workspaceId,
+      type: "workspace.updated",
+      entityType: "workspace",
+      entityId: workspaceId,
+      actorId: userId,
+      payload: {},
+    });
+    return { workspace, eventId: event.id };
   });
+  await dispatchSyncEvent(eventId);
   await recordAuditEvent({
     actorId: userId,
     workspaceId,
@@ -164,10 +220,25 @@ export async function deleteWorkspace(
   workspaceId: string,
 ): Promise<void> {
   const membership = await requireWorkspaceRole(userId, workspaceId, "owner");
-  await prisma.workspace.update({
-    where: { id: workspaceId },
-    data: { deletedAt: new Date() },
+  const eventId = await prisma.$transaction(async (tx) => {
+    await tx.workspace.update({
+      where: { id: workspaceId },
+      data: { deletedAt: new Date() },
+    });
+    return (
+      await appendSyncEvent(tx, {
+        scopeKind: "workspace",
+        scopeId: workspaceId,
+        workspaceId,
+        type: "workspace.deleted",
+        entityType: "workspace",
+        entityId: workspaceId,
+        actorId: userId,
+        payload: {},
+      })
+    ).id;
   });
+  await dispatchSyncEvent(eventId);
   await recordAuditEvent({
     actorId: userId,
     workspaceId,

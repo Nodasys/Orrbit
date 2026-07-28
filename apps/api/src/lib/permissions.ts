@@ -5,6 +5,11 @@ import {
 } from "@orrbit/shared";
 import { prisma } from "./prisma.js";
 import { ForbiddenError, NotFoundError } from "./errors.js";
+import { redis } from "./redis.js";
+import {
+  permissionValue,
+  resolvePermissionDocuments,
+} from "./permission-resolution.js";
 
 /**
  * Central server-side permission helpers. Every sensitive action funnels
@@ -58,7 +63,10 @@ export async function requireWorkspacePermission(
     where: { workspaceId_userId: { workspaceId, userId } },
     select: {
       role: true,
-      workspace: { select: { deletedAt: true } },
+      id: true,
+      permissionOverrides: true,
+      updatedAt: true,
+      workspace: { select: { deletedAt: true, permissionVersion: true } },
       customRole: { select: { permissions: true } },
     },
   });
@@ -66,16 +74,125 @@ export async function requireWorkspacePermission(
     throw new NotFoundError("Workspace not found");
   }
   const context = { workspaceId, userId, role: membership.role };
-  if (
-    sharedHasWorkspacePermission(
-      membership.role,
-      membership.customRole?.permissions,
-      permission,
-    )
-  ) {
+  const key = `authz:${workspaceId}:${membership.workspace.permissionVersion}:${userId}:${permission}`;
+  const cached = await cacheGet(key);
+  if (cached === true) return context;
+  if (cached === false) {
+    throw new ForbiddenError(`This action requires the ${permission} permission`);
+  }
+  const allowed = resolvePermissionDocuments(
+    membership.role,
+    membership.customRole?.permissions,
+    membership.permissionOverrides,
+    permission,
+  );
+  await cacheSet(key, allowed);
+  if (allowed) {
     return context;
   }
   throw new ForbiddenError(`This action requires the ${permission} permission`);
+}
+
+async function cacheGet(key: string): Promise<boolean | undefined> {
+  try {
+    const value = await Promise.race([
+      redis.get(key),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 100)),
+    ]);
+    return value === "1" ? true : value === "0" ? false : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function cacheSet(key: string, allowed: boolean): Promise<void> {
+  try {
+    await Promise.race([
+      redis.set(key, allowed ? "1" : "0", "EX", 60),
+      new Promise<void>((resolve) => setTimeout(resolve, 100)),
+    ]);
+  } catch {
+    // PostgreSQL result remains authoritative; cache failure never grants access.
+  }
+}
+
+export async function invalidateWorkspacePermissions(workspaceId: string): Promise<void> {
+  await prisma.workspace.update({
+    where: { id: workspaceId },
+    data: { permissionVersion: { increment: 1 } },
+  });
+}
+
+export async function requireChannelPermission(
+  userId: string,
+  channelId: string,
+  permission: string,
+): Promise<ChannelAccessContext> {
+  const access = await requireChannelAccess(userId, channelId);
+  const membership = await prisma.workspaceMember.findUniqueOrThrow({
+    where: { workspaceId_userId: { workspaceId: access.workspaceId, userId } },
+    select: {
+      id: true,
+      role: true,
+      customRoleId: true,
+      customRole: { select: { permissions: true } },
+      permissionOverrides: true,
+    },
+  });
+  if (membership.role === "owner") return access;
+  const overrides = await prisma.channelPermissionOverride.findMany({
+    where: {
+      channelId,
+      OR: [
+        { subjectType: "member", subjectId: membership.id },
+        ...(membership.customRoleId
+          ? [{ subjectType: "role", subjectId: membership.customRoleId }]
+          : []),
+      ],
+    },
+    select: { subjectType: true, permissions: true },
+  });
+  const memberChannel = overrides.find((row) => row.subjectType === "member");
+  const roleChannel = overrides.find((row) => row.subjectType === "role");
+  const values = [
+    permissionValue(memberChannel?.permissions, permission),
+    permissionValue(roleChannel?.permissions, permission),
+    permissionValue(membership.permissionOverrides, permission),
+    permissionValue(membership.customRole?.permissions, permission),
+  ];
+  const decision = values.find((value) => value !== undefined);
+  if (decision ?? sharedHasWorkspacePermission(membership.role, null, permission)) {
+    return access;
+  }
+  throw new ForbiddenError(`This action requires the ${permission} permission`);
+}
+
+export async function requireCanManageMember(
+  actorId: string,
+  workspaceId: string,
+  targetRole: WorkspaceRoleName,
+): Promise<void> {
+  const actor = await requireWorkspacePermission(
+    actorId,
+    workspaceId,
+    "manage.members",
+  );
+  if (!roleAtLeast(actor.role, "owner") && roleAtLeast(targetRole, actor.role)) {
+    throw new ForbiddenError("You cannot manage an equal or higher workspace role");
+  }
+}
+
+export async function requireCanGrantPermissions(
+  actorId: string,
+  workspaceId: string,
+  document: Record<string, boolean>,
+): Promise<void> {
+  const enabled = Object.entries(document)
+    .filter(([, value]) => value)
+    .map(([permission]) => permission);
+  for (const permission of enabled) {
+    await requireWorkspacePermission(actorId, workspaceId, permission);
+  }
 }
 
 export interface ChannelAccessContext {

@@ -38,3 +38,12 @@ export const updateChannelSchema = z
 export type UpdateChannelInput = z.infer<typeof updateChannelSchema>;
 
 export type CreateChannelInput = z.infer<typeof createChannelSchema>;
+
+export const channelPermissionOverrideSchema = z.object({
+  subjectType: z.enum(["role", "member"]),
+  subjectId: z.string().uuid(),
+  permissions: z.record(z.boolean()).refine((value) => Object.keys(value).length <= 100),
+});
+export type ChannelPermissionOverrideInput = z.infer<
+  typeof channelPermissionOverrideSchema
+>;
