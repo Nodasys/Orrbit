@@ -357,3 +357,13 @@ export function recoverOfflineStore(value: unknown): OfflineStoreState {
   }
   return result;
 }
+
+export function clearOfflineAccount(
+  state: OfflineStoreState,
+  accountId: string,
+): OfflineStoreState {
+  validateAccountId(accountId);
+  const accounts = { ...state.accounts };
+  delete accounts[accountId];
+  return { ...state, accounts };
+}

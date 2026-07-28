@@ -69,7 +69,15 @@ export async function probeInstance(
   try {
     const response = await fetch(`${apiBaseUrl.replace(/\/+$/, "")}/instance/bootstrap`, {
       method: "GET",
-      headers: { Accept: "application/json" },
+      headers: {
+        Accept: "application/json",
+        "x-client-version": config.clientVersion,
+        "x-client-platform": config.clientPlatform,
+        "x-client-channel": config.clientChannel,
+        "x-api-contract-version": String(config.apiContractVersion),
+        "x-local-data-schema-version": String(config.localDataSchemaVersion),
+        "x-client-capabilities": config.clientCapabilities.join(","),
+      },
       signal: controller.signal,
     });
 
@@ -107,7 +115,10 @@ export async function probeInstance(
       };
     }
 
-    if (bootstrap.compatibilityVersion > ORRBIT_API_COMPATIBILITY_VERSION) {
+    if (
+      bootstrap.compatibilityVersion > ORRBIT_API_COMPATIBILITY_VERSION ||
+      bootstrap.compatibility?.status === "backend_temporarily_incompatible"
+    ) {
       return {
         ok: false,
         code: "incompatible",

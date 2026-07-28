@@ -2,6 +2,7 @@ import type { Server as HttpServer } from "node:http";
 import { Server as IOServer, type Socket } from "socket.io";
 import type { DefaultEventsMap } from "socket.io";
 import {
+  CLIENT_CAPABILITIES,
   SOCKET_EVENTS,
   channelJoinPayloadSchema,
   channelLeavePayloadSchema,
@@ -19,6 +20,8 @@ import {
   threadTypingPayloadSchema,
   typingPayloadSchema,
   workspaceJoinPayloadSchema,
+  type ClientCapability,
+  type CompatibilityDTO,
 } from "@orrbit/shared";
 import { corsOrigins } from "../config/env.js";
 import { verifyAccessToken } from "../lib/tokens.js";
@@ -52,10 +55,17 @@ import { createDmMessageSchema } from "@orrbit/shared";
 import { assertWritesAllowed } from "../modules/operations/operations.service.js";
 import { increment, gauge } from "../lib/metrics.js";
 import { enforceDualRateLimit, rateLimitKey } from "../lib/rate-limit.js";
+import {
+  clientDescriptorFromHeaders,
+  evaluateCompatibility,
+} from "../modules/compatibility/compatibility.service.js";
 
 interface SocketData {
   userId: string;
   displayName: string;
+  capabilities: ClientCapability[];
+  compatibility: CompatibilityDTO;
+  reportsCompatibility: boolean;
 }
 
 type OrrbitSocket = Socket<
@@ -108,7 +118,35 @@ export function initSocketServer(httpServer: HttpServer): IOServer {
 
       socket.data.userId = user.id;
       socket.data.displayName = user.displayName;
-      const clientVersion = String(socket.handshake.auth?.clientVersion ?? "unknown").slice(0, 40);
+      const reportsCompatibility =
+        typeof socket.handshake.auth?.clientVersion === "string";
+      const descriptor = clientDescriptorFromHeaders({
+        "x-client-version": String(socket.handshake.auth?.clientVersion ?? "0.0.0"),
+        "x-client-platform": String(socket.handshake.auth?.platform ?? "unknown"),
+        "x-client-channel": String(socket.handshake.auth?.channel ?? "stable"),
+        "x-api-contract-version": String(
+          socket.handshake.auth?.apiContractVersion ?? "",
+        ),
+        "x-local-data-schema-version": String(
+          socket.handshake.auth?.localDataSchemaVersion ?? "",
+        ),
+        "x-client-capabilities": Array.isArray(socket.handshake.auth?.capabilities)
+          ? socket.handshake.auth.capabilities.join(",")
+          : "",
+      });
+      const compatibility = await evaluateCompatibility(descriptor);
+      if (
+        reportsCompatibility &&
+        ["update_required", "backend_temporarily_incompatible"].includes(
+          compatibility.status,
+        )
+      ) {
+        throw new Error(compatibility.message);
+      }
+      socket.data.capabilities = descriptor.capabilities;
+      socket.data.compatibility = compatibility;
+      socket.data.reportsCompatibility = reportsCompatibility;
+      const clientVersion = descriptor.clientVersion;
       increment("orrbit_websocket_client_connections_total", { version: clientVersion });
       next();
     } catch (err) {
@@ -127,6 +165,7 @@ export function initSocketServer(httpServer: HttpServer): IOServer {
 
 async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<void> {
   const { userId, displayName } = socket.data;
+  socket.emit(SOCKET_EVENTS.COMPATIBILITY_STATUS, socket.data.compatibility);
   gauge("orrbit_websocket_connections", io.engine.clientsCount);
   socket.onAny((event) => increment("orrbit_websocket_events_received_total", { event }));
   socket.onAnyOutgoing((event) => increment("orrbit_websocket_events_sent_total", { event }));
@@ -140,8 +179,21 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
     SOCKET_EVENTS.DM_MESSAGE_SEND,
     SOCKET_EVENTS.DM_REACTION_TOGGLE,
   ]);
+  const eventCapabilities = new Map<string, ClientCapability>([
+    [SOCKET_EVENTS.THREAD_REPLY_SEND, CLIENT_CAPABILITIES.THREADS],
+    [SOCKET_EVENTS.REACTION_TOGGLE, CLIENT_CAPABILITIES.REACTIONS],
+    [SOCKET_EVENTS.DM_REACTION_TOGGLE, CLIENT_CAPABILITIES.REACTIONS],
+  ]);
   socket.use(async ([event], next) => {
     try {
+      const requiredCapability = eventCapabilities.get(event);
+      if (
+        requiredCapability &&
+        socket.data.reportsCompatibility &&
+        !socket.data.capabilities.includes(requiredCapability)
+      ) {
+        throw new Error(`Client capability required: ${requiredCapability}`);
+      }
       await enforceDualRateLimit(
         rateLimitKey("websocket-event", userId),
         { limit: mutatingEvents.has(event) ? 40 : 120, windowSeconds: 10 },

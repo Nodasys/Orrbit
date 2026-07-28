@@ -21,6 +21,7 @@ interface CommandBindingsState {
   importDocument: (raw: unknown) => { ok: true } | { ok: false; error: string };
   exportDocument: () => string;
   pushRecent: (commandId: string) => void;
+  clearRecent: () => void;
 }
 
 function readLocal(): CommandBindingOverride[] {
@@ -108,5 +109,8 @@ export const useCommandBindingsStore = create<CommandBindingsState>((set, get) =
       ...get().recentCommandIds.filter((id) => id !== commandId),
     ].slice(0, 12);
     set({ recentCommandIds });
+  },
+  clearRecent() {
+    set({ recentCommandIds: [] });
   },
 }));

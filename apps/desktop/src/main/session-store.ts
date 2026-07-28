@@ -1,7 +1,12 @@
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { app, safeStorage, type IpcMain } from "electron";
-import type { UserDTO } from "@orrbit/shared";
+import {
+  ORRBIT_API_COMPATIBILITY_VERSION,
+  ORRBIT_DESKTOP_CAPABILITIES,
+  ORRBIT_LOCAL_DATA_SCHEMA_VERSION,
+  type UserDTO,
+} from "@orrbit/shared";
 import { SESSION_CHANNELS } from "../ipc-channels.js";
 import { readInstanceConnectionSettings } from "./instance-connection.js";
 import {
@@ -153,7 +158,15 @@ async function jsonRequest<T>(apiBaseUrl: string, path: string, body: unknown): 
   if (JSON.stringify(body).length > 128_000) throw new Error("Request is too large");
   const response = await fetch(`${apiBaseUrl.replace(/\/+$/, "")}${path}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "x-client-platform": "desktop" },
+    headers: {
+      "Content-Type": "application/json",
+      "x-client-platform": "desktop",
+      "x-client-version": app.getVersion(),
+      "x-client-channel": "stable",
+      "x-api-contract-version": String(ORRBIT_API_COMPATIBILITY_VERSION),
+      "x-local-data-schema-version": String(ORRBIT_LOCAL_DATA_SCHEMA_VERSION),
+      "x-client-capabilities": ORRBIT_DESKTOP_CAPABILITIES.join(","),
+    },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(20_000),
   });

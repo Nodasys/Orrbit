@@ -1,5 +1,6 @@
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { rm } from "node:fs/promises";
+import { join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 import { randomBytes } from "node:crypto";
@@ -121,4 +122,20 @@ export async function getAttachmentForDownload(userId: string, attachmentId: str
     mimeType: attachment.mimeType,
     originalName: attachment.originalName,
   };
+}
+
+export async function deleteLegacyAttachmentPermanently(
+  attachmentId: string,
+): Promise<void> {
+  const attachment = await prisma.attachment.findUnique({
+    where: { id: attachmentId },
+    select: { id: true, encryptedPath: true },
+  });
+  if (!attachment) return;
+  const path = resolve(attachmentRoot, attachment.encryptedPath);
+  if (!path.startsWith(resolve(attachmentRoot) + sep) && path !== resolve(attachmentRoot)) {
+    throw new Error("Legacy attachment path escaped its storage root");
+  }
+  await rm(path, { force: true });
+  await prisma.attachment.delete({ where: { id: attachment.id } });
 }

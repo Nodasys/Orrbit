@@ -38,6 +38,7 @@ services:
       dockerfile: apps/api/Dockerfile
     container_name: orrbit-api
     restart: unless-stopped
+    stop_grace_period: 60s
     depends_on:
       postgres:
         condition: service_healthy
@@ -115,6 +116,7 @@ services:
       dockerfile: apps/api/Dockerfile
     container_name: orrbit-media-worker
     restart: unless-stopped
+    stop_grace_period: 60s
     depends_on:
       postgres:
         condition: service_healthy

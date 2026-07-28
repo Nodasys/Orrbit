@@ -71,6 +71,11 @@ import type {
   IncidentLifecycle,
   MaintenanceLifecycle,
   StatusCapabilityId,
+  FeatureFlagSnapshotDTO,
+  LifecycleJobDTO,
+  RequestAccountDeletionInput,
+  RequestWorkspaceDeletionInput,
+  TransferWorkspaceOwnershipInput,
 } from "@orrbit/shared";
 import { config } from "./config.js";
 import {
@@ -252,6 +257,11 @@ export class ApiClient {
     if (this.accessToken) headers.set("Authorization", `Bearer ${this.accessToken}`);
     if (this.sessionId) headers.set("x-session-id", this.sessionId);
     headers.set("x-client-version", config.clientVersion);
+    headers.set("x-client-platform", config.clientPlatform);
+    headers.set("x-client-channel", config.clientChannel);
+    headers.set("x-api-contract-version", String(config.apiContractVersion));
+    headers.set("x-local-data-schema-version", String(config.localDataSchemaVersion));
+    headers.set("x-client-capabilities", config.clientCapabilities.join(","));
     return fetch(`${config.apiBase}${path}`, { ...init, headers });
   }
 
@@ -685,10 +695,14 @@ export class ApiClient {
     });
   }
 
-  deleteAccount(password: string): Promise<void> {
-    return this.request<void>("/settings/account", {
+  deleteAccount(input: RequestAccountDeletionInput): Promise<{
+    job: LifecycleJobDTO;
+    trackingToken: string | null;
+    cancellationAvailableUntil: string | null;
+  }> {
+    return this.request("/settings/account", {
       method: "DELETE",
-      body: JSON.stringify({ password }),
+      body: JSON.stringify(input),
     });
   }
 
@@ -728,8 +742,14 @@ export class ApiClient {
     return data.job;
   }
 
-  downloadDataExport(exportId: string): Promise<Record<string, unknown>> {
-    return this.request(`/settings/exports/${exportId}/download`);
+  async downloadDataExport(exportId: string): Promise<Record<string, unknown>> {
+    const { token } = await this.request<{ token: string }>(
+      `/settings/exports/${exportId}/download-token`,
+      { method: "POST" },
+    );
+    return this.request(
+      `/settings/exports/${exportId}/download?token=${encodeURIComponent(token)}`,
+    );
   }
 
   async getSettingsCapabilities(): Promise<SettingsCapabilitiesDTO> {
@@ -782,8 +802,38 @@ export class ApiClient {
     return data.workspace;
   }
 
-  deleteWorkspace(workspaceId: string): Promise<void> {
-    return this.request<void>(`/workspaces/${workspaceId}`, { method: "DELETE" });
+  deleteWorkspace(
+    workspaceId: string,
+    input: RequestWorkspaceDeletionInput,
+  ): Promise<{ job: LifecycleJobDTO }> {
+    return this.request(`/workspaces/${workspaceId}`, {
+      method: "DELETE",
+      body: JSON.stringify(input),
+    });
+  }
+
+  cancelAccountDeletion(identifier: string, password: string): Promise<void> {
+    return this.authRequest<void>("/auth/account-deletion/cancel", {
+      method: "POST",
+      body: JSON.stringify({ identifier, password }),
+    });
+  }
+
+  transferWorkspaceOwnership(
+    workspaceId: string,
+    input: TransferWorkspaceOwnershipInput,
+  ): Promise<void> {
+    return this.request<void>(`/workspaces/${workspaceId}/ownership/transfer`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  cancelWorkspaceDeletion(workspaceId: string, password: string): Promise<void> {
+    return this.request<void>(`/workspaces/${workspaceId}/deletion/cancel`, {
+      method: "POST",
+      body: JSON.stringify({ password }),
+    });
   }
 
   async uploadWorkspaceIcon(workspaceId: string, file: File): Promise<WorkspaceDTO> {
@@ -1656,8 +1706,14 @@ export class ApiClient {
     return this.request(`/instance/members/${memberId}/restore`, { method: "PATCH" });
   }
 
-  deleteInstanceMember(memberId: string): Promise<{ ok: true }> {
-    return this.request(`/instance/members/${memberId}`, { method: "DELETE" });
+  deleteInstanceMember(
+    memberId: string,
+    input: { password: string; confirmation: string },
+  ): Promise<{ ok: true; status: "deletion_pending" }> {
+    return this.request(`/instance/members/${memberId}`, {
+      method: "DELETE",
+      body: JSON.stringify(input),
+    });
   }
 
   transferInstanceOwnership(input: {
@@ -1808,6 +1864,14 @@ export class ApiClient {
         signal: scheduledSignal,
       });
     }, signal);
+  }
+
+  async getFeatureFlags(workspaceId?: string): Promise<FeatureFlagSnapshotDTO> {
+    const query = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
+    const data = await this.request<{ snapshot: FeatureFlagSnapshotDTO }>(
+      `/features${query}`,
+    );
+    return data.snapshot;
   }
 
   getMediaAttachment(

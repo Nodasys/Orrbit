@@ -36,8 +36,10 @@ export interface UserDTO {
     | "active"
     | "disabled"
     | "locked"
+    | "suspended"
     | "deletion_pending"
-    | "deleted";
+    | "deleted"
+    | "anonymized";
   onboardingVersion: number;
   onboardingCompletedAt: string | null;
   createdAt: string;
@@ -145,7 +147,7 @@ export interface LinkPreviewDTO {
 
 export interface DataExportJobDTO {
   id: string;
-  status: "pending" | "ready" | "failed" | "expired";
+  status: "pending" | "processing" | "ready" | "failed" | "expired";
   sections: string[];
   expiresAt: string;
   createdAt: string;
@@ -182,6 +184,7 @@ export interface AuthResultDTO {
   challengeToken?: string;
   pendingApproval?: boolean;
   invitationWorkspaceId?: string;
+  compatibility?: import("../constants/compatibility.js").CompatibilityDTO;
 }
 
 export interface TwoFactorSetupResultDTO {
@@ -203,6 +206,8 @@ export interface WorkspaceDTO {
   conversationsEnabled: boolean;
   foldersEnabled: boolean;
   ownerId: string;
+  lifecycleState?: "active" | "deletion_pending" | "deleting" | "deleted";
+  deletionScheduledAt?: string | null;
   role: WorkspaceRoleName;
   effectivePermissions?: string[];
   createdAt: string;

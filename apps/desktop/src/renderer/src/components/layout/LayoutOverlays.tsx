@@ -91,8 +91,15 @@ export function LayoutOverlays() {
         onClose={closeModal}
         onConfirm={async () => {
           if (!workspace) return;
+          const password = window.prompt("Enter your account password");
+          if (!password) return;
+          const confirmation = window.prompt(`Type DELETE ${workspace.name}`);
+          if (!confirmation) return;
           setConfirmLoading(true);
-          const ok = await deleteWorkspaceById(workspace.id);
+          const ok = await deleteWorkspaceById(workspace.id, {
+            password,
+            confirmation,
+          });
           setConfirmLoading(false);
           if (ok) closeModal();
         }}

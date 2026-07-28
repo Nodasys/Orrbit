@@ -523,6 +523,23 @@ export async function completeLogin2fa(
 }
 
 function assertAccountCanAuthenticate(user: User): void {
+  if (
+    user.deletedAt ||
+    user.accountState === "deleted" ||
+    user.accountState === "anonymized"
+  ) {
+    throw new UnauthorizedError("Invalid credentials");
+  }
+  if (user.accountState === "deletion_pending") {
+    throw new AppError(
+      403,
+      "ACCOUNT_DELETION_PENDING",
+      "Account deletion is pending; use the cancellation flow to restore access",
+    );
+  }
+  if (user.accountState === "suspended") {
+    throw new AppError(403, AUTH_ERROR_CODES.ACCOUNT_DISABLED, "This account is suspended");
+  }
   if (user.disabledAt || user.accountState === "disabled") {
     throw new AppError(
       403,

@@ -43,6 +43,7 @@ interface NotificationState {
   openNotification: (notification: NotificationDTO) => Promise<void>;
   markActiveChannelRead: () => Promise<void>;
   flushPendingActions: () => Promise<void>;
+  reset: () => void;
 }
 
 const pendingReadIds = new Set<string>();
@@ -399,6 +400,18 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
     }
     const ids = [...pendingReadIds];
     if (ids.length > 0) await get().markRead(ids);
+  },
+  reset() {
+    pendingReadIds.clear();
+    pendingMarkAll = false;
+    set({
+      items: [],
+      nextCursor: null,
+      summary: emptySummary(),
+      loading: false,
+      panelOpen: false,
+      error: null,
+    });
   },
 }));
 

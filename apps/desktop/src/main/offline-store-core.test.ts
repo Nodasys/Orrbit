@@ -4,6 +4,7 @@ import {
   OFFLINE_CACHE_LIMIT,
   emptyOfflineStore,
   recoverOfflineStore,
+  clearOfflineAccount,
   validateDraft,
   validateOutbox,
 } from "./offline-store-core.js";
@@ -81,4 +82,21 @@ test("rejects oversized or cross-boundary records and bounds caches", () => {
     }),
   );
   assert.equal(OFFLINE_CACHE_LIMIT, 80);
+});
+
+test("clearing one account preserves every other encrypted account partition", () => {
+  const otherAccountId =
+    "http%3A%2F%2Flocalhost%3A4000%2Fapi|44444444-4444-4444-8444-444444444444";
+  const state = emptyOfflineStore();
+  state.accounts[accountId] = { drafts: [], outbox: [], cache: [], attachments: [] };
+  state.accounts[otherAccountId] = {
+    drafts: [],
+    outbox: [],
+    cache: [],
+    attachments: [],
+  };
+  const cleared = clearOfflineAccount(state, accountId);
+  assert.equal(cleared.accounts[accountId], undefined);
+  assert.ok(cleared.accounts[otherAccountId]);
+  assert.ok(state.accounts[accountId], "pure cleanup does not mutate the source snapshot");
 });

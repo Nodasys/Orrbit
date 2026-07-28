@@ -48,7 +48,15 @@ class SocketManager {
     }
 
     this.socket = io(config.socketUrl, {
-      auth: { token: accessToken, clientVersion: config.clientVersion },
+      auth: {
+        token: accessToken,
+        clientVersion: config.clientVersion,
+        platform: config.clientPlatform,
+        channel: config.clientChannel,
+        apiContractVersion: config.apiContractVersion,
+        localDataSchemaVersion: config.localDataSchemaVersion,
+        capabilities: config.clientCapabilities,
+      },
       transports: ["websocket"],
       autoConnect: true,
       reconnection: false,

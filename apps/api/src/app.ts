@@ -14,6 +14,7 @@ import { WORKSPACE_ICON_MAX_BYTES } from "./modules/workspaces/workspace-icon.se
 import { assertWritesAllowed } from "./modules/operations/operations.service.js";
 import { increment, observe } from "./lib/metrics.js";
 import { isPublicUploadPath } from "./lib/public-upload-path.js";
+import { assertClientWritesCompatible } from "./modules/compatibility/compatibility.service.js";
 
 const apiRoot = dirname(fileURLToPath(import.meta.url));
 
@@ -40,6 +41,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       !request.url.startsWith("/api/installation/")
     ) {
       await assertWritesAllowed();
+      await assertClientWritesCompatible(request.headers);
     }
   });
   app.addHook("onResponse", async (request, reply) => {

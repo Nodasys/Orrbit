@@ -13,6 +13,14 @@ import * as memberService from "./instance-member.service.js";
 import * as roleService from "./instance-role.service.js";
 import { transferInstanceOwnership } from "./ownership.service.js";
 import { assignRolesToUser } from "./instance-role.service.js";
+import { z } from "zod";
+
+const deleteMemberSchema = z
+  .object({
+    password: z.string().min(1).max(200),
+    confirmation: z.string().trim().min(1).max(200),
+  })
+  .strict();
 
 export async function instanceAdminRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", authenticate);
@@ -81,8 +89,12 @@ export async function instanceAdminRoutes(app: FastifyInstance): Promise<void> {
   app.delete("/instance/members/:memberId", async (request) => {
     const user = requireUser(request);
     const { memberId } = request.params as { memberId: string };
-    await memberService.deleteInstanceMember(user.id, memberId);
-    return { ok: true };
+    await memberService.deleteInstanceMember(
+      user.id,
+      memberId,
+      deleteMemberSchema.parse(request.body),
+    );
+    return { ok: true, status: "deletion_pending" };
   });
 
   app.get("/instance/roles", async (request) => {

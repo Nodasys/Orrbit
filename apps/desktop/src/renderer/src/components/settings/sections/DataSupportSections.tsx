@@ -25,8 +25,8 @@ import {
   connectionManager,
   type ConnectionSnapshot,
 } from "../../../lib/connection-manager.js";
-import { config } from "../../../lib/config.js";
 import { offlineAccountId } from "../../../lib/offline-account.js";
+import { config } from "../../../lib/config.js";
 import { outbox } from "../../../lib/outbox.js";
 import { api, type OperationsBackup, type OperationsOverview } from "../../../lib/api.js";
 import { Button } from "../../ui/Button.js";
@@ -797,11 +797,20 @@ export function ExportDataSection() {
   const refreshExports = useSettingsStore((s) => s.refreshExports);
   const saveState = useSettingsStore((s) => s.saveState);
   const capabilities = useSettingsStore((s) => s.capabilities);
+  const userId = useAuthStore((s) => s.user?.id ?? null);
   const [selected, setSelected] = useState<string[]>(["account", "profile"]);
 
   useEffect(() => {
     void refreshExports();
   }, [refreshExports]);
+
+  useEffect(() => {
+    if (!exportJobs.some((job) => job.status === "pending" || job.status === "processing")) {
+      return;
+    }
+    const timer = window.setInterval(() => void refreshExports(), 3_000);
+    return () => window.clearInterval(timer);
+  }, [exportJobs, refreshExports]);
 
   const sections = [
     { value: "account", label: "Account" },
@@ -865,6 +874,39 @@ export function ExportDataSection() {
           }
         >
           Request export
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="mt-3"
+          disabled={!userId}
+          onClick={async () => {
+            if (!userId) return;
+            const local = await window.orrbit.offline.load(offlineAccountId(userId));
+            const blob = new Blob(
+              [
+                JSON.stringify(
+                  {
+                    generatedAt: new Date().toISOString(),
+                    drafts: local.drafts,
+                    queuedMessages: local.outbox,
+                    attachmentPlaceholders: local.attachments,
+                  },
+                  null,
+                  2,
+                ),
+              ],
+              { type: "application/json" },
+            );
+            const url = URL.createObjectURL(blob);
+            const anchor = document.createElement("a");
+            anchor.href = url;
+            anchor.download = "orrbit-local-drafts-and-queue.json";
+            anchor.click();
+            URL.revokeObjectURL(url);
+          }}
+        >
+          Export local drafts and queue
         </Button>
       </div>
       {exportJobs.length === 0 ? (

@@ -74,6 +74,8 @@ type WorkspaceRow = {
   conversationsEnabled?: boolean;
   foldersEnabled?: boolean;
   ownerId: string;
+  lifecycleState?: "active" | "deletion_pending" | "deleting" | "deleted";
+  deletionScheduledAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -93,6 +95,8 @@ export function toWorkspaceDTO(
     conversationsEnabled: workspace.conversationsEnabled ?? true,
     foldersEnabled: workspace.foldersEnabled ?? true,
     ownerId: workspace.ownerId,
+    lifecycleState: workspace.lifecycleState ?? "active",
+    deletionScheduledAt: workspace.deletionScheduledAt?.toISOString() ?? null,
     role,
     effectivePermissions,
     createdAt: workspace.createdAt.toISOString(),

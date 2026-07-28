@@ -6,6 +6,8 @@ import { processDueScheduledMessages } from "../../composer/scheduled.service.js
 import { expireTemporaryPolicies } from "../../composer/temporary.service.js";
 import { claimNextBulkJob, runBulkDownloadJob } from "../bulk-download.service.js";
 import { areNonEssentialJobsPaused } from "../../operations/operations.service.js";
+import { disconnectPrisma } from "../../../lib/prisma.js";
+import { disconnectRedis } from "../../../lib/redis.js";
 
 const IMAGE_SLOTS = Math.max(1, env.IMAGE_WORKER_CONCURRENCY);
 const VIDEO_SLOTS = Math.max(1, env.VIDEO_WORKER_CONCURRENCY);
@@ -100,6 +102,9 @@ export async function startMediaWorkerLoop(): Promise<void> {
 
   clearInterval(cleanupTimer);
   clearInterval(scheduledTimer);
+  while (runningImages + runningVideos + runningDocs + runningBulk > 0) {
+    await sleep(100);
+  }
 }
 
 export function stopMediaWorkerLoop(): void {
@@ -113,11 +118,15 @@ function sleep(ms: number): Promise<void> {
 async function main(): Promise<void> {
   const shutdown = () => {
     stopMediaWorkerLoop();
-    process.exit(0);
   };
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
-  await startMediaWorkerLoop();
+  try {
+    await startMediaWorkerLoop();
+  } finally {
+    await disconnectPrisma();
+    await disconnectRedis();
+  }
 }
 
 const isDirect =

@@ -32,6 +32,11 @@ class SyncManager {
     this.chains.clear();
   }
 
+  eraseAccount(accountId: string): void {
+    localStorage.removeItem(`orrbit.sync.${accountId}`);
+    if (this.accountId === accountId) this.reset();
+  }
+
   subscribe(listener: Listener): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);

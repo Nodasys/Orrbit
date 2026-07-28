@@ -10,6 +10,9 @@ import {
 } from "../modules/settings/account.service.js";
 import {
   downloadExport,
+  getExport,
+  issueExportDownloadToken,
+  processDataExportJob,
   requestExport,
 } from "../modules/settings/export.service.js";
 import {
@@ -194,10 +197,27 @@ test("exports are bounded and ownership-protected", async () => {
   const job = await requestExport(ownerId, {
     sections: ["account", "workspaces", "loginHistory"],
   });
-  assert.equal(job.status, "ready");
-  const payload = await downloadExport(ownerId, job.id);
+  assert.equal(job.status, "pending");
+  const lifecycleJob = await prisma.lifecycleJob.findFirstOrThrow({
+    where: { type: "data_export", targetId: job.id },
+  });
+  await processDataExportJob(lifecycleJob);
+  const { token } = await issueExportDownloadToken(ownerId, job.id);
+  const payload = JSON.parse((await downloadExport(ownerId, job.id, token)).toString("utf8"));
   assert.equal(typeof payload, "object");
-  await assert.rejects(() => downloadExport(memberId, job.id), /not found/i);
+  await assert.rejects(
+    () => downloadExport(memberId, job.id, token),
+    /not found/i,
+  );
+  await prisma.dataExportJob.update({
+    where: { id: job.id },
+    data: { expiresAt: new Date(Date.now() - 1_000) },
+  });
+  assert.equal((await getExport(ownerId, job.id)).status, "expired");
+  await assert.rejects(
+    () => issueExportDownloadToken(ownerId, job.id),
+    /not available/i,
+  );
 });
 
 test("workspace owners cannot disable their account before transfer", async () => {

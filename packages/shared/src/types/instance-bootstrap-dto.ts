@@ -15,4 +15,6 @@ export interface InstanceBootstrapDTO {
   registrationPolicy: RegistrationPolicyDTO;
   emailVerificationAvailable: boolean;
   passwordRecoveryAvailable: boolean;
+  compatibility?: CompatibilityDTO;
 }
+import type { CompatibilityDTO } from "../constants/compatibility.js";

@@ -1,8 +1,10 @@
 import type { FastifyInstance } from "fastify";
 import {
   changePasswordSchema,
+  requestAccountDeletionSchema,
   confirmPasswordSchema,
   exportIdParamSchema,
+  exportDownloadTokenSchema,
   exportSectionsSchema,
   notificationPreferencesSchema,
   revokeOtherSessionsSchema,
@@ -20,6 +22,7 @@ import * as auditService from "./audit.service.js";
 import * as exportService from "./export.service.js";
 import * as preferenceService from "./preferences.service.js";
 import * as sessionService from "./session.service.js";
+import * as accountLifecycleService from "../lifecycle/account-lifecycle.service.js";
 
 export async function settingsRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", authenticate);
@@ -124,9 +127,11 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.delete("/settings/account", async (request, reply) => {
-    const { password } = confirmPasswordSchema.parse(request.body);
-    await accountService.deleteAccount(requireUser(request).id, password);
-    return reply.status(204).send();
+    const result = await accountLifecycleService.requestAccountDeletion(
+      requireUser(request).id,
+      requestAccountDeletionSchema.parse(request.body),
+    );
+    return reply.status(202).send(result);
   });
 
   app.get("/settings/activity", async (request) => {
@@ -142,7 +147,7 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
       requireUser(request).id,
       exportSectionsSchema.parse(request.body),
     );
-    return reply.status(201).send({ job });
+    return reply.status(202).send({ job });
   });
 
   app.get("/settings/exports", async (request) => ({
@@ -156,11 +161,21 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
     };
   });
 
+  app.post("/settings/exports/:exportId/download-token", async (request) => {
+    const { exportId } = exportIdParamSchema.parse(request.params);
+    return exportService.issueExportDownloadToken(
+      requireUser(request).id,
+      exportId,
+    );
+  });
+
   app.get("/settings/exports/:exportId/download", async (request, reply) => {
     const { exportId } = exportIdParamSchema.parse(request.params);
+    const { token } = exportDownloadTokenSchema.parse(request.query);
     const payload = await exportService.downloadExport(
       requireUser(request).id,
       exportId,
+      token,
     );
     reply.header(
       "Content-Disposition",

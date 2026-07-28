@@ -11,10 +11,13 @@ import {
 import { runScheduledBackupIfDue } from "./modules/operations/backup.service.js";
 import { getOperationsOverview } from "./modules/operations/operations.service.js";
 import { reconcileMediaQuotaUsage } from "./modules/media/quota.service.js";
+import { processLifecycleBatch } from "./modules/lifecycle/job.service.js";
+import { enqueueDailyRetention } from "./modules/lifecycle/retention.service.js";
 
 async function main() {
   await bootstrapInstanceAuthorization();
   await reconcileMediaQuotaUsage();
+  await enqueueDailyRetention();
 
   const app = await buildApp();
 
@@ -32,8 +35,22 @@ async function main() {
   const operationsTimer = setInterval(() => {
     void getOperationsOverview(true).catch((error) => app.log.error(error));
     void runScheduledBackupIfDue().catch((error) => app.log.error(error));
+    void enqueueDailyRetention().catch((error) => app.log.error(error));
   }, 60_000);
   operationsTimer.unref();
+  let lifecycleRun: Promise<number> | null = null;
+  const lifecycleTimer = setInterval(() => {
+    if (lifecycleRun) return;
+    lifecycleRun = processLifecycleBatch()
+      .catch((error) => {
+        app.log.error(error);
+        return 0;
+      })
+      .finally(() => {
+        lifecycleRun = null;
+      });
+  }, 1_000);
+  lifecycleTimer.unref();
 
   await app.listen({ host: env.API_HOST, port: env.API_PORT });
   app.log.info(`Orrbit API listening on http://${env.API_HOST}:${env.API_PORT}`);
@@ -44,6 +61,8 @@ async function main() {
       clearInterval(syncTimer);
       clearInterval(compactTimer);
       clearInterval(operationsTimer);
+      clearInterval(lifecycleTimer);
+      await lifecycleRun;
       await io.close();
       await app.close();
       await disconnectPrisma();

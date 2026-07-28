@@ -7,6 +7,9 @@ import {
   updateWorkspaceSchema,
   workspaceIdParamSchema,
   workspaceInviteParamsSchema,
+  requestWorkspaceDeletionSchema,
+  cancelWorkspaceDeletionSchema,
+  transferWorkspaceOwnershipSchema,
 } from "@orrbit/shared";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import { BadRequestError } from "../../lib/errors.js";
@@ -14,6 +17,7 @@ import * as workspaceService from "./workspace.service.js";
 import * as inviteService from "./invite.service.js";
 import * as workspaceIconService from "./workspace-icon.service.js";
 import { enforceDualRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
+import * as workspaceLifecycle from "../lifecycle/workspace-lifecycle.service.js";
 
 export async function workspaceRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", authenticate);
@@ -63,7 +67,30 @@ export async function workspaceRoutes(app: FastifyInstance): Promise<void> {
   app.delete("/workspaces/:workspaceId", async (request, reply) => {
     const { id } = requireUser(request);
     const { workspaceId } = workspaceIdParamSchema.parse(request.params);
-    await workspaceService.deleteWorkspace(id, workspaceId);
+    const job = await workspaceLifecycle.requestWorkspaceDeletion(
+      id,
+      workspaceId,
+      requestWorkspaceDeletionSchema.parse(request.body),
+    );
+    return reply.status(202).send({ job });
+  });
+
+  app.post("/workspaces/:workspaceId/deletion/cancel", async (request, reply) => {
+    const { id } = requireUser(request);
+    const { workspaceId } = workspaceIdParamSchema.parse(request.params);
+    const { password } = cancelWorkspaceDeletionSchema.parse(request.body);
+    await workspaceLifecycle.cancelWorkspaceDeletion(id, workspaceId, password);
+    return reply.status(204).send();
+  });
+
+  app.post("/workspaces/:workspaceId/ownership/transfer", async (request, reply) => {
+    const { id } = requireUser(request);
+    const { workspaceId } = workspaceIdParamSchema.parse(request.params);
+    await workspaceLifecycle.transferWorkspaceOwnership(
+      id,
+      workspaceId,
+      transferWorkspaceOwnershipSchema.parse(request.body),
+    );
     return reply.status(204).send();
   });
 

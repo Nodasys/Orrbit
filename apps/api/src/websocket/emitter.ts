@@ -209,6 +209,16 @@ export function emitDurableSyncEvent(event: SyncEventDTO): void {
   io?.to(room).emit(SOCKET_EVENTS.SYNC_EVENT, event);
 }
 
+export function emitFeatureFlagsChanged(payload: {
+  revision: number;
+  critical: boolean;
+}): void {
+  io?.emit(SOCKET_EVENTS.FEATURE_FLAGS_CHANGED, {
+    ...payload,
+    changedAt: new Date().toISOString(),
+  });
+}
+
 export function revokeWorkspaceRoom(userId: string, workspaceId: string): void {
   void io?.in(userRoom(userId)).socketsLeave(workspaceRoom(workspaceId));
 }

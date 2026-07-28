@@ -12,6 +12,8 @@ import {
   getMemberDisplayNames,
   mentionMessageSelect,
 } from "../messages/mention.service.js";
+import { isFeatureEnabled } from "../feature-flags/feature-flag.service.js";
+import { getInstalledVersion } from "../../lib/version.js";
 
 const PREVIEW_USER_AGENT = "OrrbitLinkPreview/1.0";
 const MAX_REDIRECTS = 3;
@@ -242,6 +244,14 @@ export async function getOrFetchLinkPreview(
   urlStr: string,
 ): Promise<LinkPreviewDTO> {
   await enforceRateLimit(rateLimitKey("link-preview", userId), 30, 60);
+  if (
+    !(await isFeatureEnabled("linkPreviews", {
+      userId,
+      backendVersion: getInstalledVersion(),
+    }))
+  ) {
+    return buildFailedPreview(urlStr, "Link previews are temporarily disabled");
+  }
 
   let url: URL;
   try {
@@ -330,6 +340,15 @@ export async function attachLinkPreviewsToMessage(
   userId: string,
   content: string,
 ): Promise<void> {
+  if (
+    !(await isFeatureEnabled("linkPreviews", {
+      userId,
+      workspaceId,
+      backendVersion: getInstalledVersion(),
+    }))
+  ) {
+    return;
+  }
   const urls = extractUrls(content, 2);
   if (urls.length === 0) return;
 

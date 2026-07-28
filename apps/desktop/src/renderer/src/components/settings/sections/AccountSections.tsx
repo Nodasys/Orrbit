@@ -322,6 +322,8 @@ export function SecuritySection() {
   const [disableOpen, setDisableOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [deleteConfirmation, setDeleteConfirmation] = useState("");
+  const [eraseDeletedAccountData, setEraseDeletedAccountData] = useState(true);
 
   const [twoFactorSetupPassword, setTwoFactorSetupPassword] = useState("");
   const [twoFactorVerifyCode, setTwoFactorVerifyCode] = useState("");
@@ -906,12 +908,18 @@ export function SecuritySection() {
         onCancel={() => {
           setDeleteOpen(false);
           setConfirmPassword("");
+          setDeleteConfirmation("");
         }}
         onConfirm={() => {
-          void deleteAccount(confirmPassword).then((ok) => {
+          void deleteAccount(
+            confirmPassword,
+            deleteConfirmation,
+            eraseDeletedAccountData,
+          ).then((ok) => {
             if (ok) {
               setDeleteOpen(false);
               setConfirmPassword("");
+              setDeleteConfirmation("");
             }
           });
         }}
@@ -922,6 +930,19 @@ export function SecuritySection() {
           value={confirmPassword}
           onChange={setConfirmPassword}
         />
+        <TextFieldRow
+          label={`Type DELETE ${profile?.username ?? ""}`}
+          value={deleteConfirmation}
+          onChange={setDeleteConfirmation}
+        />
+        <label className="flex items-center gap-2 text-sm text-content-muted">
+          <input
+            type="checkbox"
+            checked={eraseDeletedAccountData}
+            onChange={(event) => setEraseDeletedAccountData(event.target.checked)}
+          />
+          Remove this account's offline drafts, queue, attachments, and cache from this device
+        </label>
       </ConfirmDialog>
     </div>
   );

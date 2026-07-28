@@ -86,7 +86,11 @@ interface SettingsState {
   revokeSession: (sessionId: string) => Promise<boolean>;
   revokeOtherSessions: (keepSessionId?: string) => Promise<boolean>;
   disableAccount: (password: string) => Promise<boolean>;
-  deleteAccount: (password: string) => Promise<boolean>;
+  deleteAccount: (
+    password: string,
+    confirmation: string,
+    eraseLocalData: boolean,
+  ) => Promise<boolean>;
   loadActivity: (reset?: boolean) => Promise<void>;
   refreshExports: () => Promise<void>;
   requestExport: (input: ExportSectionsInput) => Promise<boolean>;
@@ -427,11 +431,15 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     }
   },
 
-  async deleteAccount(password) {
+  async deleteAccount(password, confirmation, eraseLocalData) {
     set({ saveState: "saving", error: null });
     try {
-      await api.deleteAccount(password);
-      await useAuthStore.getState().logout();
+      const receipt = await api.deleteAccount({ password, confirmation });
+      sessionStorage.setItem(
+        "orrbit:last-account-deletion-receipt",
+        JSON.stringify(receipt),
+      );
+      await useAuthStore.getState().logout({ eraseLocalData });
       return true;
     } catch (error) {
       set({ saveState: "error", error: message(error) });

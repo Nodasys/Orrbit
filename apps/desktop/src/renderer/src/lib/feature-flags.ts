@@ -1,3 +1,12 @@
+import {
+  SOCKET_EVENTS,
+  type FeatureFlagSnapshotDTO,
+} from "@orrbit/shared";
+import { api } from "./api.js";
+import { config } from "./config.js";
+import { socketManager } from "./socket.js";
+import { isFeatureSnapshotUsable } from "./feature-flags-core.js";
+
 /**
  * Central feature flags for incomplete or optional major features.
  * Flags gate navigation, enabled state, and explanatory copy — not permissions.
@@ -18,7 +27,15 @@ export type FeatureFlagId =
   | "backupsUi"
   | "diagnosticsUi"
   | "usageAnalytics"
-  | "profileDiscovery";
+  | "profileDiscovery"
+  | "linkPreviews"
+  | "largeUploads"
+  | "resumableUploads"
+  | "eventStreamSync"
+  | "mediaProcessing"
+  | "interactiveNotifications"
+  | "experimentalSearch"
+  | "backendCompatibility";
 
 const DEFAULTS: Record<FeatureFlagId, boolean> = {
   voiceCalls: false,
@@ -36,7 +53,73 @@ const DEFAULTS: Record<FeatureFlagId, boolean> = {
   diagnosticsUi: true,
   usageAnalytics: false,
   profileDiscovery: false,
+  linkPreviews: false,
+  largeUploads: false,
+  resumableUploads: false,
+  eventStreamSync: false,
+  mediaProcessing: false,
+  interactiveNotifications: false,
+  experimentalSearch: false,
+  backendCompatibility: false,
 };
+
+let snapshot: FeatureFlagSnapshotDTO | null = null;
+let activeAccountId: string | null = null;
+const listeners = new Set<() => void>();
+
+function cacheKey(accountId: string): string {
+  return `orrbit:features:${encodeURIComponent(config.apiBase)}:${accountId}`;
+}
+
+function usable(value: FeatureFlagSnapshotDTO | null): value is FeatureFlagSnapshotDTO {
+  return isFeatureSnapshotUsable(value);
+}
+
+function publish(value: FeatureFlagSnapshotDTO | null): void {
+  snapshot = value;
+  for (const listener of listeners) listener();
+}
+
+export async function hydrateFeatureFlags(accountId: string): Promise<void> {
+  activeAccountId = accountId;
+  try {
+    const value = await api.getFeatureFlags();
+    localStorage.setItem(cacheKey(accountId), JSON.stringify(value));
+    publish(value);
+  } catch {
+    try {
+      const cached = JSON.parse(
+        localStorage.getItem(cacheKey(accountId)) ?? "null",
+      ) as FeatureFlagSnapshotDTO | null;
+      publish(usable(cached) ? cached : null);
+    } catch {
+      publish(null);
+    }
+  }
+}
+
+export function subscribeFeatureFlags(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function resetFeatureFlags(): void {
+  activeAccountId = null;
+  publish(null);
+}
+
+export function eraseFeatureFlagCache(accountId: string): void {
+  localStorage.removeItem(cacheKey(accountId));
+  if (activeAccountId === accountId) resetFeatureFlags();
+}
+
+socketManager.bindSocket("feature-flags", (socket) => {
+  const refresh = () => {
+    if (activeAccountId) void hydrateFeatureFlags(activeAccountId);
+  };
+  socket.on(SOCKET_EVENTS.FEATURE_FLAGS_CHANGED, refresh);
+  return () => socket.off(SOCKET_EVENTS.FEATURE_FLAGS_CHANGED, refresh);
+});
 
 /** Optional overrides via Vite env: VITE_FF_VOICE_CALLS=1 */
 function envOverride(id: FeatureFlagId): boolean | undefined {
@@ -48,7 +131,14 @@ function envOverride(id: FeatureFlagId): boolean | undefined {
 }
 
 export function isFeatureEnabled(id: FeatureFlagId): boolean {
+  if (usable(snapshot) && Object.hasOwn(snapshot.flags, id)) {
+    return snapshot.flags[id] ?? false;
+  }
   return envOverride(id) ?? DEFAULTS[id];
+}
+
+export function hasFeatureFlagSnapshot(): boolean {
+  return usable(snapshot);
 }
 
 export function featureReason(id: FeatureFlagId): string {
@@ -68,6 +158,14 @@ export function featureReason(id: FeatureFlagId): string {
     diagnosticsUi: "Diagnostics tools are available in Advanced.",
     usageAnalytics: "Usage analytics are not collected yet.",
     profileDiscovery: "Profile discovery controls are not enforced yet.",
+    linkPreviews: "Link previews are disabled by your instance administrator.",
+    largeUploads: "Large uploads are disabled by your instance administrator.",
+    resumableUploads: "Resumable uploads are disabled by your instance administrator.",
+    eventStreamSync: "Event stream synchronization is unavailable.",
+    mediaProcessing: "Media processing is disabled by your instance administrator.",
+    interactiveNotifications: "Interactive notifications are unavailable.",
+    experimentalSearch: "Experimental search is disabled.",
+    backendCompatibility: "The backend is temporarily unavailable for normal use.",
   };
-  return reasons[id];
+  return snapshot?.reasons[id] ?? reasons[id];
 }

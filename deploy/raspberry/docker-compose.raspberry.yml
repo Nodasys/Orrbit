@@ -63,6 +63,7 @@ services:
     image: orrbit-rpi-api:latest
     container_name: orrbit-rpi-api
     restart: unless-stopped
+    stop_grace_period: 60s
     depends_on:
       postgres:
         condition: service_healthy
@@ -120,6 +121,7 @@ services:
     image: orrbit-rpi-api:latest
     container_name: orrbit-rpi-media-worker
     restart: unless-stopped
+    stop_grace_period: 60s
     depends_on:
       api:
         condition: service_healthy

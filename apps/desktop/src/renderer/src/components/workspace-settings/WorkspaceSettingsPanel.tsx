@@ -695,10 +695,17 @@ function DangerSection() {
     s.workspaces.find((item) => item.id === s.activeWorkspaceId) ?? null,
   );
   const deleteWorkspaceById = useChatStore((s) => s.deleteWorkspaceById);
+  const cancelWorkspaceDeletion = useChatStore((s) => s.cancelWorkspaceDeletion);
+  const workspaceMembers = useChatStore((s) => s.workspaceMembers);
+  const loadWorkspaces = useChatStore((s) => s.loadWorkspaces);
+  const currentUserId = useAuthStore((s) => s.user?.id ?? null);
   const closeWorkspaceSettings = useWorkspaceSettingsStore((s) => s.closeWorkspaceSettings);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [transferTargetId, setTransferTargetId] = useState("");
 
   const leave = async () => {
     if (!workspace) return;
@@ -723,10 +730,92 @@ function DangerSection() {
           {t("workspaceSettings.leaveWorkspace")}
         </Button>
       )}
-      {workspace?.role === "owner" && (
-        <Button variant="danger" onClick={() => setConfirmDelete(true)}>
-          {t("workspaceSettings.deleteWorkspace")}
-        </Button>
+      {workspace?.role === "owner" && workspace.lifecycleState === "active" && (
+        <div className="space-y-3 rounded-lg border border-danger/30 p-3">
+          <Input
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder="Account password"
+          />
+          <Input
+            value={confirmation}
+            onChange={(event) => setConfirmation(event.target.value)}
+            placeholder={`Type DELETE ${workspace.name}`}
+          />
+          <Button variant="danger" onClick={() => setConfirmDelete(true)}>
+            {t("workspaceSettings.deleteWorkspace")}
+          </Button>
+        </div>
+      )}
+      {workspace?.role === "owner" && workspace.lifecycleState === "deletion_pending" && (
+        <div className="space-y-3 rounded-lg border border-warning/30 p-3">
+          <p className="text-sm text-content-muted">
+            Deletion is scheduled for {workspace.deletionScheduledAt
+              ? new Date(workspace.deletionScheduledAt).toLocaleString()
+              : "the cooling-off deadline"}.
+          </p>
+          <Input
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder="Account password"
+          />
+          <Button
+            variant="ghost"
+            loading={loading}
+            onClick={async () => {
+              if (!workspace) return;
+              setLoading(true);
+              await cancelWorkspaceDeletion(workspace.id, password);
+              setLoading(false);
+            }}
+          >
+            Cancel workspace deletion
+          </Button>
+        </div>
+      )}
+      {workspace?.role === "owner" && workspace.lifecycleState === "active" && (
+        <div className="space-y-3 rounded-lg border border-border p-3">
+          <p className="text-sm font-medium">Transfer ownership</p>
+          <select
+            className={selectFieldClass}
+            value={transferTargetId}
+            onChange={(event) => setTransferTargetId(event.target.value)}
+          >
+            <option value="">Select an active member</option>
+            {workspaceMembers
+              .filter((member) => member.user.id !== currentUserId)
+              .map((member) => (
+                <option key={member.user.id} value={member.user.id}>
+                  {member.workspaceDisplayName ?? member.user.displayName ?? member.user.username}
+                </option>
+              ))}
+          </select>
+          <Button
+            variant="ghost"
+            loading={loading}
+            disabled={!transferTargetId || !password}
+            onClick={async () => {
+              if (!workspace) return;
+              const exact = window.prompt(`Type TRANSFER ${workspace.name}`);
+              if (!exact) return;
+              setLoading(true);
+              try {
+                await api.transferWorkspaceOwnership(workspace.id, {
+                  targetUserId: transferTargetId,
+                  password,
+                  confirmation: exact,
+                });
+                await loadWorkspaces();
+              } finally {
+                setLoading(false);
+              }
+            }}
+          >
+            Transfer ownership
+          </Button>
+        </div>
       )}
       <ConfirmDialog
         open={confirmLeave}
@@ -749,7 +838,10 @@ function DangerSection() {
         onConfirm={async () => {
           if (!workspace) return;
           setLoading(true);
-          const ok = await deleteWorkspaceById(workspace.id);
+          const ok = await deleteWorkspaceById(workspace.id, {
+            password,
+            confirmation,
+          });
           setLoading(false);
           if (ok) {
             setConfirmDelete(false);

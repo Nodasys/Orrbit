@@ -12,6 +12,7 @@ import {
   OFFLINE_OUTBOX_LIMIT,
   emptyOfflineAccount,
   recoverOfflineStore,
+  clearOfflineAccount,
   validateAccountId,
   validateAttachment,
   validateCache,
@@ -275,9 +276,7 @@ export function registerOfflineStoreHandlers(ipcMain: IpcMain): void {
   );
   ipcMain.handle(OFFLINE_CHANNELS.CLEAR_ACCOUNT, (_event, accountId: unknown) => {
     validateAccountId(accountId);
-    return mutate((state) => {
-      delete state.accounts[accountId];
-    });
+    return mutate((state) => Object.assign(state, clearOfflineAccount(state, accountId)));
   });
 }
 

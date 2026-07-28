@@ -29,10 +29,17 @@ export async function requireWorkspaceMembership(
 ): Promise<WorkspaceMembershipContext> {
   const membership = await prisma.workspaceMember.findUnique({
     where: { workspaceId_userId: { workspaceId, userId } },
-    select: { role: true, workspace: { select: { deletedAt: true } } },
+    select: {
+      role: true,
+      workspace: { select: { deletedAt: true, lifecycleState: true } },
+    },
   });
 
-  if (!membership || membership.workspace.deletedAt) {
+  if (
+    !membership ||
+    membership.workspace.deletedAt ||
+    membership.workspace.lifecycleState !== "active"
+  ) {
     // Do not leak existence of workspaces the user cannot see.
     throw new NotFoundError("Workspace not found");
   }
@@ -66,11 +73,21 @@ export async function requireWorkspacePermission(
       id: true,
       permissionOverrides: true,
       updatedAt: true,
-      workspace: { select: { deletedAt: true, permissionVersion: true } },
+      workspace: {
+        select: {
+          deletedAt: true,
+          lifecycleState: true,
+          permissionVersion: true,
+        },
+      },
       customRole: { select: { permissions: true } },
     },
   });
-  if (!membership || membership.workspace.deletedAt) {
+  if (
+    !membership ||
+    membership.workspace.deletedAt ||
+    membership.workspace.lifecycleState !== "active"
+  ) {
     throw new NotFoundError("Workspace not found");
   }
   const context = { workspaceId, userId, role: membership.role };
@@ -248,7 +265,7 @@ export async function requireWorkspaceUsers(
       workspaceId,
       userId: { in: uniqueIds },
       user: { deletedAt: null },
-      workspace: { deletedAt: null },
+      workspace: { deletedAt: null, lifecycleState: "active" },
     },
   });
   if (count !== uniqueIds.length) {

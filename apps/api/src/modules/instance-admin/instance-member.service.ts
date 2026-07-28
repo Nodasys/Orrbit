@@ -1,7 +1,7 @@
 import { BUILTIN_INSTANCE_ROLE_KEYS, INSTANCE_PERMISSIONS } from "@orrbit/shared";
 import { prisma } from "../../lib/prisma.js";
 import { ForbiddenError, NotFoundError } from "../../lib/errors.js";
-import { hashPassword } from "../../lib/password.js";
+import { hashPassword, verifyPassword } from "../../lib/password.js";
 import { isPrismaUniqueViolation, mapPrismaUniqueViolation } from "../../lib/prisma-errors.js";
 import { ConflictError } from "../../lib/errors.js";
 import { recordSecurityAudit } from "../../lib/security-audit.js";
@@ -14,6 +14,21 @@ import {
 import { fetchInstanceRoles } from "./instance-role.service.js";
 import type { InstanceMemberDTO } from "@orrbit/shared";
 import { validateUsernameFormat } from "@orrbit/shared";
+import { enqueueLifecycleJob } from "../lifecycle/job.service.js";
+
+async function assertNoOwnedWorkspaces(userId: string): Promise<void> {
+  const owned = await prisma.workspace.count({
+    where: {
+      ownerId: userId,
+      lifecycleState: { in: ["active", "deletion_pending", "deleting"] },
+    },
+  });
+  if (owned > 0) {
+    throw new ConflictError(
+      "Transfer or delete owned workspaces before changing this account state",
+    );
+  }
+}
 
 export async function listInstanceMembers(actorId: string, query?: string): Promise<InstanceMemberDTO[]> {
   const actor = await loadInstanceAuthSubject(actorId);
@@ -74,6 +89,7 @@ export async function disableInstanceMember(actorId: string, targetUserId: strin
   if (!canManageUser(actor, target) || !hasPermission(actor, INSTANCE_PERMISSIONS.DISABLE_USERS)) {
     throw new ForbiddenError("You cannot disable this user");
   }
+  await assertNoOwnedWorkspaces(targetUserId);
   const now = new Date();
   await prisma.$transaction([
     prisma.user.update({
@@ -163,7 +179,11 @@ export async function setRegistrationPolicy(
   });
 }
 
-export async function deleteInstanceMember(actorId: string, targetUserId: string): Promise<void> {
+export async function deleteInstanceMember(
+  actorId: string,
+  targetUserId: string,
+  input: { password: string; confirmation: string },
+): Promise<void> {
   const [actor, target] = await Promise.all([
     loadInstanceAuthSubject(actorId),
     loadInstanceAuthSubject(targetUserId),
@@ -172,25 +192,56 @@ export async function deleteInstanceMember(actorId: string, targetUserId: string
   if (!canManageUser(actor, target) || !hasPermission(actor, INSTANCE_PERMISSIONS.DELETE_USERS)) {
     throw new ForbiddenError("You cannot delete this user");
   }
-  const now = new Date();
-  await prisma.$transaction([
-    prisma.user.update({
-      where: { id: targetUserId },
-      data: { deletedAt: now, disabledAt: now, accountState: "deleted" },
-    }),
-    prisma.refreshToken.updateMany({
-      where: { userId: targetUserId, revokedAt: null },
-      data: { revokedAt: now },
-    }),
-    prisma.userSession.updateMany({
-      where: { userId: targetUserId, revokedAt: null },
-      data: { revokedAt: now },
-    }),
+  const [actorRow, targetRow] = await Promise.all([
+    prisma.user.findUnique({ where: { id: actorId } }),
+    prisma.user.findUnique({ where: { id: targetUserId } }),
   ]);
+  if (!actorRow || !(await verifyPassword(actorRow.passwordHash, input.password))) {
+    throw new ForbiddenError("Operator reauthentication failed");
+  }
+  if (!targetRow || input.confirmation !== `DELETE ${targetRow.username}`) {
+    throw new ForbiddenError(`Type DELETE ${targetRow?.username ?? "username"} to confirm`);
+  }
+  if (targetRow.accountState !== "active") {
+    throw new ConflictError("Only an active account can enter pending deletion");
+  }
+  await assertNoOwnedWorkspaces(targetUserId);
+  const now = new Date();
+  const scheduledAt = new Date(now.getTime() + 7 * 86_400_000);
+  const job = await prisma.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: targetUserId },
+      data: {
+        accountState: "deletion_pending",
+        deletionRequestedAt: now,
+        deletionScheduledAt: scheduledAt,
+      },
+    });
+    await tx.refreshToken.updateMany({
+      where: { userId: targetUserId, revokedAt: null },
+      data: { revokedAt: now },
+    });
+    await tx.userSession.updateMany({
+      where: { userId: targetUserId, revokedAt: null },
+      data: { revokedAt: now },
+    });
+    return enqueueLifecycleJob(
+      {
+        type: "account_deletion",
+        targetType: "user",
+        targetId: targetUserId,
+        requestedById: actorId,
+        idempotencyKey: `operator-account-deletion:${targetUserId}:${now.toISOString()}`,
+        phase: "validate",
+        runAfter: scheduledAt,
+      },
+      tx,
+    );
+  });
   await recordSecurityAudit({
     userId: actorId,
-    action: "instance.member_deleted",
-    metadata: { targetUserId },
+    action: "instance.member_deletion_requested",
+    metadata: { targetUserId, jobId: job.id, scheduledAt: scheduledAt.toISOString() },
   });
 }
 

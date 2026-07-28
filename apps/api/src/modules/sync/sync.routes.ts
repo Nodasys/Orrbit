@@ -1,14 +1,38 @@
 import type { FastifyInstance } from "fastify";
 import {
+  CLIENT_CAPABILITIES,
   confirmSyncCursorSchema,
   syncEventsQuerySchema,
   syncScopeParamsSchema,
 } from "@orrbit/shared";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import * as sync from "./sync.service.js";
+import { assertClientCapability, clientDescriptorFromHeaders } from "../compatibility/compatibility.service.js";
+import { isFeatureEnabled } from "../feature-flags/feature-flag.service.js";
+import { getInstalledVersion } from "../../lib/version.js";
+import { ServiceUnavailableError } from "../../lib/errors.js";
 
 export async function syncRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", authenticate);
+  app.addHook("preHandler", async (request) => {
+    assertClientCapability(request.headers, CLIENT_CAPABILITIES.EVENT_STREAM_SYNC);
+    const descriptor = clientDescriptorFromHeaders(request.headers);
+    if (
+      !(await isFeatureEnabled("eventStreamSync", {
+        userId: requireUser(request).id,
+        platform: descriptor.platform,
+        channel: descriptor.channel,
+        clientVersion: descriptor.clientVersion,
+        capabilities: descriptor.capabilities,
+        backendVersion: getInstalledVersion(),
+      }))
+    ) {
+      throw new ServiceUnavailableError(
+        "Event-stream synchronization is temporarily unavailable; use normal refresh",
+        "EVENT_STREAM_SYNC_DISABLED",
+      );
+    }
+  });
 
   app.get("/sync/scopes", async (request) => ({
     scopes: await sync.listSyncScopes(requireUser(request).id),

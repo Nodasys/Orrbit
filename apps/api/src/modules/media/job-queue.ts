@@ -97,6 +97,24 @@ export async function completeJob(jobId: string): Promise<void> {
   increment("orrbit_media_jobs_completed_total");
 }
 
+export async function deferJob(
+  jobId: string,
+  reason: string,
+  delayMs = 60_000,
+): Promise<void> {
+  await prisma.mediaProcessingJob.update({
+    where: { id: jobId },
+    data: {
+      status: "queued",
+      attempts: { decrement: 1 },
+      lastError: reason.slice(0, 1_000),
+      lockedAt: null,
+      lockedBy: null,
+      runAfter: new Date(Date.now() + delayMs),
+    },
+  });
+}
+
 export async function failJob(
   jobId: string,
   error: string,

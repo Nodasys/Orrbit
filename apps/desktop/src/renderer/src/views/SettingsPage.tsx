@@ -115,7 +115,16 @@ export function SettingsPage() {
           </h1>
         </div>
         <div className="app-no-drag flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={() => void logout()}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              const eraseLocalData = window.confirm(
+                "Remove this account's encrypted offline drafts, queued messages, and cache from this device?\n\nOK removes them. Cancel signs out but preserves them.",
+              );
+              void logout({ eraseLocalData });
+            }}
+          >
             {t("settings.logout", { defaultValue: "Log out" })}
           </Button>
           <Button

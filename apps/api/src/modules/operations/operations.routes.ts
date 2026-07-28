@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { INSTANCE_PERMISSIONS } from "@orrbit/shared";
+import { CLIENT_CAPABILITIES, INSTANCE_PERMISSIONS } from "@orrbit/shared";
 import { env } from "../../config/env.js";
 import { authenticate } from "../../middlewares/authenticate.js";
 import { enforceRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
@@ -23,6 +23,13 @@ import {
 import { runMediaCleanup } from "../media/cleanup.service.js";
 import { prisma } from "../../lib/prisma.js";
 import { getMediaSettings } from "../media/quota.service.js";
+import {
+  featureFlagRuleSchema,
+  listFeatureFlagAudit,
+  listFeatureFlags,
+  updateFeatureFlag,
+} from "../feature-flags/feature-flag.service.js";
+import { enqueueDailyRetention } from "../lifecycle/retention.service.js";
 
 const reauthSchema = z.object({
   password: z.string().min(1).max(200),
@@ -57,6 +64,43 @@ const mediaSettingsSchema = reauthSchema.extend({
   maxTemporaryBytes: z.number().int().positive().optional(),
   maxUserDailyUploadBytes: z.number().int().positive().optional(),
   maxWorkspaceDailyUploadBytes: z.number().int().positive().optional(),
+});
+const capabilityValues = Object.values(CLIENT_CAPABILITIES) as [
+  (typeof CLIENT_CAPABILITIES)[keyof typeof CLIENT_CAPABILITIES],
+  ...(typeof CLIENT_CAPABILITIES)[keyof typeof CLIENT_CAPABILITIES][],
+];
+const featureFlagIdSchema = z.object({
+  flagId: z.string().regex(/^[A-Za-z][A-Za-z0-9_.-]{1,79}$/),
+});
+const featureFlagSchema = reauthSchema.extend({
+  description: z.string().trim().min(1).max(500),
+  owner: z.string().trim().min(1).max(100),
+  defaultValue: z.boolean(),
+  safeFallback: z.boolean(),
+  scope: z.enum([
+    "global",
+    "platform",
+    "client_version",
+    "backend_version",
+    "account",
+    "workspace",
+    "percentage",
+    "internal",
+    "channel",
+  ]),
+  rules: z.array(featureFlagRuleSchema).max(100).default([]),
+  requiredCapabilities: z.array(z.enum(capabilityValues)).max(capabilityValues.length).default([]),
+  expiresAt: z.string().datetime().nullable().optional(),
+  reviewAt: z.string().datetime().nullable().optional(),
+  reason: z.string().trim().max(500).optional(),
+});
+const retentionPolicyIdSchema = z.object({
+  policyId: z.string().regex(/^[a-z][a-z0-9_]{1,79}$/),
+});
+const retentionPolicySchema = reauthSchema.extend({
+  retentionDays: z.number().int().min(0).max(36500),
+  enabled: z.boolean(),
+  protectedActionPrefixes: z.array(z.string().trim().min(1).max(100)).max(50),
 });
 
 function serializeMediaSettings(settings: Awaited<ReturnType<typeof getMediaSettings>>) {
@@ -132,6 +176,105 @@ export async function operationsRoutes(app: FastifyInstance): Promise<void> {
     operator.get("/operations/media/settings", async (request) => {
       await requireOperator(request, INSTANCE_PERMISSIONS.MANAGE_STORAGE_SETTINGS);
       return { settings: serializeMediaSettings(await getMediaSettings()) };
+    });
+    operator.get("/operations/features", async (request) => {
+      await requireOperator(request, INSTANCE_PERMISSIONS.MANAGE_ADVANCED_SETTINGS);
+      return { flags: await listFeatureFlags() };
+    });
+    operator.get("/operations/lifecycle", async (request) => {
+      await requireOperator(request, INSTANCE_PERMISSIONS.VIEW_AUDIT_LOG);
+      const [jobs, policies] = await Promise.all([
+        prisma.lifecycleJob.findMany({
+          orderBy: { createdAt: "desc" },
+          take: 100,
+        }),
+        prisma.retentionPolicy.findMany({ orderBy: { id: "asc" } }),
+      ]);
+      return {
+        jobs: jobs.map((job) => ({
+          ...job,
+          runAfter: job.runAfter.toISOString(),
+          lockedAt: job.lockedAt?.toISOString() ?? null,
+          completedAt: job.completedAt?.toISOString() ?? null,
+          createdAt: job.createdAt.toISOString(),
+          updatedAt: job.updatedAt.toISOString(),
+          publicTokenHash: undefined,
+        })),
+        policies,
+      };
+    });
+    operator.put("/operations/retention/:policyId", async (request) => {
+      const { policyId } = retentionPolicyIdSchema.parse(request.params);
+      const input = retentionPolicySchema.parse(request.body);
+      const actorId = await requireOperatorReauthentication(
+        request,
+        input,
+        INSTANCE_PERMISSIONS.MANAGE_ADVANCED_SETTINGS,
+      );
+      const updated = await prisma.retentionPolicy.update({
+        where: { id: policyId },
+        data: {
+          retentionDays: input.retentionDays,
+          enabled: input.enabled,
+          protectedActionPrefixes: input.protectedActionPrefixes,
+        },
+      });
+      await recordSecurityAudit({
+        userId: actorId,
+        action: "operator.retention_policy_updated",
+        metadata: { policyId, retentionDays: input.retentionDays, enabled: input.enabled },
+      });
+      return { policy: updated };
+    });
+    operator.post("/operations/retention/run", async (request, reply) => {
+      const input = reauthSchema.parse(request.body);
+      await requireOperatorReauthentication(
+        request,
+        input,
+        INSTANCE_PERMISSIONS.MANAGE_ADVANCED_SETTINGS,
+      );
+      const job = await enqueueDailyRetention(new Date(), `:manual:${Date.now()}`);
+      return reply.status(202).send({ jobId: job.id });
+    });
+    operator.get("/operations/features/:flagId/audit", async (request) => {
+      await requireOperator(request, INSTANCE_PERMISSIONS.VIEW_AUDIT_LOG);
+      const { flagId } = featureFlagIdSchema.parse(request.params);
+      return { history: await listFeatureFlagAudit(flagId) };
+    });
+    operator.put("/operations/features/:flagId", async (request) => {
+      const { flagId } = featureFlagIdSchema.parse(request.params);
+      const input = featureFlagSchema.parse(request.body);
+      const actorId = await requireOperatorReauthentication(
+        request,
+        input,
+        INSTANCE_PERMISSIONS.MANAGE_ADVANCED_SETTINGS,
+      );
+      const flag = await updateFeatureFlag({
+        id: flagId,
+        actorId,
+        description: input.description,
+        owner: input.owner,
+        defaultValue: input.defaultValue,
+        safeFallback: input.safeFallback,
+        scope: input.scope,
+        rules: input.rules,
+        requiredCapabilities: input.requiredCapabilities,
+        expiresAt:
+          input.expiresAt === undefined
+            ? undefined
+            : input.expiresAt === null
+              ? null
+              : new Date(input.expiresAt),
+        reviewAt:
+          input.reviewAt === undefined
+            ? undefined
+            : input.reviewAt === null
+              ? null
+              : new Date(input.reviewAt),
+        reason: input.reason,
+      });
+      await auditOperatorAction(request, "operator.feature_flag_changed", flagId, "success");
+      return { flag };
     });
     operator.patch("/operations/media/settings", async (request) => {
       const input = mediaSettingsSchema.parse(request.body);

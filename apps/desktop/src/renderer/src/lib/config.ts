@@ -1,3 +1,9 @@
+import {
+  ORRBIT_API_COMPATIBILITY_VERSION,
+  ORRBIT_DESKTOP_CAPABILITIES,
+  ORRBIT_LOCAL_DATA_SCHEMA_VERSION,
+} from "@orrbit/shared";
+
 /** Renderer runtime configuration. Override via VITE_* env files at the repo root. */
 const DEFAULT_API_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:4000").replace(/\/+$/, "");
 const DEFAULT_SOCKET_URL = (import.meta.env.VITE_SOCKET_URL ?? DEFAULT_API_URL).replace(/\/+$/, "");
@@ -18,6 +24,13 @@ export function resetRuntimeEndpoints(): void {
 
 export const config = {
   clientVersion: import.meta.env.VITE_APP_VERSION ?? "0.1.0",
+  clientPlatform: "desktop",
+  clientChannel:
+    (import.meta.env.VITE_UPDATE_CHANNEL as "stable" | "beta" | "internal" | undefined) ??
+    "stable",
+  apiContractVersion: ORRBIT_API_COMPATIBILITY_VERSION,
+  localDataSchemaVersion: ORRBIT_LOCAL_DATA_SCHEMA_VERSION,
+  clientCapabilities: ORRBIT_DESKTOP_CAPABILITIES,
   get apiUrl() {
     return runtimeApiUrl;
   },

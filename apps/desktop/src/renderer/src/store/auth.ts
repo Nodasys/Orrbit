@@ -9,6 +9,14 @@ import { api, ApiError } from "../lib/api.js";
 import { connectionManager } from "../lib/connection-manager.js";
 import type { OrrbitSession } from "../types.js";
 import i18n from "../i18n/index.js";
+import { offlineAccountId } from "../lib/offline-account.js";
+import { outbox } from "../lib/outbox.js";
+import { syncManager } from "../lib/sync-manager.js";
+import {
+  eraseFeatureFlagCache,
+  resetFeatureFlags,
+} from "../lib/feature-flags.js";
+import { useCommandBindingsStore } from "../commands/bindings-store.js";
 
 type AuthStatus = "loading" | "authenticated" | "unauthenticated";
 
@@ -36,7 +44,7 @@ interface AuthState {
   login2fa: (input: Omit<Login2faInput, "challengeToken">) => Promise<boolean>;
   register: (input: RegisterInput) => Promise<boolean>;
   establishSession: (session: OrrbitSession) => Promise<void>;
-  logout: () => Promise<void>;
+  logout: (options?: { eraseLocalData?: boolean }) => Promise<void>;
   updateUser: (user: UserDTO) => Promise<void>;
   clearError: () => void;
   clearEmailVerificationPending: () => void;
@@ -268,11 +276,24 @@ export const useAuthStore = create<AuthState>((set, get) => {
       });
     },
 
-    async logout() {
+    async logout(options) {
+      const userId = get().user?.id ?? null;
+      if (options?.eraseLocalData && userId) {
+        await window.orrbit.offline.clearAccount(offlineAccountId(userId));
+        syncManager.eraseAccount(userId);
+        eraseFeatureFlagCache(userId);
+      } else {
+        resetFeatureFlags();
+      }
       await api.logout();
       api.setTokens(null);
       connectionManager.handleLoggedOut();
+      outbox.reset();
+      useCommandBindingsStore.getState().clearRecent();
       void import("./dm.js").then(({ useDmStore }) => useDmStore.getState().reset());
+      void import("./notifications.js").then(({ useNotificationStore }) =>
+        useNotificationStore.getState().reset(),
+      );
       set({
         status: "unauthenticated",
         user: null,

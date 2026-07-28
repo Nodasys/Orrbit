@@ -64,7 +64,11 @@ interface ChatState {
     workspaceId: string,
     input: import("@orrbit/shared").UpdateWorkspaceFeaturesInput,
   ) => Promise<boolean>;
-  deleteWorkspaceById: (workspaceId: string) => Promise<boolean>;
+  deleteWorkspaceById: (
+    workspaceId: string,
+    input: { password: string; confirmation: string },
+  ) => Promise<boolean>;
+  cancelWorkspaceDeletion: (workspaceId: string, password: string) => Promise<boolean>;
   updateChannelDetails: (
     channelId: string,
     input: import("@orrbit/shared").UpdateChannelInput,
@@ -669,16 +673,20 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
   },
 
-  async deleteWorkspaceById(workspaceId) {
+  async deleteWorkspaceById(workspaceId, input) {
     try {
-      await api.deleteWorkspace(workspaceId);
-      const remaining = get().workspaces.filter((workspace) => workspace.id !== workspaceId);
-      set({ workspaces: remaining });
-      if (get().activeWorkspaceId === workspaceId) {
-        const next = remaining[0]?.id;
-        if (next) await get().selectWorkspace(next);
-        else set({ activeWorkspaceId: null, channels: [], activeChannelId: null });
-      }
+      const { job } = await api.deleteWorkspace(workspaceId, input);
+      set((state) => ({
+        workspaces: state.workspaces.map((workspace) =>
+          workspace.id === workspaceId
+            ? {
+                ...workspace,
+                lifecycleState: "deletion_pending",
+                deletionScheduledAt: job.runAfter,
+              }
+            : workspace,
+        ),
+      }));
       return true;
     } catch (err) {
       set({ error: toMessage(err) });
@@ -871,6 +879,23 @@ export const useChatStore = create<ChatState>((set, get) => ({
       payload,
       createdAt: optimistic.createdAt,
     }).catch(() => markFailed());
+  },
+
+  async cancelWorkspaceDeletion(workspaceId, password) {
+    try {
+      await api.cancelWorkspaceDeletion(workspaceId, password);
+      set((state) => ({
+        workspaces: state.workspaces.map((workspace) =>
+          workspace.id === workspaceId
+            ? { ...workspace, lifecycleState: "active", deletionScheduledAt: null }
+            : workspace,
+        ),
+      }));
+      return true;
+    } catch (err) {
+      set({ error: toMessage(err) });
+      return false;
+    }
   },
 
   async applySyncEvent(event) {

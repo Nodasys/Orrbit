@@ -1,8 +1,10 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
+  CLIENT_CAPABILITIES,
   completeChunkedUploadSchema,
   createMediaUploadSessionSchema,
+  MEDIA_LIMITS,
   MEDIA_VARIANT_KINDS,
   type MediaVariantKind,
 } from "@orrbit/shared";
@@ -16,6 +18,11 @@ import * as quotaService from "./quota.service.js";
 import { retryAttachmentProcessing } from "./process.service.js";
 import { prisma } from "../../lib/prisma.js";
 import { toMediaAttachmentDTO } from "./media-mapper.js";
+import { assertClientCapability, clientDescriptorFromHeaders } from "../compatibility/compatibility.service.js";
+import { isFeatureEnabled } from "../feature-flags/feature-flag.service.js";
+import { getInstalledVersion } from "../../lib/version.js";
+import { ServiceUnavailableError } from "../../lib/errors.js";
+import { requireChannelAccess } from "../../lib/permissions.js";
 
 const mediaQuotaQuerySchema = z.object({ workspaceId: z.string().uuid().optional() });
 
@@ -25,6 +32,37 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
   app.post("/media/uploads", async (request) => {
     const body = createMediaUploadSessionSchema.parse(request.body);
     const userId = requireUser(request).id;
+    const workspaceId = body.channelId
+      ? (await requireChannelAccess(userId, body.channelId)).workspaceId
+      : undefined;
+    const descriptor = clientDescriptorFromHeaders(request.headers);
+    const flagContext = {
+      userId,
+      workspaceId,
+      platform: descriptor.platform,
+      channel: descriptor.channel,
+      clientVersion: descriptor.clientVersion,
+      capabilities: descriptor.capabilities,
+      backendVersion: getInstalledVersion(),
+    };
+    if (body.chunked) {
+      assertClientCapability(request.headers, CLIENT_CAPABILITIES.RESUMABLE_UPLOADS);
+      if (!(await isFeatureEnabled("resumableUploads", flagContext))) {
+        throw new ServiceUnavailableError(
+          "Resumable uploads are temporarily unavailable; your local file has not been removed",
+          "RESUMABLE_UPLOADS_DISABLED",
+        );
+      }
+    }
+    if (
+      body.sizeBytes > MEDIA_LIMITS.MAX_CHUNK_SIZE_BYTES &&
+      !(await isFeatureEnabled("largeUploads", flagContext))
+    ) {
+      throw new ServiceUnavailableError(
+        "Large uploads are temporarily unavailable; smaller files still work",
+        "LARGE_UPLOADS_DISABLED",
+      );
+    }
     await enforceDualRateLimit(
       rateLimitKey("media-session", userId),
       { limit: 20, windowSeconds: 60 },
@@ -52,6 +90,7 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.put("/media/uploads/:sessionId/chunks/:chunkIndex", async (request) => {
+    assertClientCapability(request.headers, CLIENT_CAPABILITIES.RESUMABLE_UPLOADS);
     await enforceRateLimit(rateLimitKey("media-chunk", requireUser(request).id), 300, 60);
     const { sessionId, chunkIndex } = request.params as { sessionId: string; chunkIndex: string };
     const index = Number(chunkIndex);
@@ -64,6 +103,7 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.post("/media/uploads/:sessionId/complete", async (request) => {
+    assertClientCapability(request.headers, CLIENT_CAPABILITIES.RESUMABLE_UPLOADS);
     await enforceRateLimit(rateLimitKey("media-complete", requireUser(request).id), 60, 60);
     const { sessionId } = request.params as { sessionId: string };
     const body = completeChunkedUploadSchema.parse(request.body ?? {});

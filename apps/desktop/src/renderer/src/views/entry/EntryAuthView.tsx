@@ -33,6 +33,7 @@ function LoginForm({ instanceName }: { instanceName?: string | null }) {
   const [showPassword, setShowPassword] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
   const [code, setCode] = useState("");
+  const [cancellationMessage, setCancellationMessage] = useState<string | null>(null);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -112,8 +113,32 @@ function LoginForm({ instanceName }: { instanceName?: string | null }) {
           </div>
           {capsLock && <FormAlert tone="info" message={t("entry.login.capsLock")} />}
           {auth.error && <FormAlert message={auth.error} />}
+          {cancellationMessage && (
+            <FormAlert tone="info" message={cancellationMessage} />
+          )}
           <Button type="submit" loading={auth.submitting} className="w-full">
             {t("entry.actions.signIn")}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            className="w-full"
+            disabled={!email || !password}
+            onClick={async () => {
+              try {
+                await api.cancelAccountDeletion(email, password);
+                setCancellationMessage(
+                  "Account deletion cancelled. You can sign in again.",
+                );
+                auth.clearError();
+              } catch (error) {
+                setCancellationMessage(
+                  error instanceof Error ? error.message : "Cancellation failed",
+                );
+              }
+            }}
+          >
+            Cancel pending account deletion
           </Button>
           {(startup.bootstrap?.registrationPolicy === "open" ||
             startup.bootstrap?.registrationPolicy === "approval_required") && (

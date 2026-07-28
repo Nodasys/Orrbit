@@ -35,6 +35,12 @@ import { usePreventWindowFileNavigation } from "../hooks/usePreventWindowFileNav
 import { useConnectionStore } from "../store/connection.js";
 import { useNotificationStore } from "../store/notifications.js";
 import { syncManager } from "../lib/sync-manager.js";
+import {
+  hydrateFeatureFlags,
+  hasFeatureFlagSnapshot,
+  isFeatureEnabled,
+  subscribeFeatureFlags,
+} from "../lib/feature-flags.js";
 
 export function AppShell() {
   const accountId = useAuthStore((s) =>
@@ -69,7 +75,10 @@ export function AppShell() {
   const lastError = useConnectionStore((s) => s.lastError);
   const logout = useAuthStore((s) => s.logout);
   const [createOpen, setCreateOpen] = useState(false);
+  const [, setFeatureRevision] = useState(0);
   const dmView = activeView === "dm" || activeSelection?.kind === "dm";
+  const backendTemporarilyUnavailable =
+    hasFeatureFlagSnapshot() && !isFeatureEnabled("backendCompatibility");
 
   usePresenceActivity();
   usePreventWindowFileNavigation();
@@ -92,6 +101,11 @@ export function AppShell() {
     void outbox.hydrate(accountId);
     return unsubscribe;
   }, [accountId]);
+
+  useEffect(() => {
+    if (syncAccountId) void hydrateFeatureFlags(syncAccountId);
+    return subscribeFeatureFlags(() => setFeatureRevision((value) => value + 1));
+  }, [syncAccountId]);
 
   useEffect(() => {
     if (!syncAccountId) {
@@ -240,6 +254,15 @@ export function AppShell() {
 
   return (
     <div className="relative flex h-full min-w-[860px] w-full overflow-hidden bg-bg">
+      {backendTemporarilyUnavailable && (
+        <div
+          role="alert"
+          className="fixed inset-x-0 top-0 z-[101] border-b border-danger/40 bg-bg-panel px-4 py-2 text-center text-sm text-content shadow-md"
+        >
+          This instance has temporarily paused normal client operations. Drafts and queued
+          messages remain on this device and will retry after compatibility is restored.
+        </div>
+      )}
       <WorkspaceRail />
       {!operationsDeskCollapsed && <NavigationSidebar />}
       {dmView ? (

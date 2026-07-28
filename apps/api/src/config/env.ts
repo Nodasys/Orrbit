@@ -88,6 +88,8 @@ const envSchema = z.object({
     .string()
     .default("")
     .transform((value) => value.split(",").map((entry) => entry.trim()).filter(Boolean)),
+  MIN_SUPPORTED_CLIENT_VERSION: z.string().regex(/^\d+\.\d+\.\d+(?:[-+].*)?$/).default("0.1.0"),
+  RECOMMENDED_CLIENT_VERSION: z.string().regex(/^\d+\.\d+\.\d+(?:[-+].*)?$/).default("0.1.0"),
   ALERT_WEBHOOK_URL: z.string().url().optional(),
   ALERT_COOLDOWN_MINUTES: z.coerce.number().int().positive().max(1440).default(60),
 

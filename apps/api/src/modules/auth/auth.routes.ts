@@ -18,6 +18,8 @@ import {
   usernameCheckQuerySchema,
   changeUsernameSchema,
   completeOnboardingSchema,
+  cancelAccountDeletionSchema,
+  exportDownloadTokenSchema,
 } from "@orrbit/shared";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import { enforceRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
@@ -27,6 +29,21 @@ import * as twoFactor from "./two-factor.service.js";
 import * as usernameService from "./username.service.js";
 import * as passwordRecovery from "./password-recovery.service.js";
 import * as inviteService from "../workspaces/invite.service.js";
+import { compatibilityFromHeaders } from "../compatibility/compatibility.service.js";
+import {
+  cancelAccountDeletion,
+  getAccountDeletionStatus,
+} from "../lifecycle/account-lifecycle.service.js";
+
+async function authResponse<T extends object>(
+  request: { headers: Record<string, string | string[] | undefined> },
+  result: T,
+) {
+  return {
+    ...result,
+    compatibility: await compatibilityFromHeaders(request.headers),
+  };
+}
 
 function sessionMetadata(request: {
   headers: Record<string, string | string[] | undefined>;
@@ -52,6 +69,20 @@ function auditContext(request: { ip: string; headers: Record<string, string | st
 }
 
 export async function authRoutes(app: FastifyInstance): Promise<void> {
+  app.post("/auth/account-deletion/cancel", async (request, reply) => {
+    await enforceRateLimit(rateLimitKey("account-deletion-cancel", request.ip), 5, 300);
+    const input = cancelAccountDeletionSchema.parse(request.body);
+    await cancelAccountDeletion(input.identifier, input.password);
+    return reply.status(204).send();
+  });
+
+  app.get("/auth/account-deletion/:jobId", async (request) => {
+    await enforceRateLimit(rateLimitKey("account-deletion-status", request.ip), 30, 60);
+    const { jobId } = request.params as { jobId: string };
+    const { token } = exportDownloadTokenSchema.parse(request.query);
+    return { job: await getAccountDeletionStatus(jobId, token) };
+  });
+
   app.get("/auth/invitations/:token", async (request, reply) => {
     await enforceRateLimit(rateLimitKey("invite-preview", request.ip), 30, 60);
     const { token } = request.params as { token: string };
@@ -73,13 +104,13 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   app.post("/auth/register", async (request, reply) => {
     const input = registerSchema.parse(request.body);
     const result = await authService.register(input, sessionMetadata(request));
-    return reply.status(201).send(result);
+    return reply.status(201).send(await authResponse(request, result));
   });
 
   app.post("/auth/login", async (request, reply) => {
     const input = loginSchema.parse(request.body);
     const result = await authService.login(input, sessionMetadata(request));
-    return reply.send(result);
+    return reply.send(await authResponse(request, result));
   });
 
   app.post("/auth/login/2fa", async (request, reply) => {
@@ -88,13 +119,13 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       input,
       sessionMetadata(request),
     );
-    return reply.send(result);
+    return reply.send(await authResponse(request, result));
   });
 
   app.post("/auth/refresh", async (request, reply) => {
     const { refreshToken } = refreshSchema.parse(request.body);
     const tokens = await authService.refresh(refreshToken);
-    return reply.send({ tokens });
+    return reply.send(await authResponse(request, { tokens }));
   });
 
   app.post("/auth/logout", async (request, reply) => {

@@ -90,9 +90,32 @@ enum ConversationSource {
 
 enum ExportStatus {
   pending
+  processing
   ready
   failed
   expired
+}
+
+enum WorkspaceLifecycleState {
+  active
+  deletion_pending
+  deleting
+  deleted
+}
+
+enum LifecycleJobType {
+  account_deletion
+  workspace_deletion
+  data_export
+  retention
+}
+
+enum LifecycleJobStatus {
+  queued
+  processing
+  completed
+  failed
+  cancelled
 }
 
 enum UserPresenceStatus {
@@ -195,8 +218,10 @@ enum AccountState {
   active
   disabled
   locked
+  suspended
   deletion_pending
   deleted
+  anonymized
 }
 
 enum RegistrationPolicy {
@@ -250,6 +275,11 @@ model User {
   updatedAt                   DateTime           @updatedAt
   disabledAt                  DateTime?
   deletedAt                   DateTime?
+  suspendedAt                 DateTime?
+  deletionRequestedAt         DateTime?
+  deletionScheduledAt         DateTime?
+  deletionCancelledAt         DateTime?
+  anonymizedAt                DateTime?
 
   ownedWorkspaces            Workspace[]                 @relation("WorkspaceOwner")
   workspaceMemberships       WorkspaceMember[]
@@ -330,10 +360,13 @@ model User {
   temporaryPolicies         TemporaryMessagePolicy[] @relation("TemporaryPolicyAuthor")
   temporaryViews            TemporaryMessageView[]
   bulkDownloadJobs          BulkDownloadJob[]        @relation("BulkDownloadOwner")
+  lifecycleJobsRequested    LifecycleJob[]           @relation("LifecycleJobRequester")
+  featureFlagAudits         FeatureFlagAudit[]
 
   @@index([email])
   @@index([usernameNormalized])
   @@index([disabledAt])
+  @@index([accountState, deletionScheduledAt])
 }
 
 model RefreshToken {
@@ -482,21 +515,25 @@ model UserPreference {
 // ---------------------------------------------------------------------------
 
 model Workspace {
-  id                   String              @id @default(uuid()) @db.Uuid
+  id                   String                  @id @default(uuid()) @db.Uuid
   name                 String
-  slug                 String              @unique
+  slug                 String                  @unique
   description          String?
   iconUrl              String?
-  visibility           WorkspaceVisibility @default(private)
-  conversationsEnabled Boolean             @default(true)
-  foldersEnabled       Boolean             @default(true)
-  gifsEnabled          Boolean             @default(true)
-  ownerId              String              @db.Uuid
-  owner                User                @relation("WorkspaceOwner", fields: [ownerId], references: [id])
-  createdAt            DateTime            @default(now())
-  updatedAt            DateTime            @updatedAt
+  visibility           WorkspaceVisibility     @default(private)
+  conversationsEnabled Boolean                 @default(true)
+  foldersEnabled       Boolean                 @default(true)
+  gifsEnabled          Boolean                 @default(true)
+  ownerId              String                  @db.Uuid
+  owner                User                    @relation("WorkspaceOwner", fields: [ownerId], references: [id])
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
   deletedAt            DateTime?
-  permissionVersion    Int                 @default(1)
+  lifecycleState       WorkspaceLifecycleState @default(active)
+  deletionRequestedAt  DateTime?
+  deletionScheduledAt  DateTime?
+  deletionCancelledAt  DateTime?
+  permissionVersion    Int                     @default(1)
 
   members                  WorkspaceMember[]
   channels                 Channel[]
@@ -516,6 +553,7 @@ model Workspace {
   @@index([ownerId])
   @@index([slug])
   @@index([visibility])
+  @@index([lifecycleState, deletionScheduledAt])
 }
 
 model WorkspaceMember {
@@ -579,19 +617,107 @@ model AuditEvent {
 }
 
 model DataExportJob {
-  id                String       @id @default(uuid()) @db.Uuid
-  userId            String       @db.Uuid
-  user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  status            ExportStatus @default(pending)
-  requestedSections Json
-  payload           Json?
-  error             String?
-  expiresAt         DateTime
-  createdAt         DateTime     @default(now())
-  updatedAt         DateTime     @updatedAt
+  id                     String       @id @default(uuid()) @db.Uuid
+  userId                 String       @db.Uuid
+  user                   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status                 ExportStatus @default(pending)
+  requestedSections      Json
+  payload                Json?
+  error                  String?
+  storageKey             String?
+  encryptionIv           String?
+  encryptionAuthTag      String?
+  encryptionKeyVersion   Int?
+  sizeBytes              BigInt?
+  downloadTokenHash      String?
+  downloadTokenExpiresAt DateTime?
+  completedAt            DateTime?
+  expiresAt              DateTime
+  createdAt              DateTime     @default(now())
+  updatedAt              DateTime     @updatedAt
 
   @@index([userId, createdAt])
   @@index([status, expiresAt])
+  @@index([downloadTokenHash, downloadTokenExpiresAt])
+}
+
+model LifecycleJob {
+  id                   String             @id @default(uuid()) @db.Uuid
+  type                 LifecycleJobType
+  status               LifecycleJobStatus @default(queued)
+  targetType           String
+  targetId             String
+  requestedById        String?            @db.Uuid
+  requestedBy          User?              @relation("LifecycleJobRequester", fields: [requestedById], references: [id], onDelete: SetNull)
+  phase                String             @default("pending")
+  cursor               String?
+  processedItems       Int                @default(0)
+  totalItems           Int?
+  handlerVersion       Int                @default(1)
+  runAfter             DateTime           @default(now())
+  attempts             Int                @default(0)
+  maxAttempts          Int                @default(10)
+  lockedAt             DateTime?
+  lockedBy             String?
+  lastError            String?
+  report               Json?
+  idempotencyKey       String             @unique
+  publicTokenHash      String?
+  publicTokenExpiresAt DateTime?
+  completedAt          DateTime?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  @@index([status, runAfter])
+  @@index([targetType, targetId, createdAt])
+  @@index([lockedAt])
+  @@index([publicTokenHash, publicTokenExpiresAt])
+}
+
+model RetentionPolicy {
+  id                      String   @id
+  description             String
+  retentionDays           Int
+  enabled                 Boolean  @default(true)
+  protectedActionPrefixes Json     @default("[]")
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+}
+
+model FeatureFlag {
+  id                   String    @id
+  description          String
+  owner                String
+  defaultValue         Boolean   @default(false)
+  safeFallback         Boolean   @default(false)
+  scope                String    @default("global")
+  rules                Json      @default("[]")
+  requiredCapabilities Json      @default("[]")
+  expiresAt            DateTime?
+  reviewAt             DateTime?
+  revision             Int       @default(1)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  audits FeatureFlagAudit[]
+
+  @@index([expiresAt])
+  @@index([updatedAt])
+}
+
+model FeatureFlagAudit {
+  id        String      @id @default(uuid()) @db.Uuid
+  flagId    String
+  flag      FeatureFlag @relation(fields: [flagId], references: [id], onDelete: Cascade)
+  actorId   String?     @db.Uuid
+  actor     User?       @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  before    Json?
+  after     Json
+  reason    String?
+  createdAt DateTime    @default(now())
+
+  @@index([flagId, createdAt])
+  @@index([actorId, createdAt])
 }
 
 // ---------------------------------------------------------------------------
@@ -686,6 +812,7 @@ model ConversationMessage {
   createdAt            DateTime                @default(now())
   updatedAt            DateTime                @updatedAt
   deletedAt            DateTime?
+  retentionRedactedAt  DateTime?
 
   mentions ConversationMention[]
 
@@ -844,6 +971,7 @@ model Message {
   createdAt              DateTime           @default(now())
   updatedAt              DateTime           @updatedAt
   deletedAt              DateTime?
+  retentionRedactedAt    DateTime?
   version                Int                @default(1)
 
   reactions          MessageReaction[]
@@ -1635,6 +1763,7 @@ model DmMessage {
   forwardAttribution     Boolean        @default(true)
   editedAt               DateTime?
   deletedAt              DateTime?
+  retentionRedactedAt    DateTime?
   deletedForEveryone     Boolean        @default(false)
   clientMessageId        String?
   sequence               BigInt         @default(0)

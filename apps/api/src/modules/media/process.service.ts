@@ -7,10 +7,12 @@ import { processImageBuffer, rasterizeSvg } from "./processors/image.js";
 import { processVideoBuffer } from "./processors/video.js";
 import { processAudioBuffer } from "./processors/audio.js";
 import { inspectPdf } from "./processors/document.js";
-import { completeJob, failJob, updateJobProgress } from "./job-queue.js";
+import { completeJob, deferJob, failJob, updateJobProgress } from "./job-queue.js";
 import { emitMediaAttachmentUpdated } from "./media-emitter.js";
 import { toMediaAttachmentDTO } from "./media-mapper.js";
 import { BadRequestError, NotFoundError } from "../../lib/errors.js";
+import { isFeatureEnabled } from "../feature-flags/feature-flag.service.js";
+import { getInstalledVersion } from "../../lib/version.js";
 
 function categoryStorage(
   category: MediaCategory,
@@ -38,6 +40,16 @@ export async function runMediaJob(jobId: string): Promise<void> {
   if (!job) return;
 
   const attachment = job.mediaAttachment;
+  if (
+    !(await isFeatureEnabled("mediaProcessing", {
+      userId: attachment.uploaderId,
+      workspaceId: attachment.workspaceId,
+      backendVersion: getInstalledVersion(),
+    }))
+  ) {
+    await deferJob(jobId, "Media processing paused by operator kill switch");
+    return;
+  }
   try {
     await updateJobProgress(jobId, 5);
     const storage = getStorageAdapter();
