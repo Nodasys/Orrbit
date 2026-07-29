@@ -38,10 +38,14 @@ function git(...gitArgs: string[]): string {
 
 function buildVersion(): string {
   try {
-    return execFileSync(process.execPath, ["-e", "process.stdout.write(require('fs').readFileSync('VERSION','utf8').trim())"], {
-      cwd: root,
-      encoding: "utf8",
-    });
+    return execFileSync(
+      process.execPath,
+      ["-e", "process.stdout.write(require('fs').readFileSync('VERSION','utf8').trim())"],
+      {
+        cwd: root,
+        encoding: "utf8",
+      },
+    );
   } catch {
     return "unknown";
   }
@@ -65,7 +69,8 @@ async function finish(
   regressions: ReliabilityRun["regressions"] = [],
 ): Promise<void> {
   const completedAt = new Date();
-  const failed = scenarios.some((scenario) => scenario.status === "failed") || regressions.length > 0;
+  const failed =
+    scenarios.some((scenario) => scenario.status === "failed") || regressions.length > 0;
   const run: ReliabilityRun = {
     runId: `${completedAt.toISOString().replace(/[:.]/g, "-")}-${category}-${randomUUID().slice(0, 8)}`,
     build: buildVersion(),
@@ -177,8 +182,9 @@ async function runRelease(): Promise<void> {
       args: [
         "--import",
         "tsx",
+        "--import",
+        "./apps/api/src/tests/test-lifecycle.ts",
         "--test",
-        "--test-force-exit",
         "apps/api/src/modules/sync/sync.integration.test.ts",
         "apps/api/src/tests/message-threads-reactions.integration.test.ts",
       ],
@@ -296,7 +302,7 @@ async function runRelease(): Promise<void> {
       durationMs: result.durationMs,
       expected: "Command exits successfully within its timeout",
       actual: result.timedOut ? "Timed out and was cancelled" : `Exit code ${result.exitCode}`,
-      error: result.exitCode === 0 ? undefined : result.log.at(-1) ?? "Command failed",
+      error: result.exitCode === 0 ? undefined : (result.log.at(-1) ?? "Command failed"),
     });
     mark(`${gate.name} ${result.exitCode === 0 ? "passed" : "failed"}`);
   }
@@ -347,7 +353,11 @@ async function apiRequest<T>(
   if (!response.ok) {
     throw new Error(`${init.method ?? "GET"} ${path}: ${response.status} ${JSON.stringify(body)}`);
   }
-  return { body: body as T, durationMs: Math.round(performance.now() - started), status: response.status };
+  return {
+    body: body as T,
+    durationMs: Math.round(performance.now() - started),
+    status: response.status,
+  };
 }
 
 async function loadAccounts(): Promise<AccountInput[]> {
@@ -359,9 +369,7 @@ async function loadAccounts(): Promise<AccountInput[]> {
     parsed.length < 2 ||
     parsed.some(
       (account) =>
-        !account ||
-        typeof account.email !== "string" ||
-        typeof account.password !== "string",
+        !account || typeof account.email !== "string" || typeof account.password !== "string",
     )
   ) {
     throw new Error("Accounts file must contain at least two disposable {email,password} users");
@@ -377,14 +385,10 @@ async function loginSessions(target: URL, accounts: AccountInput[], latencies: n
       const login = await apiRequest<{
         user: { id: string };
         tokens: { accessToken: string; refreshToken?: string };
-      }>(
-        target,
-        "/auth/login",
-        {
-          method: "POST",
-          body: JSON.stringify({ identifier: account.email, password: account.password }),
-        },
-      );
+      }>(target, "/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ identifier: account.email, password: account.password }),
+      });
       latencies.push(login.durationMs);
       const restored =
         device === 0 && login.body.tokens.refreshToken
@@ -427,7 +431,10 @@ async function loginSessions(target: URL, accounts: AccountInput[], latencies: n
   return sessions;
 }
 
-function connectSocket(target: URL, session: Session): Promise<{ socket: Socket; durationMs: number }> {
+function connectSocket(
+  target: URL,
+  session: Session,
+): Promise<{ socket: Socket; durationMs: number }> {
   const started = performance.now();
   return new Promise((resolveConnect, reject) => {
     const socket = io(target.origin, {
@@ -511,12 +518,7 @@ async function runCollaborationWorkload(
       },
       secondary.token,
     );
-    await apiRequest(
-      target,
-      `/messages/${root.id}/replies?limit=30`,
-      {},
-      primary.token,
-    );
+    await apiRequest(target, `/messages/${root.id}/replies?limit=30`, {}, primary.token);
     await apiRequest(
       target,
       `/channels/${primary.channelId}/read`,
@@ -707,12 +709,7 @@ async function runCollaborationWorkload(
     );
     const completed = await apiRequest<{
       attachment: { id: string } | null;
-    }>(
-      target,
-      `/media/uploads/${upload.body.id}`,
-      { method: "POST", body: form },
-      primary.token,
-    );
+    }>(target, `/media/uploads/${upload.body.id}`, { method: "POST", body: form }, primary.token);
     const attachmentId = completed.body.attachment?.id;
     if (!attachmentId) throw new Error("Upload completed without an attachment");
     await apiRequest(
@@ -730,7 +727,9 @@ async function runCollaborationWorkload(
     );
     const downloaded = await fetch(
       new URL(`/api/media/attachments/${attachmentId}/content`, target),
-      { headers: { Authorization: `Bearer ${secondary.token}` } },
+      {
+        headers: { Authorization: `Bearer ${secondary.token}` },
+      },
     );
     if (!downloaded.ok || !Buffer.from(await downloaded.arrayBuffer()).equals(payload)) {
       throw new Error(`Downloaded attachment did not match (${downloaded.status})`);
@@ -766,7 +765,10 @@ async function runLoad(): Promise<void> {
   const requestLatencies: number[] = [];
   const connectionLatencies: number[] = [];
   const sockets: Socket[] = [];
-  const iterations = Math.max(1, Math.min(100, Number(process.env.ORRBIT_RELIABILITY_ITERATIONS ?? 10)));
+  const iterations = Math.max(
+    1,
+    Math.min(100, Number(process.env.ORRBIT_RELIABILITY_ITERATIONS ?? 10)),
+  );
   const mutate = process.env.ORRBIT_RELIABILITY_MUTATING === "true";
   mark("multi-user workload started");
   let sessions: Session[] = [];
@@ -801,7 +803,10 @@ async function runLoad(): Promise<void> {
 
   const rampStarted = performance.now();
   try {
-    const rampDelay = Math.max(0, Math.min(5_000, Number(process.env.ORRBIT_RELIABILITY_RAMP_DELAY_MS ?? 100)));
+    const rampDelay = Math.max(
+      0,
+      Math.min(5_000, Number(process.env.ORRBIT_RELIABILITY_RAMP_DELAY_MS ?? 100)),
+    );
     for (const session of sessions) {
       const connected = await connectSocket(target, session);
       sockets.push(connected.socket);
@@ -920,15 +925,16 @@ async function runLoad(): Promise<void> {
       if (!session.refreshToken) continue;
       const refreshed = await apiRequest<{
         tokens: { accessToken: string; refreshToken?: string };
-      }>(
-        target,
-        "/auth/refresh",
-        { method: "POST", body: JSON.stringify({ refreshToken: session.refreshToken }) },
-      );
+      }>(target, "/auth/refresh", {
+        method: "POST",
+        body: JSON.stringify({ refreshToken: session.refreshToken }),
+      });
       session.token = refreshed.body.tokens.accessToken;
       session.refreshToken = refreshed.body.tokens.refreshToken;
     }
-    const reconnected = await Promise.all(sessions.map((session) => connectSocket(target, session)));
+    const reconnected = await Promise.all(
+      sessions.map((session) => connectSocket(target, session)),
+    );
     sockets.push(...reconnected.map((item) => item.socket));
     const stormLatencies = reconnected.map((item) => item.durationMs);
     scenarios.push({
@@ -969,7 +975,10 @@ async function runLoad(): Promise<void> {
   const regressions: ReliabilityRun["regressions"] = [];
   const baselinePath = process.env.ORRBIT_RELIABILITY_BASELINE_FILE;
   if (baselinePath) {
-    const baseline = JSON.parse(await readFile(resolve(baselinePath), "utf8")) as Record<string, number>;
+    const baseline = JSON.parse(await readFile(resolve(baselinePath), "utf8")) as Record<
+      string,
+      number
+    >;
     const measured = {
       loginP95Ms: percentile(loginLatencies, 0.95),
       apiP95Ms: percentile(requestLatencies, 0.95),
@@ -1004,7 +1013,9 @@ async function runFailure(): Promise<void> {
     throw new Error("Failure scenario must be one of: api, redis, postgres");
   }
   if (process.env.ORRBIT_RELIABILITY_COMPOSE_PROJECT !== "orrbit-reliability") {
-    throw new Error("Failure injection requires ORRBIT_RELIABILITY_COMPOSE_PROJECT=orrbit-reliability");
+    throw new Error(
+      "Failure injection requires ORRBIT_RELIABILITY_COMPOSE_PROJECT=orrbit-reliability",
+    );
   }
   const composeFile = resolve(root, "deploy/reliability/docker-compose.yml");
   const scenarios: ScenarioResult[] = [];
@@ -1063,7 +1074,10 @@ async function runFailure(): Promise<void> {
       actual: `Health recovered in ${recoveryMs} ms; ${reconnected.length} clients reconnected`,
       metrics: {
         recoveryMs,
-        reconnectP95Ms: percentile(reconnected.map(({ durationMs }) => durationMs), 0.95),
+        reconnectP95Ms: percentile(
+          reconnected.map(({ durationMs }) => durationMs),
+          0.95,
+        ),
       },
     });
   } catch (error) {

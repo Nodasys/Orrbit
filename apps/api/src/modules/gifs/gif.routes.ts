@@ -1,7 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import {
   gifFavoriteInputSchema,
-  gifSearchQuerySchema,
   updateWorkspaceGifSchema,
   updateWorkspaceGifSettingsSchema,
   workspaceGifQuerySchema,

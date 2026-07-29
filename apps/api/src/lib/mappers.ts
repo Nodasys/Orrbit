@@ -15,9 +15,9 @@ import type {
   UserDTO,
   WorkspaceDTO,
 } from "@orrbit/shared";
-import { excerptForSnapshot, excerptMessageContent, redactSpoilers } from "@orrbit/shared";
+import { excerptMessageContent, redactSpoilers } from "@orrbit/shared";
 
-import { decryptMessageContent, toEncryptedMessageFields } from "./message-crypto.js";
+import { decryptMessageContent } from "./message-crypto.js";
 import { toMediaAttachmentDTO } from "../modules/media/media-mapper.js";
 
 type UserRow = {
@@ -39,10 +39,7 @@ type UserRow = {
   createdAt: Date;
 };
 
-export function toUserDTO(
-  user: UserRow,
-  opts?: { email?: string | null },
-): UserDTO {
+export function toUserDTO(user: UserRow, opts?: { email?: string | null }): UserDTO {
   const email = opts?.email !== undefined ? (opts.email ?? "") : user.email;
   return {
     id: user.id,
@@ -258,7 +255,9 @@ function buildReactionSummariesFromRows(
   return [...grouped.values()];
 }
 
-function buildReplyPreview(message: NonNullable<MessageRow["replyToMessage"]>): MessageReplyPreviewDTO {
+function buildReplyPreview(
+  message: NonNullable<MessageRow["replyToMessage"]>,
+): MessageReplyPreviewDTO {
   if (message.deletedAt) {
     return {
       id: message.id,
@@ -274,7 +273,7 @@ function buildReplyPreview(message: NonNullable<MessageRow["replyToMessage"]>): 
   }
   const content =
     message.type === "gif"
-      ? message.gifEmbed?.title ?? "GIF"
+      ? (message.gifEmbed?.title ?? "GIF")
       : excerptMessageContent(redactSpoilers(decryptMessageContent(message)));
   return {
     id: message.id,
@@ -335,8 +334,7 @@ export function toMessageDTO(
       sortOrder: q.sortOrder,
       snapshotExcerpt: q.snapshotExcerpt,
       snapshotAuthorId: q.snapshotAuthorId,
-      snapshotAuthorName:
-        q.snapshotAuthor?.displayName ?? q.snapshotAuthor?.username ?? "Unknown",
+      snapshotAuthorName: q.snapshotAuthor?.displayName ?? q.snapshotAuthor?.username ?? "Unknown",
       unavailable: Boolean(q.quotedMessage?.deletedAt),
     })),
     forward,
@@ -406,7 +404,6 @@ export function toMessageDTO(
     updatedAt: message.updatedAt.toISOString(),
   };
 }
-
 
 type ConversationUserRow = {
   id: string;
@@ -511,9 +508,7 @@ type ConversationMessageRow = {
   }>;
 };
 
-export function toConversationMessageDTO(
-  message: ConversationMessageRow,
-): ConversationMessageDTO {
+export function toConversationMessageDTO(message: ConversationMessageRow): ConversationMessageDTO {
   return {
     id: message.id,
     conversationId: message.conversationId,
@@ -583,9 +578,7 @@ export function toConversationSummaryDTO(
       user: conversation.assignedUser
         ? toConversationUserDTO(conversation.assignedUser, emailFor(conversation.assignedUser))
         : null,
-      team: conversation.assignedTeam
-        ? toTeamDTO(conversation.assignedTeam)
-        : null,
+      team: conversation.assignedTeam ? toTeamDTO(conversation.assignedTeam) : null,
     },
     folder: conversation.folder ? toFolderDTO(conversation.folder) : null,
     channel: conversation.channel ? toChannelDTO(conversation.channel) : null,

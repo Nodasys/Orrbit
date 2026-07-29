@@ -12,11 +12,15 @@ export const redis = new Redis(env.REDIS_URL, {
   lazyConnect: false,
 });
 
+let disconnecting: Promise<void> | null = null;
+
 redis.on("error", (err) => {
   // Avoid crashing on transient Redis issues; log and let ioredis reconnect.
   console.error("[redis] connection error:", err.message);
 });
 
 export async function disconnectRedis(): Promise<void> {
-  await redis.quit();
+  if (redis.status === "end") return;
+  disconnecting ??= redis.quit().then(() => undefined);
+  await disconnecting;
 }

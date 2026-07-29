@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { Prisma } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { hashPassword } from "../../lib/password.js";
 import {
@@ -16,10 +16,7 @@ import {
   transferWorkspaceOwnership,
 } from "./workspace-lifecycle.service.js";
 import { processRetentionPhase } from "./retention.service.js";
-import {
-  listFeatureFlagAudit,
-  updateFeatureFlag,
-} from "../feature-flags/feature-flag.service.js";
+import { listFeatureFlagAudit, updateFeatureFlag } from "../feature-flags/feature-flag.service.js";
 
 const suffix = Date.now().toString(36);
 const password = "LifecycleTest123456!";
@@ -49,7 +46,9 @@ before(async () => {
 });
 
 after(async () => {
-  await prisma.lifecycleJob.deleteMany({ where: { targetId: { in: [...userIds, ...workspaceIds] } } });
+  await prisma.lifecycleJob.deleteMany({
+    where: { targetId: { in: [...userIds, ...workspaceIds] } },
+  });
   await prisma.workspace.deleteMany({ where: { id: { in: workspaceIds } } });
   await prisma.user.deleteMany({ where: { id: { in: userIds } } });
   await prisma.$disconnect();
@@ -83,10 +82,7 @@ test("ownership transfer is atomic and workspace deletion remains cancellable", 
     include: { members: true },
   });
   assert.equal(transferred.ownerId, successor.id);
-  assert.equal(
-    transferred.members.find(({ userId }) => userId === successor.id)?.role,
-    "owner",
-  );
+  assert.equal(transferred.members.find(({ userId }) => userId === successor.id)?.role, "owner");
 
   const deletion = await requestWorkspaceDeletion(successor.id, workspace.id, {
     password,
@@ -96,8 +92,7 @@ test("ownership transfer is atomic and workspace deletion remains cancellable", 
   assert.equal(deletion.status, "queued");
   await cancelWorkspaceDeletion(successor.id, workspace.id, password);
   assert.equal(
-    (await prisma.workspace.findUniqueOrThrow({ where: { id: workspace.id } }))
-      .lifecycleState,
+    (await prisma.workspace.findUniqueOrThrow({ where: { id: workspace.id } })).lifecycleState,
     "active",
   );
 
@@ -159,26 +154,14 @@ test("account deletion has a public receipt, cancellation, and resumable anonymi
   });
   assert.ok(receipt.trackingToken);
   assert.equal(
-    (
-      await getAccountDeletionStatus(
-        receipt.job.id,
-        receipt.trackingToken as string,
-      )
-    ).status,
+    (await getAccountDeletionStatus(receipt.job.id, receipt.trackingToken as string)).status,
     "queued",
   );
-  assert.ok(
-    (await prisma.userSession.findUniqueOrThrow({ where: { id: session.id } }))
-      .revokedAt,
-  );
-  assert.ok(
-    (await prisma.refreshToken.findUniqueOrThrow({ where: { id: refresh.id } }))
-      .revokedAt,
-  );
+  assert.ok((await prisma.userSession.findUniqueOrThrow({ where: { id: session.id } })).revokedAt);
+  assert.ok((await prisma.refreshToken.findUniqueOrThrow({ where: { id: refresh.id } })).revokedAt);
   await cancelAccountDeletion(cancellable.email, password);
   assert.equal(
-    (await prisma.user.findUniqueOrThrow({ where: { id: cancellable.id } }))
-      .accountState,
+    (await prisma.user.findUniqueOrThrow({ where: { id: cancellable.id } })).accountState,
     "active",
   );
 
@@ -261,13 +244,8 @@ test("retention removes ordinary audit data but preserves protected lifecycle ev
   });
   try {
     await processRetentionPhase(job);
-    assert.ok(
-      await prisma.auditEvent.findUnique({ where: { id: protectedEvent.id } }),
-    );
-    assert.equal(
-      await prisma.auditEvent.findUnique({ where: { id: ordinaryEvent.id } }),
-      null,
-    );
+    assert.ok(await prisma.auditEvent.findUnique({ where: { id: protectedEvent.id } }));
+    assert.equal(await prisma.auditEvent.findUnique({ where: { id: ordinaryEvent.id } }), null);
   } finally {
     await prisma.retentionPolicy.update({
       where: { id: "audit_logs" },

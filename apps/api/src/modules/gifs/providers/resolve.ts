@@ -19,7 +19,12 @@ export interface WorkspaceGifContext {
 }
 
 export function decryptWorkspaceApiKey(settings: WorkspaceGifSettings): string | null {
-  if (!settings.encryptedApiKey || !settings.keyIv || !settings.keyAuthTag || !settings.keyVersion) {
+  if (
+    !settings.encryptedApiKey ||
+    !settings.keyIv ||
+    !settings.keyAuthTag ||
+    !settings.keyVersion
+  ) {
     return null;
   }
   try {
@@ -92,10 +97,7 @@ export async function resolveGifContext(workspaceId: string): Promise<WorkspaceG
   }
 
   const apiKey = decryptWorkspaceApiKey(settings);
-  const externalConfigured = Boolean(apiKey);
-  const externalProvider = apiKey
-    ? buildExternalProvider(configuredMode, apiKey, settings)
-    : null;
+  const externalProvider = apiKey ? buildExternalProvider(configuredMode, apiKey, settings) : null;
 
   if (externalProvider) {
     return {

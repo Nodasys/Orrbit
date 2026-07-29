@@ -5,6 +5,10 @@ copyright: Copyright © Orrbit
 electronVersion: 43.2.0
 electronDist: ../../node_modules/electron/dist
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+protocols:
+  - name: Orrbit
+    schemes:
+      - orrbit
 
 directories:
   output: release
@@ -36,6 +40,7 @@ win:
   # electron-builder embeds this into the executable metadata on Windows.
 
 nsis:
+  include: resources/installer.nsh
   oneClick: false
   allowToChangeInstallationDirectory: true
   shortcutName: Orrbit

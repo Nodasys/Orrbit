@@ -1,7 +1,12 @@
 # E2EE foundation and security-truthfulness final report
 
 **Date:** 2026-07-29  
-**Outcome:** foundation complete for this phase; production E2EE remains blocked
+**Latest outcome:** Phase A hardening is materially improved but mandatory
+manual/media/installer evidence remains incomplete; Phase B OpenMLS work was
+not started and production E2EE remains blocked.
+
+The dated hardening addendum at the end of this report is authoritative for the
+latest run. Earlier sections preserve the prior foundation audit history.
 
 ## Verified current production behavior
 
@@ -422,3 +427,284 @@ Recommended next phase:
 5. Plan independent review and configure verifiable Authenticode signing.
 6. Keep direct-message creation disabled until every applicable readiness gate
    is complete.
+
+---
+
+## Phase A hardening addendum — 2026-07-29
+
+### Decision
+
+**NO-GO TO PHASE B.** The task required stopping before OpenMLS when a
+mandatory foundation gate was not proven. Packaged Windows workstation-session
+evidence, complete media processor/native-multipart/KMS evidence, and
+clean-profile installer upgrade/reinstall evidence remain incomplete. The
+current installer is also unsigned, which the task permits only while signing
+remains a release blocker.
+
+No OpenMLS version, commit, official-source review, dependency, license
+finding, integration boundary, four-device result, atomic-state result,
+packaging result, benchmark, or technical go/no-go exists for this run.
+
+### API lifecycle
+
+Active-resource diagnostics reduced the post-test state to a
+`TCPSocketWrap`. The root cause was the eagerly connected shared `ioredis`
+client imported by message/link-preview paths. Runtime resources also lacked a
+single testable owner.
+
+`runtime.ts` now owns start/stop; Redis disconnect is idempotent; shared API
+teardown closes Redis and Prisma; test teardown uses the same path. The normal
+API suite passed 37 tests and returned naturally in about seven seconds. No
+normal script uses forced exit or an arbitrary timeout.
+
+### Static analysis and CI
+
+Biome 2.5.6 is the single linter/formatter. Root commands now include `lint`,
+`lint:fix`, `format`, `format:check`, `typecheck`, `test`, and `validate`.
+Formatting is limited to changed source files to avoid an unrelated repository
+rewrite. A standard-library scanner enforces renderer/process and suppression
+boundaries.
+
+Lint passed with 48 pre-existing React hook dependency warnings and zero
+errors. Format check and type checking passed. CI now gates formatting, lint,
+static boundaries, type checking, claims, 39-migration validation, the full
+regression suite, local/MinIO media, reliability, the Windows build, package
+exclusion, signing readiness, and real installer validation.
+
+### Migrations
+
+The disposable PostgreSQL 16 harness passed:
+
+- fresh apply of all 39 migrations, required constraints/indexes/triggers, and
+  API health with PostgreSQL and Redis;
+- upgrade from 36 pre-foundation migrations with users, session, workspace,
+  channel, workspace message/revision/reaction, direct conversation,
+  messages/reply/revision/reaction/draft, sync cursor, notification, and media;
+- retention and authorized decryption of legacy DM content, search text,
+  notification, media, and identity;
+- `SERVER_ENCRYPTED` defaults, no successor duplication, and zero fabricated
+  cryptographic devices/envelopes;
+- visible constraint failure with data retained, exact repair, rolled-back
+  migration resolution, retry, and final schema validation.
+
+No migration was created or modified by this hardening run.
+
+### Current DM and compatibility
+
+The database-backed current-DM regression passed create/reopen, request
+acceptance, send and idempotent offline reconciliation, edit/revision, reply,
+reaction add/remove, read state, draft, search, notification, multiple
+sessions, revocation, and delete. It asserted `SERVER_ENCRYPTED` and zero E2EE
+envelopes/cryptographic devices.
+
+Compatibility tests passed for pre-mode, server-only, foundation-aware,
+missing-registry, malformed/future, unknown-mode, and expired-snapshot clients.
+Authentication remains separate. Renderer booleans and feature flags cannot
+bypass authoritative capabilities or turn an E2EE request into a legacy send.
+
+### Windows notifications and background
+
+Main-process notification resolution now independently forces:
+
+- future E2EE fixture: `Orrbit` / `New encrypted message`;
+- locked legacy fixture: `Orrbit` / `You have a new notification`;
+- unlocked legacy fixture: only the permitted renderer presentation.
+
+Tests supplied message/draft/quote text, URL, link title, filename, caption,
+invite code, protocol ciphertext, key package, and verification code and
+proved none survives an E2EE notification. Focus, DND, pause, hidden/minimized,
+system suspend, screen-lock policy, attention, and resource tests passed.
+
+Actual packaged Windows lock/unlock, suspend/resume, logout, shutdown, and
+notification activation were not manually executed. The checklist remains
+unchecked.
+
+### Media
+
+Local integration passed resumable chunks, retry idempotency, checksum,
+deduplication, quota, private authorization, removed-member denial, range
+delivery, expiry, abandoned cleanup, adapter confinement, byte accounting, and
+deletion.
+
+The Docker MinIO integration passed bucket/credential setup, upload/download,
+range, private unsigned denial, signed URL and expiry, wrong credentials,
+missing object, traversal, outage, restart durability, and the same application
+resumable workflow. An AES256 request against MinIO without KMS failed closed.
+Objects written with the explicit test setting `none` record
+`external_unverified`.
+
+Native S3 multipart is not implemented: Orrbit assembles application chunks
+and makes one final `PutObject`. Full antivirus/quarantine, media processor,
+backup/diagnostic, temporary S3 cleanup, and TLS KMS/KES success evidence
+remain incomplete.
+
+### Installer and signing
+
+The real assisted NSIS `Orrbit-0.1.0-win-x64.exe` passed silent installation,
+PE x64/version/product checks, launch, single instance, start-with-Windows
+creation/removal, installer-owned `orrbit://` creation/removal, silent
+uninstall, and user-data retention. JSON evidence contains the exact artifact
+hash.
+
+The artifact is `NotSigned`. Local builds remain allowed and explicitly
+non-public. `ORRBIT_PUBLIC_RELEASE=true` requires environment-driven signing
+credentials before build and a `Valid` post-package Authenticode result. No
+private certificate or key was created or committed.
+
+Fresh-profile, tray/icon, installed notification, credential/cache/update,
+reinstall, previous-installer upgrade, and SmartScreen observations remain
+manual.
+
+### Product decisions
+
+Ten ADRs establish the proposed first beta: new one-to-one successor DMs,
+text-only, future-only history for new devices, existing-device approval,
+explicit loss semantics, future-content revocation, local-only search, generic
+notifications, no attachments, and no selected recovery backup. Workspaces,
+groups, bots, integrations, existing-history conversion, server previews,
+server search, and plaintext fallback are excluded.
+
+### Commands and results
+
+Principal successful commands:
+
+```text
+npm test --workspace @orrbit/api
+npm run lint
+npm run format
+npm run format:check
+npm run typecheck
+npm run test:migrations
+npm run test:dm
+npm run test:compatibility
+npm run test:desktop-integration
+npm run test:desktop-systems
+npm run test:media
+npm run test:media:local
+npm run test:media:minio
+npm run desktop:signing-readiness
+npm run dist:win --workspace @orrbit/desktop
+npm run desktop:validate-installer
+```
+
+The first disposable-schema media attempt failed because PostgreSQL extensions
+are database-scoped; the repeatable harness was corrected to create a
+disposable database. The first installer validator attempt exposed invalid
+NSIS `/D=` quoting; the exact stale test record was removed and the harness was
+corrected. The final local and MinIO tests and final real-installer lifecycle
+passed.
+
+Final `npm run validate` passed on 2026-07-29: formatting, lint (zero errors;
+48 existing React Hook diagnostics remained warnings), type checking,
+security-claim and package-boundary scans, migration validation, and all 254
+automated tests completed successfully without skipped or cancelled tests.
+
+### Files changed in this hardening run
+
+Created:
+
+```text
+apps/api/src/lib/api-lifecycle.ts
+apps/api/src/modules/dm/existing-dm-regression.integration.test.ts
+apps/api/src/runtime.ts
+apps/api/src/tests/api-lifecycle.test.ts
+apps/api/src/tests/test-lifecycle.ts
+apps/desktop/resources/installer.nsh
+biome.json
+docs/COMPATIBILITY_MATRIX.md
+docs/E2EE_ATOMIC_STATE_TESTS.md
+docs/E2EE_OPENMLS_LEGAL_AND_MAINTENANCE.md
+docs/E2EE_OPENMLS_PACKAGING.md
+docs/E2EE_OPENMLS_REQUIREMENT_MATRIX.md
+docs/E2EE_OPENMLS_SPIKE.md
+docs/E2EE_PRODUCT_DECISIONS.md
+docs/MEDIA_STORAGE_VALIDATION.md
+docs/TEST_LIFECYCLE.md
+docs/WINDOWS_INSTALLER_VALIDATION.md
+docs/WINDOWS_SIGNING_READINESS.md
+scripts/desktop/check-signing-readiness.mjs
+scripts/desktop/validate-windows-installer.ps1
+scripts/format-changed.mjs
+scripts/media/test-database.ts
+scripts/media/validate-local.ts
+scripts/media/validate-minio.ts
+scripts/migrations/api-smoke.ts
+scripts/migrations/validate.ts
+scripts/security/check-static-boundaries.mjs
+scripts/test/report-active-resources.mjs
+```
+
+Modified:
+
+```text
+.env.example
+.github/workflows/ci.yml
+apps/api/package.json
+apps/api/src/config/env.ts
+apps/api/src/lib/mappers.ts
+apps/api/src/lib/redis.ts
+apps/api/src/modules/auth/auth.service.ts
+apps/api/src/modules/compatibility/compatibility.test.ts
+apps/api/src/modules/conversations/conversation.service.ts
+apps/api/src/modules/e2ee/e2ee-routing.test.ts
+apps/api/src/modules/gifs/gif-settings.service.ts
+apps/api/src/modules/gifs/gif.routes.ts
+apps/api/src/modules/gifs/providers/custom.provider.ts
+apps/api/src/modules/gifs/providers/resolve.ts
+apps/api/src/modules/installation/installation.routes.ts
+apps/api/src/modules/installation/installation.service.ts
+apps/api/src/modules/instance-admin/ownership.service.ts
+apps/api/src/modules/lifecycle/lifecycle.integration.test.ts
+apps/api/src/modules/media/blob.service.ts
+apps/api/src/modules/media/media-foundation.test.ts
+apps/api/src/modules/media/storage/index.ts
+apps/api/src/modules/media/storage/local.ts
+apps/api/src/modules/media/storage/s3.ts
+apps/api/src/modules/media/storage/types.ts
+apps/api/src/modules/media/upload.integration.test.ts
+apps/api/src/modules/messages/message.service.ts
+apps/api/src/modules/search/search.service.ts
+apps/api/src/modules/settings/avatar.service.ts
+apps/api/src/routes/health.routes.ts
+apps/api/src/server.ts
+apps/api/src/websocket/index.ts
+apps/desktop/electron-builder.yml
+apps/desktop/src/main/app-recovery.ts
+apps/desktop/src/main/desktop-integration.ts
+apps/desktop/src/main/desktop-notification-core.test.ts
+apps/desktop/src/main/desktop-notification-core.ts
+apps/desktop/src/main/desktop-notifications.ts
+apps/desktop/src/renderer/src/components/security/ConversationSecurityStatus.test.tsx
+apps/desktop/src/renderer/src/components/security/ConversationSecurityStatus.tsx
+apps/desktop/src/renderer/src/components/settings/SettingsControls.tsx
+apps/desktop/src/renderer/src/components/settings/sections/AccountSections.tsx
+apps/desktop/src/renderer/src/components/updates/DesktopUpdateHost.tsx
+apps/desktop/src/renderer/src/lib/connection-manager.ts
+apps/desktop/src/renderer/src/store/chat.ts
+apps/desktop/src/renderer/src/store/startup.ts
+apps/desktop/src/renderer/src/store/thread.ts
+apps/desktop/src/renderer/src/views/entry/EntryAuthView.tsx
+apps/desktop/src/renderer/src/views/startup/ConnectionErrorView.tsx
+apps/desktop/src/renderer/src/views/startup/UnconfiguredInstanceView.tsx
+apps/desktop/src/renderer/src/views/startup/WaitingForInstanceView.tsx
+apps/desktop/src/renderer/src/views/startup/WelcomeView.tsx
+apps/update-worker/src/extract/safe-tar.ts
+apps/update-worker/src/recovery.ts
+docker-compose.yml
+docs/ATTACHMENTS.md
+docs/desktop-background-offline-deeplinks-notifications-checklist.md
+docs/E2EE_FOUNDATION_FINAL_REPORT.md
+docs/E2EE_READINESS.md
+docs/SECURITY_CAPABILITIES.md
+docs/updates/release-checklist.md
+package-lock.json
+package.json
+packages/shared/src/constants/security.test.ts
+packages/shared/src/constants/security.ts
+packages/shared/src/schemas/instance-admin.ts
+scripts/reliability/run.ts
+```
+
+The broad modified list includes narrow Biome compliance fixes required to
+turn lint errors into a working monorepo gate. It does not include a wholesale
+format of unchanged files.

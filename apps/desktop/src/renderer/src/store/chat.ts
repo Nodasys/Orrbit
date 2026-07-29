@@ -14,7 +14,7 @@ import {
   type WorkspaceDTO,
   type WorkspaceMemberDTO,
 } from "@orrbit/shared";
-import { api, ApiError } from "../lib/api.js";
+import { api } from "../lib/api.js";
 import { outbox, type OutboxEvent } from "../lib/outbox.js";
 import { offlineAccountId } from "../lib/offline-account.js";
 import { socketManager } from "../lib/socket.js";
@@ -98,7 +98,11 @@ interface ChatState {
   cancelPendingMessage: (clientTempId: string) => void;
   editQueuedMessage: (clientTempId: string, content: string) => void;
   applyOutboxEvent: (event: OutboxEvent) => void;
-  sendGifMessage: (channelId: string, gif: import("@orrbit/shared").GifItemDTO, parentId?: string | null) => Promise<void>;
+  sendGifMessage: (
+    channelId: string,
+    gif: import("@orrbit/shared").GifItemDTO,
+    parentId?: string | null,
+  ) => Promise<void>;
   syncMissedMessages: (channelId: string) => Promise<void>;
   restoreSubscriptions: () => Promise<void>;
   applySyncEvent: (event: SyncEventDTO | { type: "sync.snapshot" }) => Promise<void>;
@@ -218,7 +222,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
     return socketManager.bindSocket("chat", (socket, generation) => {
       const isActive = () => generation === socketManager.currentGeneration;
 
-      const normalizeMessage = (message: MessageDTO): MessageDTO => normalizeMessageForStore(message);
+      const normalizeMessage = (message: MessageDTO): MessageDTO =>
+        normalizeMessageForStore(message);
 
       const upsertMessage = (message: MessageDTO) => {
         if (message.parentId) return;
@@ -238,10 +243,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
           const withoutPendingDuplicate = existing.filter((item) => {
             if (!item.clientTempId || item.deliveryState !== "sending") return true;
-            if (
-              normalized.clientMessageId &&
-              item.clientTempId === normalized.clientMessageId
-            ) {
+            if (normalized.clientMessageId && item.clientTempId === normalized.clientMessageId) {
               return false;
             }
             if (item.author.id !== normalized.author.id) return true;
@@ -508,7 +510,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       const target =
         current && workspaces.some((workspace) => workspace.id === current)
           ? current
-          : workspaces[0]?.id ?? null;
+          : (workspaces[0]?.id ?? null);
       if (target && target !== current) {
         await get().selectWorkspace(target);
       } else if (!target) {
@@ -522,8 +524,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         });
       }
     } catch (err) {
-      const workspaces =
-        (await cachedRows<WorkspaceDTO>("navigation:workspaces")) ?? [];
+      const workspaces = (await cachedRows<WorkspaceDTO>("navigation:workspaces")) ?? [];
       set({
         workspaces,
         loadingWorkspaces: false,
@@ -552,13 +553,18 @@ export const useChatStore = create<ChatState>((set, get) => ({
     try {
       const channels = await api.listChannels(workspaceId);
       set({ channels, loadingChannels: false });
-      saveCachedRows(`navigation:channels:${workspaceId}`, "channel", workspaceId, channels, workspaceId);
+      saveCachedRows(
+        `navigation:channels:${workspaceId}`,
+        "channel",
+        workspaceId,
+        channels,
+        workspaceId,
+      );
       void get().loadWorkspaceMembers(workspaceId);
       const first = channels[0];
       if (first) await get().selectChannel(first.id);
     } catch (err) {
-      const channels =
-        (await cachedRows<ChannelDTO>(`navigation:channels:${workspaceId}`)) ?? [];
+      const channels = (await cachedRows<ChannelDTO>(`navigation:channels:${workspaceId}`)) ?? [];
       set({
         channels,
         loadingChannels: false,
@@ -605,8 +611,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         get().activeWorkspaceId,
       );
     } catch (err) {
-      const messages =
-        (await cachedRows<MessageDTO>(`messages:channel:${channelId}`)) ?? [];
+      const messages = (await cachedRows<MessageDTO>(`messages:channel:${channelId}`)) ?? [];
       set((state) => ({
         loadingMessages: false,
         error: messages.length ? null : toMessage(err),
@@ -624,8 +629,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     try {
       const page = await api.listWorkspaceMembers(workspaceId, { limit: 100 });
       const userId = useAuthStore.getState().user?.id;
-      const myWorkspaceMember =
-        page.members.find((member) => member.user.id === userId) ?? null;
+      const myWorkspaceMember = page.members.find((member) => member.user.id === userId) ?? null;
       const presence = Object.fromEntries(
         page.members.map((member) => [member.user.id, member.presenceStatus ?? "offline"]),
       ) as Record<string, DisplayPresenceStatus>;
@@ -842,16 +846,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
         messagesByChannel: {
           ...state.messagesByChannel,
           [channelId]: (state.messagesByChannel[channelId] ?? []).map((item) =>
-            item.clientTempId === tempId
-              ? { ...item, deliveryState: "failed" as const }
-              : item,
+            item.clientTempId === tempId ? { ...item, deliveryState: "failed" as const } : item,
           ),
         },
       }));
     };
 
-    const quotedMessageIds =
-      input.quotedMessageIds ?? get().quoteIdsByChannel[channelId] ?? [];
+    const quotedMessageIds = input.quotedMessageIds ?? get().quoteIdsByChannel[channelId] ?? [];
     const payload = {
       content,
       mentionedUserIds: input.mentionedUserIds,
@@ -871,14 +872,16 @@ export const useChatStore = create<ChatState>((set, get) => ({
         quoteIdsByChannel: { ...state.quoteIdsByChannel, [channelId]: [] },
       }));
     }
-    void outbox.enqueue({
-      clientMessageId: tempId,
-      kind: "channel",
-      targetId: channelId,
-      workspaceId: get().activeWorkspaceId,
-      payload,
-      createdAt: optimistic.createdAt,
-    }).catch(() => markFailed());
+    void outbox
+      .enqueue({
+        clientMessageId: tempId,
+        kind: "channel",
+        targetId: channelId,
+        workspaceId: get().activeWorkspaceId,
+        payload,
+        createdAt: optimistic.createdAt,
+      })
+      .catch(() => markFailed());
   },
 
   async cancelWorkspaceDeletion(workspaceId, password) {
@@ -991,11 +994,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   applyOutboxEvent(event) {
     const user = useAuthStore.getState().user;
     if (!user) return;
-    if (
-      event.type === "sent" &&
-      event.record.kind === "channel" &&
-      event.record.payload.parentId
-    ) {
+    if (event.type === "sent" && event.record.kind === "channel" && event.record.payload.parentId) {
       return;
     }
     if (event.type === "sent" && event.record.kind === "channel") {
@@ -1009,28 +1008,20 @@ export const useChatStore = create<ChatState>((set, get) => ({
             [channelId]: [
               ...existing.filter(
                 (item) =>
-                  item.clientTempId !== event.record.clientMessageId &&
-                  item.id !== persisted.id,
+                  item.clientTempId !== event.record.clientMessageId && item.id !== persisted.id,
               ),
               { ...normalizeMessageForStore(persisted), deliveryState: "sent" as const },
             ],
           },
         };
       });
-      void window.orrbit.offline.deleteDraft(
-        event.record.accountId,
-        `channel:${channelId}:main`,
-      );
-      void api
-        .putChannelDraft(channelId, { draftKey: "main", content: "" })
-        .catch(() => undefined);
+      void window.orrbit.offline.deleteDraft(event.record.accountId, `channel:${channelId}:main`);
+      void api.putChannelDraft(channelId, { draftKey: "main", content: "" }).catch(() => undefined);
       return;
     }
     const records =
       event.type === "hydrated"
-        ? event.records.filter(
-            (record) => record.kind === "channel" && !record.payload.parentId,
-          )
+        ? event.records.filter((record) => record.kind === "channel" && !record.payload.parentId)
         : event.type === "changed" &&
             event.record.kind === "channel" &&
             !event.record.payload.parentId
@@ -1081,9 +1072,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
           createdAt: record.createdAt,
           updatedAt: record.updatedAt,
         };
-        const index = existing.findIndex(
-          (item) => item.clientTempId === record.clientMessageId,
-        );
+        const index = existing.findIndex((item) => item.clientTempId === record.clientMessageId);
         const next =
           index < 0
             ? [...existing, optimistic]
@@ -1147,7 +1136,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
       set((state) => ({
         messagesByChannel: {
           ...state.messagesByChannel,
-          [channelId]: [...(state.messagesByChannel[channelId] ?? []), normalizeMessageForStore(optimistic)],
+          [channelId]: [
+            ...(state.messagesByChannel[channelId] ?? []),
+            normalizeMessageForStore(optimistic),
+          ],
         },
       }));
     }
@@ -1156,7 +1148,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
       const result = await api.sendGifMessage(channelId, {
         provider: gif.provider as "internal" | "giphy" | "custom",
         providerGifId: gif.provider === "internal" ? undefined : gif.providerGifId,
-        internalGifId: gif.internalGifId ?? (gif.provider === "internal" ? gif.providerGifId : undefined),
+        internalGifId:
+          gif.internalGifId ?? (gif.provider === "internal" ? gif.providerGifId : undefined),
         title: gif.title,
         originalUrl: gif.originalUrl,
         previewUrl: gif.previewUrl,
@@ -1172,7 +1165,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
           const filtered = existing.filter(
             (item) => item.clientTempId !== clientTempId && item.id !== persisted.id,
           );
-          store.upsertThreadReply(parentId, { ...normalizeMessageForStore(persisted), deliveryState: "sent" });
+          store.upsertThreadReply(parentId, {
+            ...normalizeMessageForStore(persisted),
+            deliveryState: "sent",
+          });
           if (filtered.length !== existing.length) {
             useThreadStore.setState({
               repliesByThread: {

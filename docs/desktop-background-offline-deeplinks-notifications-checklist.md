@@ -3,6 +3,9 @@
 Use a packaged Windows build and a real Orrbit account. Apply
 `20260727160000_channel_message_idempotency` before message tests.
 
+Record the tester, Windows edition/build, Orrbit version, installer SHA-256,
+Authenticode status, test date, and evidence location before checking an item.
+
 ## Background lifecycle
 
 - Close with X: the existing window hides, the tray remains, and a message still arrives.
@@ -64,6 +67,10 @@ development executable until the protocol association is re-registered.
 - Test preview, sender-only, and generic privacy; confirm activation data, logs, tray tooltips, and overlays contain no message text.
 - Lock Windows and confirm the Electron main process forces generic title/body
   even if the renderer submitted a legacy preview.
+- Unlock Windows and confirm previews remain generic until current trusted
+  state has been re-established.
+- Suspend/resume and user logout: confirm no stale preview is emitted and
+  Orrbit does not block the Windows session transition.
 - With a test-only future E2EE event, confirm the server preview is null and
   the native body is exactly `New encrypted message`; activation contains only
   validated opaque identifiers.
@@ -75,3 +82,7 @@ toast-click activation: clicking opens the exact target, and DM activation
 focuses the normal composer. Inline **Reply**, **Mark read**, **Mute**,
 **Accept**, and **Decline** actions have not been implemented; their absence is
 not an encryption or notification-privacy claim.
+
+None of the packaged OS-session items in this checklist were manually checked
+by the 2026-07-29 automated foundation run. Pure main-process policy tests pass,
+but they are not a substitute for workstation evidence.

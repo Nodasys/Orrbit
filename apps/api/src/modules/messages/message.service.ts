@@ -18,12 +18,7 @@ import { prisma } from "../../lib/prisma.js";
 import { increment } from "../../lib/metrics.js";
 import { toMessageDTO } from "../../lib/mappers.js";
 import { decryptMessageContent, toEncryptedMessageFields } from "../../lib/message-crypto.js";
-import {
-  BadRequestError,
-  ConflictError,
-  ForbiddenError,
-  NotFoundError,
-} from "../../lib/errors.js";
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { env } from "../../config/env.js";
 import { enforceMessageAbuse } from "../../lib/abuse.js";
 import {
@@ -36,10 +31,7 @@ import {
   requireWorkspacePermission,
   requireWorkspaceUsers,
 } from "../../lib/permissions.js";
-import {
-  appendSyncEvent,
-  dispatchSyncEvent,
-} from "../sync/sync.service.js";
+import { appendSyncEvent, dispatchSyncEvent } from "../sync/sync.service.js";
 import {
   getAccessibleChannelIds,
   getMemberDisplayNames,
@@ -48,10 +40,7 @@ import {
 import { attachLinkPreviewsToMessage } from "../links/link-preview.service.js";
 import { indexMessageLinks } from "../links/message-link.service.js";
 import type { CreateGifMessageInput } from "@orrbit/shared";
-import {
-  assertInternalGifExists,
-  recordInternalGifUse,
-} from "../gifs/gif-library.service.js";
+import { assertInternalGifExists, recordInternalGifUse } from "../gifs/gif-library.service.js";
 import { recordRecentGif } from "../gifs/gif-recent.service.js";
 import { resolveGifContext } from "../gifs/providers/resolve.js";
 import {
@@ -63,12 +52,6 @@ import {
 import type { ListThreadRepliesQuery } from "@orrbit/shared";
 
 type MentionMessageRow = Prisma.MessageGetPayload<{ select: typeof mentionMessageSelect }>;
-
-const authorSelect = {
-  id: true,
-  displayName: true,
-  avatarUrl: true,
-} as const;
 
 async function validateChannelReferences(
   userId: string,
@@ -86,23 +69,12 @@ async function validateChannelReferences(
     },
   });
   if (count !== uniqueIds.length) {
-    throw new NotFoundError(
-      "One or more referenced channels do not belong to this workspace",
-    );
+    throw new NotFoundError("One or more referenced channels do not belong to this workspace");
   }
 
   for (const channelId of uniqueIds) {
     await requireChannelAccess(userId, channelId);
   }
-}
-
-async function resolveThreadRootId(messageId: string): Promise<string> {
-  const message = await prisma.message.findFirst({
-    where: { id: messageId, deletedAt: null },
-    select: { id: true, parentId: true },
-  });
-  if (!message) throw new NotFoundError("Message not found");
-  return message.parentId ?? message.id;
 }
 
 async function validateReplyTarget(
@@ -134,11 +106,7 @@ async function validateThreadRoot(
   await requireChannelAccess(userId, channelId);
 }
 
-async function mapMessagesForUser(
-  userId: string,
-  workspaceId: string,
-  rows: MentionMessageRow[],
-) {
+async function mapMessagesForUser(userId: string, workspaceId: string, rows: MentionMessageRow[]) {
   const messageIds = rows.map((row) => row.id);
   const [accessibleChannelIds, memberDisplayNames, pinRows, saveRows] = await Promise.all([
     getAccessibleChannelIds(userId, workspaceId),
@@ -173,10 +141,7 @@ async function mapMessagesForUser(
       ]);
       participantsByRoot.set(rootId, participants);
       if (row?.lastThreadReplyAt) {
-        unreadByRoot.set(
-          rootId,
-          await getThreadUnreadCount(userId, rootId, row.lastThreadReplyAt),
-        );
+        unreadByRoot.set(rootId, await getThreadUnreadCount(userId, rootId, row.lastThreadReplyAt));
       }
     }),
   );
@@ -196,10 +161,7 @@ async function mapMessagesForUser(
         policy.state === "pending_deletion" ||
         (policy.expiresAt != null && policy.expiresAt <= new Date());
       const canOpen =
-        !expired &&
-        (policy.authorId === userId ||
-          policy.kind !== "view_once" ||
-          !viewerHasOpened);
+        !expired && (policy.authorId === userId || policy.kind !== "view_once" || !viewerHasOpened);
       temporaryByMessage.set(policy.channelMessageId, {
         id: policy.id,
         kind: policy.kind,
@@ -234,11 +196,7 @@ export async function listMessages(
   query: ListMessagesQuery,
 ): Promise<MessagePageDTO> {
   const access = await requireChannelAccess(userId, channelId);
-  await requireChannelPermission(
-    userId,
-    channelId,
-    WORKSPACE_PERMISSIONS.READ_MESSAGE_HISTORY,
-  );
+  await requireChannelPermission(userId, channelId, WORKSPACE_PERMISSIONS.READ_MESSAGE_HISTORY);
 
   if (query.around) {
     const anchor = await prisma.message.findFirst({
@@ -288,17 +246,17 @@ export async function listMessages(
   }
 
   const rows = await prisma.message.findMany({
-      where: {
-        channelId,
-        deletedAt: null,
-        parentId: null,
-        ...(cursorDate ? { createdAt: { lt: cursorDate } } : {}),
-        ...(afterDate ? { createdAt: { gt: afterDate } } : {}),
-      },
-      orderBy: afterDate
-        ? [{ createdAt: "asc" }, { id: "asc" }]
-        : [{ createdAt: "desc" }, { id: "desc" }],
-      take: query.limit + 1,
+    where: {
+      channelId,
+      deletedAt: null,
+      parentId: null,
+      ...(cursorDate ? { createdAt: { lt: cursorDate } } : {}),
+      ...(afterDate ? { createdAt: { gt: afterDate } } : {}),
+    },
+    orderBy: afterDate
+      ? [{ createdAt: "asc" }, { id: "asc" }]
+      : [{ createdAt: "desc" }, { id: "desc" }],
+    take: query.limit + 1,
     select: mentionMessageSelect,
   });
 
@@ -436,9 +394,7 @@ export async function createGifMessage(
   await requireChannelPermission(
     userId,
     channelId,
-    input.parentId
-      ? WORKSPACE_PERMISSIONS.CREATE_THREADS
-      : WORKSPACE_PERMISSIONS.SEND_MESSAGES,
+    input.parentId ? WORKSPACE_PERMISSIONS.CREATE_THREADS : WORKSPACE_PERMISSIONS.SEND_MESSAGES,
   );
   await requireWorkspacePermission(userId, access.workspaceId, WORKSPACE_PERMISSIONS.USE_GIFS);
   const context = await resolveGifContext(access.workspaceId);
@@ -528,9 +484,7 @@ export async function createMessage(
   await requireChannelPermission(
     userId,
     channelId,
-    input.parentId
-      ? WORKSPACE_PERMISSIONS.CREATE_THREADS
-      : WORKSPACE_PERMISSIONS.SEND_MESSAGES,
+    input.parentId ? WORKSPACE_PERMISSIONS.CREATE_THREADS : WORKSPACE_PERMISSIONS.SEND_MESSAGES,
   );
 
   if (input.clientMessageId) {
@@ -635,78 +589,78 @@ export async function createMessage(
           channelId,
           authorId: userId,
           clientMessageId: input.clientMessageId ?? null,
-        type: "text",
-        parentId: input.parentId ?? null,
-        replyToMessageId: input.replyToMessageId ?? null,
-        ...toEncryptedMessageFields(content),
-        mentions:
-          mentionedUserIds.length > 0
-            ? {
-                create: mentionedUserIds.map((mentionedUserId) => ({
-                  mentionedUserId,
-                  mentionedByUserId: userId,
-                  workspaceId: access.workspaceId,
-                  channelId,
-                })),
-              }
-            : undefined,
-        channelReferences:
-          mentionedChannelIds.length > 0
-            ? {
-                create: mentionedChannelIds.map((referencedChannelId) => ({
-                  channelId: referencedChannelId,
-                  workspaceId: access.workspaceId,
-                })),
-              }
-            : undefined,
-      },
-      select: { id: true },
-    });
+          type: "text",
+          parentId: input.parentId ?? null,
+          replyToMessageId: input.replyToMessageId ?? null,
+          ...toEncryptedMessageFields(content),
+          mentions:
+            mentionedUserIds.length > 0
+              ? {
+                  create: mentionedUserIds.map((mentionedUserId) => ({
+                    mentionedUserId,
+                    mentionedByUserId: userId,
+                    workspaceId: access.workspaceId,
+                    channelId,
+                  })),
+                }
+              : undefined,
+          channelReferences:
+            mentionedChannelIds.length > 0
+              ? {
+                  create: mentionedChannelIds.map((referencedChannelId) => ({
+                    channelId: referencedChannelId,
+                    workspaceId: access.workspaceId,
+                  })),
+                }
+              : undefined,
+        },
+        select: { id: true },
+      });
 
-    for (let i = 0; i < quotedMessageIds.length; i++) {
-      const quotedId = quotedMessageIds[i]!;
-      const quoted = quoteById.get(quotedId)!;
-      const plain = decryptMessageContent(quoted);
-      await tx.messageQuotation.create({
-        data: {
-          messageId: created.id,
-          quotedMessageId: quotedId,
-          sortOrder: i,
-          snapshotExcerpt: excerptForSnapshot(plain, LIMITS.MESSAGE_QUOTE_EXCERPT_MAX),
-          snapshotAuthorId: quoted.authorId,
-        },
-      });
-    }
+      for (let i = 0; i < quotedMessageIds.length; i++) {
+        const quotedId = quotedMessageIds[i]!;
+        const quoted = quoteById.get(quotedId)!;
+        const plain = decryptMessageContent(quoted);
+        await tx.messageQuotation.create({
+          data: {
+            messageId: created.id,
+            quotedMessageId: quotedId,
+            sortOrder: i,
+            snapshotExcerpt: excerptForSnapshot(plain, LIMITS.MESSAGE_QUOTE_EXCERPT_MAX),
+            snapshotAuthorId: quoted.authorId,
+          },
+        });
+      }
 
-    for (let i = 0; i < attachmentIds.length; i++) {
-      const mediaAttachmentId = attachmentIds[i]!;
-      await tx.mediaMessageLink.create({
-        data: {
-          mediaAttachmentId,
-          channelMessageId: created.id,
-          sortOrder: i,
-          caption: input.captions?.[i] ?? null,
-          isSpoiler: spoilers[i] ?? false,
-        },
-      });
-      await tx.mediaAttachment.update({
-        where: { id: mediaAttachmentId },
-        data: {
-          channelId,
-          referenceCount: { increment: 1 },
-        },
-      });
-    }
+      for (let i = 0; i < attachmentIds.length; i++) {
+        const mediaAttachmentId = attachmentIds[i]!;
+        await tx.mediaMessageLink.create({
+          data: {
+            mediaAttachmentId,
+            channelMessageId: created.id,
+            sortOrder: i,
+            caption: input.captions?.[i] ?? null,
+            isSpoiler: spoilers[i] ?? false,
+          },
+        });
+        await tx.mediaAttachment.update({
+          where: { id: mediaAttachmentId },
+          data: {
+            channelId,
+            referenceCount: { increment: 1 },
+          },
+        });
+      }
 
-    if (input.parentId) {
-      await tx.message.update({
-        where: { id: input.parentId },
-        data: {
-          threadReplyCount: { increment: 1 },
-          lastThreadReplyAt: new Date(),
-        },
-      });
-    }
+      if (input.parentId) {
+        await tx.message.update({
+          where: { id: input.parentId },
+          data: {
+            threadReplyCount: { increment: 1 },
+            lastThreadReplyAt: new Date(),
+          },
+        });
+      }
 
       const result = await tx.message.findUniqueOrThrow({
         where: { id: created.id },

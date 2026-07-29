@@ -8,6 +8,8 @@ Use this checklist before publishing a release to any update channel.
 - [ ] Update `packages/shared` / app changelogs if applicable
 - [ ] Run database migrations (`npm run prisma:migrate`)
 - [ ] Run full test suite
+- [ ] Run `npm run lint`, `npm run format:check`, `npm run typecheck`, and
+      `npm run test:migrations`
 - [ ] Run `npm run security:claims` and `npm run test:e2ee-foundation`
 - [ ] Review `docs/E2EE_READINESS.md`; do not publish an E2EE claim while any
       applicable gate is not complete
@@ -24,6 +26,10 @@ Use this checklist before publishing a release to any update channel.
       be absent from packaged files and `app.asar`
 - [ ] Verify the Windows executable and installer Authenticode status is
       `Valid`; an unsigned development package is not release evidence
+- [ ] Run `ORRBIT_PUBLIC_RELEASE=true npm run desktop:signing-readiness`,
+      build the exact artifact, then run `npm run desktop:validate-installer`
+- [ ] Attach `windows-installer-validation.json` and match its SHA-256 to the
+      published installer
 
 ## Manifest
 

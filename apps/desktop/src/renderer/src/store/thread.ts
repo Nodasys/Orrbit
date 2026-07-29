@@ -134,33 +134,31 @@ export const useThreadStore = create<ThreadState>((set, get) => ({
       updatedAt: new Date().toISOString(),
     };
     get().upsertThreadReply(threadRootMessageId, optimistic);
-    void outbox.enqueue({
-      clientMessageId: tempId,
-      kind: "channel",
-      targetId: channelId,
-      payload: { ...input, parentId: threadRootMessageId },
-      createdAt: optimistic.createdAt,
-    }).catch(() => {
-      set((state) => ({
-        repliesByThread: {
-          ...state.repliesByThread,
-          [threadRootMessageId]: (state.repliesByThread[threadRootMessageId] ?? []).map((item) =>
-            item.clientTempId === tempId ? { ...item, deliveryState: "failed" } : item,
-          ),
-        },
-        error: "Failed to send reply",
-      }));
-    });
+    void outbox
+      .enqueue({
+        clientMessageId: tempId,
+        kind: "channel",
+        targetId: channelId,
+        payload: { ...input, parentId: threadRootMessageId },
+        createdAt: optimistic.createdAt,
+      })
+      .catch(() => {
+        set((state) => ({
+          repliesByThread: {
+            ...state.repliesByThread,
+            [threadRootMessageId]: (state.repliesByThread[threadRootMessageId] ?? []).map((item) =>
+              item.clientTempId === tempId ? { ...item, deliveryState: "failed" } : item,
+            ),
+          },
+          error: "Failed to send reply",
+        }));
+      });
   },
 
   applyOutboxEvent(event) {
     const user = useAuthStore.getState().user;
     if (!user) return;
-    if (
-      event.type === "sent" &&
-      event.record.kind === "channel" &&
-      event.record.payload.parentId
-    ) {
+    if (event.type === "sent" && event.record.kind === "channel" && event.record.payload.parentId) {
       const persisted = event.message as MessageDTO;
       const rootId = event.record.payload.parentId;
       set((state) => ({
@@ -170,8 +168,7 @@ export const useThreadStore = create<ThreadState>((set, get) => ({
           [rootId]: [
             ...(state.repliesByThread[rootId] ?? []).filter(
               (item) =>
-                item.clientTempId !== event.record.clientMessageId &&
-                item.id !== persisted.id,
+                item.clientTempId !== event.record.clientMessageId && item.id !== persisted.id,
             ),
             { ...persisted, deliveryState: "sent" },
           ],
@@ -191,9 +188,7 @@ export const useThreadStore = create<ThreadState>((set, get) => ({
     }
     const records =
       event.type === "hydrated"
-        ? event.records.filter(
-            (record) => record.kind === "channel" && record.payload.parentId,
-          )
+        ? event.records.filter((record) => record.kind === "channel" && record.payload.parentId)
         : event.type === "changed" &&
             event.record.kind === "channel" &&
             event.record.payload.parentId
@@ -207,15 +202,11 @@ export const useThreadStore = create<ThreadState>((set, get) => ({
           return {
             repliesByThread: {
               ...state.repliesByThread,
-              [rootId]: existing.filter(
-                (item) => item.clientTempId !== record.clientMessageId,
-              ),
+              [rootId]: existing.filter((item) => item.clientTempId !== record.clientMessageId),
             },
           };
         }
-        const previous = existing.find(
-          (item) => item.clientTempId === record.clientMessageId,
-        );
+        const previous = existing.find((item) => item.clientTempId === record.clientMessageId);
         const optimistic: MessageDTO = {
           id: record.clientMessageId,
           clientTempId: record.clientMessageId,
@@ -282,7 +273,7 @@ export const useThreadStore = create<ThreadState>((set, get) => ({
   },
 
   applyThreadSummary(update) {
-    import("./chat.js").then(({ useChatStore }) => {
+    void import("./chat.js").then(({ useChatStore }) => {
       useChatStore.setState((state) => {
         const channelMessages = state.messagesByChannel[update.channelId];
         if (!channelMessages) return state;
@@ -326,7 +317,7 @@ export const useThreadStore = create<ThreadState>((set, get) => ({
     const patch = (messages: MessageDTO[]) =>
       messages.map((message) => (message.id === messageId ? { ...message, reactions } : message));
 
-    import("./chat.js").then(({ useChatStore }) => {
+    void import("./chat.js").then(({ useChatStore }) => {
       useChatStore.setState((state) => {
         const channelMessages = state.messagesByChannel[channelId];
         if (!channelMessages) return state;

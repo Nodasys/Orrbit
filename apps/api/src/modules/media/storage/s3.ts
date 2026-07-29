@@ -6,7 +6,7 @@ import {
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
-import { Readable } from "node:stream";
+import type { Readable } from "node:stream";
 import type { GetObjectResult, PutObjectInput, StorageAdapter } from "./types.js";
 
 export interface S3StorageConfig {
@@ -16,6 +16,7 @@ export interface S3StorageConfig {
   accessKeyId: string;
   secretAccessKey: string;
   forcePathStyle: boolean;
+  serverSideEncryption?: "AES256";
 }
 
 function assertSafeKey(key: string): void {
@@ -45,6 +46,7 @@ export function createS3StorageAdapter(config: S3StorageConfig): StorageAdapter 
 
   return {
     driver: "s3",
+    encryptionState: config.serverSideEncryption ? "sse-s3" : "external_unverified",
 
     async putObject(input: PutObjectInput): Promise<void> {
       assertSafeKey(input.key);
@@ -58,16 +60,14 @@ export function createS3StorageAdapter(config: S3StorageConfig): StorageAdapter 
           Body: body,
           ContentType: input.contentType,
           ContentLength: body.length,
-          ServerSideEncryption: "AES256",
+          ServerSideEncryption: config.serverSideEncryption,
         }),
       );
     },
 
     async getObject(key: string): Promise<GetObjectResult> {
       assertSafeKey(key);
-      const result = await client.send(
-        new GetObjectCommand({ Bucket: config.bucket, Key: key }),
-      );
+      const result = await client.send(new GetObjectCommand({ Bucket: config.bucket, Key: key }));
       return {
         body: result.Body as Readable,
         contentType: result.ContentType,

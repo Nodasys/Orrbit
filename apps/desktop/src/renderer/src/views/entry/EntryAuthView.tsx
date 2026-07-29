@@ -28,6 +28,7 @@ function LoginForm({ instanceName }: { instanceName?: string | null }) {
   const { t } = useTranslation();
   const auth = useAuthStore();
   const startup = useStartupStore();
+  const switchInstance = startup.useAnotherInstance;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -106,16 +107,18 @@ function LoginForm({ instanceName }: { instanceName?: string | null }) {
               {t("entry.login.showPassword")}
             </label>
             {startup.bootstrap?.passwordRecoveryAvailable && (
-              <button type="button" className="text-accent hover:underline" onClick={startup.openRecovery}>
+              <button
+                type="button"
+                className="text-accent hover:underline"
+                onClick={startup.openRecovery}
+              >
                 {t("entry.login.forgot")}
               </button>
             )}
           </div>
           {capsLock && <FormAlert tone="info" message={t("entry.login.capsLock")} />}
           {auth.error && <FormAlert message={auth.error} />}
-          {cancellationMessage && (
-            <FormAlert tone="info" message={cancellationMessage} />
-          )}
+          {cancellationMessage && <FormAlert tone="info" message={cancellationMessage} />}
           <Button type="submit" loading={auth.submitting} className="w-full">
             {t("entry.actions.signIn")}
           </Button>
@@ -127,9 +130,7 @@ function LoginForm({ instanceName }: { instanceName?: string | null }) {
             onClick={async () => {
               try {
                 await api.cancelAccountDeletion(email, password);
-                setCancellationMessage(
-                  "Account deletion cancelled. You can sign in again.",
-                );
+                setCancellationMessage("Account deletion cancelled. You can sign in again.");
                 auth.clearError();
               } catch (error) {
                 setCancellationMessage(
@@ -142,11 +143,16 @@ function LoginForm({ instanceName }: { instanceName?: string | null }) {
           </Button>
           {(startup.bootstrap?.registrationPolicy === "open" ||
             startup.bootstrap?.registrationPolicy === "approval_required") && (
-            <Button type="button" variant="subtle" className="w-full" onClick={startup.openRegister}>
+            <Button
+              type="button"
+              variant="subtle"
+              className="w-full"
+              onClick={startup.openRegister}
+            >
               {t("entry.actions.createAccount")}
             </Button>
           )}
-          <Button type="button" variant="ghost" onClick={() => void startup.useAnotherInstance()}>
+          <Button type="button" variant="ghost" onClick={() => void switchInstance()}>
             {t("entry.actions.otherInstance")}
           </Button>
         </form>
@@ -232,7 +238,9 @@ function RegisterForm({ instanceName }: { instanceName?: string | null }) {
   return (
     <EntryShell
       title={t("entry.register.title")}
-      description={invitationToken ? t("entry.register.invitedDescription") : t("entry.register.description")}
+      description={
+        invitationToken ? t("entry.register.invitedDescription") : t("entry.register.description")
+      }
       instanceName={instanceName}
     >
       <form className="flex flex-col gap-4" onSubmit={submit}>
@@ -315,9 +323,7 @@ function RecoveryForm({ instanceName }: { instanceName?: string | null }) {
   const { t } = useTranslation();
   const startup = useStartupStore();
   const token =
-    startup.pendingDeepLink?.action === "reset-password"
-      ? startup.pendingDeepLink.token
-      : null;
+    startup.pendingDeepLink?.action === "reset-password" ? startup.pendingDeepLink.token : null;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");
@@ -496,12 +502,21 @@ function InvitationView({ instanceName }: { instanceName?: string | null }) {
         </div>
       )}
       {auth.status === "authenticated" ? (
-        <Button className="w-full" loading={busy} disabled={!preview || Boolean(error)} onClick={() => void accept()}>
+        <Button
+          className="w-full"
+          loading={busy}
+          disabled={!preview || Boolean(error)}
+          onClick={() => void accept()}
+        >
           {t("entry.invitation.accept")}
         </Button>
       ) : (
         <div className="flex flex-col gap-2">
-          <Button className="w-full" onClick={startup.openRegister} disabled={!preview || Boolean(error)}>
+          <Button
+            className="w-full"
+            onClick={startup.openRegister}
+            disabled={!preview || Boolean(error)}
+          >
             {t("entry.actions.createAccount")}
           </Button>
           <Button variant="subtle" className="w-full" onClick={startup.openLogin}>

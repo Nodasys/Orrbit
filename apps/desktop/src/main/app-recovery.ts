@@ -1,13 +1,6 @@
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { app, BrowserWindow, screen, session, type IpcMain } from "electron";
+import { app, type BrowserWindow, screen, session, type IpcMain } from "electron";
 import { redactSensitive } from "@orrbit/shared";
 import { RECOVERY_CHANNELS } from "../ipc-channels.js";
 import { recoveryForLaunch, rendererRecoveryAction } from "./recovery-policy.js";
@@ -182,13 +175,9 @@ export function prepareAppRecovery(): RecoveryStatus {
   });
   state.startupFailures = launch.startupFailures;
   state.safeModePersistent =
-    state.safeModePersistent ||
-    process.argv.includes("--safe-mode") ||
-    state.startupFailures >= 3;
+    state.safeModePersistent || process.argv.includes("--safe-mode") || state.startupFailures >= 3;
   state.safeMode =
-    process.argv.includes("--safe-mode-once") ||
-    state.safeModePersistent ||
-    launch.safeMode;
+    process.argv.includes("--safe-mode-once") || state.safeModePersistent || launch.safeMode;
   state.cleanExit = false;
   state.exitReason = "running";
   state.lastStartedAt = new Date().toISOString();
@@ -303,8 +292,7 @@ async function markHealthy(context: unknown): Promise<RecoveryStatus> {
   if (context && typeof context === "object") {
     const value = context as { activeView?: unknown; route?: unknown; selection?: unknown };
     state.lastContext = {
-      activeView:
-        typeof value.activeView === "string" ? value.activeView.slice(0, 100) : null,
+      activeView: typeof value.activeView === "string" ? value.activeView.slice(0, 100) : null,
       route: typeof value.route === "string" ? value.route.slice(0, 100) : null,
       selection: sanitizeSelection(value.selection),
     };
@@ -328,8 +316,7 @@ export function registerRecoveryHandlers(
     if (!context || typeof context !== "object") throw new Error("Invalid recovery context");
     const value = context as { activeView?: unknown; route?: unknown; selection?: unknown };
     state.lastContext = {
-      activeView:
-        typeof value.activeView === "string" ? value.activeView.slice(0, 100) : null,
+      activeView: typeof value.activeView === "string" ? value.activeView.slice(0, 100) : null,
       route: typeof value.route === "string" ? value.route.slice(0, 100) : null,
       selection: sanitizeSelection(value.selection),
     };
@@ -365,9 +352,7 @@ export function registerRecoveryHandlers(
   });
 }
 
-function sanitizeSelection(
-  value: unknown,
-): RecoveryState["lastContext"]["selection"] {
+function sanitizeSelection(value: unknown): RecoveryState["lastContext"]["selection"] {
   if (!value || typeof value !== "object") return null;
   const item = value as { kind?: unknown; id?: unknown };
   if (

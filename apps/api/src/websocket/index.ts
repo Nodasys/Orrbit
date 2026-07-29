@@ -13,7 +13,6 @@ import {
   messageSendPayloadSchema,
   presenceActivityUpdatePayloadSchema,
   presenceManualUpdatePayloadSchema,
-  presenceUpdatePayloadSchema,
   reactionTogglePayloadSchema,
   threadReplySendPayloadSchema,
   threadRoomPayloadSchema,
@@ -68,12 +67,7 @@ interface SocketData {
   reportsCompatibility: boolean;
 }
 
-type OrrbitSocket = Socket<
-  DefaultEventsMap,
-  DefaultEventsMap,
-  DefaultEventsMap,
-  SocketData
->;
+type OrrbitSocket = Socket<DefaultEventsMap, DefaultEventsMap, DefaultEventsMap, SocketData>;
 
 /** Initialize the Socket.IO server, wire auth and event handlers. */
 export function initSocketServer(httpServer: HttpServer): IOServer {
@@ -118,18 +112,13 @@ export function initSocketServer(httpServer: HttpServer): IOServer {
 
       socket.data.userId = user.id;
       socket.data.displayName = user.displayName;
-      const reportsCompatibility =
-        typeof socket.handshake.auth?.clientVersion === "string";
+      const reportsCompatibility = typeof socket.handshake.auth?.clientVersion === "string";
       const descriptor = clientDescriptorFromHeaders({
         "x-client-version": String(socket.handshake.auth?.clientVersion ?? "0.0.0"),
         "x-client-platform": String(socket.handshake.auth?.platform ?? "unknown"),
         "x-client-channel": String(socket.handshake.auth?.channel ?? "stable"),
-        "x-api-contract-version": String(
-          socket.handshake.auth?.apiContractVersion ?? "",
-        ),
-        "x-local-data-schema-version": String(
-          socket.handshake.auth?.localDataSchemaVersion ?? "",
-        ),
+        "x-api-contract-version": String(socket.handshake.auth?.apiContractVersion ?? ""),
+        "x-local-data-schema-version": String(socket.handshake.auth?.localDataSchemaVersion ?? ""),
         "x-client-capabilities": Array.isArray(socket.handshake.auth?.capabilities)
           ? socket.handshake.auth.capabilities.join(",")
           : "",
@@ -137,9 +126,7 @@ export function initSocketServer(httpServer: HttpServer): IOServer {
       const compatibility = await evaluateCompatibility(descriptor);
       if (
         reportsCompatibility &&
-        ["update_required", "backend_temporarily_incompatible"].includes(
-          compatibility.status,
-        )
+        ["update_required", "backend_temporarily_incompatible"].includes(compatibility.status)
       ) {
         throw new Error(compatibility.message);
       }
@@ -267,78 +254,64 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
   });
 
   // --- Conversation rooms and persisted mutations ---
-  socket.on(
-    SOCKET_EVENTS.CONVERSATION_JOIN,
-    async (raw, ack?: (res: unknown) => void) => {
-      let conversationId: string | undefined;
-      try {
-        ({ conversationId } = conversationRoomPayloadSchema.parse(raw));
-        await requireConversationAccess(userId, conversationId);
-        await socket.join(conversationRoom(conversationId));
-        ack?.({ ok: true });
-      } catch (err) {
-        if (conversationId) await socket.leave(conversationRoom(conversationId));
-        emitError(socket, err, ack);
-      }
-    },
-  );
+  socket.on(SOCKET_EVENTS.CONVERSATION_JOIN, async (raw, ack?: (res: unknown) => void) => {
+    let conversationId: string | undefined;
+    try {
+      ({ conversationId } = conversationRoomPayloadSchema.parse(raw));
+      await requireConversationAccess(userId, conversationId);
+      await socket.join(conversationRoom(conversationId));
+      ack?.({ ok: true });
+    } catch (err) {
+      if (conversationId) await socket.leave(conversationRoom(conversationId));
+      emitError(socket, err, ack);
+    }
+  });
 
-  socket.on(
-    SOCKET_EVENTS.CONVERSATION_LEAVE,
-    async (raw, ack?: (res: unknown) => void) => {
-      try {
-        const { conversationId } = conversationRoomPayloadSchema.parse(raw);
-        await socket.leave(conversationRoom(conversationId));
-        ack?.({ ok: true });
-      } catch (err) {
-        emitError(socket, err, ack);
-      }
-    },
-  );
+  socket.on(SOCKET_EVENTS.CONVERSATION_LEAVE, async (raw, ack?: (res: unknown) => void) => {
+    try {
+      const { conversationId } = conversationRoomPayloadSchema.parse(raw);
+      await socket.leave(conversationRoom(conversationId));
+      ack?.({ ok: true });
+    } catch (err) {
+      emitError(socket, err, ack);
+    }
+  });
 
-  socket.on(
-    SOCKET_EVENTS.CONVERSATION_MESSAGE_SEND,
-    async (raw, ack?: (res: unknown) => void) => {
-      let conversationId: string | undefined;
-      try {
-        const payload = conversationMessageSendPayloadSchema.parse(raw);
-        conversationId = payload.conversationId;
-        const message = await conversationService.createConversationMessage(
-          userId,
-          conversationId,
-          {
-            content: payload.content,
-            type: payload.type,
-            mentionedUserIds: payload.mentionedUserIds,
-          },
-        );
-        ack?.({ ok: true, message });
-      } catch (err) {
-        if (conversationId) await socket.leave(conversationRoom(conversationId));
-        emitError(socket, err, ack);
-      }
-    },
-  );
+  socket.on(SOCKET_EVENTS.CONVERSATION_MESSAGE_SEND, async (raw, ack?: (res: unknown) => void) => {
+    let conversationId: string | undefined;
+    try {
+      const payload = conversationMessageSendPayloadSchema.parse(raw);
+      conversationId = payload.conversationId;
+      const message = await conversationService.createConversationMessage(userId, conversationId, {
+        content: payload.content,
+        type: payload.type,
+        mentionedUserIds: payload.mentionedUserIds,
+      });
+      ack?.({ ok: true, message });
+    } catch (err) {
+      if (conversationId) await socket.leave(conversationRoom(conversationId));
+      emitError(socket, err, ack);
+    }
+  });
 
-  socket.on(
-    SOCKET_EVENTS.CONVERSATION_STATUS_UPDATE,
-    async (raw, ack?: (res: unknown) => void) => {
-      let conversationId: string | undefined;
-      try {
-        const payload = conversationStatusUpdatePayloadSchema.parse(raw);
-        conversationId = payload.conversationId;
-        const conversation = await conversationService.updateConversationStatus(
-          userId,
-          conversationId,
-          { status: payload.status },
-        );
-        ack?.({ ok: true, conversation });
-      } catch (err) {
-        if (conversationId) await socket.leave(conversationRoom(conversationId));
-        emitError(socket, err, ack);
-      }
-    },
-  );
+  socket.on(SOCKET_EVENTS.CONVERSATION_STATUS_UPDATE, async (raw, ack?: (res: unknown) => void) => {
+    let conversationId: string | undefined;
+    try {
+      const payload = conversationStatusUpdatePayloadSchema.parse(raw);
+      conversationId = payload.conversationId;
+      const conversation = await conversationService.updateConversationStatus(
+        userId,
+        conversationId,
+        {
+          status: payload.status,
+        },
+      );
+      ack?.({ ok: true, conversation });
+    } catch (err) {
+      if (conversationId) await socket.leave(conversationRoom(conversationId));
+      emitError(socket, err, ack);
+    }
+  });
 
   socket.on(
     SOCKET_EVENTS.CONVERSATION_ASSIGNMENT_UPDATE,
@@ -347,14 +320,10 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
       try {
         const payload = conversationAssignmentUpdatePayloadSchema.parse(raw);
         conversationId = payload.conversationId;
-        const conversation = await conversationService.assignConversation(
-          userId,
-          conversationId,
-          {
-            assignedUserId: payload.assignedUserId,
-            assignedTeamId: payload.assignedTeamId,
-          },
-        );
+        const conversation = await conversationService.assignConversation(userId, conversationId, {
+          assignedUserId: payload.assignedUserId,
+          assignedTeamId: payload.assignedTeamId,
+        });
         ack?.({ ok: true, conversation });
       } catch (err) {
         if (conversationId) await socket.leave(conversationRoom(conversationId));
@@ -570,10 +539,7 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
 
   socket.on(SOCKET_EVENTS.DM_MESSAGE_SEND, async (raw, ack?: (res: unknown) => void) => {
     try {
-      const envelope = z
-        .object({ conversationId: z.string().uuid() })
-        .passthrough()
-        .parse(raw);
+      const envelope = z.object({ conversationId: z.string().uuid() }).passthrough().parse(raw);
       const input = createDmMessageSchema.parse(envelope);
       const message = await dmMessageService.createDmMessage(
         userId,
@@ -656,14 +622,12 @@ async function emitConversationTyping(
   try {
     ({ conversationId } = conversationRoomPayloadSchema.parse(raw));
     await requireConversationAccess(socket.data.userId, conversationId);
-    socket
-      .to(conversationRoom(conversationId))
-      .emit(SOCKET_EVENTS.CONVERSATION_TYPING_UPDATE, {
-        conversationId,
-        userId: socket.data.userId,
-        displayName: socket.data.displayName,
-        isTyping,
-      });
+    socket.to(conversationRoom(conversationId)).emit(SOCKET_EVENTS.CONVERSATION_TYPING_UPDATE, {
+      conversationId,
+      userId: socket.data.userId,
+      displayName: socket.data.displayName,
+      isTyping,
+    });
   } catch (err) {
     if (conversationId) await socket.leave(conversationRoom(conversationId));
     emitError(socket, err);

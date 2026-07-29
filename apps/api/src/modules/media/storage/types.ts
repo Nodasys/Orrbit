@@ -14,6 +14,7 @@ export interface GetObjectResult {
 
 export interface StorageAdapter {
   readonly driver: "local" | "s3";
+  readonly encryptionState: "external_unverified" | "sse-s3";
   putObject(input: PutObjectInput): Promise<void>;
   getObject(key: string): Promise<GetObjectResult>;
   getObjectBuffer(key: string): Promise<Buffer>;

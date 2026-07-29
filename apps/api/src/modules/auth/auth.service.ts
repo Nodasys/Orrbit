@@ -17,13 +17,7 @@ import {
   refreshTokenExpiry,
   signAccessToken,
 } from "../../lib/tokens.js";
-import {
-  AppError,
-  BadRequestError,
-  ConflictError,
-  NotFoundError,
-  UnauthorizedError,
-} from "../../lib/errors.js";
+import { AppError, ConflictError, NotFoundError, UnauthorizedError } from "../../lib/errors.js";
 import { toUserDTO } from "../../lib/mappers.js";
 import { enforceRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
 import { recordSecurityAudit } from "../../lib/security-audit.js";
@@ -155,11 +149,7 @@ export async function register(
   input: RegisterInput,
   metadata: SessionMetadata,
 ): Promise<AuthResultDTO> {
-  await enforceRateLimit(
-    rateLimitKey("register", metadata.ipAddress ?? "unknown"),
-    5,
-    3600,
-  );
+  await enforceRateLimit(rateLimitKey("register", metadata.ipAddress ?? "unknown"), 5, 3600);
 
   const email = input.email.trim().toLowerCase();
   const existingOperation = await prisma.registrationOperation.findUnique({
@@ -200,10 +190,7 @@ export async function register(
   const invitation = input.invitationToken
     ? await prisma.workspaceInvite.findFirst({
         where: {
-          OR: [
-            { code: hashInviteToken(input.invitationToken) },
-            { code: input.invitationToken },
-          ],
+          OR: [{ code: hashInviteToken(input.invitationToken) }, { code: input.invitationToken }],
         },
         select: {
           id: true,
@@ -280,64 +267,65 @@ export async function register(
   let user: User;
   let newlyCreated = true;
   try {
-    user = await prisma.$transaction(async (tx) => {
-      await tx.registrationOperation.create({
-        data: {
-          operationKey: input.operationKey,
-          email,
-          invitationId: inviteActive ? invitation?.id : null,
-          expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
-        },
-      });
-      const created = await tx.user.create({
-        data: {
-          email,
-          username: canonicalUsername,
-          usernameNormalized: canonicalUsername,
-          displayName: input.displayName.trim(),
-          passwordHash,
-          emailVerified: false,
-          emailVerifiedAt: null,
-          accountState,
-          termsAcceptedAt: new Date(),
-          termsVersion: CURRENT_TERMS_VERSION,
-        },
-      });
-      await tx.instanceRoleAssignment.create({
-        data: { userId: created.id, roleId: memberRoleId },
-      });
-      if (inviteActive && accountState === "active" && invitation) {
-        const consumed = await tx.workspaceInvite.updateMany({
-          where: {
-            id: invitation.id,
-            revokedAt: null,
-            OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
-            ...(invitation.maxUses === null
-              ? {}
-              : { usesCount: { lt: invitation.maxUses } }),
+    user = await prisma.$transaction(
+      async (tx) => {
+        await tx.registrationOperation.create({
+          data: {
+            operationKey: input.operationKey,
+            email,
+            invitationId: inviteActive ? invitation?.id : null,
+            expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
           },
-          data: { usesCount: { increment: 1 } },
         });
-        if (consumed.count !== 1) {
-          throw new AppError(
-            400,
-            AUTH_ERROR_CODES.INVITATION_INVALID,
-            "This invitation is invalid or expired",
-          );
+        const created = await tx.user.create({
+          data: {
+            email,
+            username: canonicalUsername,
+            usernameNormalized: canonicalUsername,
+            displayName: input.displayName.trim(),
+            passwordHash,
+            emailVerified: false,
+            emailVerifiedAt: null,
+            accountState,
+            termsAcceptedAt: new Date(),
+            termsVersion: CURRENT_TERMS_VERSION,
+          },
+        });
+        await tx.instanceRoleAssignment.create({
+          data: { userId: created.id, roleId: memberRoleId },
+        });
+        if (inviteActive && accountState === "active" && invitation) {
+          const consumed = await tx.workspaceInvite.updateMany({
+            where: {
+              id: invitation.id,
+              revokedAt: null,
+              OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+              ...(invitation.maxUses === null ? {} : { usesCount: { lt: invitation.maxUses } }),
+            },
+            data: { usesCount: { increment: 1 } },
+          });
+          if (consumed.count !== 1) {
+            throw new AppError(
+              400,
+              AUTH_ERROR_CODES.INVITATION_INVALID,
+              "This invitation is invalid or expired",
+            );
+          }
+          await tx.workspaceMember.create({
+            data: { workspaceId: invitation.workspaceId, userId: created.id, role: "member" },
+          });
+          await tx.workspaceInviteAcceptance.create({
+            data: { inviteId: invitation.id, userId: created.id },
+          });
         }
-        await tx.workspaceMember.create({
-          data: { workspaceId: invitation.workspaceId, userId: created.id, role: "member" },
+        await tx.registrationOperation.update({
+          where: { operationKey: input.operationKey },
+          data: { userId: created.id, status: "completed" },
         });
-        await tx.workspaceInviteAcceptance.create({
-          data: { inviteId: invitation.id, userId: created.id },
-        });
-      }
-      await tx.registrationOperation.update({
-        where: { operationKey: input.operationKey },
-        data: { userId: created.id, status: "completed" },
-      });
-      return created;
-    }, { isolationLevel: "Serializable" });
+        return created;
+      },
+      { isolationLevel: "Serializable" },
+    );
   } catch (error) {
     if (isPrismaUniqueViolation(error)) {
       const replay = await prisma.registrationOperation.findUnique({
@@ -397,17 +385,10 @@ async function registrationResult(
   return { user: toUserDTO(user), tokens, invitationWorkspaceId };
 }
 
-export async function login(
-  input: LoginInput,
-  metadata: SessionMetadata,
-): Promise<AuthResultDTO> {
+export async function login(input: LoginInput, metadata: SessionMetadata): Promise<AuthResultDTO> {
   const ipKey = metadata.ipAddress ?? "unknown";
   await enforceRateLimit(rateLimitKey("login-ip", ipKey), 20, 900);
-  await enforceRateLimit(
-    rateLimitKey("login-id", input.identifier.trim().toLowerCase()),
-    10,
-    900,
-  );
+  await enforceRateLimit(rateLimitKey("login-id", input.identifier.trim().toLowerCase()), 10, 900);
 
   const user = await findUserByIdentifier(input.identifier);
   if (!user || user.deletedAt || user.accountState === "deleted") {
@@ -473,11 +454,7 @@ export async function completeLogin2fa(
   input: Login2faInput,
   metadata: SessionMetadata,
 ): Promise<AuthResultDTO> {
-  await enforceRateLimit(
-    rateLimitKey("login-2fa", metadata.ipAddress ?? "unknown"),
-    15,
-    900,
-  );
+  await enforceRateLimit(rateLimitKey("login-2fa", metadata.ipAddress ?? "unknown"), 15, 900);
 
   const tokenHash = hashToken(input.challengeToken);
   const challenge = await prisma.loginChallenge.findUnique({
@@ -485,19 +462,12 @@ export async function completeLogin2fa(
     include: { user: true },
   });
 
-  if (
-    !challenge ||
-    challenge.expiresAt < new Date() ||
-    challenge.user.deletedAt
-  ) {
+  if (!challenge || challenge.expiresAt < new Date() || challenge.user.deletedAt) {
     throw new UnauthorizedError("Invalid or expired login challenge");
   }
   assertAccountCanAuthenticate(challenge.user);
 
-  const verified = await twoFactor.verifyLoginTwoFactor(
-    challenge.userId,
-    input.code,
-  );
+  const verified = await twoFactor.verifyLoginTwoFactor(challenge.userId, input.code);
   if (!verified) {
     await recordSecurityAudit({
       userId: challenge.userId,
@@ -523,11 +493,7 @@ export async function completeLogin2fa(
 }
 
 function assertAccountCanAuthenticate(user: User): void {
-  if (
-    user.deletedAt ||
-    user.accountState === "deleted" ||
-    user.accountState === "anonymized"
-  ) {
+  if (user.deletedAt || user.accountState === "deleted" || user.accountState === "anonymized") {
     throw new UnauthorizedError("Invalid credentials");
   }
   if (user.accountState === "deletion_pending") {
@@ -541,11 +507,7 @@ function assertAccountCanAuthenticate(user: User): void {
     throw new AppError(403, AUTH_ERROR_CODES.ACCOUNT_DISABLED, "This account is suspended");
   }
   if (user.disabledAt || user.accountState === "disabled") {
-    throw new AppError(
-      403,
-      AUTH_ERROR_CODES.ACCOUNT_DISABLED,
-      "This account has been disabled",
-    );
+    throw new AppError(403, AUTH_ERROR_CODES.ACCOUNT_DISABLED, "This account has been disabled");
   }
   if (user.accountState === "locked") {
     throw new AppError(423, AUTH_ERROR_CODES.ACCOUNT_LOCKED, "This account is temporarily locked");

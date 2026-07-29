@@ -1,4 +1,4 @@
-import { emptyGifResult, type GifProvider, type GifSearchOptions } from "./types.js";
+import { emptyGifResult, type GifProvider } from "./types.js";
 
 export class CustomGifProvider implements GifProvider {
   readonly name = "custom" as const;

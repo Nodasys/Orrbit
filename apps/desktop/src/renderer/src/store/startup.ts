@@ -65,7 +65,9 @@ const LOCAL_WAIT_ATTEMPTS = 12;
 const LOCAL_WAIT_INTERVAL_MS = 2_500;
 let initializationInFlight: Promise<void> | null = null;
 
-function activeConnectionFrom(settings: InstanceConnectionSettings | null): SavedInstanceConnection | null {
+function activeConnectionFrom(
+  settings: InstanceConnectionSettings | null,
+): SavedInstanceConnection | null {
   if (!settings?.activeInstanceId) return null;
   return settings.instances.find((item) => item.id === settings.activeInstanceId) ?? null;
 }
@@ -150,7 +152,9 @@ export const useStartupStore = create<StartupState>((set, get) => ({
       await get().retryDetection();
     })();
     try {
-      await initializationInFlight;
+      const initialization = initializationInFlight;
+      // biome-ignore lint/nursery/noFloatingPromises: Biome 2.5.6 misclassifies this awaited nullable promise.
+      if (initialization) await initialization;
     } finally {
       initializationInFlight = null;
     }
@@ -200,27 +204,28 @@ export const useStartupStore = create<StartupState>((set, get) => ({
 
         set({
           phase,
-          route: get().pendingDeepLink && probe.bootstrap.configured
-            ? resolveDeepLinkRoute({
-                action: get().pendingDeepLink!.action,
-                hasActiveConnection: true,
-                bootstrap: probe.bootstrap,
-                currentRoute: get().route,
-              })
-            : get().guardRoute(
-                resolveStartupRoute({
-                  phase,
+          route:
+            get().pendingDeepLink && probe.bootstrap.configured
+              ? resolveDeepLinkRoute({
+                  action: get().pendingDeepLink!.action,
                   hasActiveConnection: true,
                   bootstrap: probe.bootstrap,
-                  authStatus:
-                    authResult === "authenticated"
-                      ? "authenticated"
-                      : authResult === "unreachable"
-                        ? "loading"
-                        : "unauthenticated",
-                  userRequestedConnect: get().userRequestedConnect,
-                }),
-              ),
+                  currentRoute: get().route,
+                })
+              : get().guardRoute(
+                  resolveStartupRoute({
+                    phase,
+                    hasActiveConnection: true,
+                    bootstrap: probe.bootstrap,
+                    authStatus:
+                      authResult === "authenticated"
+                        ? "authenticated"
+                        : authResult === "unreachable"
+                          ? "loading"
+                          : "unauthenticated",
+                    userRequestedConnect: get().userRequestedConnect,
+                  }),
+                ),
           explicitRoute: null,
           errorMessage: null,
         });
@@ -228,10 +233,7 @@ export const useStartupStore = create<StartupState>((set, get) => ({
       }
 
       lastFailure = probe;
-      if (
-        attempt === 0 &&
-        ["timeout", "network", "server_error"].includes(probe.code)
-      ) {
+      if (attempt === 0 && ["timeout", "network", "server_error"].includes(probe.code)) {
         const restored = await useAuthStore.getState().tryRestoreSession();
         if (restored === "authenticated") {
           set({
@@ -273,16 +275,12 @@ export const useStartupStore = create<StartupState>((set, get) => ({
     const policy = get().bootstrap?.registrationPolicy;
     const hasInvitation = get().pendingDeepLink?.action === "invitation";
     const route: StartupRoute =
-      policy === "open" || policy === "approval_required" || hasInvitation
-        ? "register"
-        : "login";
+      policy === "open" || policy === "approval_required" || hasInvitation ? "register" : "login";
     set({ explicitRoute: route, route });
   },
 
   openRecovery() {
-    const route: StartupRoute = get().bootstrap?.passwordRecoveryAvailable
-      ? "recovery"
-      : "login";
+    const route: StartupRoute = get().bootstrap?.passwordRecoveryAvailable ? "recovery" : "login";
     set({ explicitRoute: route, route });
   },
 
@@ -328,7 +326,8 @@ export const useStartupStore = create<StartupState>((set, get) => ({
     if (!probe.ok) {
       set({
         phase: mapProbeFailure(probe),
-        route: probe.code === "incompatible" || probe.code === "not_orrbit" ? "error" : "unreachable",
+        route:
+          probe.code === "incompatible" || probe.code === "not_orrbit" ? "error" : "unreachable",
         errorMessage: probe.message,
       });
       return false;
@@ -369,20 +368,21 @@ export const useStartupStore = create<StartupState>((set, get) => ({
       : "instance_not_configured";
     set({
       phase,
-      route: get().pendingDeepLink && probe.bootstrap.configured
-        ? resolveDeepLinkRoute({
-            action: get().pendingDeepLink!.action,
-            hasActiveConnection: true,
-            bootstrap: probe.bootstrap,
-            currentRoute: get().route,
-          })
-        : resolveStartupRoute({
-            phase,
-            hasActiveConnection: true,
-            bootstrap: probe.bootstrap,
-            authStatus: "unauthenticated",
-            userRequestedConnect: false,
-          }),
+      route:
+        get().pendingDeepLink && probe.bootstrap.configured
+          ? resolveDeepLinkRoute({
+              action: get().pendingDeepLink!.action,
+              hasActiveConnection: true,
+              bootstrap: probe.bootstrap,
+              currentRoute: get().route,
+            })
+          : resolveStartupRoute({
+              phase,
+              hasActiveConnection: true,
+              bootstrap: probe.bootstrap,
+              authStatus: "unauthenticated",
+              userRequestedConnect: false,
+            }),
     });
     return true;
   },

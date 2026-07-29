@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  E2EE_READINESS,
   SECURITY_LABELS,
   conversationSecurityStatus,
   isE2eeProductionReady,
@@ -18,16 +19,18 @@ test("canonical security wording remains exact and current modes fail closed", (
     SECURITY_LABELS.E2EE_UNAVAILABLE,
     "End-to-end encryption is not currently available",
   );
-  assert.equal(
-    conversationSecurityStatus("SERVER_ENCRYPTED").endToEndEncrypted,
-    false,
-  );
+  assert.equal(conversationSecurityStatus("SERVER_ENCRYPTED").endToEndEncrypted, false);
   assert.throws(() => parseConversationSecurityMode("UNKNOWN"));
-  assert.throws(() =>
-    conversationSecurityStatus("UNKNOWN" as "SERVER_ENCRYPTED"),
-  );
+  assert.throws(() => conversationSecurityStatus("UNKNOWN" as "SERVER_ENCRYPTED"));
 });
 
 test("blocked readiness gates cannot be made production-ready", () => {
+  assert.equal(new Set(E2EE_READINESS.map(({ id }) => id)).size, E2EE_READINESS.length);
+  assert.equal(E2EE_READINESS.find(({ id }) => id === "api_test_lifecycle")?.state, "complete");
+  assert.equal(
+    E2EE_READINESS.find(({ id }) => id === "windows_lock_validation")?.state,
+    "in_progress",
+  );
+  assert.equal(E2EE_READINESS.find(({ id }) => id === "signed_windows_release")?.state, "blocked");
   assert.equal(isE2eeProductionReady(), false);
 });

@@ -3,7 +3,7 @@ import { prisma } from "../../lib/prisma.js";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { verifyPassword } from "../../lib/password.js";
 import { recordSecurityAudit } from "../../lib/security-audit.js";
-import { assignBuiltinRole, getBuiltinRoleId } from "./instance-roles.seed.js";
+import { getBuiltinRoleId } from "./instance-roles.seed.js";
 import { loadInstanceAuthSubject } from "../../lib/instance-authorization.js";
 
 export async function transferInstanceOwnership(
@@ -15,7 +15,8 @@ export async function transferInstanceOwnership(
   }
 
   const actor = await prisma.user.findUniqueOrThrow({ where: { id: actorId } });
-  if (!actor.isInstanceOwner) throw new ForbiddenError("Only the instance owner can transfer ownership");
+  if (!actor.isInstanceOwner)
+    throw new ForbiddenError("Only the instance owner can transfer ownership");
   if (!(await verifyPassword(actor.passwordHash, input.password))) {
     throw new ForbiddenError("Password confirmation failed");
   }
@@ -30,7 +31,10 @@ export async function transferInstanceOwnership(
   const administratorRoleId = await getBuiltinRoleId(BUILTIN_INSTANCE_ROLE_KEYS.ADMINISTRATOR);
 
   await prisma.$transaction(async (tx) => {
-    await tx.user.updateMany({ where: { isInstanceOwner: true }, data: { isInstanceOwner: false } });
+    await tx.user.updateMany({
+      where: { isInstanceOwner: true },
+      data: { isInstanceOwner: false },
+    });
     await tx.user.update({ where: { id: target.id }, data: { isInstanceOwner: true } });
 
     await tx.instanceRoleAssignment.deleteMany({
@@ -59,7 +63,10 @@ export async function transferInstanceOwnership(
   });
 }
 
-export async function assertOwnerProtected(userId: string, action: "disable" | "delete" | "strip_roles"): Promise<void> {
+export async function assertOwnerProtected(
+  userId: string,
+  action: "disable" | "delete" | "strip_roles",
+): Promise<void> {
   const user = await loadInstanceAuthSubject(userId);
   if (!user.isInstanceOwner) return;
   throw new ForbiddenError("The instance owner is protected until ownership is transferred");

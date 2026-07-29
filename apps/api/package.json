@@ -9,10 +9,11 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test src/tests/conversation.integration.test.ts src/tests/settings.integration.test.ts src/tests/gif.unit.test.ts src/tests/message-threads-reactions.integration.test.ts src/modules/media/processors/text-extract.test.ts",
-    "test:installation": "dotenv -e ../../.env -- node --import tsx --test --test-force-exit src/tests/installation.integration.test.ts",
-    "test:instance-auth": "dotenv -e ../../.env -- node --import tsx --test --test-force-exit src/tests/instance-authorization.integration.test.ts",
-    "test:instance-bootstrap": "dotenv -e ../../.env -- node --import tsx --test --test-force-exit src/tests/instance-bootstrap.integration.test.ts",
+    "test": "node --import tsx --import ./src/tests/test-lifecycle.ts --test src/tests/api-lifecycle.test.ts src/tests/conversation.integration.test.ts src/tests/settings.integration.test.ts src/tests/gif.unit.test.ts src/tests/message-threads-reactions.integration.test.ts src/modules/media/processors/text-extract.test.ts",
+    "test:handles": "node --import tsx --import ../../scripts/test/report-active-resources.mjs --test src/tests/conversation.integration.test.ts",
+    "test:installation": "dotenv -e ../../.env -- node --import tsx --import ./src/tests/test-lifecycle.ts --test src/tests/installation.integration.test.ts",
+    "test:instance-auth": "dotenv -e ../../.env -- node --import tsx --import ./src/tests/test-lifecycle.ts --test src/tests/instance-authorization.integration.test.ts",
+    "test:instance-bootstrap": "dotenv -e ../../.env -- node --import tsx --import ./src/tests/test-lifecycle.ts --test src/tests/instance-bootstrap.integration.test.ts",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "dotenv -e ../../.env -- prisma migrate dev",
     "prisma:deploy": "dotenv -e ../../.env -- prisma migrate deploy",
@@ -21,8 +22,8 @@
     "prisma:seed": "tsx prisma/seed.ts",
     "media-worker": "tsx src/modules/media/worker/main.ts",
     "operations": "tsx src/modules/operations/backup.cli.ts",
-    "test:operations": "node --import tsx --test --test-force-exit src/modules/operations/operations.test.ts",
-    "test:operations-security": "dotenv -e ../../.env -- node --import tsx --test --test-force-exit src/modules/operations/operations.security.integration.test.ts"
+    "test:operations": "node --import tsx --import ./src/tests/test-lifecycle.ts --test src/modules/operations/operations.test.ts",
+    "test:operations-security": "dotenv -e ../../.env -- node --import tsx --import ./src/tests/test-lifecycle.ts --test src/modules/operations/operations.security.integration.test.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

@@ -49,21 +49,35 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - name: Formatting policy
-        run: git diff --check HEAD~1 HEAD
+        env:
+          ORRBIT_FORMAT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: npm run format:check -- --since="$ORRBIT_FORMAT_BASE"
+      - name: Lint and static boundaries
+        run: npm run lint
+      - name: Type checking
+        run: npm run typecheck
       - name: Security claim policy
         run: npm run security:claims
       - run: npm run build:shared
       - run: npm run prisma:generate --workspace @orrbit/api
       - run: npm run prisma:deploy --workspace @orrbit/api
+      - name: Fresh, upgrade, and failure migration tests
+        run: npm run test:migrations
       - name: E2EE foundation tests
         run: npm run test:e2ee-foundation
+      - name: Full regression suite
+        run: npm test
+      - name: Local media workflow
+        run: npm run test:media:local
+      - name: MinIO media workflow
+        run: npm run test:media:minio
       - run: npm run reliability:release
       - name: Persist sanitized validation evidence
         if: always()
@@ -88,33 +102,27 @@ jobs:
       - run: npm run build:shared
       - name: Secure storage and update compatibility smoke tests
         run: npm run test:desktop-reliability
+      - name: Check signing readiness
+        env:
+          ORRBIT_PUBLIC_RELEASE: ${{ vars.ORRBIT_PUBLIC_RELEASE || 'false' }}
+          WIN_CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
+        run: npm run desktop:signing-readiness
       - name: Build packaged application and NSIS installer
+        env:
+          WIN_CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_KEY_PASSWORD }}
         run: npm run dist:win --workspace @orrbit/desktop
       - name: Verify protocol spike is absent
         run: npm run security:package-boundary
       - name: Installer smoke test
         shell: pwsh
-        run: |
-          $installer = Get-ChildItem apps/desktop/release -Filter '*.exe' |
-            Where-Object Name -NotMatch 'uninstall' |
-            Sort-Object Length -Descending |
-            Select-Object -First 1
-          if (-not $installer -or $installer.Length -lt 1MB) { throw 'NSIS installer is missing or empty' }
-          $installDir = Join-Path $env:RUNNER_TEMP 'OrrbitSmoke'
-          $process = Start-Process -FilePath $installer.FullName -ArgumentList '/S', "/D=$installDir" -Wait -PassThru
-          if ($process.ExitCode -ne 0) { throw "Installer exited $($process.ExitCode)" }
-          $executable = Join-Path $installDir 'Orrbit.exe'
-          if (-not (Test-Path -LiteralPath $executable)) { throw 'Installed Orrbit.exe is missing' }
-          if ((Get-Item $executable).VersionInfo.ProductName -ne 'Orrbit') {
-            throw 'Installed executable identity is invalid'
-          }
-          $smokeData = Join-Path $env:RUNNER_TEMP 'OrrbitSmokeData'
-          $app = Start-Process -FilePath $executable -ArgumentList '--hidden', "--user-data-dir=$smokeData" -PassThru
-          Start-Sleep -Seconds 5
-          if ($app.HasExited) { throw "Packaged application exited early with $($app.ExitCode)" }
-          taskkill /PID $app.Id /T /F
+        env:
+          ORRBIT_PUBLIC_RELEASE: ${{ vars.ORRBIT_PUBLIC_RELEASE || 'false' }}
+        run: ./scripts/desktop/validate-windows-installer.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer-${{ github.run_id }}
-          path: apps/desktop/release/*.exe
+          path: |
+            apps/desktop/release/*.exe
+            apps/desktop/release/windows-installer-validation.json
           retention-days: 14

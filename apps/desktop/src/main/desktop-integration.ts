@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import {
   app,
-  BrowserWindow,
+  type BrowserWindow,
   dialog,
   Menu,
   nativeImage,
@@ -13,10 +13,7 @@ import {
   type Rectangle,
   type Task,
 } from "electron";
-import type {
-  DesktopNativeAction,
-  MachineSettings,
-} from "../preload/bridge-types.js";
+import type { DesktopNativeAction, MachineSettings } from "../preload/bridge-types.js";
 import {
   aggregateByteProgress,
   badgeLabel,
@@ -33,10 +30,7 @@ import {
   type DesktopRendererState,
   type ManualPresence,
 } from "./desktop-integration-core.js";
-import {
-  onMachineSettingsChanged,
-  updateMachineSettings,
-} from "./machine-settings.js";
+import { onMachineSettingsChanged, updateMachineSettings } from "./machine-settings.js";
 import { DESKTOP_INTEGRATION_CHANNELS } from "./desktop-integration-channels.js";
 
 const STATUS_LABELS: Record<ManualPresence, string> = {
@@ -47,12 +41,7 @@ const STATUS_LABELS: Record<ManualPresence, string> = {
 };
 
 function intersects(a: Rectangle, b: Rectangle): boolean {
-  return (
-    a.x < b.x + b.width &&
-    a.x + a.width > b.x &&
-    a.y < b.y + b.height &&
-    a.y + a.height > b.y
-  );
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 }
 
 function overlayIcon(label: string): NativeImage {
@@ -456,11 +445,7 @@ export class DesktopIntegration {
       return;
     }
     const iconPath = this.iconPath ?? process.execPath;
-    const task = (
-      title: string,
-      description: string,
-      action?: string,
-    ): Task => ({
+    const task = (title: string, description: string, action?: string): Task => ({
       program: process.execPath,
       arguments: action ? `--action=${action}` : "",
       iconPath,
@@ -493,10 +478,7 @@ export class DesktopIntegration {
       void updateMachineSettings({ notificationPauseUntil: null });
       return;
     }
-    this.pauseTimer = setTimeout(
-      () => this.schedulePauseExpiry(),
-      Math.min(delay, 2_147_483_647),
-    );
+    this.pauseTimer = setTimeout(() => this.schedulePauseExpiry(), Math.min(delay, 2_147_483_647));
   }
 
   private explainTrayOnce(): void {

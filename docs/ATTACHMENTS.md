@@ -90,7 +90,13 @@ Foundation migration: `apps/api/prisma/migrations/20260728220000_media_quota_abu
 
 Keys under `attachments/{images,videos,audio,documents,thumbnails,previews,temp,originals,quarantine}/…` with non-guessable IDs.
 
-S3/MinIO uses `S3_*` variables and requests SSE-S3 (`AES256`) for every object. Local storage records `external_unverified`; use an encrypted host volume/filesystem when at-rest encryption is required. Application code only uses `StorageAdapter`.
+S3/MinIO uses `S3_*` variables. `S3_SERVER_SIDE_ENCRYPTION=AES256`
+is the default and requests SSE-S3 for every object. An explicit value of
+`none` records `external_unverified`; it exists for providers or isolated test
+environments without a KMS and must not be described as storage encryption.
+Local storage also records `external_unverified`; use an encrypted host
+volume/filesystem when at-rest protection is required. Application code only
+uses `StorageAdapter`.
 
 ## Security
 
@@ -164,9 +170,17 @@ TEST_DATABASE_URL=postgresql://.../orrbit_media_test npm run test:media:quota
 TEST_DATABASE_URL=postgresql://.../orrbit_media_test npm run test:media:uploads
 npm run build:shared && npm run test:dm
 
+# Disposable PostgreSQL + real storage workflows
+npm run test:media:local
+npm run test:media:minio
+
 # Docker
 docker compose up -d --build api media-worker
 ```
+
+The MinIO Compose profile is test-only. See
+`docs/MEDIA_STORAGE_VALIDATION.md` for passed cases and remaining processor,
+backup, native-multipart, and KMS evidence.
 
 ## System dependencies
 

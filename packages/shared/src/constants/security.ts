@@ -1,7 +1,6 @@
 export const SECURITY_LABELS = {
   TRANSPORT: "Encrypted in transit",
-  SERVER_READABLE:
-    "Encrypted at rest — readable by the Orrbit server",
+  SERVER_READABLE: "Encrypted at rest — readable by the Orrbit server",
   STORAGE: "Protected by storage encryption",
   E2EE_UNAVAILABLE: "End-to-end encryption is not currently available",
 } as const;
@@ -14,9 +13,7 @@ export const CONVERSATION_SECURITY_MODES = {
 export type ConversationSecurityMode =
   (typeof CONVERSATION_SECURITY_MODES)[keyof typeof CONVERSATION_SECURITY_MODES];
 
-export function parseConversationSecurityMode(
-  value: unknown,
-): ConversationSecurityMode {
+export function parseConversationSecurityMode(value: unknown): ConversationSecurityMode {
   if (value === CONVERSATION_SECURITY_MODES.SERVER_ENCRYPTED) {
     return value;
   }
@@ -49,8 +46,7 @@ export function conversationSecurityStatus(
     return {
       mode,
       label: "End-to-end encrypted",
-      detail:
-        "Only participant devices can decrypt protected message content.",
+      detail: "Only participant devices can decrypt protected message content.",
       endToEndEncrypted: true,
     };
   }
@@ -65,8 +61,7 @@ export const E2EE_READINESS_STATES = {
   NOT_APPLICABLE: "not_applicable",
 } as const;
 
-export type E2eeReadinessState =
-  (typeof E2EE_READINESS_STATES)[keyof typeof E2EE_READINESS_STATES];
+export type E2eeReadinessState = (typeof E2EE_READINESS_STATES)[keyof typeof E2EE_READINESS_STATES];
 
 export interface E2eeReadinessCheck {
   id: string;
@@ -98,6 +93,31 @@ export const E2EE_READINESS: readonly E2eeReadinessCheck[] = [
     id: "database_derivative_constraints",
     state: "complete",
     publicDetail: "Future encrypted mode cannot use current plaintext derivative tables.",
+  },
+  {
+    id: "foundation_migration_validation",
+    state: "complete",
+    publicDetail: "Fresh, pre-foundation upgrade, and visible failure recovery paths pass.",
+  },
+  {
+    id: "existing_dm_regression",
+    state: "complete",
+    publicDetail: "Current direct-message workflows remain server-encrypted.",
+  },
+  {
+    id: "old_client_compatibility",
+    state: "complete",
+    publicDetail: "Legacy clients stay on legacy routes and unsupported modes fail closed.",
+  },
+  {
+    id: "api_test_lifecycle",
+    state: "complete",
+    publicDetail: "API tests close shared resources and terminate naturally.",
+  },
+  {
+    id: "static_analysis_and_ci",
+    state: "complete",
+    publicDetail: "Formatting, lint, type, security, migration, and regression gates are enforced.",
   },
   {
     id: "cryptographic_device_directory",
@@ -145,6 +165,29 @@ export const E2EE_READINESS: readonly E2eeReadinessCheck[] = [
     publicDetail: "Future encrypted events have no server preview and lock forces generic text.",
   },
   {
+    id: "windows_lock_validation",
+    state: "in_progress",
+    publicDetail:
+      "Lock and notification policies pass; packaged OS lock/unlock evidence is pending.",
+  },
+  {
+    id: "media_storage_validation",
+    state: "in_progress",
+    publicDetail:
+      "Local and MinIO core workflows pass; full processor and native multipart evidence is pending.",
+  },
+  {
+    id: "windows_installer_validation",
+    state: "in_progress",
+    publicDetail:
+      "A real NSIS lifecycle passes; clean-profile upgrade and notification evidence is pending.",
+  },
+  {
+    id: "initial_product_decisions",
+    state: "complete",
+    publicDetail: "The conservative text-only direct-message beta decisions are recorded.",
+  },
+  {
     id: "local_search",
     state: "in_progress",
     publicDetail: "Only a local partition and rebuild contract exists.",
@@ -181,8 +224,8 @@ export const E2EE_READINESS: readonly E2eeReadinessCheck[] = [
   },
   {
     id: "release_signing_configured",
-    state: "blocked",
-    publicDetail: "Production release-signing evidence is external and absent.",
+    state: "complete",
+    publicDetail: "Environment-driven signing and unsigned-publication rejection are configured.",
   },
   {
     id: "signed_windows_release",

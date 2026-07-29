@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useUiStore } from "../../store/ui.js";
 import { Button } from "../ui/Button.js";
@@ -39,9 +39,7 @@ export function DesktopUpdateHost() {
 
     const pushNetwork = () => {
       const metered = Boolean(
-        connection?.saveData ||
-          connection?.type === "cellular" ||
-          connection?.type === "bluetooth",
+        connection?.saveData || connection?.type === "cellular" || connection?.type === "bluetooth",
       );
       void updates.setNetwork?.({ metered });
     };

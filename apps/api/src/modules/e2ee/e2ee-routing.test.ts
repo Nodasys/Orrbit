@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  CLIENT_CAPABILITIES,
-  E2EE_SEND_REQUIRED_CAPABILITIES,
-} from "@orrbit/shared";
+import { CLIENT_CAPABILITIES, E2EE_SEND_REQUIRED_CAPABILITIES } from "@orrbit/shared";
 import { resolveDmSendRoute } from "./e2ee-routing.js";
 
 test("server-readable messages use only the legacy pipeline", () => {
@@ -35,4 +32,18 @@ test("E2EE and unknown modes fail closed without a legacy route", () => {
     assert.equal(route.code, "E2EE_NOT_AVAILABLE");
     assert.ok(!("legacy" in route));
   }
+});
+
+test("renderer-provided booleans cannot override server readiness or capabilities", () => {
+  const untrusted = {
+    securityMode: "END_TO_END_ENCRYPTED",
+    clientCapabilities: [],
+    featureEnabled: true,
+    productionReady: false,
+    rendererClaimsReady: true,
+    allowLegacyFallback: true,
+  };
+  const route = resolveDmSendRoute(untrusted);
+  assert.equal(route.pipeline, "blocked");
+  assert.equal(route.code, "E2EE_NOT_AVAILABLE");
 });

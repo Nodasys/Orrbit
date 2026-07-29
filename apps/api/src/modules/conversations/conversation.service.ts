@@ -1,17 +1,17 @@
-import {
-  type AddConversationLabelInput,
-  type AssignConversationInput,
-  type ConversationDTO,
-  type ConversationMessageDTO,
-  type ConversationMessagePageDTO,
-  type ConversationPageDTO,
-  type CreateConversationInput,
-  type CreateConversationMessageInput,
-  type ListConversationMessagesQuery,
-  type ListConversationsQuery,
-  type UpdateConversationInput,
-  type UpdateConversationPriorityInput,
-  type UpdateConversationStatusInput,
+import type {
+  AddConversationLabelInput,
+  AssignConversationInput,
+  ConversationDTO,
+  ConversationMessageDTO,
+  ConversationMessagePageDTO,
+  ConversationPageDTO,
+  CreateConversationInput,
+  CreateConversationMessageInput,
+  ListConversationMessagesQuery,
+  ListConversationsQuery,
+  UpdateConversationInput,
+  UpdateConversationPriorityInput,
+  UpdateConversationStatusInput,
 } from "@orrbit/shared";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
@@ -103,27 +103,18 @@ async function validateConversationReferences(
   },
 ): Promise<void> {
   await Promise.all([
-    requireWorkspaceUsers(
-      workspaceId,
-      [
-        ...(refs.assignedUserId ? [refs.assignedUserId] : []),
-        ...(refs.participantIds ?? []),
-      ],
-    ),
-    requireWorkspaceTeams(
-      workspaceId,
-      refs.assignedTeamId ? [refs.assignedTeamId] : [],
-    ),
+    requireWorkspaceUsers(workspaceId, [
+      ...(refs.assignedUserId ? [refs.assignedUserId] : []),
+      ...(refs.participantIds ?? []),
+    ]),
+    requireWorkspaceTeams(workspaceId, refs.assignedTeamId ? [refs.assignedTeamId] : []),
     requireWorkspaceLabels(workspaceId, refs.labelIds ?? []),
     requireWorkspaceFolder(workspaceId, refs.folderId),
     requireWorkspaceChannel(userId, workspaceId, refs.channelId),
   ]);
 }
 
-function filterWhere(
-  userId: string,
-  query: ListConversationsQuery,
-): Prisma.ConversationWhereInput {
+function filterWhere(userId: string, query: ListConversationsQuery): Prisma.ConversationWhereInput {
   const where: Prisma.ConversationWhereInput = {
     workspaceId: query.workspaceId,
     deletedAt: null,
@@ -132,9 +123,7 @@ function filterWhere(
     ...(query.assignedUserId ? { assignedUserId: query.assignedUserId } : {}),
     ...(query.assignedTeamId ? { assignedTeamId: query.assignedTeamId } : {}),
     ...(query.folderId ? { folderId: query.folderId } : {}),
-    ...(query.labelId
-      ? { labels: { some: { labelId: query.labelId } } }
-      : {}),
+    ...(query.labelId ? { labels: { some: { labelId: query.labelId } } } : {}),
     ...(query.kind ? { kind: query.kind } : {}),
     ...(query.source ? { source: query.source } : {}),
     ...(query.search
@@ -157,10 +146,7 @@ function filterWhere(
   };
 
   if (query.filter === "mine") {
-    where.OR = [
-      { assignedUserId: userId },
-      { assignedTeam: { members: { some: { userId } } } },
-    ];
+    where.OR = [{ assignedUserId: userId }, { assignedTeam: { members: { some: { userId } } } }];
   } else if (query.filter === "unassigned") {
     where.assignedUserId = null;
     where.assignedTeamId = null;
@@ -234,9 +220,7 @@ export async function listConversations(
         (r) => r.createdBy.id === subjectId || r.assignedUser?.id === subjectId,
       );
       const email =
-        row?.createdBy.id === subjectId
-          ? row.createdBy.email
-          : row?.assignedUser?.email ?? "";
+        row?.createdBy.id === subjectId ? row.createdBy.email : (row?.assignedUser?.email ?? "");
       emailVisibility.set(subjectId, await resolveVisibleEmail(userId, subjectId, email));
     }),
   );
@@ -284,13 +268,10 @@ export async function createConversation(
     });
 
     if (input.initialMessage) {
-      await createMessageInTransaction(
-        tx,
-        created.id,
-        input.workspaceId,
-        userId,
-        { content: input.initialMessage, type: "reply" },
-      );
+      await createMessageInTransaction(tx, created.id, input.workspaceId, userId, {
+        content: input.initialMessage,
+        type: "reply",
+      });
     }
     return created;
   });
@@ -335,12 +316,7 @@ export async function updateConversation(
     where: { id: conversationId },
     data: {
       ...input,
-      dueAt:
-        input.dueAt === undefined
-          ? undefined
-          : input.dueAt
-            ? new Date(input.dueAt)
-            : null,
+      dueAt: input.dueAt === undefined ? undefined : input.dueAt ? new Date(input.dueAt) : null,
     },
   });
   return getConversationRecord(userId, conversationId);
@@ -410,8 +386,7 @@ async function mentionedUsers(
       const end = start + mentionName.length + 1;
       if (
         claimedRanges.some(
-          ([from, to]) =>
-            start < to && end > from && (start !== from || end !== to),
+          ([from, to]) => start < to && end > from && (start !== from || end !== to),
         )
       ) {
         continue;
@@ -440,9 +415,7 @@ async function createMessageInTransaction(
       },
     });
     if (count !== uniqueIds.length) {
-      throw new NotFoundError(
-        "One or more mentioned users do not belong to this workspace",
-      );
+      throw new NotFoundError("One or more mentioned users do not belong to this workspace");
     }
   }
 
@@ -489,13 +462,7 @@ export async function createConversationMessage(
 ): Promise<ConversationMessageDTO> {
   const access = await requireConversationAccess(userId, conversationId);
   const messageId = await prisma.$transaction((tx) =>
-    createMessageInTransaction(
-      tx,
-      conversationId,
-      access.workspaceId,
-      userId,
-      input,
-    ),
+    createMessageInTransaction(tx, conversationId, access.workspaceId, userId, input),
   );
   const message = await prisma.conversationMessage.findUniqueOrThrow({
     where: { id: messageId },

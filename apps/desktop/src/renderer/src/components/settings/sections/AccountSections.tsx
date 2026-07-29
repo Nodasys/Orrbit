@@ -33,10 +33,7 @@ import {
   ToggleRow,
   SelectRow,
 } from "../SettingsControls.js";
-import {
-  featureReason,
-  isFeatureEnabled,
-} from "../../../lib/feature-flags.js";
+import { featureReason, isFeatureEnabled } from "../../../lib/feature-flags.js";
 
 export function MyAccountSection() {
   const { t, i18n } = useTranslation();
@@ -60,20 +57,12 @@ export function MyAccountSection() {
       action={<SaveFeedback state={saveState} />}
     >
       <div className="flex items-center gap-4 border-b border-border px-4 py-4">
-        <Avatar
-          name={user.displayName}
-          avatarUrl={user.avatarUrl}
-          size={56}
-        />
+        <Avatar name={user.displayName} avatarUrl={user.avatarUrl} size={56} />
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-content">
-            {user.displayName}
-          </p>
+          <p className="truncate text-sm font-semibold text-content">{user.displayName}</p>
           <p className="truncate text-xs text-content-muted">{user.email}</p>
           {profile?.customStatus && (
-            <p className="mt-1 truncate text-xs text-content-faint">
-              {profile.customStatus}
-            </p>
+            <p className="mt-1 truncate text-xs text-content-faint">{profile.customStatus}</p>
           )}
         </div>
       </div>
@@ -82,10 +71,7 @@ export function MyAccountSection() {
           {new Date(user.createdAt).toLocaleDateString(i18n.language)}
         </span>
       </SettingsRow>
-      <SettingsRow
-        label={t("settings.userId")}
-        description={t("settings.userIdHint")}
-      >
+      <SettingsRow label={t("settings.userId")} description={t("settings.userIdHint")}>
         <div className="flex items-center gap-2">
           <code className="truncate text-xs text-content-faint">{user.id}</code>
           <Button size="sm" variant="subtle" onClick={() => void copyId()}>
@@ -188,13 +174,18 @@ export function ProfileSection() {
       />
 
       <div className="border-b border-border px-4 py-3">
-        <p className="mb-2 text-xs font-medium text-content">{t("profile.banner", { defaultValue: "Banner" })}</p>
+        <p className="mb-2 text-xs font-medium text-content">
+          {t("profile.banner", { defaultValue: "Banner" })}
+        </p>
         <div className="mb-2 overflow-hidden rounded-md">
           <ProfileBanner
             banner={
               bannerKind === "none"
                 ? { kind: "none", value: null }
-                : { kind: bannerKind, value: bannerValue || (bannerKind === "color" ? "#1e293b" : "slate") }
+                : {
+                    kind: bannerKind,
+                    value: bannerValue || (bannerKind === "color" ? "#1e293b" : "slate"),
+                  }
             }
             heightClass="h-16"
           />
@@ -206,7 +197,9 @@ export function ProfileSection() {
               type="button"
               className={cn(
                 "rounded px-2 py-1 text-[11px]",
-                bannerKind === kind ? "bg-selected text-selected-fg" : "bg-bg-hover text-content-muted",
+                bannerKind === kind
+                  ? "bg-selected text-selected-fg"
+                  : "bg-bg-hover text-content-muted",
               )}
               onClick={() => {
                 setBannerKind(kind);
@@ -239,11 +232,15 @@ export function ProfileSection() {
             ))}
           </select>
         )}
-        {bannerKind === "image" && profile.profileBannerUrl && !profile.profileBannerUrl.startsWith("orrbit:") && (
-          <p className="mt-1 text-[11px] text-content-faint">
-            {t("profile.bannerImageHint", { defaultValue: "Image banner URL is set. Clear via None to remove." })}
-          </p>
-        )}
+        {bannerKind === "image" &&
+          profile.profileBannerUrl &&
+          !profile.profileBannerUrl.startsWith("orrbit:") && (
+            <p className="mt-1 text-[11px] text-content-faint">
+              {t("profile.bannerImageHint", {
+                defaultValue: "Image banner URL is set. Clear via None to remove.",
+              })}
+            </p>
+          )}
       </div>
 
       <TextFieldRow
@@ -256,10 +253,14 @@ export function ProfileSection() {
         description={t("profile.usernameReadOnly")}
         value={profile.username ?? ""}
         disabled
-        onChange={() => {}}
+        onChange={() => {
+          /* Read-only account identifier. */
+        }}
       />
       <div className="border-b border-border px-4 py-3">
-        <label className="text-sm text-content">{t("profile.biography", { defaultValue: "Biography" })}</label>
+        <label className="text-sm text-content">
+          {t("profile.biography", { defaultValue: "Biography" })}
+        </label>
         <textarea
           value={biography}
           onChange={(e) => setBiography(e.target.value.slice(0, 500))}
@@ -318,8 +319,6 @@ export function SecuritySection() {
   const disableAccount = useSettingsStore((s) => s.disableAccount);
   const deleteAccount = useSettingsStore((s) => s.deleteAccount);
   const refreshProfile = useSettingsStore((s) => s.hydrateAccount);
-  const preferenceDocument = useSettingsStore((s) => s.preferenceDocument);
-  const updatePreferenceSection = useSettingsStore((s) => s.updatePreferenceSection);
   const sessionId = useAuthStore((s) => s.sessionId);
   const accountId = useAuthStore((s) => s.user?.id);
   const updateUser = useAuthStore((s) => s.updateUser);
@@ -338,12 +337,8 @@ export function SecuritySection() {
   const [cryptographicDirectory, setCryptographicDirectory] =
     useState<CryptographicDeviceDirectoryDTO | null>(null);
   const [cryptographicDeviceBusy, setCryptographicDeviceBusy] = useState(false);
-  const [cryptographicDeviceError, setCryptographicDeviceError] = useState<
-    string | null
-  >(null);
-  const showCryptographicFoundation = isFeatureEnabled(
-    "e2eeFoundationEnabled",
-  );
+  const [cryptographicDeviceError, setCryptographicDeviceError] = useState<string | null>(null);
+  const showCryptographicFoundation = isFeatureEnabled("e2eeFoundationEnabled");
 
   const [twoFactorSetupPassword, setTwoFactorSetupPassword] = useState("");
   const [twoFactorVerifyCode, setTwoFactorVerifyCode] = useState("");
@@ -384,9 +379,7 @@ export function SecuritySection() {
     void api
       .listCryptographicDevices()
       .then(setCryptographicDirectory)
-      .catch(() =>
-        setCryptographicDeviceError("Foundation device list is unavailable."),
-      );
+      .catch(() => setCryptographicDeviceError("Foundation device list is unavailable."));
   }, [showCryptographicFoundation]);
 
   const registerCryptographicFoundation = async () => {
@@ -407,9 +400,7 @@ export function SecuritySection() {
       });
       setCryptographicDirectory(directory);
     } catch {
-      setCryptographicDeviceError(
-        "Registration or protected local initialization failed.",
-      );
+      setCryptographicDeviceError("Registration or protected local initialization failed.");
     } finally {
       setCryptographicDeviceBusy(false);
     }
@@ -419,9 +410,7 @@ export function SecuritySection() {
     setCryptographicDeviceBusy(true);
     setCryptographicDeviceError(null);
     try {
-      setCryptographicDirectory(
-        await api.revokeCryptographicDevice(deviceId),
-      );
+      setCryptographicDirectory(await api.revokeCryptographicDevice(deviceId));
     } catch {
       setCryptographicDeviceError("Foundation device revocation failed.");
     } finally {
@@ -592,9 +581,7 @@ export function SecuritySection() {
               <Button
                 size="sm"
                 disabled={
-                  !currentPassword ||
-                  !newPassword ||
-                  newPassword.length < LIMITS.PASSWORD_MIN
+                  !currentPassword || !newPassword || newPassword.length < LIMITS.PASSWORD_MIN
                 }
                 onClick={() => void submitPassword()}
               >
@@ -713,9 +700,7 @@ export function SecuritySection() {
       >
         <SettingsRow label={t("security.emailVerification.statusLabel")}>
           <span
-            className={
-              profile?.emailVerified ? "text-sm text-success" : "text-sm text-yellow-500"
-            }
+            className={profile?.emailVerified ? "text-sm text-success" : "text-sm text-yellow-500"}
           >
             {profile?.emailVerified
               ? t("security.emailVerification.verified")
@@ -724,12 +709,15 @@ export function SecuritySection() {
         </SettingsRow>
         {!profile?.emailVerified && (
           <div className="border-t border-border px-4 py-3">
-            <Button size="sm" variant="subtle" loading={emailBusy} onClick={() => void resendVerification()}>
+            <Button
+              size="sm"
+              variant="subtle"
+              loading={emailBusy}
+              onClick={() => void resendVerification()}
+            >
               {t("security.emailVerification.resend")}
             </Button>
-            {emailMessage && (
-              <p className="mt-2 text-xs text-content-muted">{emailMessage}</p>
-            )}
+            {emailMessage && <p className="mt-2 text-xs text-content-muted">{emailMessage}</p>}
           </div>
         )}
         <div className="border-t border-border px-4 py-4">
@@ -842,7 +830,9 @@ export function SecuritySection() {
                   session.name
                 )
               }
-              subtitle={session.userAgent ?? session.platform ?? t("security.sessions.unknownDevice")}
+              subtitle={
+                session.userAgent ?? session.platform ?? t("security.sessions.unknownDevice")
+              }
               meta={`${t("security.sessions.lastActive")} ${new Date(session.lastActiveAt).toLocaleString()}${
                 session.ipAddress ? ` · ${session.ipAddress}` : ""
               }`}
@@ -865,13 +855,11 @@ export function SecuritySection() {
                   <Button
                     size="sm"
                     variant="subtle"
-                    onClick={() =>
-                      void updateSession(session.id, { trusted: !session.trusted })
-                    }
+                    onClick={() => void updateSession(session.id, { trusted: !session.trusted })}
                   >
                     {session.trusted
                       ? t("security.sessions.untrust")
-                        : t("settings.security.trustSession")}
+                      : t("settings.security.trustSession")}
                   </Button>
                   {session.id !== sessionId && (
                     <Button
@@ -952,21 +940,15 @@ export function SecuritySection() {
               className="flex flex-col gap-2 border-t border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
             >
               <div>
-                <p className="text-sm font-medium text-content">
-                  {device.displayName}
-                </p>
-                <p className="text-xs text-content-muted">
-                  {device.state} · No protocol identity
-                </p>
+                <p className="text-sm font-medium text-content">{device.displayName}</p>
+                <p className="text-xs text-content-muted">{device.state} · No protocol identity</p>
               </div>
               {device.state !== "REVOKED" && (
                 <Button
                   size="sm"
                   variant="danger"
                   disabled={cryptographicDeviceBusy}
-                  onClick={() =>
-                    void revokeCryptographicFoundation(device.id)
-                  }
+                  onClick={() => void revokeCryptographicFoundation(device.id)}
                 >
                   Revoke foundation record
                 </Button>
@@ -1039,17 +1021,15 @@ export function SecuritySection() {
           setDeleteConfirmation("");
         }}
         onConfirm={() => {
-          void deleteAccount(
-            confirmPassword,
-            deleteConfirmation,
-            eraseDeletedAccountData,
-          ).then((ok) => {
-            if (ok) {
-              setDeleteOpen(false);
-              setConfirmPassword("");
-              setDeleteConfirmation("");
-            }
-          });
+          void deleteAccount(confirmPassword, deleteConfirmation, eraseDeletedAccountData).then(
+            (ok) => {
+              if (ok) {
+                setDeleteOpen(false);
+                setConfirmPassword("");
+                setDeleteConfirmation("");
+              }
+            },
+          );
         }}
       >
         <TextFieldRow
@@ -1102,8 +1082,7 @@ export function PrivacySection() {
         options={dmAudienceOptions}
         onChange={(whoCanFindByUsername) =>
           void updatePreferenceSection("privacy", {
-            whoCanFindByUsername:
-              whoCanFindByUsername as typeof privacy.whoCanFindByUsername,
+            whoCanFindByUsername: whoCanFindByUsername as typeof privacy.whoCanFindByUsername,
           })
         }
       />
@@ -1236,10 +1215,7 @@ export function PrivacySection() {
         label="Show activity status"
         reason="Activity status visibility is not enforced by the API yet."
       />
-      <ComingLaterRow
-        label="Profile visibility"
-        reason={featureReason("profileDiscovery")}
-      />
+      <ComingLaterRow label="Profile visibility" reason={featureReason("profileDiscovery")} />
       <ComingLaterRow
         label="Who can add me to groups"
         reason="Group invitation policy is not enforced yet."
@@ -1248,10 +1224,7 @@ export function PrivacySection() {
         label="Personalized recommendations"
         reason="Recommendations are not implemented."
       />
-      <ComingLaterRow
-        label="Usage analytics"
-        reason={featureReason("usageAnalytics")}
-      />
+      <ComingLaterRow label="Usage analytics" reason={featureReason("usageAnalytics")} />
     </SettingsSection>
   );
 }

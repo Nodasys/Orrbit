@@ -10,17 +10,11 @@ import { WORKSPACE_PERMISSIONS, roleAtLeast } from "@orrbit/shared";
 import type { WorkspaceGifSettings } from "@prisma/client";
 import { encryptString } from "../../lib/encryption.js";
 import { prisma } from "../../lib/prisma.js";
-import {
-  requireWorkspaceMembership,
-  requireWorkspacePermission,
-} from "../../lib/permissions.js";
+import { requireWorkspaceMembership, requireWorkspacePermission } from "../../lib/permissions.js";
 import { recordAuditEvent } from "../settings/audit.service.js";
 import { getStorageUsedBytes } from "./gif-library.service.js";
 import { GiphyGifProvider } from "./providers/giphy.provider.js";
-import {
-  decryptWorkspaceApiKey,
-  resolveGifContext,
-} from "./providers/resolve.js";
+import { decryptWorkspaceApiKey, resolveGifContext } from "./providers/resolve.js";
 
 function maskApiKeyHint(apiKey: string): string {
   if (apiKey.length <= 4) return "****";
@@ -90,12 +84,10 @@ export async function updateWorkspaceGifSettings(
   await requireWorkspacePermission(
     userId,
     workspaceId,
-    touchesProvider
-      ? WORKSPACE_PERMISSIONS.MANAGE_GIF_PROVIDER
-      : WORKSPACE_PERMISSIONS.MANAGE_GIFS,
+    touchesProvider ? WORKSPACE_PERMISSIONS.MANAGE_GIF_PROVIDER : WORKSPACE_PERMISSIONS.MANAGE_GIFS,
   );
 
-  const workspace = await prisma.workspace.findFirstOrThrow({
+  await prisma.workspace.findFirstOrThrow({
     where: { id: workspaceId, deletedAt: null },
     select: { gifsEnabled: true },
   });
@@ -176,11 +168,7 @@ export async function testWorkspaceGifProvider(
   userId: string,
   workspaceId: string,
 ): Promise<{ ok: boolean; message: string }> {
-  await requireWorkspacePermission(
-    userId,
-    workspaceId,
-    WORKSPACE_PERMISSIONS.MANAGE_GIF_PROVIDER,
-  );
+  await requireWorkspacePermission(userId, workspaceId, WORKSPACE_PERMISSIONS.MANAGE_GIF_PROVIDER);
   const context = await resolveGifContext(workspaceId);
   if (context.configuredMode !== "giphy" || !context.externalConfigured) {
     return { ok: false, message: "GIPHY is not configured for this workspace" };
@@ -192,7 +180,9 @@ export async function testWorkspaceGifProvider(
   await recordAuditEvent({
     actorId: userId,
     workspaceId,
-    action: health.available ? "workspace.gif_provider.test_succeeded" : "workspace.gif_provider.test_failed",
+    action: health.available
+      ? "workspace.gif_provider.test_succeeded"
+      : "workspace.gif_provider.test_failed",
     targetType: "workspace",
     targetId: workspaceId,
     metadata: { provider: "giphy" },

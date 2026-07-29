@@ -5,8 +5,15 @@ import { StartupLayout } from "./StartupLayout.js";
 
 export function WelcomeView() {
   const { t } = useTranslation();
-  const { bootstrap, activeConnection, openConnect, openLogin, openSetup, retryDetection } =
-    useStartupStore();
+  const {
+    bootstrap,
+    activeConnection,
+    openConnect,
+    openLogin,
+    openSetup,
+    retryDetection,
+    useAnotherInstance: switchInstance,
+  } = useStartupStore();
 
   const configured = bootstrap?.configured === true;
   const unconfigured = bootstrap && !bootstrap.configured;
@@ -28,7 +35,7 @@ export function WelcomeView() {
             <Button className="w-full" onClick={() => openSetup()}>
               {t("startup.actions.startSetup")}
             </Button>
-            <Button className="w-full" variant="subtle" onClick={() => void useStartupStore.getState().useAnotherInstance()}>
+            <Button className="w-full" variant="subtle" onClick={() => void switchInstance()}>
               {t("startup.actions.useAnotherInstance")}
             </Button>
           </>

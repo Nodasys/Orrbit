@@ -32,6 +32,7 @@ export function getStorageAdapter(): StorageAdapter {
       accessKeyId: env.S3_ACCESS_KEY_ID,
       secretAccessKey: env.S3_SECRET_ACCESS_KEY,
       forcePathStyle: env.S3_FORCE_PATH_STYLE,
+      serverSideEncryption: env.S3_SERVER_SIDE_ENCRYPTION === "AES256" ? "AES256" : undefined,
     });
   } else {
     cached = createLocalStorageAdapter(getMediaStorageRoot());
@@ -40,7 +41,16 @@ export function getStorageAdapter(): StorageAdapter {
 }
 
 export function mediaCategoryPrefix(
-  category: "images" | "videos" | "audio" | "documents" | "thumbnails" | "previews" | "temp" | "originals" | "quarantine",
+  category:
+    | "images"
+    | "videos"
+    | "audio"
+    | "documents"
+    | "thumbnails"
+    | "previews"
+    | "temp"
+    | "originals"
+    | "quarantine",
 ): string {
   return `attachments/${category}`;
 }

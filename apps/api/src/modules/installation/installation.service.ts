@@ -10,7 +10,6 @@ import type {
 } from "@orrbit/shared";
 import {
   installationAccountSchema,
-  installationAdministratorSchema,
   installationBackupSchema,
   installationInstanceSchema,
   installationLanguageSchema,
@@ -36,7 +35,12 @@ import {
   runTestBackup,
   readBackupSchedule,
 } from "./installation-apply.js";
-import { applyNetworkConfig, getNetworkOptions, testNetwork, verifyNetworkConfig } from "./installation-network.js";
+import {
+  applyNetworkConfig,
+  getNetworkOptions,
+  testNetwork,
+  verifyNetworkConfig,
+} from "./installation-network.js";
 import {
   applyStorageConfig,
   listStorageOptions,
@@ -81,7 +85,10 @@ function parseCompletedSteps(raw: unknown): InstallationWizardStep[] {
   return raw.filter((step): step is InstallationWizardStep => typeof step === "string");
 }
 
-function appendCompleted(steps: InstallationWizardStep[], step: InstallationWizardStep): InstallationWizardStep[] {
+function appendCompleted(
+  steps: InstallationWizardStep[],
+  step: InstallationWizardStep,
+): InstallationWizardStep[] {
   return steps.includes(step) ? steps : [...steps, step];
 }
 
@@ -192,7 +199,11 @@ export async function createInitialAdministrator(
   input: unknown,
   metadata: authService.SessionMetadata,
 ): Promise<InstallationAdministratorResultDTO> {
-  await enforceRateLimit(rateLimitKey("installation-admin", metadata.ipAddress ?? "unknown"), 5, 3600);
+  await enforceRateLimit(
+    rateLimitKey("installation-admin", metadata.ipAddress ?? "unknown"),
+    5,
+    3600,
+  );
   const body = installationAccountSchema.parse(input);
   await reconcileInstallationState();
   let row = await getOrCreateInstallation();
@@ -201,7 +212,10 @@ export async function createInitialAdministrator(
   if (!validation.valid || !validation.canonicalUsername) {
     throw new ConflictError(
       "Usernames can only contain lowercase letters, numbers, and single underscores.",
-      { field: "username", code: validation.reason ?? "INVALID_USERNAME" },
+      {
+        field: "username",
+        code: validation.reason ?? "INVALID_USERNAME",
+      },
     );
   }
   const canonicalUsername = validation.canonicalUsername;
@@ -280,7 +294,10 @@ export async function createInitialAdministrator(
         data: { userId: created.id, roleId: ownerRoleId },
       });
 
-      const completedSteps = appendCompleted(parseCompletedSteps(row.completedSteps), "administrator");
+      const completedSteps = appendCompleted(
+        parseCompletedSteps(row.completedSteps),
+        "administrator",
+      );
       await tx.installation.update({
         where: { id: "default" },
         data: {
@@ -295,7 +312,8 @@ export async function createInitialAdministrator(
   } catch (error) {
     if (isPrismaUniqueViolation(error)) {
       const mapped = mapPrismaUniqueViolation(error);
-      if (mapped) throw new ConflictError(mapped.message, { field: mapped.field, code: mapped.code });
+      if (mapped)
+        throw new ConflictError(mapped.message, { field: mapped.field, code: mapped.code });
     }
     throw error;
   }
@@ -336,23 +354,33 @@ async function assertInstallationAccess(userId?: string): Promise<void> {
   const requiresAdminSession = stateIndex(row.state) >= stateIndex("instance_configuration");
   if (!requiresAdminSession) return;
   if (!row.administratorUserId) {
-    throw new BadRequestError("Your account was not created. Return to the account step and try again.", {
-      code: "SETUP_ACCOUNT_MISSING",
-      step: "administrator",
-    });
+    throw new BadRequestError(
+      "Your account was not created. Return to the account step and try again.",
+      {
+        code: "SETUP_ACCOUNT_MISSING",
+        step: "administrator",
+      },
+    );
   }
   if (!userId || row.administratorUserId !== userId) {
     throw new ForbiddenError("Installation session required");
   }
 }
 
-export async function saveInstanceConfiguration(input: unknown, userId?: string): Promise<InstallationStatusDTO> {
+export async function saveInstanceConfiguration(
+  input: unknown,
+  userId?: string,
+): Promise<InstallationStatusDTO> {
   await assertInstallationAccess(userId);
   const body = installationInstanceSchema.parse(input);
   const row = await getOrCreateInstallation();
-  if (row.state !== "instance_configuration") throw new BadRequestError("Instance settings cannot be saved at this step");
+  if (row.state !== "instance_configuration")
+    throw new BadRequestError("Instance settings cannot be saved at this step");
   if (row.administratorUserId) {
-    await prisma.user.update({ where: { id: row.administratorUserId }, data: { timeZone: body.timeZone } });
+    await prisma.user.update({
+      where: { id: row.administratorUserId },
+      data: { timeZone: body.timeZone },
+    });
   }
   const completedSteps = appendCompleted(parseCompletedSteps(row.completedSteps), "instance");
   await prisma.installation.update({
@@ -374,13 +402,17 @@ export async function testStorageConfiguration(input: unknown) {
   return testStorage(body.mode, body.customPath);
 }
 
-export async function saveStorageConfiguration(input: unknown, userId?: string): Promise<InstallationStatusDTO> {
+export async function saveStorageConfiguration(
+  input: unknown,
+  userId?: string,
+): Promise<InstallationStatusDTO> {
   await assertInstallationAccess(userId);
   const body = installationStorageSchema.parse(input);
   const test = await testStorage(body.mode, body.customPath);
   if (!test.ok) throw new BadRequestError(test.message);
   const row = await getOrCreateInstallation();
-  if (row.state !== "storage_configuration") throw new BadRequestError("Storage cannot be saved at this step");
+  if (row.state !== "storage_configuration")
+    throw new BadRequestError("Storage cannot be saved at this step");
   const completedSteps = appendCompleted(parseCompletedSteps(row.completedSteps), "storage");
   await prisma.installation.update({
     where: { id: "default" },
@@ -400,27 +432,39 @@ export async function testNetworkConfiguration(input: unknown) {
   return testNetwork(installationNetworkSchema.parse(input));
 }
 
-export async function saveNetworkConfiguration(input: unknown, userId?: string): Promise<InstallationStatusDTO> {
+export async function saveNetworkConfiguration(
+  input: unknown,
+  userId?: string,
+): Promise<InstallationStatusDTO> {
   await assertInstallationAccess(userId);
   const body = installationNetworkSchema.parse(input);
   const test = await testNetwork(body);
   if (!test.ok) throw new BadRequestError(test.message);
   const row = await getOrCreateInstallation();
-  if (row.state !== "network_configuration") throw new BadRequestError("Network settings cannot be saved at this step");
+  if (row.state !== "network_configuration")
+    throw new BadRequestError("Network settings cannot be saved at this step");
   const completedSteps = appendCompleted(parseCompletedSteps(row.completedSteps), "network");
   await prisma.installation.update({
     where: { id: "default" },
-    data: { networkConfig: { ...body, accessUrl: test.accessUrl }, state: "startup_configuration", completedSteps },
+    data: {
+      networkConfig: { ...body, accessUrl: test.accessUrl },
+      state: "startup_configuration",
+      completedSteps,
+    },
   });
   await logInstallation("installation.network_saved");
   return getInstallationStatus();
 }
 
-export async function saveStartupConfiguration(input: unknown, userId?: string): Promise<InstallationStatusDTO> {
+export async function saveStartupConfiguration(
+  input: unknown,
+  userId?: string,
+): Promise<InstallationStatusDTO> {
   await assertInstallationAccess(userId);
   const body = installationStartupSchema.parse(input);
   const row = await getOrCreateInstallation();
-  if (row.state !== "startup_configuration") throw new BadRequestError("Startup settings cannot be saved at this step");
+  if (row.state !== "startup_configuration")
+    throw new BadRequestError("Startup settings cannot be saved at this step");
   const completedSteps = appendCompleted(parseCompletedSteps(row.completedSteps), "startup");
   await prisma.installation.update({
     where: { id: "default" },
@@ -430,7 +474,10 @@ export async function saveStartupConfiguration(input: unknown, userId?: string):
   return getInstallationStatus();
 }
 
-export async function saveBackupConfiguration(input: unknown, userId?: string): Promise<InstallationStatusDTO> {
+export async function saveBackupConfiguration(
+  input: unknown,
+  userId?: string,
+): Promise<InstallationStatusDTO> {
   await assertInstallationAccess(userId);
   const body = installationBackupSchema.parse(input);
   if (body.automaticBackups) {
@@ -438,7 +485,8 @@ export async function saveBackupConfiguration(input: unknown, userId?: string): 
     if (!test.ok) throw new BadRequestError("Automatic backups require a valid storage location");
   }
   const row = await getOrCreateInstallation();
-  if (row.state !== "backup_configuration") throw new BadRequestError("Backup settings cannot be saved at this step");
+  if (row.state !== "backup_configuration")
+    throw new BadRequestError("Backup settings cannot be saved at this step");
   const completedSteps = appendCompleted(parseCompletedSteps(row.completedSteps), "backup");
   await prisma.installation.update({
     where: { id: "default" },
@@ -454,10 +502,13 @@ export async function getReview(userId?: string): Promise<InstallationReviewDTO>
   const row = await getOrCreateInstallation();
 
   if (!row.administratorUserId) {
-    throw new BadRequestError("Your account was not created. Return to the account step and try again.", {
-      code: "SETUP_ACCOUNT_MISSING",
-      step: "administrator",
-    });
+    throw new BadRequestError(
+      "Your account was not created. Return to the account step and try again.",
+      {
+        code: "SETUP_ACCOUNT_MISSING",
+        step: "administrator",
+      },
+    );
   }
 
   const admin = await prisma.user.findUnique({
@@ -465,10 +516,13 @@ export async function getReview(userId?: string): Promise<InstallationReviewDTO>
     select: { email: true, username: true, displayName: true },
   });
   if (!admin) {
-    throw new BadRequestError("Your account was not created. Return to the account step and try again.", {
-      code: "SETUP_ACCOUNT_MISSING",
-      step: "administrator",
-    });
+    throw new BadRequestError(
+      "Your account was not created. Return to the account step and try again.",
+      {
+        code: "SETUP_ACCOUNT_MISSING",
+        step: "administrator",
+      },
+    );
   }
 
   const instance = (row.instanceConfig ?? DEFAULT_INSTANCE) as typeof DEFAULT_INSTANCE;
@@ -477,7 +531,9 @@ export async function getReview(userId?: string): Promise<InstallationReviewDTO>
     localNetworkAccess: boolean;
     accessUrl?: string | null;
   };
-  const startup = (row.startupConfig ?? { startAutomatically: true }) as { startAutomatically: boolean };
+  const startup = (row.startupConfig ?? { startAutomatically: true }) as {
+    startAutomatically: boolean;
+  };
   const backup = (row.backupConfig ?? {
     automaticBackups: true,
     frequency: "daily",
@@ -515,7 +571,11 @@ async function runValidationPipeline(lockToken: string): Promise<void> {
   try {
     const row = await prisma.installation.findUniqueOrThrow({ where: { id: "default" } });
     const storage = row.storageConfig as { mode: string; customPath?: string };
-    const network = row.networkConfig as { localNetworkAccess: boolean; hostname?: string; port?: number };
+    const network = row.networkConfig as {
+      localNetworkAccess: boolean;
+      hostname?: string;
+      port?: number;
+    };
     const startup = row.startupConfig as {
       startAutomatically: boolean;
       openAutomatically: boolean;
@@ -669,7 +729,10 @@ export async function retryValidation(userId?: string): Promise<InstallationProg
   await assertInstallationAccess(userId);
   const row = await getOrCreateInstallation();
   if (row.state !== "failed") throw new BadRequestError("Nothing to retry");
-  await prisma.installation.update({ where: { id: "default" }, data: { state: "review", failureStage: null } });
+  await prisma.installation.update({
+    where: { id: "default" },
+    data: { state: "review", failureStage: null },
+  });
   return applyInstallation(userId);
 }
 
@@ -677,7 +740,10 @@ export async function getCompletionSummary(): Promise<InstallationCompleteDTO> {
   const row = await getOrCreateInstallation();
   if (row.state !== "completed") throw new BadRequestError("Installation is not complete");
   const instance = (row.instanceConfig ?? DEFAULT_INSTANCE) as typeof DEFAULT_INSTANCE;
-  const network = (row.networkConfig ?? {}) as { localNetworkAccess?: boolean; accessUrl?: string | null };
+  const network = (row.networkConfig ?? {}) as {
+    localNetworkAccess?: boolean;
+    accessUrl?: string | null;
+  };
   const schedule = await readBackupSchedule();
   return {
     instanceName: instance.instanceName,
@@ -729,7 +795,9 @@ export async function resetInstallation(
   const diagnosticReference = randomUUID();
   const backup = await runTestBackup();
   if (!backup.ok) {
-    throw new BadRequestError("A backup could not be created before reset. Try again or check storage.");
+    throw new BadRequestError(
+      "A backup could not be created before reset. Try again or check storage.",
+    );
   }
 
   await invalidateInstallationSessions();

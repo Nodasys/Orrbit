@@ -5,7 +5,13 @@ import { StartupLayout } from "./StartupLayout.js";
 
 export function ConnectionErrorView() {
   const { t } = useTranslation();
-  const { errorMessage, activeConnection, retryDetection, useAnotherInstance, phase } = useStartupStore();
+  const {
+    errorMessage,
+    activeConnection,
+    retryDetection,
+    useAnotherInstance: switchInstance,
+    phase,
+  } = useStartupStore();
 
   const title =
     phase === "incompatible"
@@ -26,7 +32,7 @@ export function ConnectionErrorView() {
         <Button className="w-full" onClick={() => void retryDetection()}>
           {t("startup.actions.retryConnection")}
         </Button>
-        <Button className="w-full" variant="subtle" onClick={() => void useAnotherInstance()}>
+        <Button className="w-full" variant="subtle" onClick={() => void switchInstance()}>
           {t("startup.actions.useAnotherInstance")}
         </Button>
       </div>

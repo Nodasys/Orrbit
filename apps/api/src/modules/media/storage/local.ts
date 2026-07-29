@@ -41,6 +41,7 @@ export function createLocalStorageAdapter(rootDir: string): StorageAdapter {
 
   return {
     driver: "local",
+    encryptionState: "external_unverified",
 
     async putObject(input: PutObjectInput): Promise<void> {
       const path = resolveKey(input.key);

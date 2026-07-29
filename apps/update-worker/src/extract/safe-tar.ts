@@ -1,5 +1,5 @@
 import { mkdir, rm } from "node:fs/promises";
-import { join, normalize, resolve, sep } from "node:path";
+import { normalize, resolve, sep } from "node:path";
 import * as tar from "tar";
 import { logger } from "../logger.js";
 

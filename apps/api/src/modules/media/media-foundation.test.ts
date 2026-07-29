@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Readable } from "node:stream";
 import { describe, it } from "node:test";
 import { isPublicUploadPath } from "../../lib/public-upload-path.js";
 import { shouldQuarantineScan } from "./antivirus.js";
@@ -31,10 +32,24 @@ describe("media foundation security boundaries", () => {
     assert.equal(shouldQuarantineScan({ status: "clean" }, true), false);
   });
 
-  it("blocks local-storage traversal", async () => {
+  it("round-trips, ranges, accounts, deletes, and confines local objects", async () => {
     const root = await mkdtemp(join(tmpdir(), "orrbit-media-"));
     try {
       const storage = createLocalStorageAdapter(root);
+      await storage.putObject({
+        key: "documents/a.bin",
+        body: Readable.from(Buffer.from("0123456789")),
+        contentType: "application/octet-stream",
+      });
+      assert.equal(await storage.healthCheck(), true);
+      assert.equal(await storage.exists("documents/a.bin"), true);
+      assert.deepEqual(await storage.getObjectBuffer("documents/a.bin"), Buffer.from("0123456789"));
+      const range = await storage.getObjectRange("documents/a.bin", 3, 6);
+      const chunks: Buffer[] = [];
+      for await (const chunk of range.body) chunks.push(Buffer.from(chunk));
+      assert.deepEqual(Buffer.concat(chunks), Buffer.from("3456"));
+      assert.equal(range.contentLength, 4);
+      assert.equal(await storage.usedBytes(), 10);
       await assert.rejects(() =>
         storage.putObject({
           key: "../escape.bin",
@@ -43,6 +58,9 @@ describe("media foundation security boundaries", () => {
         }),
       );
       await assert.rejects(() => storage.getObjectBuffer("a/../../escape.bin"));
+      await storage.deleteObject("documents/a.bin");
+      assert.equal(await storage.exists("documents/a.bin"), false);
+      await storage.deleteObject("documents/missing.bin");
     } finally {
       await rm(root, { recursive: true, force: true });
     }

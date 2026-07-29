@@ -148,11 +148,7 @@ class ConnectionManager {
       this.patch({
         socketConnected: false,
         lastDisconnectReason: reason,
-        phase: !navigator.onLine
-          ? "offline"
-          : apiReachable
-            ? "degraded"
-            : "disconnected",
+        phase: !navigator.onLine ? "offline" : apiReachable ? "degraded" : "disconnected",
       });
       if (navigator.onLine) this.scheduleRetry("transport-disconnected");
     });
@@ -313,11 +309,7 @@ class ConnectionManager {
       const message = error instanceof Error ? error.message : "Recovery failed";
       logEvent("recovery failed", { attemptId, message });
       this.patch({
-        phase: navigator.onLine
-          ? this.snapshot.apiReachable
-            ? "degraded"
-            : "failed"
-          : "offline",
+        phase: navigator.onLine ? (this.snapshot.apiReachable ? "degraded" : "failed") : "offline",
         socketConnected: socketManager.connectionState === "connected",
         lastError: message,
       });
@@ -355,7 +347,7 @@ class ConnectionManager {
     try {
       await withTimeout(api.me(), API_HEALTH_TIMEOUT_MS, "Session validation");
       return api.getAccessToken();
-    } catch (error) {
+    } catch {
       const refreshed = await api.refreshSession();
       if (!refreshed) return null;
       return api.getAccessToken();

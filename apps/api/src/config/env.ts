@@ -45,9 +45,7 @@ const envSchema = z.object({
   GIPHY_API_KEY: z.string().optional(),
   GIF_DEFAULT_PROVIDER: z.enum(["internal", "giphy", "disabled"]).default("internal"),
   UPDATER_BASE_URL: z.string().url().default("http://127.0.0.1:4001"),
-  UPDATER_INTERNAL_TOKEN: z
-    .string()
-    .default("dev_updater_internal_token_change_me"),
+  UPDATER_INTERNAL_TOKEN: z.string().default("dev_updater_internal_token_change_me"),
   ORRBIT_UPDATE_ADMIN_USER_IDS: z
     .string()
     .default("")
@@ -78,18 +76,32 @@ const envSchema = z.object({
   BACKUP_MONTHLY_RETENTION: z.coerce.number().int().min(1).max(24).default(6),
   BACKUP_RPO_HOURS: z.coerce.number().int().positive().default(24),
   BACKUP_RTO_MINUTES: z.coerce.number().int().positive().default(120),
-  BACKUP_SCHEDULE_UTC: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default("02:00"),
+  BACKUP_SCHEDULE_UTC: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .default("02:00"),
   BACKUP_RESTORE_TEST_DAYS: z.coerce.number().int().positive().max(90).default(7),
   METRICS_TOKEN: z.preprocess(
-    (value) => value === "" ? undefined : value,
+    (value) => (value === "" ? undefined : value),
     z.string().min(24).optional(),
   ),
   OPERATOR_ALLOWED_IPS: z
     .string()
     .default("")
-    .transform((value) => value.split(",").map((entry) => entry.trim()).filter(Boolean)),
-  MIN_SUPPORTED_CLIENT_VERSION: z.string().regex(/^\d+\.\d+\.\d+(?:[-+].*)?$/).default("0.1.0"),
-  RECOMMENDED_CLIENT_VERSION: z.string().regex(/^\d+\.\d+\.\d+(?:[-+].*)?$/).default("0.1.0"),
+    .transform((value) =>
+      value
+        .split(",")
+        .map((entry) => entry.trim())
+        .filter(Boolean),
+    ),
+  MIN_SUPPORTED_CLIENT_VERSION: z
+    .string()
+    .regex(/^\d+\.\d+\.\d+(?:[-+].*)?$/)
+    .default("0.1.0"),
+  RECOMMENDED_CLIENT_VERSION: z
+    .string()
+    .regex(/^\d+\.\d+\.\d+(?:[-+].*)?$/)
+    .default("0.1.0"),
   ALERT_WEBHOOK_URL: z.string().url().optional(),
   ALERT_COOLDOWN_MINUTES: z.coerce.number().int().positive().max(1440).default(60),
   RELIABILITY_RESULTS_DIR: z.string().optional(),
@@ -113,6 +125,7 @@ const envSchema = z.object({
   S3_BUCKET: z.string().optional(),
   S3_ACCESS_KEY_ID: z.string().optional(),
   S3_SECRET_ACCESS_KEY: z.string().optional(),
+  S3_SERVER_SIDE_ENCRYPTION: z.enum(["AES256", "none"]).default("AES256"),
   S3_FORCE_PATH_STYLE: z
     .string()
     .optional()
@@ -330,9 +343,9 @@ const envSchema = z.object({
 const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
-  console.error("Invalid environment configuration:");
-  console.error(parsed.error.flatten().fieldErrors);
-  process.exit(1);
+  throw new Error(
+    `Invalid environment configuration: ${JSON.stringify(parsed.error.flatten().fieldErrors)}`,
+  );
 }
 
 export const env = parsed.data;
@@ -352,11 +365,11 @@ export const smtpConfigured = Boolean(
 );
 
 if (isProd && !smtpConfigured && !env.ORRBIT_SELF_HOSTED) {
-  console.error("SMTP_HOST and SMTP_PORT are required in production (or set ORRBIT_SELF_HOSTED=true for LAN)");
-  process.exit(1);
+  throw new Error(
+    "SMTP_HOST and SMTP_PORT are required in production (or set ORRBIT_SELF_HOSTED=true for LAN)",
+  );
 }
 
 if (isProd && env.ENCRYPTION_MASTER_KEY === DEV_ENCRYPTION_KEY) {
-  console.error("Set a unique ENCRYPTION_MASTER_KEY in production");
-  process.exit(1);
+  throw new Error("Set a unique ENCRYPTION_MASTER_KEY in production");
 }

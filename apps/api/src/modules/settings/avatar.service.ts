@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { createWriteStream, existsSync, mkdirSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { MultipartFile } from "@fastify/multipart";
@@ -7,10 +7,7 @@ import type { ProfileDTO } from "@orrbit/shared";
 import { IMAGE_PROCESSED_MAX_BYTES } from "@orrbit/shared";
 import { env, publicBaseUrl } from "../../config/env.js";
 import { BadRequestError } from "../../lib/errors.js";
-import {
-  readMultipartBuffer,
-  validateUploadedImageBuffer,
-} from "../../lib/image-upload.js";
+import { readMultipartBuffer, validateUploadedImageBuffer } from "../../lib/image-upload.js";
 import { prisma } from "../../lib/prisma.js";
 import { recordAuditEvent } from "./audit.service.js";
 import { getProfile, toProfileDTO } from "./account.service.js";
@@ -57,10 +54,7 @@ async function requireActiveUserId(userId: string): Promise<void> {
   if (!user) throw new BadRequestError("User not found");
 }
 
-export async function uploadAvatar(
-  userId: string,
-  file: MultipartFile,
-): Promise<ProfileDTO> {
+export async function uploadAvatar(userId: string, file: MultipartFile): Promise<ProfileDTO> {
   await requireActiveUserId(userId);
 
   if (file.file.truncated) {

@@ -1,6 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import {
-  installationAdministratorSchema,
   installationBackupSchema,
   installationInstanceSchema,
   installationLanguageSchema,

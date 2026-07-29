@@ -14,7 +14,8 @@ assertDestructiveTestDatabase(testDatabaseUrl);
 process.env.DATABASE_URL = testDatabaseUrl;
 const storageRoot = await mkdtemp(join(tmpdir(), "orrbit-upload-integration-"));
 process.env.ATTACHMENTS_LOCAL_PATH = storageRoot;
-process.env.ATTACHMENTS_STORAGE_DRIVER = "local";
+process.env.ATTACHMENTS_TEMP_PATH = join(storageRoot, "temp");
+process.env.ATTACHMENTS_STORAGE_DRIVER = process.env.MEDIA_TEST_STORAGE_DRIVER ?? "local";
 process.env.ANTIVIRUS_ENABLED = "false";
 process.env.MEDIA_INLINE_PROCESSING = "false";
 
@@ -88,9 +89,8 @@ after(async () => {
 describe("resumable upload integration", () => {
   it("resumes, deduplicates chunk retries, finalizes once, and preserves access control", async () => {
     const png = Buffer.from([
-      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
-      0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
-      0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44,
+      0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
     ]);
     const idempotencyKey = `upload-${randomUUID()}`;
     const session = await upload.createUploadSession(uploaderId, {
@@ -151,6 +151,16 @@ describe("resumable upload integration", () => {
       prisma.mediaAttachment.findUniqueOrThrow({ where: { id: completed.attachment!.id } }),
       prisma.mediaAttachment.findUniqueOrThrow({ where: { id: duplicate.attachment!.id } }),
     ]);
+    assert.equal(
+      originalAttachment.primaryBlobId === null
+        ? null
+        : (
+            await prisma.mediaBlob.findUniqueOrThrow({
+              where: { id: originalAttachment.primaryBlobId },
+            })
+          ).encryptionState,
+      process.env.MEDIA_TEST_EXPECTED_ENCRYPTION_STATE ?? "external_unverified",
+    );
     assert.equal(duplicateAttachment.primaryBlobId, originalAttachment.primaryBlobId);
     const { releaseBlob } = await import("./blob.service.js");
     await releaseBlob(duplicateAttachment.primaryBlobId);

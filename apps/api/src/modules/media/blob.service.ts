@@ -13,7 +13,16 @@ export function newPublicId(): string {
 }
 
 export function buildStorageKey(
-  category: "images" | "videos" | "audio" | "documents" | "thumbnails" | "previews" | "temp" | "originals" | "quarantine",
+  category:
+    | "images"
+    | "videos"
+    | "audio"
+    | "documents"
+    | "thumbnails"
+    | "previews"
+    | "temp"
+    | "originals"
+    | "quarantine",
   id: string,
   ext: string,
 ): string {
@@ -24,10 +33,24 @@ export function buildStorageKey(
 export async function storeBlob(params: {
   buffer: Buffer;
   mimeType: string;
-  category: "images" | "videos" | "audio" | "documents" | "thumbnails" | "previews" | "originals" | "quarantine";
+  category:
+    | "images"
+    | "videos"
+    | "audio"
+    | "documents"
+    | "thumbnails"
+    | "previews"
+    | "originals"
+    | "quarantine";
   ext: string;
   userId?: string;
-}): Promise<{ id: string; checksumSha256: string; sizeBytes: bigint; storageKey: string; reused: boolean }> {
+}): Promise<{
+  id: string;
+  checksumSha256: string;
+  sizeBytes: bigint;
+  storageKey: string;
+  reused: boolean;
+}> {
   const checksumSha256 = sha256Hex(params.buffer);
   const existing = await prisma.mediaBlob.findUnique({
     where: { checksumSha256 },
@@ -68,7 +91,7 @@ export async function storeBlob(params: {
           mimeType: params.mimeType,
           storageKey,
           storageDriver: storage.driver,
-          encryptionState: storage.driver === "s3" ? "sse-s3" : "external_unverified",
+          encryptionState: storage.encryptionState,
           referenceCount: 1,
           createdByUserId: params.userId ?? null,
           deletedAt: null,
@@ -103,7 +126,7 @@ export async function storeBlob(params: {
           mimeType: params.mimeType,
           storageKey,
           storageDriver: storage.driver,
-          encryptionState: storage.driver === "s3" ? "sse-s3" : "external_unverified",
+          encryptionState: storage.encryptionState,
           referenceCount: 1,
           createdByUserId: params.userId ?? null,
         },

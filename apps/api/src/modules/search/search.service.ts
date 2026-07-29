@@ -5,15 +5,8 @@ import type {
 } from "@orrbit/shared";
 import { prisma } from "../../lib/prisma.js";
 import { decryptMessageContent } from "../../lib/message-crypto.js";
-import {
-  getAccessibleChannelIds,
-  getMemberDisplayNames,
-} from "../messages/mention.service.js";
+import { getAccessibleChannelIds, getMemberDisplayNames } from "../messages/mention.service.js";
 import { requireWorkspaceMembership } from "../../lib/permissions.js";
-
-function escapeLike(value: string): string {
-  return value.replace(/[%_\\]/g, "\\$&");
-}
 
 function excerpt(text: string, query: string, max = 140): string {
   const lower = text.toLowerCase();
@@ -49,10 +42,11 @@ export async function searchWorkspace(
       where: {
         workspaceId,
         deletedAt: null,
-        OR: [{ name: { contains: q, mode: "insensitive" } }, { topic: { contains: q, mode: "insensitive" } }],
-        ...(accessibleChannelIds
-          ? { id: { in: [...accessibleChannelIds] } }
-          : {}),
+        OR: [
+          { name: { contains: q, mode: "insensitive" } },
+          { topic: { contains: q, mode: "insensitive" } },
+        ],
+        ...(accessibleChannelIds ? { id: { in: [...accessibleChannelIds] } } : {}),
       },
       take: limit,
       orderBy: { name: "asc" },
@@ -216,7 +210,8 @@ export async function searchWorkspace(
         return {
           id: message.id,
           type: "message",
-          title: memberDisplayNames.get(message.author.id) ?? message.author.displayName ?? "Message",
+          title:
+            memberDisplayNames.get(message.author.id) ?? message.author.displayName ?? "Message",
           subtitle: `#${message.channel.name}`,
           excerpt: excerpt(content, q),
           channelId: message.channelId,
@@ -231,5 +226,8 @@ export async function searchWorkspace(
     );
   }
 
-  return { hits: hits.slice(0, limit), nextCursor: hits.length >= limit ? hits.at(-1)?.id ?? null : null };
+  return {
+    hits: hits.slice(0, limit),
+    nextCursor: hits.length >= limit ? (hits.at(-1)?.id ?? null) : null,
+  };
 }

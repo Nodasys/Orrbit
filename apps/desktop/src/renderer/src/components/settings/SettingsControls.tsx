@@ -1,11 +1,4 @@
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type ReactNode,
-  type InputHTMLAttributes,
-} from "react";
+import { useEffect, useId, useRef, type ReactNode, type InputHTMLAttributes } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
 import { fieldClass, selectFieldClass } from "../../lib/fieldStyles.js";
@@ -63,7 +56,10 @@ export function SettingsRow({
   return (
     <div className={cn("settings-row", className)}>
       <div className="settings-row__label">
-        <label htmlFor={htmlFor} className="settings-row__label-text text-sm font-medium text-content">
+        <label
+          htmlFor={htmlFor}
+          className="settings-row__label-text text-sm font-medium text-content"
+        >
           {label}
         </label>
         {description && (
@@ -71,10 +67,7 @@ export function SettingsRow({
         )}
       </div>
       <div
-        className={cn(
-          "settings-row__control",
-          controlCompact && "settings-row__control--compact",
-        )}
+        className={cn("settings-row__control", controlCompact && "settings-row__control--compact")}
       >
         {children}
       </div>
@@ -126,13 +119,7 @@ export function ToggleRow({
 }
 
 /** Consistent presentation for planned-but-unavailable settings. */
-export function ComingLaterRow({
-  label,
-  reason,
-}: {
-  label: string;
-  reason: string;
-}) {
+export function ComingLaterRow({ label, reason }: { label: string; reason: string }) {
   return (
     <div className="settings-row opacity-80">
       <div className="settings-row__label">
@@ -283,7 +270,10 @@ export function TextFieldRow({
           placeholder={placeholder}
           onChange={(event) => onChange(event.target.value)}
           onBlur={onBlur}
-          className={cn(fieldClass, "min-h-[4.5rem] w-full max-w-full resize-y disabled:opacity-50")}
+          className={cn(
+            fieldClass,
+            "min-h-[4.5rem] w-full max-w-full resize-y disabled:opacity-50",
+          )}
         />
       ) : (
         <input
@@ -311,11 +301,7 @@ export function SaveFeedback({ state }: { state: "idle" | "saving" | "saved" | "
         ? t("common.saved")
         : t("common.errorSave");
   const tone =
-    state === "error"
-      ? "text-danger"
-      : state === "saved"
-        ? "text-success"
-        : "text-content-muted";
+    state === "error" ? "text-danger" : state === "saved" ? "text-success" : "text-content-muted";
   return (
     <p className={cn("text-xs", tone)} role="status" aria-live="polite">
       {label}
@@ -323,18 +309,9 @@ export function SaveFeedback({ state }: { state: "idle" | "saving" | "saved" | "
   );
 }
 
-export function UnavailableBanner({
-  title,
-  reason,
-}: {
-  title: string;
-  reason: string;
-}) {
+export function UnavailableBanner({ title, reason }: { title: string; reason: string }) {
   return (
-    <div
-      className="rounded-lg border border-border bg-bg px-4 py-3"
-      role="status"
-    >
+    <div className="rounded-lg border border-border bg-bg px-4 py-3" role="status">
       <p className="text-sm font-medium text-content">{title}</p>
       <p className="mt-1 text-xs text-content-muted">{reason}</p>
     </div>
@@ -354,9 +331,7 @@ export function DangerZone({
     <section className="flex flex-col gap-3">
       <div>
         <h3 className="text-sm font-semibold text-danger">{title}</h3>
-        {description && (
-          <p className="mt-1 text-xs text-content-muted">{description}</p>
-        )}
+        {description && <p className="mt-1 text-xs text-content-muted">{description}</p>}
       </div>
       <div className="overflow-hidden rounded-lg border border-danger/30 bg-danger/5">
         {children}
@@ -432,7 +407,9 @@ export function ConfirmDialog({
             {title}
           </h2>
           {description && (
-            <p id={descriptionId} className="mt-1 text-sm text-content-muted">{description}</p>
+            <p id={descriptionId} className="mt-1 text-sm text-content-muted">
+              {description}
+            </p>
           )}
         </div>
         {children && <div className="px-5 py-4">{children}</div>}
@@ -488,12 +465,8 @@ export function DeviceCard({
               </span>
             )}
           </div>
-          {subtitle && (
-            <p className="mt-0.5 truncate text-xs text-content-muted">{subtitle}</p>
-          )}
-          {meta && (
-            <p className="mt-0.5 text-[11px] text-content-faint">{meta}</p>
-          )}
+          {subtitle && <p className="mt-0.5 truncate text-xs text-content-muted">{subtitle}</p>}
+          {meta && <p className="mt-0.5 text-[11px] text-content-faint">{meta}</p>}
         </div>
       </div>
       {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}

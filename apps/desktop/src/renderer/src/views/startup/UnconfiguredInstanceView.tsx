@@ -5,7 +5,7 @@ import { StartupLayout } from "./StartupLayout.js";
 
 export function UnconfiguredInstanceView() {
   const { t } = useTranslation();
-  const { activeConnection, openSetup, useAnotherInstance } = useStartupStore();
+  const { activeConnection, openSetup, useAnotherInstance: switchInstance } = useStartupStore();
 
   return (
     <StartupLayout
@@ -17,7 +17,7 @@ export function UnconfiguredInstanceView() {
         <Button className="w-full" onClick={() => openSetup()}>
           {t("startup.actions.startSetup")}
         </Button>
-        <Button className="w-full" variant="subtle" onClick={() => void useAnotherInstance()}>
+        <Button className="w-full" variant="subtle" onClick={() => void switchInstance()}>
           {t("startup.actions.useAnotherInstance")}
         </Button>
       </div>

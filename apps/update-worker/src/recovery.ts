@@ -1,7 +1,6 @@
 import { logger } from "./logger.js";
 import { fileStore } from "./state/file-store.js";
 import { updateLock } from "./state/lock.js";
-import { orchestrator } from "./orchestrator.js";
 import { performRollback } from "./rollback/rollback-manager.js";
 import { validateServiceHealth } from "./health/health-validator.js";
 import { cleanupDownload } from "./download/downloader.js";
