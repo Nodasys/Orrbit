@@ -6,6 +6,7 @@ import { useSettingsStore } from "../store/settings.js";
 import { Icon } from "./ui/Icons.js";
 import { CollapsiblePanelToggle } from "./layout/CollapsiblePanelToggle.js";
 import { LayoutPanelControls } from "./layout/LayoutPanelControls.js";
+import { ConversationSecurityStatus } from "./security/ConversationSecurityStatus.js";
 
 export function ChatHeader({ channel }: { channel: ChannelDTO }) {
   const { t } = useTranslation();
@@ -26,11 +27,24 @@ export function ChatHeader({ channel }: { channel: ChannelDTO }) {
         />
       )}
       <Icon
-        name={channel.type === "private" ? "lock" : "hash"}
+        name="hash"
         size={14}
         className="shrink-0 text-brand"
+        aria-label={
+          channel.type === "private"
+            ? "Private channel: membership restricted, server-readable"
+            : undefined
+        }
       />
       <h2 className="shrink-0 text-xs font-semibold text-content">{channel.name}</h2>
+      {channel.type === "private" && (
+        <span
+          className="text-[10px] text-content-faint"
+          title="Membership is restricted. This does not mean end-to-end encryption."
+        >
+          Private channel
+        </span>
+      )}
       {channel.topic && (
         <>
           <span className="shrink-0 text-content-faint">·</span>
@@ -38,6 +52,7 @@ export function ChatHeader({ channel }: { channel: ChannelDTO }) {
         </>
       )}
       <div className="app-no-drag ml-auto flex shrink-0 items-center gap-1">
+        <ConversationSecurityStatus mode="SERVER_ENCRYPTED" compact />
         <LayoutPanelControls showMembersToggle />
         <button
           type="button"

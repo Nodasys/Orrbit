@@ -187,6 +187,23 @@ export interface DiagnosticsSnapshot {
     retentionDays: number;
     maximumFileBytes: number;
   };
+  e2eeFoundation: {
+    securityClaim: "End-to-end encryption is not currently available";
+    protocol: "unavailable";
+    storage: "uninitialized" | "ready" | "unavailable" | "corrupt";
+    localSearch: "unavailable";
+    productionReady: false;
+    protocolSpikePackaged: false;
+  };
+}
+
+export interface E2eeFoundationStatus {
+  storage: "uninitialized" | "ready" | "unavailable" | "corrupt";
+  accountCount: number;
+  deviceCount: number;
+  pendingEnvelopeCount: number;
+  protocol: "unavailable";
+  productionReady: false;
 }
 
 export type DiagnosticRepairAction = "runtime-caches" | "old-logs";

@@ -240,7 +240,7 @@ export function NavigationSidebar() {
               return (
               <NavButton
                 key={channel.id}
-                icon={channel.type === "private" ? "lock" : "hash"}
+                icon="hash"
                 label={channel.name}
                 active={activeSelection?.kind === "channel" && activeSelection.id === channel.id}
                 importantCount={badge?.importantCount}

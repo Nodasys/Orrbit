@@ -144,6 +144,9 @@ export const notificationDTOSchema = z.object({
   actorUserId: z.string().uuid().nullable(),
   titleKey: z.string(),
   preview: z.string().nullable(),
+  conversationSecurityMode: z
+    .enum(["SERVER_ENCRYPTED", "END_TO_END_ENCRYPTED"])
+    .nullable(),
   createdAt: z.string().datetime(),
   readAt: z.string().datetime().nullable(),
   dismissedAt: z.string().datetime().nullable(),

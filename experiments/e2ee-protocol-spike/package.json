@@ -1,0 +1,9 @@
+{
+  "name": "@orrbit/e2ee-protocol-spike",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test spike.test.mjs && node verify-boundary.mjs"
+  }
+}

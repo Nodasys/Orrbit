@@ -1,8 +1,14 @@
 # Attachments and media system
 
-Orrbit stores media as independent **MediaAttachment** entities. Message rows only hold encrypted text plus **MediaMessageLink** relations. Binary content lives in object storage (local filesystem or S3/MinIO), never in Postgres.
+Orrbit stores current media as independent **MediaAttachment** entities.
+Current message bodies may use server-held application encryption, while
+**MediaMessageLink** relations and media metadata remain server-readable.
+Binary content lives in object storage (local filesystem or S3/MinIO), never
+in Postgres.
 
-Legacy channel `Attachment` (encrypted `.enc` blobs) is unchanged. New channel and DM uploads use this media domain.
+Legacy channel `Attachment` (application-encrypted `.enc` blobs using a
+server-held key) is unchanged. New channel and DM uploads use this media
+domain. Neither path is end-to-end encrypted.
 
 ## Architecture
 
@@ -87,6 +93,25 @@ Keys under `attachments/{images,videos,audio,documents,thumbnails,previews,temp,
 S3/MinIO uses `S3_*` variables and requests SSE-S3 (`AES256`) for every object. Local storage records `external_unverified`; use an encrypted host volume/filesystem when at-rest encryption is required. Application code only uses `StorageAdapter`.
 
 ## Security
+
+The two storage paths have different at-rest properties:
+
+- Legacy `.enc` objects use Orrbit application-level encryption with a
+  server-held key. The API can decrypt them after authorization.
+- New `MediaAttachment` objects are not encrypted by Orrbit application code.
+  Local storage requires an encrypted filesystem/volume for storage
+  protection. S3/MinIO writes request SSE-S3 (`AES256`). The API and worker can
+  access plaintext for MIME validation, malware checks, transcoding,
+  thumbnails, poster frames, waveforms, extraction, and previews.
+- Filenames, captions, dimensions, duration, checksums, extraction text, and
+  derived-object metadata are server-readable where the current pipeline uses
+  them.
+
+This is the distinction between
+`Encrypted at rest — readable by the Orrbit server` and
+`Protected by storage encryption`. Neither is E2EE. The foundation migration
+rejects `MediaAttachment` writes for a future E2EE conversation; no E2EE
+attachment format or production upload route exists.
 
 - Message media is excluded from `/uploads`; only avatars and workspace icons remain public.
 - Auth and current DM/channel membership are checked on every upload/status/download. Membership removal takes effect immediately because downloads are `private, no-store`.
@@ -175,6 +200,10 @@ docker compose up -d --build api media-worker
 - VMAF-driven encode loops (hooks exist via adaptive CRF candidates; no VMAF binary required)
 - Perceptual-hash merge suggestions UI (hash stored for images; no auto-merge)
 - Local application-level file encryption is not implemented because it would break efficient range reads; deploy local storage on an encrypted volume. S3 uses SSE-S3.
+
+See [SECURITY_CAPABILITIES.md](./SECURITY_CAPABILITIES.md) for the per-data-type
+security matrix and [E2EE_ARCHITECTURE.md](./E2EE_ARCHITECTURE.md) for the
+blocked future attachment design.
 
 ## Troubleshooting
 

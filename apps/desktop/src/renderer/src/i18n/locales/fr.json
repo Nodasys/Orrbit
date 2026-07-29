@@ -154,9 +154,9 @@
       "error": "Impossible de demander le changement d’e-mail."
     },
     "sessions": {
-      "title": "Sessions actives",
-      "description": "Appareils et navigateurs connectés à votre compte.",
-      "empty": "Aucune session active.",
+      "title": "Sessions de connexion actives",
+      "description": "Navigateurs et installations bureau connectés à votre compte. Une session de connexion n’est pas un appareil cryptographique et n’active pas le chiffrement de bout en bout.",
+      "empty": "Aucune session de connexion active.",
       "current": "Actuelle",
       "lastActive": "Dernière activité",
       "unknownDevice": "Appareil inconnu",
@@ -1111,10 +1111,10 @@
       "updatePassword": "Mettre à jour le mot de passe",
       "passwordUpdated": "Mot de passe mis à jour.",
       "passwordError": "Impossible de mettre à jour le mot de passe.",
-      "sessions": "Sessions et appareils",
+      "sessions": "Sessions de connexion",
       "revokeOthers": "Révoquer les autres sessions",
       "renameSession": "Renommer",
-      "trustSession": "Appareil de confiance",
+      "trustSession": "Faire confiance à la session",
       "revokeSession": "Révoquer",
       "disableAccount": "Désactiver le compte",
       "deleteAccount": "Supprimer le compte"
@@ -1401,7 +1401,7 @@
       "visibility": "Visibilité",
       "privateLabel": "Privé",
       "publicLabel": "Public",
-      "privateHint": "Sur invitation uniquement",
+      "privateHint": "Accès restreint ; lisible par le serveur, pas chiffré de bout en bout",
       "publicHint": "Tous les membres de l’espace"
     },
     "createWorkspace": {

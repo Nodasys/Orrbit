@@ -169,3 +169,25 @@ export function assertClientCapability(
     throw new ForbiddenError(`Client capability required: ${capability}`);
   }
 }
+
+/**
+ * Security-sensitive endpoints require an explicit capability declaration.
+ * Versionless legacy callers are intentionally not grandfathered in.
+ */
+export function assertExplicitClientCapabilities(
+  headers: Record<string, HeaderValue>,
+  capabilities: readonly ClientCapability[],
+): void {
+  if (!first(headers["x-client-version"])) {
+    throw new ForbiddenError("Explicit client identity is required");
+  }
+  const descriptor = clientDescriptorFromHeaders(headers);
+  const missing = capabilities.filter(
+    (capability) => !descriptor.capabilities.includes(capability),
+  );
+  if (missing.length > 0) {
+    throw new ForbiddenError(
+      `Client capabilities required: ${missing.join(", ")}`,
+    );
+  }
+}

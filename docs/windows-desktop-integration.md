@@ -88,8 +88,8 @@ state and implement the action.
 
 “Sender only” currently removes message content but may show a generic
 notification because notification DTOs do not contain a safe sender display
-name. Reliable screen-sharing detection is not available through Electron 33,
-so Orrbit does not claim to detect it.
+name. The packaged Electron 43 integration has no reliable screen-sharing
+detection wired into Orrbit, so Orrbit does not claim to detect it.
 
 ## Platform behavior
 

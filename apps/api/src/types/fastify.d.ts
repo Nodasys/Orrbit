@@ -6,6 +6,7 @@ declare module "fastify" {
     authUser?: {
       id: string;
       email: string;
+      sessionId?: string;
     };
   }
 }

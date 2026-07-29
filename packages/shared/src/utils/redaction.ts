@@ -1,10 +1,10 @@
 const SENSITIVE_KEY =
-  /^(authorization|cookie|set-cookie|password|passwordconfirm|passphrase|secret|token|accesstoken|refreshtoken|challengetoken|installationsessiontoken|api[-_]?key)$/i;
+  /^(authorization|cookie|set-cookie|password|passwordconfirm|passphrase|secret|token|accesstoken|refreshtoken|challengetoken|installationsessiontoken|api[-_]?key|private[-_]?key|protocol[-_]?state|key[-_]?package|recovery[-_]?secret|verification[-_]?code|ciphertext|envelope)$/i;
 const URL_SECRET = /([?&](?:token|code|secret|key|signature)=)[^&#\s]+/gi;
 const BEARER = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;
 const JWT = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g;
 const ASSIGNMENT =
-  /\b(password|secret|refreshToken|accessToken|authorization|cookie|api[-_]?key)\b(\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;]+)/gi;
+  /\b(password|secret|refreshToken|accessToken|authorization|cookie|api[-_]?key|private[-_]?key|protocol[-_]?state|key[-_]?package|recovery[-_]?secret|verification[-_]?code)\b(\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;]+)/gi;
 
 export function redactText(value: string): string {
   return value

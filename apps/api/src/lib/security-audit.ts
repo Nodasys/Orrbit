@@ -1,5 +1,6 @@
 import { prisma } from "./prisma.js";
 import type { Prisma } from "@prisma/client";
+import { redactSensitive } from "@orrbit/shared";
 
 export async function recordSecurityAudit(input: {
   userId?: string | null;
@@ -14,7 +15,7 @@ export async function recordSecurityAudit(input: {
       action: input.action,
       ipAddress: input.ipAddress ?? null,
       userAgent: input.userAgent?.slice(0, 512) ?? null,
-      metadata: (input.metadata ?? {}) as Prisma.InputJsonValue,
+      metadata: redactSensitive(input.metadata ?? {}) as Prisma.InputJsonValue,
     },
   });
 }

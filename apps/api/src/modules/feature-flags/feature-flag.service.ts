@@ -75,6 +75,9 @@ const safeDefaults: Record<string, boolean> = {
   resumableUploads: false,
   videoCalls: false,
   voiceCalls: false,
+  e2eeFoundationEnabled: false,
+  e2eeProtocolSpikeEnabled: false,
+  e2eeDirectMessageCreationEnabled: false,
 };
 
 export function safeFeatureFlagDefault(id: string): boolean {

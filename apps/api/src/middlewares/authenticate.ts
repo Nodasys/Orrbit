@@ -48,11 +48,19 @@ export async function authenticate(
   ) {
     throw new UnauthorizedError("Session is no longer valid");
   }
-  request.authUser = { id: payload.sub, email: payload.email };
+  request.authUser = {
+    id: payload.sub,
+    email: payload.email,
+    sessionId: payload.sid,
+  };
 }
 
 /** Helper to read the authenticated user or throw if missing. */
-export function requireUser(request: FastifyRequest): { id: string; email: string } {
+export function requireUser(request: FastifyRequest): {
+  id: string;
+  email: string;
+  sessionId?: string;
+} {
   if (!request.authUser) {
     throw new UnauthorizedError();
   }

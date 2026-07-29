@@ -34,7 +34,8 @@ deploy/raspberry/keys/
 apps/api/prisma/*.db
 
 # Storage and deployment data
-storage/
+/storage/
+/apps/api/storage/
 data/
 backups/
 uploads/

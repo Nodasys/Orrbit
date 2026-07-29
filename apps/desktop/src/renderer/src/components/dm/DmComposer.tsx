@@ -506,7 +506,11 @@ export function DmComposer({
         </div>
       )}
       {!canSendDetail && sendBlockedReason && (
-        <p className="mb-2 text-[11px] text-content-faint">{sendBlockedReason}</p>
+        <p className="mb-2 text-[11px] text-content-faint">
+          {sendBlockedReason === "e2ee_not_available"
+            ? "End-to-end encryption is not currently available. Orrbit will not send this message through the server-readable pipeline."
+            : sendBlockedReason}
+        </p>
       )}
       {deferredFiles.length > 0 && (
         <div className="mb-2 space-y-1 rounded-md border border-border bg-bg-panel p-2">

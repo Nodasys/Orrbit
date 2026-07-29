@@ -16,7 +16,14 @@ The components are:
 - all local uploaded storage, including media, avatars, and workspace assets;
 - `VERSION`, Prisma schema, deployment configuration, and encrypted server configuration.
 
-Only a fully encrypted and verified archive receives a complete manifest. Failed or partial work remains hidden as `.incomplete`/`.failed` state.
+Only an archive that passes backup encryption and verification receives a
+complete manifest. Failed or partial work remains hidden as
+`.incomplete`/`.failed` state.
+
+The archive can contain the database, server-readable media, configuration, and
+the server encryption material needed for restoration. An operator with the
+backup passphrase and restored server secrets can read current content. Backup
+encryption protects the archive at rest; it is not end-to-end encryption.
 
 Scheduled full backups run after `BACKUP_SCHEDULE_UTC`. Retention keeps the newest valid backup, all protected manual/pre-update/safety backups, and configurable daily/weekly/monthly buckets. Pruning runs only after a new backup verifies and is audit logged.
 

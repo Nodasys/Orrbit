@@ -35,7 +35,10 @@ export type FeatureFlagId =
   | "mediaProcessing"
   | "interactiveNotifications"
   | "experimentalSearch"
-  | "backendCompatibility";
+  | "backendCompatibility"
+  | "e2eeFoundationEnabled"
+  | "e2eeProtocolSpikeEnabled"
+  | "e2eeDirectMessageCreationEnabled";
 
 const DEFAULTS: Record<FeatureFlagId, boolean> = {
   voiceCalls: false,
@@ -61,6 +64,9 @@ const DEFAULTS: Record<FeatureFlagId, boolean> = {
   interactiveNotifications: false,
   experimentalSearch: false,
   backendCompatibility: false,
+  e2eeFoundationEnabled: false,
+  e2eeProtocolSpikeEnabled: false,
+  e2eeDirectMessageCreationEnabled: false,
 };
 
 let snapshot: FeatureFlagSnapshotDTO | null = null;
@@ -166,6 +172,12 @@ export function featureReason(id: FeatureFlagId): string {
     interactiveNotifications: "Interactive notifications are unavailable.",
     experimentalSearch: "Experimental search is disabled.",
     backendCompatibility: "The backend is temporarily unavailable for normal use.",
+    e2eeFoundationEnabled:
+      "The internal E2EE foundation is disabled by the server.",
+    e2eeProtocolSpikeEnabled:
+      "Protocol experiments are isolated and never enabled in this application.",
+    e2eeDirectMessageCreationEnabled:
+      "End-to-end encryption is not currently available.",
   };
   return snapshot?.reasons[id] ?? reasons[id];
 }

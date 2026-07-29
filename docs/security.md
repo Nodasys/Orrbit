@@ -1,71 +1,120 @@
-# Orrbit Security Model
+# Orrbit security model
 
-This document describes how Orrbit protects user data today and the roadmap toward stronger guarantees.
+This document describes verified current behavior. The detailed per-data-type
+evidence is in [SECURITY_CAPABILITIES.md](./SECURITY_CAPABILITIES.md), and the
+future design is in [E2EE_ARCHITECTURE.md](./E2EE_ARCHITECTURE.md).
 
-## What Orrbit is not
+## Canonical security terminology
 
-Orrbit does **not** claim WhatsApp-level end-to-end encryption (E2EE) in the current release. The API can decrypt stored messages and attachments when serving authorized users. Absolute security does not exist; we design for strong, auditable controls and honest documentation.
+- **Encrypted in transit** — HTTPS and WSS protect network traffic. This does
+  not prevent the Orrbit server from reading authorized content.
+- **Encrypted at rest — readable by the Orrbit server** — Orrbit application
+  code encrypts selected fields before database storage, and the API holds the
+  decryption key. This is not E2EE.
+- **Protected by storage encryption** — an encrypted filesystem/volume or
+  object-store encryption protects stored bytes. Orrbit can still access
+  plaintext when its workflow requires it. This is not E2EE.
+- **End-to-end encryption is not currently available** — no production
+  conversation currently has participant-device-only decryption keys.
 
-## Current model: application-level encryption at rest
+## Verified current encryption
 
-### Messages and conversation messages
+`apps/api/src/lib/encryption.ts` uses AES-256-GCM with a server-held
+`ENCRYPTION_MASTER_KEY`. The current `Message`, `ConversationMessage`,
+`DmMessage`, `MessageRevision`, and `DmMessageRevision` body fields use this
+application-level protection. Legacy attachment `.enc` objects and TOTP secrets
+also use the server-held key. After authorization, the API decrypts message
+bodies and returns plaintext to the desktop renderer.
 
-- Plaintext is **never** stored in PostgreSQL.
-- Content is encrypted with **AES-256-GCM** before persistence.
-- Each row stores: `encryptedContent`, `contentIv`, `contentAuthTag`, `encryptionKeyVersion`.
-- Encryption and decryption are centralized in `apps/api/src/lib/encryption.ts`.
-- The API decrypts content only after authorization checks and returns normal `content` fields to clients.
+That protection does not cover every derivative. PostgreSQL currently stores
+plaintext DM search text, previous revision search text, quotation excerpts,
+server drafts, scheduled content, attachment captions, notification previews,
+link-preview data, document extraction text, and media metadata. Reactions and
+most routing/product metadata are also plaintext. Never generalize the
+message-body statement into “all content is encrypted.”
 
-**Limitation:** The server holds the master key (`ENCRYPTION_MASTER_KEY`), so anyone with database **and** key access can decrypt data. This protects against casual DB leaks, not a compromised server.
+Anyone who obtains both the relevant stored data and the server key can decrypt
+the application-encrypted fields. A compromised running API or authorized
+operator workflow can read current message content.
 
-### Attachments (message files)
+## Attachments and media
 
-- Binary files are encrypted on disk before storage.
-- Metadata (IV, auth tag, key version, mime type, size) is stored in PostgreSQL.
-- Files are served only through authenticated API routes after permission checks.
-- Avatar images remain separately stored and may be publicly reachable as profile assets.
+Two storage systems coexist:
 
-### Secrets at rest
+1. Legacy `Attachment` objects are written as `.enc` blobs using the server-held
+   application key. The API decrypts them after authorization.
+2. The newer media pipeline does not encrypt local objects in Orrbit application
+   code. Local deployments must use an encrypted filesystem or volume when
+   at-rest media protection is required. S3/MinIO uploads request SSE-S3
+   (`AES256`). The server receives plaintext and may validate, scan, transcode,
+   extract, thumbnail, preview, and deduplicate it.
 
-| Secret | Storage |
-|--------|---------|
-| Passwords | Argon2 hash |
-| Refresh tokens | SHA-256 hash |
-| Email / login tokens | SHA-256 hash |
-| Recovery codes | SHA-256 hash |
-| TOTP secrets | AES-256-GCM encrypted blob |
+Both are server-readable and neither is E2EE. See
+[ATTACHMENTS.md](./ATTACHMENTS.md).
 
-## Authentication and account security
+## Authentication, sessions, and secrets
 
-- Registration is **username-first** with normalized unique usernames.
-- Password minimum length: **12** characters (client strength UX via zxcvbn; server enforces minimum).
-- Email verification required before full access.
-- Email changes use a pending + verification flow.
-- Optional **TOTP 2FA** (authenticator apps) with hashed recovery codes.
-- Sessions represent devices; refresh token rotation updates `lastActiveAt` without creating duplicate sessions.
-- Redis-backed rate limiting on sensitive endpoints.
-- Security events are appended to `SecurityAuditLog`.
+| Item | Current storage |
+|---|---|
+| Passwords | Argon2id hash |
+| Refresh, verification, reset, and recovery-code tokens | Hashes |
+| TOTP secrets and TOTP setup challenges | Server-held AES-256-GCM |
+| Desktop refresh credential | Electron `safeStorage` encrypted file |
+| Access token | Renderer memory because current REST/Socket clients run there |
 
-## Key management
+`UserSession` is a login session: it answers whether that browser or desktop
+installation may access the account. It is not a cryptographic device identity.
+The foundation-only `CryptographicDevice` registry is separate, contains no
+private-key field, and currently contains no real protocol public material.
+Marking a login session “trusted” does not approve an encryption device.
 
-- `ENCRYPTION_MASTER_KEY`: base64-encoded, at least 32 bytes. Used for message/attachment/TOTP field encryption.
-- `ENCRYPTION_KEY_VERSION`: integer version stored with ciphertext for future rotation.
-- Rotation procedure (future): decrypt with old key version, re-encrypt with new key, bump version.
+On Windows, `safeStorage` protects data for the current Windows user; a process
+running as the same user may still be able to request decryption. It is not an
+E2EE or endpoint-compromise boundary.
 
-## Roadmap: true end-to-end encryption (E2EE)
+## Foundation work that is not production E2EE
 
-Target for private conversations and direct messages:
+The schema now stores an immutable direct-conversation security mode. Existing
+and newly created public workflows use `SERVER_ENCRYPTED`.
+`END_TO_END_ENCRYPTED` creation is disabled. A future successor conversation
+may coexist with legacy history instead of silently converting it.
 
-1. **Client key generation** — X25519 or similar key pairs generated in the Electron renderer; private keys never sent to the server.
-2. **Key exchange** — per-conversation or per-recipient session keys derived via ECDH; public keys published to the server.
-3. **Encrypt before send** — renderer encrypts message body; API stores only ciphertext (+ metadata).
-4. **Server blindness** — API cannot decrypt message content; search, moderation, and server-side previews require client-side or metadata-only approaches.
-5. **Attachment E2EE** — encrypt file bytes client-side; server stores ciphertext blobs only.
+The database has a separate opaque-envelope table and guards that reject the
+current message, draft, scheduled-message, media-derivative, and notification
+preview paths for an E2EE conversation. The API and desktop routing guards
+return `E2EE_NOT_AVAILABLE`; they never fall back to the server-readable send
+path.
 
-Until E2EE ships, application-level encryption remains the production approach. Do not describe the current build as E2EE.
+The Electron renderer may display plaintext because the user must read and
+compose messages, but it must not own long-term private keys or mutable protocol
+state. Future cryptographic operations must stay behind a reviewed main/utility
+process or native-service boundary with narrow conversation/device operations.
+There must be no generic key export, arbitrary-data encryption, or
+arbitrary-data decryption IPC.
 
-## Development vs production
+No protocol library is selected, no production keys are generated, no E2EE
+message is sent, recovery is undecided, atomic protocol persistence is not
+proven, and independent review has not started. See
+[E2EE_READINESS.md](./E2EE_READINESS.md).
 
-- SMTP may be unset in development; verification links are logged to the API console.
-- In production, SMTP and strong secrets (`ENCRYPTION_MASTER_KEY`, JWT secrets) are required.
-- Never commit real secrets to the repository.
+## Backups and logs
+
+Backups can include PostgreSQL, uploaded storage, encrypted configuration, and
+the material needed to operate current server encryption. An operator with the
+backup passphrase and restored server secrets can read current content after
+restore. Backup-archive encryption is operational protection, not E2EE.
+
+Security audit and diagnostics code centrally redacts credentials, private-key
+names, protocol state, key packages, recovery secrets, verification codes, and
+envelope fields. Audit events retain identifiers, state names, versions, and
+reason codes—not message bodies or cryptographic material.
+
+## Development and production
+
+- Development may log verification links when SMTP is absent.
+- Production requires strong independent JWT, encryption, backup, and signing
+  secrets.
+- Never commit real secrets.
+- A public E2EE claim remains forbidden until every applicable readiness gate,
+  including legal review, fault testing, release signing, and independent
+  security review, is complete.

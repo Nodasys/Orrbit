@@ -301,6 +301,7 @@ export function snapshotExcerptFromContent(content: string, max = 280): string {
 export function toConversationListItem(input: {
   id: string;
   type: "DIRECT" | "GROUP";
+  securityMode: DmConversationListItemDTO["securityMode"];
   name: string | null;
   iconUrl: string | null;
   peer: DmUserSummaryDTO | null;
@@ -321,6 +322,7 @@ export function toConversationListItem(input: {
   return {
     id: input.id,
     type: input.type,
+    securityMode: input.securityMode,
     name: input.name,
     iconUrl: input.iconUrl,
     peer: input.peer,

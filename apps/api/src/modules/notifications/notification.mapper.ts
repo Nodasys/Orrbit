@@ -20,6 +20,7 @@ export function toNotificationDTO(row: Notification): NotificationDTO {
     actorUserId: row.actorUserId,
     titleKey: row.titleKey,
     preview: row.preview,
+    conversationSecurityMode: row.conversationSecurityMode,
     createdAt: row.createdAt.toISOString(),
     readAt: row.readAt?.toISOString() ?? null,
     dismissedAt: row.dismissedAt?.toISOString() ?? null,

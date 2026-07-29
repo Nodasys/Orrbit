@@ -1,5 +1,6 @@
 import {
   DM_LIMITS,
+  isE2eeProductionReady,
   type CreateDmMessageInput,
   type DmMessageDTO,
   type DmMessagePageDTO,
@@ -11,6 +12,7 @@ import { env } from "../../config/env.js";
 import { prisma } from "../../lib/prisma.js";
 import { decryptMessageContent, toEncryptedMessageFields } from "../../lib/message-crypto.js";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { AppError } from "../../lib/errors.js";
 import { redis } from "../../lib/redis.js";
 import { increment } from "../../lib/metrics.js";
 import { enforceMessageAbuse } from "../../lib/abuse.js";
@@ -33,6 +35,11 @@ import {
   autoFollowThreadParticipants,
   bumpThreadMeta,
 } from "./thread.service.js";
+import type { ClientCapability } from "@orrbit/shared";
+import { resolveDmSendRoute } from "../e2ee/e2ee-routing.js";
+import { isFeatureEnabled } from "../feature-flags/feature-flag.service.js";
+import { getInstalledVersion } from "../../lib/version.js";
+import { recordSecurityAudit } from "../../lib/security-audit.js";
 
 const IDEMPOTENCY_TTL = 86_400;
 
@@ -132,6 +139,7 @@ export async function createDmMessage(
   userId: string,
   conversationId: string,
   input: CreateDmMessageInput,
+  clientCapabilities: readonly ClientCapability[] = [],
 ): Promise<DmMessageDTO> {
   const member = await requireActiveDmMember(userId, conversationId);
   const conversation = await prisma.dmConversation.findUnique({
@@ -142,6 +150,36 @@ export async function createDmMessage(
     },
   });
   if (!conversation) throw new NotFoundError("Conversation not found");
+
+  if (conversation.securityMode !== "SERVER_ENCRYPTED") {
+    const featureEnabled = await isFeatureEnabled(
+      "e2eeDirectMessageCreationEnabled",
+      {
+        userId,
+        backendVersion: getInstalledVersion(),
+        capabilities: clientCapabilities,
+      },
+    );
+    const route = resolveDmSendRoute({
+      securityMode: conversation.securityMode,
+      clientCapabilities,
+      featureEnabled,
+      productionReady: isE2eeProductionReady(),
+    });
+    if (route.pipeline === "blocked") {
+      await recordSecurityAudit({
+        userId,
+        action: "e2ee.downgrade_prevented",
+        metadata: { conversationId, reason: route.reason },
+      });
+      throw new AppError(
+        409,
+        route.code,
+        "End-to-end encrypted messaging is not available.",
+        { reason: route.reason },
+      );
+    }
+  }
 
   if (conversation.type === "DIRECT" && !member.acceptedAt) {
     throw new ForbiddenError("Accept the message request before replying");

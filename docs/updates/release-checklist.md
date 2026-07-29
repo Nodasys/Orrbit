@@ -8,6 +8,9 @@ Use this checklist before publishing a release to any update channel.
 - [ ] Update `packages/shared` / app changelogs if applicable
 - [ ] Run database migrations (`npm run prisma:migrate`)
 - [ ] Run full test suite
+- [ ] Run `npm run security:claims` and `npm run test:e2ee-foundation`
+- [ ] Review `docs/E2EE_READINESS.md`; do not publish an E2EE claim while any
+      applicable gate is not complete
 
 ## Package
 
@@ -17,6 +20,10 @@ Use this checklist before publishing a release to any update channel.
 - [ ] Compute checksum: `npm run update:hash -- <version>`
 - [ ] Sign package (production): `npm run update:sign -- <version> --key /secure/path/release.key`
 - [ ] Verify package size matches manifest `packageSizeBytes`
+- [ ] Run `npm run security:package-boundary`; the isolated protocol spike must
+      be absent from packaged files and `app.asar`
+- [ ] Verify the Windows executable and installer Authenticode status is
+      `Valid`; an unsigned development package is not release evidence
 
 ## Manifest
 
@@ -36,6 +43,8 @@ Use this checklist before publishing a release to any update channel.
 - [ ] Test interruption recovery (kill worker mid-download)
 - [ ] Verify update history records success and failure cases
 - [ ] Confirm non-admin users cannot access update settings
+- [ ] Inspect security wording, notification privacy, diagnostics redaction, and
+      the public capability matrix against the exact release
 
 ## Publish
 

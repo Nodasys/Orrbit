@@ -3,8 +3,12 @@ import type { NotificationDTO } from "@orrbit/shared";
 export function nativeNotificationText(
   notification: NotificationDTO,
   privacy: "preview" | "sender" | "generic",
+  screenLocked = false,
 ): { title: string; body: string } {
-  if (privacy === "generic") {
+  if (notification.conversationSecurityMode === "END_TO_END_ENCRYPTED") {
+    return { title: "Orrbit", body: "New encrypted message" };
+  }
+  if (screenLocked || privacy === "generic") {
     return { title: "Orrbit", body: "You have a new notification" };
   }
   const sender =
@@ -22,4 +26,3 @@ export function nativeNotificationText(
     body: notification.preview ?? "New Orrbit notification",
   };
 }
-

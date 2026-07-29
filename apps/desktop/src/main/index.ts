@@ -46,6 +46,7 @@ import {
   registerGlobalShortcut,
 } from "./global-shortcut.js";
 import { GLOBAL_SHORTCUT_CHANNELS } from "../ipc-channels.js";
+import { registerE2eeFoundationHandlers } from "./e2ee-ipc.js";
 
 // Before ready: AppUserModelID, product name, stable userData path.
 applyAppIdentity();
@@ -250,6 +251,7 @@ app.whenReady().then(async () => {
   registerDesktopUpdateHandlers(ipcMain);
   registerDevToolsHandlers(ipcMain);
   registerAppActivityHandlers();
+  registerE2eeFoundationHandlers(ipcMain, () => mainWindow);
   ipcMain.handle(DEEP_LINK_CHANNELS.GET_PENDING, () => consumePendingDeepLink());
   ipcMain.handle(PRESENCE_IDLE_CHANNELS.GET_SYSTEM_IDLE_TIME, () =>
     powerMonitor.getSystemIdleTime(),

@@ -1,12 +1,19 @@
 # Orrbit end-to-end encryption architecture and threat model
 
-**Status:** architecture decision draft; not an implementation specification
+**Status:** primary architecture reference; non-cryptographic foundation in
+progress; not a production protocol specification
 
 **Codebase reviewed:** `acb97c7` (`VERSION` 0.1.1)
 
 **Date:** 2026-07-29
 
 **Decision owner:** Orrbit maintainers, after independent cryptographic review
+
+Implementation truth is tracked in
+[E2EE_FOUNDATION_IMPLEMENTATION.md](./E2EE_FOUNDATION_IMPLEMENTATION.md),
+[E2EE_READINESS.md](./E2EE_READINESS.md), and
+[SECURITY_CAPABILITIES.md](./SECURITY_CAPABILITIES.md). Those documents must
+remain conservative when planned architecture differs from running code.
 
 > This document does not make Orrbit end-to-end encrypted. Orrbit currently uses
 > server-side encryption at rest: the API can decrypt messages and media. Until a
@@ -234,8 +241,10 @@ with E2EE plaintext, private device keys, or recovery secrets.
 The signed desktop client, selected protocol library, crypto process, OS
 keystore, and authorized participant devices are inside the confidentiality
 boundary. The renderer is a constrained plaintext consumer rather than a
-private-key owner. IPC must expose operations such as encrypt, decrypt, approve
-device, and query status—not generic key export or arbitrary primitive access.
+private-key owner. IPC may eventually expose operations tied to an authorized
+conversation/device, such as create outbound envelope, process inbound envelope,
+approve device, and query status—not generic key export, arbitrary encryption,
+arbitrary decryption, or primitive access.
 
 Orrbit already enables Electron sandboxing, context isolation, disabled Node
 integration, navigation restrictions, and signed/checksummed updates. Retain
@@ -716,19 +725,31 @@ because it uses AES-GCM at rest.
 Names are illustrative. Final columns must follow the selected library's storage
 contract rather than freezing a home-grown protocol format.
 
-### New records
+### Foundation records now implemented
 
-- `CryptographicDevice`: account, public identity/credential, protocol suite,
-  status, display name, created/approved/revoked timestamps, and device-list
-  version. No private keys.
+- `DmConversation.securityMode`: immutable
+  `SERVER_ENCRYPTED | END_TO_END_ENCRYPTED`; existing/current-created records
+  use the former. `successorOfId` and uniqueness by participant pair plus mode
+  permit coexistence.
+- `CryptographicDevice`: account, foundation state, display/platform,
+  timestamps, optional creating login session, monotonic directory version, and
+  an absent optional protocol-owned public blob. No private-key field.
+- `CryptographicDeviceDirectoryEvent`: sanitized per-account monotonic event.
+- `E2eeEnvelope`: opaque per-recipient transport record with protocol/format and
+  directory versions. No production writer is enabled.
+
+Database triggers make mode immutable, require current messages/drafts/
+scheduled media derivatives to use `SERVER_ENCRYPTED`, require opaque envelopes
+to use an E2EE direct conversation, and require null E2EE notification previews.
+
+### Later records
+
 - `DevicePreKey` or `DeviceKeyPackage`: device, protocol-defined public blob,
   signature, public identifier, expiry, and atomic claimed status.
-- `E2eeConversation`: conversation, immutable security mode, protocol and format
-  version, enabled timestamp, predecessor, compatibility minimum, and
-  downgrade-lock state.
-- `EncryptedEnvelope`: logical message ID, conversation, sender device, target
-  device or group, opaque protocol blob, delivery sequence, expiry, and
-  idempotency fields.
+- Protocol/format readiness metadata beyond the existing immutable conversation
+  mode.
+- Envelope delivery sequence/expiry and a protocol-owned writer layered on the
+  existing opaque record.
 - `DeviceDelivery`: envelope/device acknowledgement and coarse delivery state.
 - `EncryptedGroupHandshake`: group/epoch, opaque proposal/commit/Welcome
   transport data, serialization state, and expiry if MLS is later added.
@@ -952,8 +973,11 @@ Primary code evidence includes:
 - `apps/api/src/modules/links/`
 - `apps/desktop/src/main/session-store.ts`
 - `apps/desktop/src/main/index.ts`
-- `apps/desktop/src/renderer/src/lib/offline/`
-- `packages/database/prisma/schema.prisma`
+- `apps/desktop/src/main/offline-store.ts`
+- `apps/desktop/src/main/e2ee-state-store.ts`
+- `apps/desktop/src/main/e2ee-ipc.ts`
+- `apps/api/prisma/schema.prisma`
+- `apps/api/prisma/migrations/20260729120000_e2ee_foundation/migration.sql`
 - `packages/shared/src/constants/compatibility.ts`
 - `docs/security.md`
 - `docs/PRIVATE_MESSAGING.md`

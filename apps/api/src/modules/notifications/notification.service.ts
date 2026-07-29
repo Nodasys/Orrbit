@@ -43,6 +43,7 @@ export interface CreateNotificationInput {
   messageId?: string | null;
   actorUserId?: string | null;
   preview?: string | null;
+  conversationSecurityMode?: "SERVER_ENCRYPTED" | "END_TO_END_ENCRYPTED" | null;
   metadata?: Record<string, unknown>;
   deduplicationKey: string;
   recipientViewingTarget?: boolean;
@@ -147,7 +148,13 @@ export async function createNotification(
       messageId: input.messageId ?? null,
       actorUserId: input.actorUserId ?? null,
       titleKey,
-      preview: input.preview ? previewFromContent(input.preview) : null,
+      preview:
+        input.conversationSecurityMode === "END_TO_END_ENCRYPTED"
+          ? null
+          : input.preview
+            ? previewFromContent(input.preview)
+            : null,
+      conversationSecurityMode: input.conversationSecurityMode ?? null,
       metadata: {
         ...(input.metadata ?? {}),
         showDesktop: decision.showDesktop,

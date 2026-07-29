@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { useTranslation } from "react-i18next";
-import { LIMITS, decodeProfileBanner, encodeProfileBanner, PROFILE_GRADIENTS } from "@orrbit/shared";
+import {
+  LIMITS,
+  SECURITY_LABELS,
+  decodeProfileBanner,
+  encodeProfileBanner,
+  PROFILE_GRADIENTS,
+  type CryptographicDeviceDirectoryDTO,
+} from "@orrbit/shared";
 import { useAuthStore } from "../../../store/auth.js";
 import { useSettingsStore } from "../../../store/settings.js";
 import { useUiStore } from "../../../store/ui.js";
@@ -26,7 +33,10 @@ import {
   ToggleRow,
   SelectRow,
 } from "../SettingsControls.js";
-import { featureReason } from "../../../lib/feature-flags.js";
+import {
+  featureReason,
+  isFeatureEnabled,
+} from "../../../lib/feature-flags.js";
 
 export function MyAccountSection() {
   const { t, i18n } = useTranslation();
@@ -311,6 +321,7 @@ export function SecuritySection() {
   const preferenceDocument = useSettingsStore((s) => s.preferenceDocument);
   const updatePreferenceSection = useSettingsStore((s) => s.updatePreferenceSection);
   const sessionId = useAuthStore((s) => s.sessionId);
+  const accountId = useAuthStore((s) => s.user?.id);
   const updateUser = useAuthStore((s) => s.updateUser);
   const logout = useAuthStore((s) => s.logout);
 
@@ -324,6 +335,15 @@ export function SecuritySection() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
   const [eraseDeletedAccountData, setEraseDeletedAccountData] = useState(true);
+  const [cryptographicDirectory, setCryptographicDirectory] =
+    useState<CryptographicDeviceDirectoryDTO | null>(null);
+  const [cryptographicDeviceBusy, setCryptographicDeviceBusy] = useState(false);
+  const [cryptographicDeviceError, setCryptographicDeviceError] = useState<
+    string | null
+  >(null);
+  const showCryptographicFoundation = isFeatureEnabled(
+    "e2eeFoundationEnabled",
+  );
 
   const [twoFactorSetupPassword, setTwoFactorSetupPassword] = useState("");
   const [twoFactorVerifyCode, setTwoFactorVerifyCode] = useState("");
@@ -358,6 +378,56 @@ export function SecuritySection() {
   useEffect(() => {
     if (profile?.username) setNewUsername(profile.username);
   }, [profile?.username]);
+
+  useEffect(() => {
+    if (!showCryptographicFoundation) return;
+    void api
+      .listCryptographicDevices()
+      .then(setCryptographicDirectory)
+      .catch(() =>
+        setCryptographicDeviceError("Foundation device list is unavailable."),
+      );
+  }, [showCryptographicFoundation]);
+
+  const registerCryptographicFoundation = async () => {
+    if (!accountId) return;
+    setCryptographicDeviceBusy(true);
+    setCryptographicDeviceError(null);
+    try {
+      const directory = await api.registerFoundationCryptographicDevice({
+        displayName: "This Orrbit desktop installation",
+        platform: "windows-desktop",
+      });
+      const device = directory.devices.at(-1);
+      if (!device) throw new Error("Missing registered device");
+      await window.orrbit.e2eeFoundation.initialize({
+        accountId,
+        deviceId: device.id,
+        deviceDirectoryVersion: directory.version,
+      });
+      setCryptographicDirectory(directory);
+    } catch {
+      setCryptographicDeviceError(
+        "Registration or protected local initialization failed.",
+      );
+    } finally {
+      setCryptographicDeviceBusy(false);
+    }
+  };
+
+  const revokeCryptographicFoundation = async (deviceId: string) => {
+    setCryptographicDeviceBusy(true);
+    setCryptographicDeviceError(null);
+    try {
+      setCryptographicDirectory(
+        await api.revokeCryptographicDevice(deviceId),
+      );
+    } catch {
+      setCryptographicDeviceError("Foundation device revocation failed.");
+    } finally {
+      setCryptographicDeviceBusy(false);
+    }
+  };
 
   const submitPassword = async () => {
     setPasswordMessage(null);
@@ -745,10 +815,10 @@ export function SecuritySection() {
         }
       >
         <SettingsRow
-          label="Credential storage"
-          description="The refresh credential is encrypted for this Windows user and never exposed through the renderer bridge."
+          label="Login credential storage"
+          description="The refresh credential is protected with Electron safeStorage for this Windows user and is not exposed through the renderer bridge. A process running as the same Windows user may still be able to request decryption. This is not E2EE."
         >
-          <span className="text-sm text-success">Windows protected</span>
+          <span className="text-sm text-success">Protected for this Windows user</span>
         </SettingsRow>
         {activeSessions.length === 0 ? (
           <p className="px-4 py-4 text-sm text-content-muted">{t("security.sessions.empty")}</p>
@@ -801,7 +871,7 @@ export function SecuritySection() {
                   >
                     {session.trusted
                       ? t("security.sessions.untrust")
-                      : t("settings.security.trustSession")}
+                        : t("settings.security.trustSession")}
                   </Button>
                   {session.id !== sessionId && (
                     <Button
@@ -842,11 +912,69 @@ export function SecuritySection() {
                 });
               }}
             >
-              Sign out all devices
+              Sign out all login sessions
             </Button>
           </div>
         )}
       </SettingsSection>
+
+      {showCryptographicFoundation && (
+        <SettingsSection
+          title="Future encryption devices — internal foundation"
+          description={`${SECURITY_LABELS.E2EE_UNAVAILABLE}. These records are separate from login sessions and contain no cryptographic identity or private key.`}
+          action={
+            <Button
+              size="sm"
+              variant="subtle"
+              disabled={cryptographicDeviceBusy}
+              onClick={() => void registerCryptographicFoundation()}
+            >
+              Register foundation record
+            </Button>
+          }
+        >
+          <SettingsRow
+            label="Device directory"
+            description="The version increases when a future recipient record changes. INCOMPLETE devices cannot receive encrypted content."
+          >
+            <span className="text-sm text-content-muted">
+              Version {cryptographicDirectory?.version ?? "—"}
+            </span>
+          </SettingsRow>
+          {cryptographicDeviceError && (
+            <p role="alert" className="px-4 py-3 text-sm text-danger">
+              {cryptographicDeviceError}
+            </p>
+          )}
+          {cryptographicDirectory?.devices.map((device) => (
+            <article
+              key={device.id}
+              className="flex flex-col gap-2 border-t border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div>
+                <p className="text-sm font-medium text-content">
+                  {device.displayName}
+                </p>
+                <p className="text-xs text-content-muted">
+                  {device.state} · No protocol identity
+                </p>
+              </div>
+              {device.state !== "REVOKED" && (
+                <Button
+                  size="sm"
+                  variant="danger"
+                  disabled={cryptographicDeviceBusy}
+                  onClick={() =>
+                    void revokeCryptographicFoundation(device.id)
+                  }
+                >
+                  Revoke foundation record
+                </Button>
+              )}
+            </article>
+          ))}
+        </SettingsSection>
+      )}
 
       <DangerZone
         title={t("security.dangerZone.title")}

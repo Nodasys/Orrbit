@@ -10,6 +10,7 @@ import type {
 } from "../constants/dm.js";
 import type { ProfileRelationshipState } from "./profile-dto.js";
 import type { MediaAttachmentDTO } from "./media-dto.js";
+import type { ConversationSecurityMode } from "../constants/security.js";
 
 export interface DmUserSummaryDTO {
   id: string;
@@ -119,6 +120,7 @@ export interface DmMessagePageDTO {
 export interface DmConversationListItemDTO {
   id: string;
   type: DmConversationType;
+  securityMode: ConversationSecurityMode;
   name: string | null;
   iconUrl: string | null;
   peer: DmUserSummaryDTO | null;

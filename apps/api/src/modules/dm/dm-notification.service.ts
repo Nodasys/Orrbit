@@ -24,6 +24,7 @@ export async function notifyDmRecipients(
   });
   const actorName = sender?.displayName || sender?.username || "Someone";
   const truncated = redactSpoilers(preview).slice(0, 180);
+  const isE2ee = conversation.securityMode === "END_TO_END_ENCRYPTED";
 
   for (const member of conversation.members) {
     if (member.userId === senderId) continue;
@@ -44,7 +45,8 @@ export async function notifyDmRecipients(
         type: NOTIFICATION_TYPES.DM_MESSAGE_REQUEST,
         actorUserId: senderId,
         messageId,
-        preview: truncated,
+        preview: isE2ee ? null : truncated,
+        conversationSecurityMode: conversation.securityMode,
         deduplicationKey: `dm-request:${conversationId}`,
         metadata: {
           dmConversationId: conversationId,
@@ -75,9 +77,12 @@ export async function notifyDmRecipients(
       actorUserId: senderId,
       messageId,
       preview:
-        member.notificationMode === "hide_preview"
+        isE2ee
+          ? null
+          : member.notificationMode === "hide_preview"
           ? "New private message"
           : `${actorName}: ${truncated}`,
+      conversationSecurityMode: conversation.securityMode,
       deduplicationKey: `dm:${conversationId}:${messageId}`,
       metadata: {
         dmConversationId: conversationId,

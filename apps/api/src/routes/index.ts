@@ -30,6 +30,7 @@ import { statusRoutes } from "../modules/status/status.routes.js";
 import { syncRoutes } from "../modules/sync/sync.routes.js";
 import { operationsRoutes } from "../modules/operations/operations.routes.js";
 import { featureFlagRoutes } from "../modules/feature-flags/feature-flag.routes.js";
+import { e2eeRoutes } from "../modules/e2ee/e2ee.routes.js";
 
 /** Register all HTTP routes under the /api prefix. */
 export async function registerRoutes(app: FastifyInstance): Promise<void> {
@@ -66,6 +67,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       await api.register(syncRoutes);
       await api.register(operationsRoutes);
       await api.register(featureFlagRoutes);
+      await api.register(e2eeRoutes);
       await api.register(updatesRoutes);
       await api.register(instanceAdminRoutes);
     },

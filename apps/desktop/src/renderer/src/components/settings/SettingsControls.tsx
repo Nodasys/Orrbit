@@ -472,7 +472,7 @@ export function DeviceCard({
     <article className="flex flex-col gap-3 border-b border-border px-4 py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-start gap-3">
         <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-bg text-content-muted">
-          <Icon name="lock" size={16} />
+          <Icon name="user" size={16} />
         </div>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -484,7 +484,7 @@ export function DeviceCard({
             )}
             {trusted && (
               <span className="rounded bg-bg-hover px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-content-muted">
-                Trusted
+                Trusted login session
               </span>
             )}
           </div>

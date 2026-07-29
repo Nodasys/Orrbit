@@ -56,7 +56,12 @@ export async function resolveOrCreateDirect(
 
   const participantKey = directParticipantKey(userId, peer.id);
   const existing = await prisma.dmConversation.findUnique({
-    where: { participantKey },
+    where: {
+      participantKey_securityMode: {
+        participantKey,
+        securityMode: "SERVER_ENCRYPTED",
+      },
+    },
     select: { id: true },
   });
   if (existing) {
@@ -68,6 +73,7 @@ export async function resolveOrCreateDirect(
       const conversation = await tx.dmConversation.create({
         data: {
           type: "DIRECT",
+          securityMode: "SERVER_ENCRYPTED",
           participantKey,
           historyVisibility: "ALL",
         },
@@ -116,7 +122,12 @@ export async function resolveOrCreateDirect(
       error.code === "P2002"
     ) {
       const raced = await prisma.dmConversation.findUnique({
-        where: { participantKey },
+        where: {
+          participantKey_securityMode: {
+            participantKey,
+            securityMode: "SERVER_ENCRYPTED",
+          },
+        },
         select: { id: true },
       });
       if (raced) return getConversation(userId, raced.id);
@@ -158,6 +169,7 @@ export async function createGroupConversation(
     const created = await tx.dmConversation.create({
       data: {
         type: "GROUP",
+        securityMode: "SERVER_ENCRYPTED",
         name: generatedName,
         ownerId: userId,
         historyVisibility: input.historyVisibility ?? "FROM_JOIN",
@@ -208,6 +220,7 @@ async function mapMembershipToListItem(
     conversation: {
       id: string;
       type: "DIRECT" | "GROUP";
+      securityMode: "SERVER_ENCRYPTED" | "END_TO_END_ENCRYPTED";
       name: string | null;
       iconUrl: string | null;
       lastMessageAt: Date | null;
@@ -259,6 +272,7 @@ async function mapMembershipToListItem(
   return toConversationListItem({
     id: membership.conversation.id,
     type: membership.conversation.type,
+    securityMode: membership.conversation.securityMode,
     name: membership.conversation.name,
     iconUrl: membership.conversation.iconUrl,
     peer: peerMember
@@ -454,7 +468,16 @@ export async function getConversation(
   let canSend = Boolean(membership.acceptedAt) || conversation.type === "GROUP";
   let sendBlockedReason: string | null = null;
 
-  if (conversation.type === "DIRECT" && peer) {
+  if (conversation.securityMode !== "SERVER_ENCRYPTED") {
+    canSend = false;
+    sendBlockedReason = "e2ee_not_available";
+  }
+
+  if (
+    conversation.securityMode === "SERVER_ENCRYPTED" &&
+    conversation.type === "DIRECT" &&
+    peer
+  ) {
     const blocks = await getBlockState(userId, peer.userId);
     blockedByMe = blocks.blockedByMe;
     blockedMe = blocks.blockedMe;

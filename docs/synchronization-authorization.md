@@ -18,7 +18,7 @@ sequence. Socket.IO publishes the serialized durable event on `sync:event`.
 An unpublished-event dispatcher retries after process failure; duplicate
 delivery is therefore expected and safe.
 
-Clients persist one monotonic cursor per scope and device. A sequence at or
+Clients persist one monotonic cursor per scope and cursor identifier. A sequence at or
 below the cursor is ignored, the next sequence is applied, and a gap triggers
 `GET /api/sync/:scopeKind/:scopeId/events?after=...`. A `410` means retained
 history is insufficient and requires the bounded snapshot endpoint. Cursor
@@ -89,5 +89,12 @@ room immediately.
 
 The existing `ConnectionManager` owns reconnect and invokes catch-up; there is
 no second connection loop. Existing offline storage, outgoing outbox and
-`clientMessageId` reconciliation remain in place. Drafts remain local to the
-device. Window layout and other device settings are not synchronized.
+`clientMessageId` reconciliation remain in place. Drafts can exist both in the
+encrypted desktop offline file and, for current channels/DMs, as plaintext
+server `ChannelDraft`/`DmDraft` rows. Window layout and other device settings
+are not synchronized.
+
+`SyncCursor.deviceId` is only a client cursor label. It is not a cryptographic
+device identity and does not authorize future encryption. The separate
+`CryptographicDevice` directory has its own authenticated monotonic account
+version and append-only change events.

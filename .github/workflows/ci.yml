@@ -57,9 +57,13 @@ jobs:
       - run: npm ci
       - name: Formatting policy
         run: git diff --check HEAD~1 HEAD
+      - name: Security claim policy
+        run: npm run security:claims
       - run: npm run build:shared
       - run: npm run prisma:generate --workspace @orrbit/api
       - run: npm run prisma:deploy --workspace @orrbit/api
+      - name: E2EE foundation tests
+        run: npm run test:e2ee-foundation
       - run: npm run reliability:release
       - name: Persist sanitized validation evidence
         if: always()
@@ -86,6 +90,8 @@ jobs:
         run: npm run test:desktop-reliability
       - name: Build packaged application and NSIS installer
         run: npm run dist:win --workspace @orrbit/desktop
+      - name: Verify protocol spike is absent
+        run: npm run security:package-boundary
       - name: Installer smoke test
         shell: pwsh
         run: |

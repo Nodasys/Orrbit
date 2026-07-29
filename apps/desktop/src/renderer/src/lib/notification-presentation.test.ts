@@ -6,6 +6,7 @@ import { nativeNotificationText } from "./notification-presentation.js";
 const notification = {
   type: "DM_MESSAGE",
   preview: "Sensitive preview",
+  conversationSecurityMode: "SERVER_ENCRYPTED",
   metadata: { actorDisplayName: "Alice" },
 } as unknown as NotificationDTO;
 
@@ -22,4 +23,21 @@ test("native notification privacy never leaks previews in sender or generic mode
     title: "Orrbit",
     body: "You have a new notification",
   });
+  assert.deepEqual(nativeNotificationText(notification, "preview", true), {
+    title: "Orrbit",
+    body: "You have a new notification",
+  });
+});
+
+test("future E2EE notifications stay generic even while unlocked", () => {
+  assert.deepEqual(
+    nativeNotificationText(
+      {
+        ...notification,
+        conversationSecurityMode: "END_TO_END_ENCRYPTED",
+      },
+      "preview",
+    ),
+    { title: "Orrbit", body: "New encrypted message" },
+  );
 });

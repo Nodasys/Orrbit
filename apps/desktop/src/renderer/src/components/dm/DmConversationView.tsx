@@ -12,6 +12,7 @@ import { DmThreadPanel } from "./DmThreadPanel.js";
 import { DmForwardPicker } from "./DmForwardPicker.js";
 import { DmPinnedPanel, DmFavoritesPanel } from "./DmSidePanels.js";
 import { ConversationContentPanel } from "../discovery/ConversationContentPanel.js";
+import { ConversationSecurityStatus } from "../security/ConversationSecurityStatus.js";
 
 const EMPTY_TYPING: DmTypingUser[] = [];
 
@@ -124,6 +125,12 @@ export function DmConversationView() {
             <h2 className="truncate text-xs font-semibold text-content">{title}</h2>
             {subtitle && <p className="truncate text-[10px] text-content-faint">{subtitle}</p>}
           </div>
+          {activeDetail?.securityMode && (
+            <ConversationSecurityStatus
+              mode={activeDetail.securityMode}
+              compact
+            />
+          )}
           <button
             type="button"
             className="rounded-md px-2 py-1 text-[11px] text-content-faint hover:bg-bg-hover hover:text-content"

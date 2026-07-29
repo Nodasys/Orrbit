@@ -99,3 +99,8 @@ export const GLOBAL_SHORTCUT_CHANNELS = {
   CHANGED: "global-shortcut:changed",
   OPEN_PALETTE: "global-shortcut:open-palette",
 } as const;
+
+export const E2EE_CHANNELS = {
+  STATUS: "e2ee-foundation:status",
+  INITIALIZE_FOUNDATION: "e2ee-foundation:initialize",
+} as const;

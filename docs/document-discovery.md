@@ -2,6 +2,11 @@
 
 Orrbit extends the existing media attachment pipeline with asynchronous document enrichment, PostgreSQL full-text search over extracted text, a conversation content browser, temporary bulk ZIP archives, and data-saver preferences.
 
+Extracted text, filenames, captions, previews, and search indexes are
+server-readable. The API and worker can read media plaintext. This pipeline is
+not E2EE, and the database foundation rejects these media records for a future
+E2EE conversation.
+
 ## Architecture
 
 | Concern | Implementation |

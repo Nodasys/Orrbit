@@ -8,6 +8,10 @@ There is no plaintext fallback. Login, registration, 2FA, installation
 bootstrap, refresh, and logout use fixed IPC methods; the preload does not
 expose a generic credential read/write or crypto API.
 
+`safeStorage` protects against offline file inspection; it is not an
+application lock or E2EE boundary. A process running with the same Windows user
+authority may be able to ask the OS to decrypt the payload.
+
 The renderer receives only the short-lived access token in memory because the
 existing REST, upload, and Socket.IO clients run there. It never receives the
 stored refresh token. A future main-process network proxy would be required to
@@ -26,7 +30,16 @@ is unavailable, Orrbit fails closed and leaves the source untouched.
 Drafts, outbox records, and cached message state use the same fail-closed
 `safeStorage` rule. Existing plaintext offline state is validated and rewritten
 atomically before use. Logout and session revocation do not delete unsent local
-work.
+work. The protected file can contain current server-readable message and draft
+plaintext, and the renderer receives that plaintext for the UI.
+
+The E2EE foundation uses a separate
+`e2ee-foundation-state.bin` main-process file. It contains versioned
+account/device identifiers, directory versions, revisions, and opaque
+foundation outbox bytes only. No protocol, private key, ratchet/MLS state, or
+plaintext message is implemented. Renderer IPC can query sanitized counts and
+initialize an authorized account/device record; it cannot read the file or
+invoke generic encryption, decryption, or key export.
 
 ## Update trust and state
 
@@ -107,8 +120,11 @@ drafts, outbox, or user attachments.
 
 Orrbit desktop currently has no embedded SQL database or local search index.
 Its durable local records are the versioned encrypted offline-state file and
-small versioned JSON state stores. Consequently there is no SQL migration or
-index-rebuild action to claim. The update manifest carries a local data
+the separate non-cryptographic E2EE foundation file, plus small versioned JSON
+state stores. The future local E2EE-search contract is main-process-only,
+partitioned per account/device, and requires drop-and-rebuild on an unknown
+schema version; no index engine exists. Consequently there is no SQL repair or
+production index-rebuild action to claim. The update manifest carries a local data
 compatibility version; a change blocks rollback until a real backup/migration
 strategy is implemented.
 
@@ -121,8 +137,9 @@ strategy is implemented.
    uploads, and Socket.IO.
 3. Trigger concurrent 401 responses and confirm only one `/auth/refresh`
    request is sent and the rotated token survives restart.
-4. Revoke this device remotely and confirm the next refresh returns to login.
-   Revoke other devices and “Sign out all devices” from Security.
+4. Revoke this login session remotely and confirm the next refresh returns to
+   login. Revoke other sessions and “Sign out all login sessions” from
+   Security. This does not claim cryptographic-device revocation.
 5. Put a legacy plaintext session fixture in a test profile. Confirm successful
    server rotation replaces it with encrypted v2 data; disable secure storage
    and confirm the file is not overwritten.
@@ -141,7 +158,11 @@ strategy is implemented.
 11. Move the window to a second display, quit, disconnect that display, and
     relaunch. Confirm the restored window remains visible.
 12. Copy diagnostics and search for bearer tokens, JWTs, passwords, cookies,
-    query tokens, and the Windows user-data path.
+    query tokens, protocol state, foundation envelope bytes, and the Windows
+    user-data path.
+13. Enable the internal E2EE foundation flag. Confirm the device section says
+    E2EE is unavailable, registers only an `INCOMPLETE` no-key record, and
+    cannot approve a device or enable encrypted messaging.
 
 ### Extended validation matrix
 

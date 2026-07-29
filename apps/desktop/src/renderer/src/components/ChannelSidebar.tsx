@@ -55,6 +55,11 @@ export function ChannelSidebar() {
                 <li key={channel.id}>
                   <button
                     onClick={() => void selectChannel(channel.id)}
+                    title={
+                      channel.type === "private"
+                        ? "Private channel: membership restricted, server-readable"
+                        : undefined
+                    }
                     className={cn(
                       "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors",
                       active
@@ -62,10 +67,13 @@ export function ChannelSidebar() {
                         : "text-content-muted hover:bg-bg-hover hover:text-content",
                     )}
                   >
-                    <span className="text-content-faint">
-                      {channel.type === "private" ? "🔒" : "#"}
-                    </span>
+                    <span className="text-content-faint" aria-hidden="true">#</span>
                     <span className="truncate">{channel.name}</span>
+                    {channel.type === "private" && (
+                      <span className="ml-auto text-[9px] uppercase text-content-faint">
+                        Private
+                      </span>
+                    )}
                   </button>
                 </li>
               );

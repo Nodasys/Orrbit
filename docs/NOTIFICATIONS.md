@@ -30,9 +30,12 @@ Implemented today:
 | THREAD_REPLY | no* | yes | followers of thread |
 | CONVERSATION_MENTION | yes | yes | conversation inbox |
 | FOLLOWED_CONVERSATION_REPLY | no | yes | followed conversations |
+| DIRECT_MESSAGE | yes | yes | current DM preview policy; mode-aware |
+| DM_MESSAGE_REQUEST | yes | yes | direct-message request |
 | Security / membership / admin | varies | yes | permission-gated where needed |
 
-`DIRECT_MESSAGE`, role/everyone/here mentions are registered but **not generated** until product surfaces exist.
+Role/everyone/here mentions remain registry entries without every generation
+surface. Direct-message notifications are generated today.
 
 ## Priority
 
@@ -78,6 +81,13 @@ Opening a channel marks that channel read (latest loaded message). Mark-as-read 
 - Suppressed when DND, muted, or active focused channel  
 - Click focuses window and navigates to the message  
 - Desktop delivery ≠ read
+- Activation payloads contain opaque IDs and commands, not message text.
+
+Current `SERVER_ENCRYPTED` notifications may store a plaintext preview of up to
+280 characters and apply the existing preview/sender/generic user preference.
+For a future `END_TO_END_ENCRYPTED` event the server writes a null preview and
+the desktop displays “New encrypted message.” Windows lock state forces generic
+text in the Electron main process even if the renderer requests a preview.
 
 ## Realtime + sync
 

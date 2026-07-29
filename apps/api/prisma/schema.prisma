@@ -142,6 +142,20 @@ enum DmConversationType {
   GROUP
 }
 
+enum ConversationSecurityMode {
+  SERVER_ENCRYPTED
+  END_TO_END_ENCRYPTED
+}
+
+enum CryptographicDeviceState {
+  INCOMPLETE
+  REGISTERED
+  PENDING_APPROVAL
+  APPROVED
+  REVOKED
+  UNSUPPORTED
+}
+
 enum DmMemberRole {
   OWNER
   MEMBER
@@ -280,6 +294,8 @@ model User {
   deletionScheduledAt         DateTime?
   deletionCancelledAt         DateTime?
   anonymizedAt                DateTime?
+  /// Monotonic version for the future cryptographic device directory.
+  cryptographicDeviceDirectoryVersion BigInt @default(0)
 
   ownedWorkspaces            Workspace[]                 @relation("WorkspaceOwner")
   workspaceMemberships       WorkspaceMember[]
@@ -362,6 +378,9 @@ model User {
   bulkDownloadJobs          BulkDownloadJob[]        @relation("BulkDownloadOwner")
   lifecycleJobsRequested    LifecycleJob[]           @relation("LifecycleJobRequester")
   featureFlagAudits         FeatureFlagAudit[]
+  cryptographicDevices      CryptographicDevice[]
+  cryptographicDeviceEvents CryptographicDeviceDirectoryEvent[]
+  e2eeEnvelopesSent         E2eeEnvelope[] @relation("E2eeEnvelopeSender")
 
   @@index([email])
   @@index([usernameNormalized])
@@ -403,6 +422,7 @@ model UserSession {
   updatedAt    DateTime  @updatedAt
 
   refreshTokens RefreshToken[]
+  cryptographicDevices CryptographicDevice[]
 
   @@index([userId, revokedAt])
   @@index([userId, lastActiveAt])
@@ -1615,6 +1635,8 @@ model Notification {
   actorUser          User?                @relation("NotificationActor", fields: [actorUserId], references: [id], onDelete: SetNull)
   titleKey           String
   preview            String?              @db.VarChar(280)
+  /// Null for non-message events. E2EE mode requires a null preview.
+  conversationSecurityMode ConversationSecurityMode?
   metadata           Json                 @default("{}")
   deduplicationKey   String
   countsAsImportant  Boolean              @default(false)
@@ -1675,8 +1697,14 @@ model NotificationMute {
 model DmConversation {
   id                String              @id @default(uuid()) @db.Uuid
   type              DmConversationType
-  /// Sorted "userA:userB" for DIRECT uniqueness; null for GROUP.
-  participantKey    String?             @unique
+  /// Immutable. Existing conversations migrate to SERVER_ENCRYPTED.
+  securityMode      ConversationSecurityMode @default(SERVER_ENCRYPTED)
+  /// Sorted "userA:userB" for DIRECT uniqueness within a security mode; null for GROUP.
+  participantKey    String?
+  /// An E2EE successor is a new conversation; history is never converted in place.
+  successorOfId     String?             @db.Uuid
+  successorOf       DmConversation?     @relation("DmSecuritySuccessor", fields: [successorOfId], references: [id], onDelete: SetNull)
+  successors        DmConversation[]    @relation("DmSecuritySuccessor")
   name              String?
   iconUrl           String?
   ownerId           String?             @db.Uuid
@@ -1696,9 +1724,86 @@ model DmConversation {
   mediaAttachments    MediaAttachment[]
   mediaUploadSessions MediaUploadSession[]
   scheduledMessages   ScheduledMessage[]
+  e2eeEnvelopes       E2eeEnvelope[]
 
+  @@unique([participantKey, securityMode])
   @@index([type, lastMessageAt])
   @@index([ownerId])
+  @@index([successorOfId])
+}
+
+/// Opaque transport only. Plaintext bodies and server-readable derivatives do
+/// not belong in this table. Production writes remain disabled.
+model E2eeEnvelope {
+  id                         String              @id @default(uuid()) @db.Uuid
+  conversationId             String              @db.Uuid
+  conversation               DmConversation      @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderUserId               String              @db.Uuid
+  senderUser                 User                @relation("E2eeEnvelopeSender", fields: [senderUserId], references: [id], onDelete: Cascade)
+  senderDeviceId             String              @db.Uuid
+  senderDevice               CryptographicDevice @relation("E2eeEnvelopeSenderDevice", fields: [senderDeviceId], references: [id])
+  recipientDeviceId          String              @db.Uuid
+  recipientDevice            CryptographicDevice @relation("E2eeEnvelopeRecipientDevice", fields: [recipientDeviceId], references: [id])
+  protocolId                 String
+  protocolVersion            Int
+  envelopeFormatVersion      Int
+  senderDeviceDirectoryVersion BigInt
+  recipientDeviceDirectoryVersion BigInt
+  opaqueEnvelope             Bytes
+  clientMessageId            String
+  createdAt                  DateTime            @default(now())
+
+  @@unique([senderDeviceId, recipientDeviceId, clientMessageId])
+  @@index([conversationId, createdAt])
+  @@index([recipientDeviceId, createdAt])
+}
+
+/// A login session authorizes account access; this separate record would
+/// authorize future encryption to a protocol identity. No private key is stored.
+model CryptographicDevice {
+  id                      String                   @id @default(uuid()) @db.Uuid
+  userId                  String                   @db.Uuid
+  user                    User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdFromSessionId    String?                  @db.Uuid
+  createdFromSession      UserSession?             @relation(fields: [createdFromSessionId], references: [id], onDelete: SetNull)
+  displayName             String
+  platform                String
+  state                   CryptographicDeviceState @default(INCOMPLETE)
+  protocolSuite           String?
+  /// Protocol-owned public material only; absent during the foundation phase.
+  protocolPublicBlob      Bytes?
+  directoryVersion        BigInt
+  publicMaterialUpdatedAt DateTime?
+  approvedAt              DateTime?
+  revokedAt               DateTime?
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
+
+  events            CryptographicDeviceDirectoryEvent[]
+  outboundEnvelopes E2eeEnvelope[] @relation("E2eeEnvelopeSenderDevice")
+  inboundEnvelopes  E2eeEnvelope[] @relation("E2eeEnvelopeRecipientDevice")
+
+  @@index([userId, state])
+  @@index([userId, directoryVersion])
+  @@index([createdFromSessionId])
+}
+
+/// Append-only, sanitized account directory history. Protocol blobs, message
+/// content, fingerprints, and recovery secrets are forbidden from metadata.
+model CryptographicDeviceDirectoryEvent {
+  id        String               @id @default(uuid()) @db.Uuid
+  userId    String               @db.Uuid
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceId  String?              @db.Uuid
+  device    CryptographicDevice? @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  version   BigInt
+  action    String
+  metadata  Json                 @default("{}")
+  createdAt DateTime             @default(now())
+
+  @@unique([userId, version])
+  @@index([userId, createdAt])
+  @@index([deviceId])
 }
 
 model DmMember {

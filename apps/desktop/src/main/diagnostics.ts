@@ -28,6 +28,7 @@ import {
   shouldRateLimitLog,
   shouldRotateLog,
 } from "./diagnostics-core.js";
+import { getE2eeFoundationStorageStatus } from "./e2ee-state-store.js";
 
 const MAX_LOG_BYTES = 1024 * 1024;
 const RETAINED_LOGS = 5;
@@ -130,7 +131,7 @@ async function availableDiskBytes(): Promise<number | null> {
 async function buildSnapshot(): Promise<DiagnosticsSnapshot> {
   if (cachedSnapshot && Date.now() - cachedSnapshot.at < 30_000) return cachedSnapshot.value;
   const root = app.getPath("userData");
-  const [settings, runtimeCacheBytes, offlineStateBytes, updateBytes, logBytes, freeBytes] =
+  const [settings, runtimeCacheBytes, offlineStateBytes, updateBytes, logBytes, freeBytes, e2eeStorage] =
     await Promise.all([
       readMachineSettings(),
       Promise.all([
@@ -143,6 +144,7 @@ async function buildSnapshot(): Promise<DiagnosticsSnapshot> {
       pathBytes(join(root, "desktop-update-packages")),
       pathBytes(LOG_DIR()),
       availableDiskBytes(),
+      getE2eeFoundationStorageStatus(),
     ]);
   const recovery = getRecoveryStatus();
   const update = getDesktopUpdateStatus();
@@ -187,6 +189,14 @@ async function buildSnapshot(): Promise<DiagnosticsSnapshot> {
       verboseUntil: verboseUntil > Date.now() ? new Date(verboseUntil).toISOString() : null,
       retentionDays: RETENTION_DAYS,
       maximumFileBytes: MAX_LOG_BYTES,
+    },
+    e2eeFoundation: {
+      securityClaim: "End-to-end encryption is not currently available",
+      protocol: "unavailable",
+      storage: e2eeStorage.storage,
+      localSearch: "unavailable",
+      productionReady: false,
+      protocolSpikePackaged: false,
     },
   };
   cachedSnapshot = { value, at: Date.now() };

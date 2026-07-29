@@ -1,0 +1,13 @@
+{
+  "allowedLinePatterns": [
+    "\\bnot (?:currently )?end-to-end encrypted\\b",
+    "\\bend-to-end encryption is not currently available\\b",
+    "\\bmust not\\b",
+    "\\bdo not claim\\b",
+    "\\bclaim remains forbidden\\b",
+    "\\bfuture (?:architecture|design|implementation|e2ee)\\b",
+    "\\bthreat model\\b",
+    "\\bunsupported (?:claim|statement|wording)\\b",
+    "\\bdetect(?:s|ed)? potentially unsupported\\b"
+  ]
+}

@@ -22,6 +22,10 @@ The diagnostics page is event-driven and refreshes expensive storage measurement
 - Draft, queued, sending, failed, pending-attachment, interrupted-transfer, processor, oldest-queue, and acknowledgement aggregates. Message and draft text are not read into the report.
 - Runtime-cache, encrypted offline-state, updater-package, log, and free-disk sizes.
 - Existing updater lifecycle, progress, restart/validation, rollback availability, background/tray/privacy settings, adaptive policy, and global-shortcut registration.
+- Sanitized E2EE-foundation truth: the canonical unavailable claim, protected
+  storage status/counts, local-search unavailable, production readiness false,
+  and protocol-spike packaged false. It never serializes the protected state
+  file, identifiers, protocol material, or opaque envelopes.
 
 The controlled connection test requests only the configured Orrbit `/health` endpoint. It starts only after user action, has a five-second timeout, supports cancellation and stale-result cancellation, performs no speed test, and sends no authentication header.
 
@@ -176,6 +180,9 @@ Diagnostics:
 - [ ] SQL database/search index show unavailable, not failed.
 - [ ] Safe mode and pending/validating/rollback update states display correctly.
 - [ ] Report preview/export contains no token, cookie, email, name, message/draft content, username path, signed URL, attachment name, or notification text.
+- [ ] E2EE diagnostics say production-ready false and contain no private key,
+  protocol state, KeyPackage, recovery secret, verification code, device
+  fingerprint, or opaque envelope.
 - [ ] Opening/rotating/clearing old logs leaves the active log and user data intact.
 - [ ] Runtime-cache repair preserves drafts, queued messages, credentials, attachments, and rollback packages.
 - [ ] Reconnect and retry do not duplicate messages.

@@ -50,6 +50,7 @@ import { getDmCapabilities } from "./capabilities.service.js";
 import { loadDmPrivacy } from "./privacy.resolver.js";
 import { setDmTyping } from "./typing.service.js";
 import * as userSearchService from "./user-search.service.js";
+import { clientDescriptorFromHeaders } from "../compatibility/compatibility.service.js";
 
 export async function dmRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", authenticate);
@@ -165,7 +166,12 @@ export async function dmRoutes(app: FastifyInstance): Promise<void> {
     await enforceRateLimit(rateLimitKey("dm-send", requireUser(request).id), 60, 60);
     const { conversationId } = dmConversationIdParamSchema.parse(request.params);
     const body = createDmMessageSchema.parse(request.body);
-    return messageService.createDmMessage(requireUser(request).id, conversationId, body);
+    return messageService.createDmMessage(
+      requireUser(request).id,
+      conversationId,
+      body,
+      clientDescriptorFromHeaders(request.headers).capabilities,
+    );
   });
 
   app.patch("/dm/messages/:messageId", async (request) => {

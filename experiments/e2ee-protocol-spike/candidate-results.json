@@ -1,0 +1,48 @@
+{
+  "evaluatedAt": "2026-07-29",
+  "selectedCandidate": null,
+  "productionDatabaseAccess": false,
+  "productionEndpointAccess": false,
+  "candidates": [
+    {
+      "id": "libsignal",
+      "status": "BLOCKED_LEGAL_AND_SUPPORT_REVIEW",
+      "dependencyInstalled": false,
+      "reason": "AGPL-3.0 distribution impact and upstream unsupported-external-use/API-stability warning require approval before an Orrbit spike dependency is introduced."
+    },
+    {
+      "id": "openmls",
+      "status": "BLOCKED_INTEGRATION_AND_STORAGE_DESIGN",
+      "dependencyInstalled": false,
+      "reason": "MIT licensing is promising, but Orrbit has no approved Rust/WASM bridge, two-member MLS policy, or proven atomic state transaction."
+    },
+    {
+      "id": "mls-rs",
+      "status": "BLOCKED_AUDIT_AND_INTEGRATION_DESIGN",
+      "dependencyInstalled": false,
+      "reason": "MIT/Apache-2.0 licensing is promising, but upstream states that no full third-party audit exists and Orrbit has no approved bridge/storage design."
+    }
+  ],
+  "technicalCases": {
+    "twoAccounts": "BLOCKED_NOT_RUN",
+    "multipleDevices": "BLOCKED_NOT_RUN",
+    "offlineInitiation": "BLOCKED_NOT_RUN",
+    "textEncryptDecrypt": "BLOCKED_NOT_RUN",
+    "duplicateDelivery": "BLOCKED_NOT_RUN",
+    "outOfOrderDelivery": "BLOCKED_NOT_RUN",
+    "missingEnvelope": "BLOCKED_NOT_RUN",
+    "deviceAddition": "BLOCKED_NOT_RUN",
+    "deviceRevocation": "BLOCKED_NOT_RUN",
+    "statePersistence": "BLOCKED_NOT_RUN",
+    "crashBeforeCommit": "BLOCKED_NOT_RUN",
+    "crashAfterCommitBeforeAck": "BLOCKED_NOT_RUN",
+    "restartRestore": "BLOCKED_NOT_RUN",
+    "libraryUpgrade": "BLOCKED_NOT_RUN",
+    "invalidCiphertext": "BLOCKED_NOT_RUN",
+    "replayRejection": "BLOCKED_NOT_RUN",
+    "stateCorruption": "BLOCKED_NOT_RUN",
+    "windowsPackagedElectron": "BLOCKED_NOT_RUN",
+    "windowsX64": "BLOCKED_NOT_RUN",
+    "windowsArm64": "BLOCKED_NOT_RUN"
+  }
+}

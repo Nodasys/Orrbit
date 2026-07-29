@@ -49,6 +49,14 @@ test("diagnostic reports remove credentials, private content, email, and home pa
       retentionDays: 7,
       maximumFileBytes: 1_048_576,
     },
+    e2eeFoundation: {
+      securityClaim: "End-to-end encryption is not currently available",
+      protocol: "unavailable",
+      storage: "unavailable",
+      localSearch: "unavailable",
+      productionReady: false,
+      protocolSpikePackaged: false,
+    },
   } satisfies DiagnosticsSnapshot;
   const report = buildDiagnosticReport(
     diagnostics,

@@ -154,9 +154,9 @@
       "error": "Could not request email change."
     },
     "sessions": {
-      "title": "Active sessions",
-      "description": "Devices and browsers signed in to your account.",
-      "empty": "No active sessions.",
+      "title": "Active login sessions",
+      "description": "Browsers and desktop installations signed in to your account. Login sessions are not cryptographic devices and do not enable E2EE.",
+      "empty": "No active login sessions.",
       "current": "Current",
       "lastActive": "Last active",
       "unknownDevice": "Unknown device",
@@ -1173,10 +1173,10 @@
       "updatePassword": "Update password",
       "passwordUpdated": "Password updated.",
       "passwordError": "Could not update password.",
-      "sessions": "Sessions and devices",
+      "sessions": "Login sessions",
       "revokeOthers": "Revoke other sessions",
       "renameSession": "Rename",
-      "trustSession": "Trust device",
+      "trustSession": "Trust login session",
       "revokeSession": "Revoke",
       "disableAccount": "Disable account",
       "deleteAccount": "Delete account"
@@ -1474,7 +1474,7 @@
       "visibility": "Visibility",
       "privateLabel": "Private",
       "publicLabel": "Public",
-      "privateHint": "Invite only",
+      "privateHint": "Membership restricted; server-readable, not E2EE",
       "publicHint": "Everyone in the workspace"
     },
     "createWorkspace": {

@@ -62,12 +62,16 @@ development executable until the protocol association is re-registered.
 - Re-deliver the same server notification through reconnect/sync/renderer reload; confirm one native toast.
 - Test focused active channel/DM suppression, muted scopes, mentions-only, DND, temporary pause, and sound settings.
 - Test preview, sender-only, and generic privacy; confirm activation data, logs, tray tooltips, and overlays contain no message text.
+- Lock Windows and confirm the Electron main process forces generic title/body
+  even if the renderer submitted a legacy preview.
+- With a test-only future E2EE event, confirm the server preview is null and
+  the native body is exactly `New encrypted message`; activation contains only
+  validated opaque identifiers.
 - Click while offline; confirm read state updates locally and syncs after recovery.
 - Click after deletion, permission loss, and session expiry; confirm a safe error/login flow.
 
-Electron 33 lacks the centralized Windows activation handler needed to process action
-buttons and inline replies reliably after object disposal, app restart, or cold start.
-Orrbit therefore uses the supported activation fallback: clicking the toast opens the exact
-validated target, and DM activation focuses the normal composer. Do not interpret absence
-of inline **Reply**, **Mark read**, **Mute**, **Accept**, or **Decline** buttons as a failed
-test until Orrbit upgrades to Electron 42+ and adopts its cold-start activation API.
+Orrbit currently packages Electron 43 and deliberately implements only validated
+toast-click activation: clicking opens the exact target, and DM activation
+focuses the normal composer. Inline **Reply**, **Mark read**, **Mute**,
+**Accept**, and **Decline** actions have not been implemented; their absence is
+not an encryption or notification-privacy claim.

@@ -90,11 +90,13 @@ pair constraint.
 
 ## Direct messages and blocking
 
-Direct conversations continue to use the existing sorted
-`DmConversation.participantKey` unique constraint. Search actions call the
-canonical `resolveOrCreateDirect` service, so retries and concurrent opens
-resolve to one conversation. Non-contacts create the existing controlled
-message request only when `whoCanMessageRequest` permits it.
+Direct conversations use the sorted `DmConversation.participantKey` together
+with immutable `securityMode`. Search actions call the canonical
+`resolveOrCreateDirect` service for `SERVER_ENCRYPTED`, so retries and
+concurrent opens resolve to one current conversation. The composite uniqueness
+allows a separate future E2EE successor without converting existing history.
+Non-contacts create the existing controlled message request only when
+`whoCanMessageRequest` permits it.
 
 Every raw contact and direct-message operation derives the sender from the
 authenticated session. Blocks are checked server-side. Blocking removes pending

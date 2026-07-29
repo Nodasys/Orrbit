@@ -13,6 +13,10 @@ let current: AppActivityState = "hidden";
 let onBattery = false;
 let energySaver = false;
 let screenLocked = false;
+
+export function isScreenLocked(): boolean {
+  return screenLocked;
+}
 let limitedNetwork = false;
 let offline = false;
 let currentPolicy: ResourcePolicy | null = null;

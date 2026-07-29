@@ -1,6 +1,10 @@
 # Private messaging
 
-Orrbit private messaging (`dm` domain) is separate from workspace channels and from the workflow **Conversation** inbox. Instance and workspace administrators never gain access through roles—only conversation membership.
+Orrbit private messaging (`dm` domain) is separate from workspace channels and
+from the workflow **Conversation** inbox. “Private” means membership-restricted;
+it does not mean end-to-end encrypted. Instance and workspace administrators do
+not gain access through ordinary roles, but the Orrbit API can decrypt current
+DM bodies and a server operator with the key can access them.
 
 ## Architecture
 
@@ -22,12 +26,14 @@ Reusable foundations: message encryption (`message-crypto`), Redis idempotency p
 
 ## Direct conversation uniqueness
 
-`participantKey = min(userA,userB) + ":" + max(userA,userB)` with a unique DB constraint.
+`participantKey = min(userA,userB) + ":" + max(userA,userB)` is unique together
+with immutable `securityMode`. Existing direct DMs use `SERVER_ENCRYPTED`; this
+permits a future E2EE successor to coexist without converting legacy history.
 
 `resolveOrCreateDirect`:
 
 1. Validate users, blocks, privacy.
-2. Lookup by `participantKey`.
+2. Lookup by `(participantKey, SERVER_ENCRYPTED)`.
 3. Create in a transaction if missing.
 4. On unique violation (race), reload the existing conversation.
 
@@ -83,7 +89,10 @@ Redis hash with TTL; throttled start/stop; never includes text; cleared by TTL o
 
 ## Drafts
 
-Server `DmDraft` per `(userId, conversationId)` — text + reply target. Debounced client writes. Cleared only after successful send. Scoped by account.
+Server `DmDraft` per `(userId, conversationId)` — plaintext text + reply target.
+The encrypted desktop offline store may also hold a local plaintext draft after
+decryption. Drafts are cleared only after successful send and are account
+scoped. The database rejects server drafts for a future E2EE conversation.
 
 ## Unread & badges
 
@@ -91,11 +100,16 @@ Server `DmDraft` per `(userId, conversationId)` — text + reply target. Debounc
 
 ## Notifications
 
-Integrated with the global notification system and Electron desktop click → `metadata.dmConversationId` + `messageId`. Muted conversations suppress desktop/sound while unread can remain.
+Integrated with the global notification system and Electron desktop click →
+opaque `metadata.dmConversationId` + `messageId`. Current server-readable DMs
+may persist a plaintext preview according to preferences. Future E2EE events
+must persist no preview; lock state forces generic native text.
 
 ## Search
 
-Membership-scoped `searchText` contains queries (in-conversation and global DM search). History cutoffs and hide-for-me are enforced. No attachment filters.
+Membership-scoped plaintext `searchText` supports current in-conversation and
+global DM search. History cutoffs and hide-for-me are enforced. A future E2EE
+conversation cannot use this field and requires a protected device-local index.
 
 ## Privacy settings
 
@@ -144,3 +158,6 @@ Edit history, quotations, threads, forwarding, spoilers, and pin/favorite UI are
 - Admins have no automatic DM access.
 - Logs may reference message IDs / error codes only—never bodies, drafts, or private notes.
 - No claim of end-to-end encryption.
+- The typed send router selects the current server-readable pipeline only for
+  `SERVER_ENCRYPTED`. Unknown and E2EE modes fail closed with
+  `E2EE_NOT_AVAILABLE`; there is no legacy fallback.

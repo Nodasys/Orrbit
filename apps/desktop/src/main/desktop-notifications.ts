@@ -15,6 +15,7 @@ import {
   type DeepLinkCommand,
 } from "./deep-link-url.js";
 import { rememberStableNotification } from "./desktop-notification-core.js";
+import { isScreenLocked } from "./app-activity.js";
 
 const overlayCache = new Map<string, NativeImage>();
 const shownNotifications = new Set<string>();
@@ -125,6 +126,10 @@ export function registerDesktopNotificationHandlers(): void {
         body: string;
         notificationId: string;
         command: DeepLinkCommand;
+        conversationSecurityMode:
+          | "SERVER_ENCRYPTED"
+          | "END_TO_END_ENCRYPTED"
+          | null;
         silent?: boolean;
       },
     ) => {
@@ -137,6 +142,11 @@ export function registerDesktopNotificationHandlers(): void {
         typeof payload.notificationId !== "string" ||
         !payload.notificationId ||
         payload.notificationId.length > 200 ||
+        ![
+          null,
+          "SERVER_ENCRYPTED",
+          "END_TO_END_ENCRYPTED",
+        ].includes(payload.conversationSecurityMode) ||
         (payload.silent !== undefined && typeof payload.silent !== "boolean")
       ) {
         throw new Error("Invalid desktop notification payload");
@@ -148,9 +158,17 @@ export function registerDesktopNotificationHandlers(): void {
       if (!Notification.isSupported()) return { ok: false, reason: "unsupported" };
 
       const icon = resolveNotificationIcon();
+      const forceGeneric =
+        isScreenLocked() ||
+        payload.conversationSecurityMode === "END_TO_END_ENCRYPTED";
       const notification = new Notification({
-        title: payload.title || ORRBIT_PRODUCT_NAME,
-        body: payload.body,
+        title: forceGeneric ? ORRBIT_PRODUCT_NAME : payload.title || ORRBIT_PRODUCT_NAME,
+        body:
+          payload.conversationSecurityMode === "END_TO_END_ENCRYPTED"
+            ? "New encrypted message"
+            : forceGeneric
+              ? "You have a new notification"
+              : payload.body,
         silent: Boolean(payload.silent),
         ...(icon ? { icon } : {}),
       });

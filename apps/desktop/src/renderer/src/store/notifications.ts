@@ -15,6 +15,7 @@ import { useMessageUiStore } from "./messageUi.js";
 import { useUserProfileStore } from "./userProfile.js";
 import type { DeepLinkCommand } from "../../../preload/bridge-types.js";
 import { nativeNotificationText } from "../lib/notification-presentation.js";
+import { getResourcePolicy } from "./app-activity.js";
 
 const emptySummary = (): UnreadSummaryDTO => ({
   global: { hasUnread: false, importantCount: 0 },
@@ -164,12 +165,14 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
           const { title, body } = nativeNotificationText(
             notification,
             machine?.notificationPrivacy ?? "preview",
+            getResourcePolicy().screenLocked,
           );
           void window.orrbit.notifications?.showDesktop({
             title,
             body,
             notificationId: notification.id,
             command: commandForNotification(notification),
+            conversationSecurityMode: notification.conversationSecurityMode,
             silent: !notification.sound || !masterOn,
           });
           void window.orrbit.desktop.requestAttention({

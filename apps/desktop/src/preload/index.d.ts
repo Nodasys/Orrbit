@@ -25,6 +25,7 @@ import type {
   DiagnosticRepairAction,
   DiagnosticsSnapshot,
   GlobalShortcutStatus,
+  E2eeFoundationStatus,
 } from "./bridge-types.js";
 
 /** Renderer-safe session. Refresh credentials never cross the bridge. */
@@ -146,6 +147,14 @@ export interface OrrbitBridgeApi {
     clearOldLogs: () => Promise<{ ok: true }>;
     setVerbose: (enabled: boolean) => Promise<{ verboseUntil: string | null }>;
   };
+  e2eeFoundation: {
+    status: () => Promise<E2eeFoundationStatus>;
+    initialize: (input: {
+      accountId: string;
+      deviceId: string;
+      deviceDirectoryVersion: string;
+    }) => Promise<{ ok: true }>;
+  };
   globalShortcut: {
     get: () => Promise<GlobalShortcutStatus>;
     subscribe: (listener: (status: GlobalShortcutStatus) => void) => () => void;
@@ -211,6 +220,7 @@ export interface OrrbitBridgeApi {
       body: string;
       notificationId: string;
       command: DeepLinkCommand;
+      conversationSecurityMode: "SERVER_ENCRYPTED" | "END_TO_END_ENCRYPTED" | null;
       silent?: boolean;
     }) => Promise<{ ok: boolean; reason?: string }>;
     onClick: (listener: (payload: {

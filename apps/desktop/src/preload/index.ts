@@ -12,6 +12,7 @@ import {
   PRESENCE_IDLE_CHANNELS,
   RECOVERY_CHANNELS,
   SESSION_CHANNELS,
+  E2EE_CHANNELS,
   type AppActivityState,
 } from "../ipc-channels.js";
 import { DEVTOOLS_CHANNELS } from "../main/devtools-channels.js";
@@ -42,6 +43,7 @@ import type {
   DiagnosticRepairAction,
   DiagnosticsSnapshot,
   GlobalShortcutStatus,
+  E2eeFoundationStatus,
 } from "./bridge-types.js";
 
 /**
@@ -193,6 +195,16 @@ const api = {
     ): Promise<{ verboseUntil: string | null }> =>
       ipcRenderer.invoke(DIAGNOSTICS_CHANNELS.SET_VERBOSE, enabled),
   },
+  e2eeFoundation: {
+    status: (): Promise<E2eeFoundationStatus> =>
+      ipcRenderer.invoke(E2EE_CHANNELS.STATUS),
+    initialize: (input: {
+      accountId: string;
+      deviceId: string;
+      deviceDirectoryVersion: string;
+    }): Promise<{ ok: true }> =>
+      ipcRenderer.invoke(E2EE_CHANNELS.INITIALIZE_FOUNDATION, input),
+  },
   globalShortcut: {
     get: (): Promise<GlobalShortcutStatus> =>
       ipcRenderer.invoke(GLOBAL_SHORTCUT_CHANNELS.GET),
@@ -326,6 +338,7 @@ const api = {
       body: string;
       notificationId: string;
       command: DeepLinkCommand;
+      conversationSecurityMode: "SERVER_ENCRYPTED" | "END_TO_END_ENCRYPTED" | null;
       silent?: boolean;
     }): Promise<{ ok: boolean; reason?: string }> =>
       ipcRenderer.invoke(BADGE_CHANNELS.NOTIFY, payload),

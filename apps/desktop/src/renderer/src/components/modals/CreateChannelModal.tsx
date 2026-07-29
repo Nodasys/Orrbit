@@ -101,7 +101,7 @@ export function CreateChannelModal({
               >
                 <div className="font-medium capitalize">
                   {option === "private"
-                    ? `🔒 ${t("modals.createChannel.privateLabel")}`
+                    ? t("modals.createChannel.privateLabel")
                     : `# ${t("modals.createChannel.publicLabel")}`}
                 </div>
                 <div className="text-xs text-content-faint">

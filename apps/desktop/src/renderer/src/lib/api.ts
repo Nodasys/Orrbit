@@ -72,6 +72,7 @@ import type {
   MaintenanceLifecycle,
   StatusCapabilityId,
   FeatureFlagSnapshotDTO,
+  CryptographicDeviceDirectoryDTO,
   LifecycleJobDTO,
   RequestAccountDeletionInput,
   RequestWorkspaceDeletionInput,
@@ -716,6 +717,28 @@ export class ApiClient {
       },
     );
     return data.revokedCount;
+  }
+
+  listCryptographicDevices(): Promise<CryptographicDeviceDirectoryDTO> {
+    return this.request("/e2ee/devices");
+  }
+
+  registerFoundationCryptographicDevice(input: {
+    displayName: string;
+    platform: string;
+  }): Promise<CryptographicDeviceDirectoryDTO> {
+    return this.request("/e2ee/devices", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  revokeCryptographicDevice(
+    deviceId: string,
+  ): Promise<CryptographicDeviceDirectoryDTO> {
+    return this.request(`/e2ee/devices/${deviceId}/revoke`, {
+      method: "POST",
+    });
   }
 
   disableAccount(password: string): Promise<void> {
