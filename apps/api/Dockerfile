@@ -7,7 +7,8 @@ FROM node:22-bookworm-slim
 # openssl is required by Prisma at runtime; the build toolchain is a fallback
 # in case argon2/sharp have no prebuilt binary for the target platform.
 # ffmpeg is used by the media-worker entrypoint (same image, different CMD).
-RUN apt-get update \
+RUN sed -i 's|URIs: http://deb.debian.org/debian$|URIs: http://ftp.fr.debian.org/debian|' /etc/apt/sources.list.d/debian.sources \
+  && apt-get update \
   && apt-get install -y --no-install-recommends \
     openssl \
     python3 \
