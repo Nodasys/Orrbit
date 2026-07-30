@@ -212,20 +212,18 @@ export const useStartupStore = create<StartupState>((set, get) => ({
                   bootstrap: probe.bootstrap,
                   currentRoute: get().route,
                 })
-              : get().guardRoute(
-                  resolveStartupRoute({
-                    phase,
-                    hasActiveConnection: true,
-                    bootstrap: probe.bootstrap,
-                    authStatus:
-                      authResult === "authenticated"
-                        ? "authenticated"
-                        : authResult === "unreachable"
-                          ? "loading"
-                          : "unauthenticated",
-                    userRequestedConnect: get().userRequestedConnect,
-                  }),
-                ),
+              : resolveStartupRoute({
+                  phase,
+                  hasActiveConnection: true,
+                  bootstrap: probe.bootstrap,
+                  authStatus:
+                    authResult === "authenticated"
+                      ? "authenticated"
+                      : authResult === "unreachable"
+                        ? "loading"
+                        : "unauthenticated",
+                  userRequestedConnect: get().userRequestedConnect,
+                }),
           explicitRoute: null,
           errorMessage: null,
         });
@@ -395,7 +393,9 @@ export const useStartupStore = create<StartupState>((set, get) => ({
 
   async discoverLocalInstances() {
     set({ probing: true, errorMessage: null });
-    const candidates = localDiscoveryCandidates(config.defaultApiUrl);
+    const candidates = localDiscoveryCandidates(
+      config.backend === "remote" ? "" : config.defaultApiUrl,
+    );
     const discovered: DiscoveredInstance[] = [];
     const seenInstanceIds = new Set<string>();
 

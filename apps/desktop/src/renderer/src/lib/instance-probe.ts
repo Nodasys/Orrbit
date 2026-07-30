@@ -2,6 +2,7 @@ import type { InstanceBootstrapDTO } from "@orrbit/shared";
 import {
   ORRBIT_API_COMPATIBILITY_VERSION,
   ORRBIT_PRODUCT_ID,
+  normalizeInstanceUrl,
 } from "@orrbit/shared";
 import { config } from "./config.js";
 
@@ -24,25 +25,7 @@ export interface ParsedInstanceAddress {
 const DEFAULT_TIMEOUT_MS = 8_000;
 
 export function normalizeInstanceAddress(raw: string): ParsedInstanceAddress | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-
-  try {
-    const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
-    const url = new URL(withProtocol);
-    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-    if (!url.hostname) return null;
-    const baseUrl = `${url.protocol}//${url.host}`;
-    const pathname = url.pathname.replace(/\/+$/, "");
-    const apiBaseUrl = pathname.endsWith("/api")
-      ? `${baseUrl}${pathname}`
-      : pathname
-        ? `${baseUrl}${pathname}/api`
-        : `${baseUrl}/api`;
-    return { baseUrl, apiBaseUrl };
-  } catch {
-    return null;
-  }
+  return normalizeInstanceUrl(raw, import.meta.env.DEV || config.backend === "raspberry");
 }
 
 function isBootstrapPayload(value: unknown): value is InstanceBootstrapDTO {

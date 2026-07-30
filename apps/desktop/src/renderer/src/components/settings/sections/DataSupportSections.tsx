@@ -21,10 +21,7 @@ import { useStartupStore } from "../../../store/startup.js";
 import { useUiStore } from "../../../store/ui.js";
 import { useAuthStore } from "../../../store/auth.js";
 import { useAppActivityStore } from "../../../store/app-activity.js";
-import {
-  connectionManager,
-  type ConnectionSnapshot,
-} from "../../../lib/connection-manager.js";
+import { connectionManager, type ConnectionSnapshot } from "../../../lib/connection-manager.js";
 import { offlineAccountId } from "../../../lib/offline-account.js";
 import { config } from "../../../lib/config.js";
 import { outbox } from "../../../lib/outbox.js";
@@ -117,7 +114,9 @@ export function BackupsSection() {
   };
 
   useEffect(() => {
-    void load().catch((error) => setFeedback(error instanceof Error ? error.message : "Operator data unavailable"));
+    void load().catch((error) =>
+      setFeedback(error instanceof Error ? error.message : "Operator data unavailable"),
+    );
   }, []);
 
   const run = async (name: string, action: () => Promise<unknown>) => {
@@ -158,16 +157,27 @@ export function BackupsSection() {
       )}
       <SettingsRow label="Overall system" description={`Backend ${overview?.version ?? "—"}`}>
         <span className="text-sm text-content">
-          {overview && overview.database.ok && overview.storage.ok ? "Operational" : "Attention required"}
+          {overview && overview.database.ok && overview.storage.ok
+            ? "Operational"
+            : "Attention required"}
         </span>
       </SettingsRow>
-      <SettingsRow label="PostgreSQL" description={`${overview?.database.latencyMs ?? "—"} ms · ${bytes(overview?.database.sizeBytes)}`}>
+      <SettingsRow
+        label="PostgreSQL"
+        description={`${overview?.database.latencyMs ?? "—"} ms · ${bytes(overview?.database.sizeBytes)}`}
+      >
         {state(overview?.database.ok)}
       </SettingsRow>
-      <SettingsRow label="Redis" description={`${overview?.redis.latencyMs ?? "—"} ms · rebuildable state`}>
+      <SettingsRow
+        label="Redis"
+        description={`${overview?.redis.latencyMs ?? "—"} ms · rebuildable state`}
+      >
         {state(overview?.redis.ok)}
       </SettingsRow>
-      <SettingsRow label="Storage" description={`${bytes(overview?.storage.freeBytes)} free of ${bytes(overview?.storage.totalBytes)}`}>
+      <SettingsRow
+        label="Storage"
+        description={`${bytes(overview?.storage.freeBytes)} free of ${bytes(overview?.storage.totalBytes)}`}
+      >
         {state(overview?.storage.ok)}
       </SettingsRow>
       <SettingsRow
@@ -190,13 +200,21 @@ export function BackupsSection() {
       </SettingsRow>
       <SettingsRow
         label="Latest valid backup"
-        description={latest ? `${new Date(latest.createdAt).toLocaleString()} · ${bytes(latest.archiveSizeBytes)} · ${latest.kind}` : "No valid backup exists"}
+        description={
+          latest
+            ? `${new Date(latest.createdAt).toLocaleString()} · ${bytes(latest.archiveSizeBytes)} · ${latest.kind}`
+            : "No valid backup exists"
+        }
       >
         {latest?.lastRestoreTest?.result === "passed" ? "Restore-tested" : "Verification required"}
       </SettingsRow>
       <SettingsRow
         label="Current migration"
-        description={overview?.migration ? `${overview.migration.name} · ${new Date(overview.migration.appliedAt).toLocaleString()}` : "No migration metadata"}
+        description={
+          overview?.migration
+            ? `${overview.migration.name} · ${new Date(overview.migration.appliedAt).toLocaleString()}`
+            : "No migration metadata"
+        }
       >
         {overview?.synchronization.unpublished ?? 0} sync events pending
       </SettingsRow>
@@ -227,7 +245,11 @@ export function BackupsSection() {
             size="sm"
             loading={busy === "Backup"}
             disabled={!password || Boolean(busy)}
-            onClick={() => void run("Backup", () => api.createOperationsBackup({ password, code: code || undefined }))}
+            onClick={() =>
+              void run("Backup", () =>
+                api.createOperationsBackup({ password, code: code || undefined }),
+              )
+            }
           >
             Create protected backup
           </Button>
@@ -236,7 +258,12 @@ export function BackupsSection() {
             variant="subtle"
             loading={busy === "Verification"}
             disabled={!password || !latest || Boolean(busy)}
-            onClick={() => latest && void run("Verification", () => api.verifyOperationsBackup(latest.backupId, { password, code: code || undefined }))}
+            onClick={() =>
+              latest &&
+              void run("Verification", () =>
+                api.verifyOperationsBackup(latest.backupId, { password, code: code || undefined }),
+              )
+            }
           >
             Verify latest
           </Button>
@@ -245,7 +272,12 @@ export function BackupsSection() {
             variant="subtle"
             loading={busy === "Restore test"}
             disabled={!password || !latest || Boolean(busy)}
-            onClick={() => latest && void run("Restore test", () => api.testOperationsRestore(latest.backupId, { password, code: code || undefined }))}
+            onClick={() =>
+              latest &&
+              void run("Restore test", () =>
+                api.testOperationsRestore(latest.backupId, { password, code: code || undefined }),
+              )
+            }
           >
             Isolated restore test
           </Button>
@@ -258,7 +290,9 @@ export function BackupsSection() {
               void run("Maintenance", () =>
                 api.setOperationsMaintenance({
                   enabled: !overview?.maintenance.enabled,
-                  message: overview?.maintenance.enabled ? undefined : "Scheduled server maintenance",
+                  message: overview?.maintenance.enabled
+                    ? undefined
+                    : "Scheduled server maintenance",
                   password,
                   code: code || undefined,
                 }),
@@ -276,7 +310,9 @@ export function BackupsSection() {
             .filter((alert) => alert.status === "active")
             .map((alert) => (
               <div key={alert.key} className="mb-2 rounded-md border border-border bg-bg px-3 py-2">
-                <p className="text-xs font-semibold uppercase text-content">{alert.severity}: {alert.title}</p>
+                <p className="text-xs font-semibold uppercase text-content">
+                  {alert.severity}: {alert.title}
+                </p>
                 <p className="mt-1 text-xs text-content-muted">{alert.remediation}</p>
               </div>
             ))
@@ -289,7 +325,9 @@ export function BackupsSection() {
         {reliabilityRuns.length ? (
           <div className="space-y-2">
             {reliabilityRuns.slice(0, 5).map((run) => {
-              const failed = run.scenarios.filter((scenario) => scenario.status === "failed").length;
+              const failed = run.scenarios.filter(
+                (scenario) => scenario.status === "failed",
+              ).length;
               const migration = run.scenarios.find((scenario) => scenario.category === "migration");
               const backup = run.scenarios.find((scenario) => scenario.category === "backup");
               return (
@@ -301,11 +339,12 @@ export function BackupsSection() {
                       </p>
                       <p className="mt-1 text-xs text-content-muted">
                         {new Date(run.completedAt).toLocaleString()} · build {run.build} ·{" "}
-                        {run.commit.slice(0, 8)} · {(run.durationMs / 1000).toFixed(1)} s ·{" "}
-                        {failed} failed
+                        {run.commit.slice(0, 8)} · {(run.durationMs / 1000).toFixed(1)} s · {failed}{" "}
+                        failed
                       </p>
                       <p className="mt-1 text-xs text-content-muted">
-                        Migration {migration?.status ?? "not run"} · backup {backup?.status ?? "not run"}
+                        Migration {migration?.status ?? "not run"} · backup{" "}
+                        {backup?.status ?? "not run"}
                         {run.regressions.length
                           ? ` · ${run.regressions.length} performance regression(s)`
                           : ""}
@@ -322,7 +361,9 @@ export function BackupsSection() {
                               setSelectedLog({ runId: run.runId, lines: detail.sanitizedLog }),
                             )
                             .catch((error) =>
-                              setFeedback(error instanceof Error ? error.message : "Log unavailable"),
+                              setFeedback(
+                                error instanceof Error ? error.message : "Log unavailable",
+                              ),
                             )
                         }
                       >
@@ -363,7 +404,12 @@ export function BackupsSection() {
       </SettingsRow>
       <SettingsRow
         label="Recent deployments"
-        description={overview?.deployments.slice(0, 3).map((item) => `${item.targetVersion}: ${item.status}`).join(" · ") || "No deployment history"}
+        description={
+          overview?.deployments
+            .slice(0, 3)
+            .map((item) => `${item.targetVersion}: ${item.status}`)
+            .join(" · ") || "No deployment history"
+        }
       >
         {overview?.deployments.length ?? 0}
       </SettingsRow>
@@ -375,7 +421,12 @@ export function BackupsSection() {
       </SettingsRow>
       <SettingsRow
         label="Backup history"
-        description={backups.slice(0, 5).map((backup) => `${backup.backupId} (${backup.kind})`).join(" · ") || "Empty"}
+        description={
+          backups
+            .slice(0, 5)
+            .map((backup) => `${backup.backupId} (${backup.kind})`)
+            .join(" · ") || "Empty"
+        }
       >
         {backups.length}
       </SettingsRow>
@@ -395,9 +446,7 @@ export function DiagnosticsSection() {
   const policy = useAppActivityStore((s) => s.policy);
   const setSettingsSection = useUiStore((s) => s.setSettingsSection);
   const [snapshot, setSnapshot] = useState<DiagnosticsSnapshot | null>(null);
-  const [connection, setConnection] = useState<ConnectionSnapshot>(
-    connectionManager.getState(),
-  );
+  const [connection, setConnection] = useState<ConnectionSnapshot>(connectionManager.getState());
   const [offline, setOffline] = useState<OfflineAccountState | null>(null);
   const [update, setUpdate] = useState<DesktopUpdateStatus | null>(null);
   const [shortcut, setShortcut] = useState<GlobalShortcutStatus | null>(null);
@@ -410,18 +459,19 @@ export function DiagnosticsSection() {
   const testAbort = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    const load = () => void Promise.all([
-      window.orrbit.diagnostics.get().then(setSnapshot),
-      window.orrbit.recovery.get().then(setRecovery),
-      window.orrbit.updates?.getStatus().then(setUpdate),
-      window.orrbit.globalShortcut.get().then(setShortcut),
-      user
-        ? window.orrbit.offline
-            .load(offlineAccountId(user.id))
-            .then(setOffline)
-            .catch(() => setOffline(null))
-        : Promise.resolve(),
-    ]);
+    const load = () =>
+      void Promise.all([
+        window.orrbit.diagnostics.get().then(setSnapshot),
+        window.orrbit.recovery.get().then(setRecovery),
+        window.orrbit.updates?.getStatus().then(setUpdate),
+        window.orrbit.globalShortcut.get().then(setShortcut),
+        user
+          ? window.orrbit.offline
+              .load(offlineAccountId(user.id))
+              .then(setOffline)
+              .catch(() => setOffline(null))
+          : Promise.resolve(),
+      ]);
     load();
     const stopConnection = connectionManager.subscribe(setConnection);
     const stopOutbox = outbox.subscribe(() => setQueueVersion((value) => value + 1));
@@ -442,8 +492,7 @@ export function DiagnosticsSection() {
     return {
       ...metrics,
       drafts: offline?.drafts.length ?? 0,
-      pendingAttachments:
-        metrics.pendingAttachments + (offline?.attachments.length ?? 0),
+      pendingAttachments: metrics.pendingAttachments + (offline?.attachments.length ?? 0),
       interruptedTransfers:
         offline?.attachments.filter((attachment) => attachment.missing).length ?? 0,
     };
@@ -513,7 +562,9 @@ export function DiagnosticsSection() {
         {t("desktopSystems.diagnostics.application")}
       </h3>
       <SettingsRow label={t("desktopSystems.diagnostics.version")}>
-        {snapshot ? `${snapshot.application.version} · ${snapshot.application.channel}` : t("desktopSystems.status.checking")}
+        {snapshot
+          ? `${snapshot.application.version} · ${snapshot.application.channel}`
+          : t("desktopSystems.status.checking")}
       </SettingsRow>
       <SettingsRow label={t("desktopSystems.diagnostics.environment")}>
         {snapshot
@@ -590,9 +641,9 @@ export function DiagnosticsSection() {
           variant="subtle"
           disabled={messageMetrics.failed === 0}
           onClick={() =>
-            void outbox.retryAllFailed().then((count) =>
-              setFeedback(t("desktopSystems.diagnostics.retried", { count })),
-            )
+            void outbox
+              .retryAllFailed()
+              .then((count) => setFeedback(t("desktopSystems.diagnostics.retried", { count })))
           }
         >
           {t("desktopSystems.diagnostics.retry")}
@@ -660,9 +711,11 @@ export function DiagnosticsSection() {
         <Button
           size="sm"
           variant="subtle"
-          onClick={() => void connectionManager.recoverNow().then(() =>
-            setFeedback(t("desktopSystems.diagnostics.reconnectComplete")),
-          )}
+          onClick={() =>
+            void connectionManager
+              .recoverNow()
+              .then(() => setFeedback(t("desktopSystems.diagnostics.reconnectComplete")))
+          }
         >
           {t("desktopSystems.diagnostics.reconnect")}
         </Button>
@@ -675,9 +728,9 @@ export function DiagnosticsSection() {
           size="sm"
           variant="subtle"
           onClick={() =>
-            void window.orrbit.diagnostics.repair("runtime-caches").then(() =>
-              setFeedback(t("desktopSystems.diagnostics.cacheRepaired")),
-            )
+            void window.orrbit.diagnostics
+              .repair("runtime-caches")
+              .then(() => setFeedback(t("desktopSystems.diagnostics.cacheRepaired")))
           }
         >
           {t("desktopSystems.diagnostics.repair")}
@@ -685,24 +738,32 @@ export function DiagnosticsSection() {
       </SettingsRow>
       <SettingsRow label={t("desktopSystems.diagnostics.logs")}>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="subtle" onClick={() => void window.orrbit.diagnostics.openLogs()}>
+          <Button
+            size="sm"
+            variant="subtle"
+            onClick={() => void window.orrbit.diagnostics.openLogs()}
+          >
             {t("desktopSystems.diagnostics.openLogs")}
           </Button>
           <Button
             size="sm"
             variant="subtle"
-            onClick={() => void window.orrbit.diagnostics.clearOldLogs().then(() =>
-              setFeedback(t("desktopSystems.diagnostics.oldLogsCleared")),
-            )}
+            onClick={() =>
+              void window.orrbit.diagnostics
+                .clearOldLogs()
+                .then(() => setFeedback(t("desktopSystems.diagnostics.oldLogsCleared")))
+            }
           >
             {t("desktopSystems.diagnostics.clearOldLogs")}
           </Button>
           <Button
             size="sm"
             variant="subtle"
-            onClick={() => void window.orrbit.diagnostics.setVerbose(
-              !(snapshot?.logging.verboseUntil),
-            ).then(() => window.orrbit.diagnostics.get().then(setSnapshot))}
+            onClick={() =>
+              void window.orrbit.diagnostics
+                .setVerbose(!snapshot?.logging.verboseUntil)
+                .then(() => window.orrbit.diagnostics.get().then(setSnapshot))
+            }
           >
             {snapshot?.logging.verboseUntil
               ? t("desktopSystems.diagnostics.disableVerbose")
@@ -710,15 +771,21 @@ export function DiagnosticsSection() {
           </Button>
         </div>
       </SettingsRow>
-      <SettingsRow label={recovery?.safeMode
-        ? t("desktopSystems.diagnostics.restartNormal")
-        : t("desktopSystems.diagnostics.restartSafe")}>
+      <SettingsRow
+        label={
+          recovery?.safeMode
+            ? t("desktopSystems.diagnostics.restartNormal")
+            : t("desktopSystems.diagnostics.restartSafe")
+        }
+      >
         <Button
           size="sm"
           variant="subtle"
-          onClick={() => void (recovery?.safeMode
-            ? window.orrbit.recovery.restartNormal()
-            : window.orrbit.recovery.restartSafeOnce())}
+          onClick={() =>
+            void (recovery?.safeMode
+              ? window.orrbit.recovery.restartNormal()
+              : window.orrbit.recovery.restartSafeOnce())
+          }
         >
           {t("desktopSystems.diagnostics.restart")}
         </Button>
@@ -761,7 +828,11 @@ export function DiagnosticsSection() {
         </details>
       )}
       {feedback && (
-        <p className="border-t border-border px-4 py-2 text-xs text-content-muted" role="status" aria-live="polite">
+        <p
+          className="border-t border-border px-4 py-2 text-xs text-content-muted"
+          role="status"
+          aria-live="polite"
+        >
           {feedback}
         </p>
       )}
@@ -1104,7 +1175,9 @@ export function ReportProblemSection() {
           >
             Copy report
           </Button>
-          {sent && <span className="text-xs text-content-muted">Report copied to the clipboard.</span>}
+          {sent && (
+            <span className="text-xs text-content-muted">Report copied to the clipboard.</span>
+          )}
         </div>
       </div>
       <SectionNavLink
@@ -1144,7 +1217,7 @@ export function AboutSection() {
       `Electron ${metadata.electronVersion}`,
       `Platform ${metadata.platform}`,
       `Channel ${metadata.isPackaged ? "production" : "development"}`,
-      activeConnection?.baseUrl ? `Instance ${activeConnection.baseUrl}` : null,
+      activeConnection ? `Instance ${activeConnection.instanceName ?? "Orrbit"}` : null,
     ]
       .filter(Boolean)
       .join("\n");
@@ -1163,9 +1236,7 @@ export function AboutSection() {
           <div className="flex flex-col items-center gap-3 text-center">
             <OrrbitLogo size={56} className="rounded-xl" />
             <div>
-              <h2 className="text-lg font-semibold text-content">
-                {metadata?.name ?? "Orrbit"}
-              </h2>
+              <h2 className="text-lg font-semibold text-content">{metadata?.name ?? "Orrbit"}</h2>
               <p className="mt-1 max-w-md text-sm text-content-muted">
                 Team messaging for workspaces you host or join — channels, DMs, and operations in
                 one desktop app.
@@ -1187,12 +1258,17 @@ export function AboutSection() {
                 Support
               </Button>
             </div>
-            <p className="mt-3 text-[11px] text-content-faint">{PUBLISHER_PLACEHOLDERS.copyright}</p>
+            <p className="mt-3 text-[11px] text-content-faint">
+              {PUBLISHER_PLACEHOLDERS.copyright}
+            </p>
           </div>
         )}
       </section>
 
-      <SettingsSection title="Technical information" description="Safe details for support — no secrets.">
+      <SettingsSection
+        title="Technical information"
+        description="Safe details for support — no secrets."
+      >
         <SettingsRow label="Details">
           <Button size="sm" variant="ghost" onClick={() => setTechOpen((open) => !open)}>
             {techOpen ? "Hide" : "Show"}
@@ -1201,8 +1277,10 @@ export function AboutSection() {
         {techOpen && metadata && (
           <>
             <SettingsRow label="Electron">{metadata.electronVersion}</SettingsRow>
-            {activeConnection?.baseUrl && (
-              <SettingsRow label="Instance">{activeConnection.baseUrl}</SettingsRow>
+            {activeConnection && (
+              <SettingsRow label="Instance">
+                {activeConnection.instanceName ?? "Orrbit"}
+              </SettingsRow>
             )}
             <SettingsRow label="Copy technical information">
               <Button
@@ -1328,7 +1406,10 @@ export function OpenSourceLicensesSection() {
     >
       <ul className="space-y-2">
         {deps.map((dep) => (
-          <li key={dep.name} className="flex justify-between gap-3 border-b border-border-subtle pb-2">
+          <li
+            key={dep.name}
+            className="flex justify-between gap-3 border-b border-border-subtle pb-2"
+          >
             <span className="text-content">{dep.name}</span>
             <span className="text-xs text-content-faint">{dep.license}</span>
           </li>
@@ -1343,10 +1424,7 @@ export function OpenSourceLicensesSection() {
 
 export function ThirdPartyNoticesSection() {
   return (
-    <LegalPageShell
-      title="Third-party notices"
-      description="Bundled assets, fonts, and services."
-    >
+    <LegalPageShell title="Third-party notices" description="Bundled assets, fonts, and services.">
       <p>UI fonts and icon assets are used under their respective licenses.</p>
       <p>Emoji data may include third-party emoji datasets where bundled.</p>
       <p className="text-xs text-content-faint">
@@ -1396,10 +1474,7 @@ export function LegalInformationSection() {
 
 export function ConnectionsSection() {
   return (
-    <SettingsSection
-      title="Connections"
-      description="Third-party apps linked to your account."
-    >
+    <SettingsSection title="Connections" description="Third-party apps linked to your account.">
       <ComingLaterRow label="Connected apps" reason={featureReason("connectedApps")} />
     </SettingsSection>
   );

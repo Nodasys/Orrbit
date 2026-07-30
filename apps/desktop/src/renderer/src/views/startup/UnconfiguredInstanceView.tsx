@@ -11,7 +11,7 @@ export function UnconfiguredInstanceView() {
     <StartupLayout
       title={t("startup.unconfigured.title")}
       description={t("startup.unconfigured.description")}
-      instanceLabel={activeConnection?.instanceName ?? activeConnection?.baseUrl ?? null}
+      instanceLabel={activeConnection?.instanceName ?? "Orrbit"}
     >
       <div className="flex flex-col gap-3">
         <Button className="w-full" onClick={() => openSetup()}>

@@ -26,7 +26,7 @@ export function ConnectionErrorView() {
     <StartupLayout
       title={title}
       description={description}
-      instanceLabel={activeConnection?.baseUrl ?? null}
+      instanceLabel={activeConnection?.instanceName ?? "Orrbit"}
     >
       <div className="flex flex-col gap-3">
         <Button className="w-full" onClick={() => void retryDetection()}>

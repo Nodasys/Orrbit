@@ -6,9 +6,9 @@ export default defineConfig(({ mode }) => {
   const repoRoot = resolve(__dirname, "../..");
   const env = loadEnv(mode, repoRoot, "VITE_");
 
-  const apiUrl = env.VITE_API_URL ?? "http://localhost:4000";
+  const apiUrl = env.VITE_API_URL ?? "https://vmi3475237.contaboserver.net";
   const socketUrl = env.VITE_SOCKET_URL ?? apiUrl;
-  const backend = env.VITE_ORRBIT_BACKEND ?? "local";
+  const backend = env.VITE_ORRBIT_BACKEND ?? "remote";
 
   return {
     envDir: repoRoot,

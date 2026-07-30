@@ -4,7 +4,7 @@
 interface ImportMetaEnv {
   readonly VITE_API_URL?: string;
   readonly VITE_SOCKET_URL?: string;
-  readonly VITE_ORRBIT_BACKEND?: "local" | "raspberry";
+  readonly VITE_ORRBIT_BACKEND?: "local" | "raspberry" | "remote";
 }
 
 interface ImportMeta {

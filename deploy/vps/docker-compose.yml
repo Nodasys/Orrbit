@@ -1,0 +1,163 @@
+name: orrbit
+
+services:
+  postgres:
+    image: postgres:16.10-alpine
+    container_name: orrbit-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-orrbit}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-orrbit}
+    volumes:
+      - ${ORRBIT_DATA_DIR:?ORRBIT_DATA_DIR is required}/postgres:/var/lib/postgresql/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-orrbit} -d ${POSTGRES_DB:-orrbit}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    mem_limit: 2g
+    security_opt: [no-new-privileges:true]
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  redis:
+    image: redis:7.4.5-alpine
+    container_name: orrbit-redis
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --requirepass
+      - ${REDIS_PASSWORD}
+      - --maxmemory
+      - 512mb
+      - --maxmemory-policy
+      - noeviction
+    volumes:
+      - ${ORRBIT_DATA_DIR}/redis:/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 640m
+    security_opt: [no-new-privileges:true]
+    logging: *logging
+
+  api:
+    build:
+      context: ../..
+      dockerfile: apps/api/Dockerfile
+    image: orrbit-api:${ORRBIT_RELEASE:-current}
+    container_name: orrbit-api
+    restart: unless-stopped
+    stop_grace_period: 60s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file: ["${ORRBIT_CONFIG_DIR:?ORRBIT_CONFIG_DIR is required}/.env"]
+    environment:
+      NODE_ENV: production
+      API_HOST: 0.0.0.0
+      API_PORT: 4000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-orrbit}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-orrbit}?schema=public
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      MEDIA_INLINE_PROCESSING: "false"
+      MEDIA_WORKER_ID: vps-api
+    expose: ["4000"]
+    volumes:
+      - ${ORRBIT_DATA_DIR}/uploads:/app/apps/api/storage/uploads
+      - ${ORRBIT_DATA_DIR}/backups:/app/apps/api/storage/backups
+      - ${ORRBIT_CONFIG_DIR}/backup-passphrase:/run/orrbit/backup-passphrase:ro
+      - ${ORRBIT_CONFIG_DIR}/.env:/run/orrbit/config.env:ro
+      - ./docker-compose.yml:/run/orrbit/deploy.yml:ro
+      - ${ORRBIT_DATA_DIR}/reliability:/data/reliability:ro
+    networks: [app, data]
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"fetch('http://127.0.0.1:4000/health').then(r=>r.json()).then(j=>process.exit(j.status==='ok'?0:1)).catch(()=>process.exit(1))\"",
+        ]
+      interval: 20s
+      timeout: 10s
+      retries: 6
+      start_period: 60s
+    mem_limit: 1536m
+    security_opt: [no-new-privileges:true]
+    logging: *logging
+    command: ["sh", "-c", "npx prisma migrate deploy && npx tsx src/server.ts"]
+
+  media-worker:
+    image: orrbit-api:${ORRBIT_RELEASE:-current}
+    container_name: orrbit-media-worker
+    restart: unless-stopped
+    stop_grace_period: 60s
+    depends_on:
+      api:
+        condition: service_healthy
+    env_file: ["${ORRBIT_CONFIG_DIR}/.env"]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-orrbit}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-orrbit}?schema=public
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      MEDIA_INLINE_PROCESSING: "false"
+      MEDIA_WORKER_ID: vps-media-worker
+      ORRBIT_MEDIA_WORKER: "1"
+    volumes:
+      - ${ORRBIT_DATA_DIR}/uploads:/app/apps/api/storage/uploads
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "kill -0 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    mem_limit: 2560m
+    security_opt: [no-new-privileges:true]
+    logging: *logging
+    command: ["npx", "tsx", "src/modules/media/worker/main.ts"]
+
+  caddy:
+    image: caddy:2.10.2-alpine
+    container_name: orrbit-caddy
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      ORRBIT_DOMAIN: ${ORRBIT_DOMAIN:?ORRBIT_DOMAIN is required}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${ORRBIT_DATA_DIR}/caddy/data:/data
+      - ${ORRBIT_DATA_DIR}/caddy/config:/config
+    networks: [app]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    mem_limit: 256m
+    security_opt: [no-new-privileges:true]
+    logging: *logging
+
+networks:
+  app:
+  data:
+    internal: true

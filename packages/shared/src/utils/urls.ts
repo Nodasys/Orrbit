@@ -30,6 +30,41 @@ export function isSafeExternalUrl(value: string): boolean {
   }
 }
 
+export function normalizeInstanceUrl(
+  raw: string,
+  allowInsecureRemote = false,
+): { baseUrl: string; apiBaseUrl: string } | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  try {
+    const explicitProtocol = /^https?:\/\//i.test(trimmed);
+    const url = new URL(
+      explicitProtocol ? trimmed : `${allowInsecureRemote ? "http" : "https"}://${trimmed}`,
+    );
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+    if (
+      url.protocol !== "https:" &&
+      !(url.protocol === "http:" && (local || allowInsecureRemote))
+    ) {
+      return null;
+    }
+    if (!url.hostname || url.username || url.password || url.search || url.hash) return null;
+    if (!explicitProtocol && local) url.protocol = "http:";
+
+    const baseUrl = `${url.protocol}//${url.host}`;
+    const pathname = url.pathname.replace(/\/+$/, "");
+    const apiBaseUrl = pathname.endsWith("/api")
+      ? `${baseUrl}${pathname}`
+      : pathname
+        ? `${baseUrl}${pathname}/api`
+        : `${baseUrl}/api`;
+    return { baseUrl, apiBaseUrl };
+  } catch {
+    return null;
+  }
+}
+
 export function splitTextWithUrls(text: string): Array<{ type: "text" | "url"; value: string }> {
   const segments: Array<{ type: "text" | "url"; value: string }> = [];
   let lastIndex = 0;

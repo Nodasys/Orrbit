@@ -14,9 +14,7 @@ type EntryMode = "login" | "register" | "recovery" | "verify" | "invitation";
 export function EntryAuthView({ mode }: { mode: EntryMode }) {
   const startup = useStartupStore();
   const instanceName =
-    startup.bootstrap?.instanceName ??
-    startup.activeConnection?.instanceName ??
-    startup.activeConnection?.baseUrl;
+    startup.bootstrap?.instanceName ?? startup.activeConnection?.instanceName ?? "Orrbit";
   if (mode === "register") return <RegisterForm instanceName={instanceName} />;
   if (mode === "recovery") return <RecoveryForm instanceName={instanceName} />;
   if (mode === "verify") return <VerificationView instanceName={instanceName} />;

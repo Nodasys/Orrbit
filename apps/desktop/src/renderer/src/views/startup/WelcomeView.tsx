@@ -22,7 +22,7 @@ export function WelcomeView() {
     <StartupLayout
       title={t("startup.welcome.title")}
       description={t("startup.welcome.description")}
-      instanceLabel={activeConnection?.instanceName ?? activeConnection?.baseUrl ?? null}
+      instanceLabel={activeConnection?.instanceName ?? "Orrbit"}
     >
       <div className="flex flex-col gap-3">
         {configured && (

@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/Button.js";
 import { Input } from "../../components/ui/Input.js";
 import { useStartupStore } from "../../store/startup.js";
-import { config } from "../../lib/config.js";
 import { StartupLayout } from "./StartupLayout.js";
 
 export function ConnectView() {
@@ -17,7 +16,7 @@ export function ConnectView() {
     selectDiscoveredInstance,
     openWelcome,
   } = useStartupStore();
-  const [address, setAddress] = useState(config.defaultApiUrl.replace(/^https?:\/\//, ""));
+  const [address, setAddress] = useState("");
 
   useEffect(() => {
     void discoverLocalInstances();
@@ -61,7 +60,6 @@ export function ConnectView() {
               className="flex w-full flex-col rounded-lg border border-border px-3 py-2 text-left hover:border-brand"
             >
               <span className="text-sm font-medium text-content">{instance.label}</span>
-              <span className="text-xs text-content-muted">{instance.baseUrl}</span>
               <span className="text-xs text-content-muted">
                 {instance.bootstrap.configured
                   ? t("startup.connect.configured")

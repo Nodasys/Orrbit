@@ -1,0 +1,24 @@
+{$ORRBIT_DOMAIN} {
+	encode zstd gzip
+
+	request_body {
+		max_size 110MB
+	}
+
+	header {
+		-Server
+		-Via
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), geolocation=(), microphone=()"
+	}
+
+	reverse_proxy api:4000
+
+	log {
+		output stdout
+		format json
+	}
+}
