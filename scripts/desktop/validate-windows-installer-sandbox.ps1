@@ -38,6 +38,10 @@ $configuration = @"
 Set-Content -LiteralPath $configPath -Value $configuration -Encoding utf8
 
 $sandbox = $null
+$existingSandboxPids = @(
+  Get-Process -Name "WindowsSandboxRemoteSession" -ErrorAction SilentlyContinue |
+    ForEach-Object Id
+)
 try {
   $sandboxExecutable = Join-Path $env:WINDIR "System32\WindowsSandbox.exe"
   if (-not (Test-Path -LiteralPath $sandboxExecutable)) {
@@ -63,10 +67,15 @@ try {
       Write-Host "Windows Sandbox installer lifecycle validation passed."
       return
     }
-    if ($sandbox.HasExited) {
-      throw "Windows Sandbox exited before validation completed (exit $($sandbox.ExitCode))"
+    $sessions = @(
+      Get-Process -Name "WindowsSandboxRemoteSession" -ErrorAction SilentlyContinue |
+        Where-Object { $_.Id -notin $existingSandboxPids }
+    )
+    $lastObserved = if ($sessions.Count) {
+      "Sandbox session $($sessions[0].Id) is running"
+    } else {
+      "waiting for the Sandbox session"
     }
-    $lastObserved = "Sandbox process $($sandbox.Id) is running"
     Start-Sleep -Seconds 1
   }
   throw "Windows Sandbox validation timed out after 6 minutes. Last observed: $lastObserved"
@@ -75,6 +84,12 @@ try {
     $sandbox.CloseMainWindow() | Out-Null
     if (-not $sandbox.WaitForExit(10000)) { Stop-Process -Id $sandbox.Id -Force }
   }
+  Get-Process -Name "WindowsSandboxRemoteSession" -ErrorAction SilentlyContinue |
+    Where-Object { $_.Id -notin $existingSandboxPids } |
+    ForEach-Object {
+      $_.CloseMainWindow() | Out-Null
+      if (-not $_.WaitForExit(10000)) { Stop-Process -Id $_.Id -Force }
+    }
   if (Test-Path -LiteralPath $resultDirectory) {
     Remove-Item -LiteralPath $resultDirectory -Recurse -Force
   }
