@@ -43,5 +43,3 @@ jobs:
         run: npm run typecheck --workspace @orrbit/desktop
       - name: Run desktop integration, reliability, and systems tests
         run: npm run test:desktop
-      - name: Verify package boundaries
-        run: npm run security:package-boundary

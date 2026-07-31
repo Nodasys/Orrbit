@@ -72,7 +72,7 @@ jobs:
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_KEY_PASSWORD }}
         run: npm run dist:win --workspace @orrbit/desktop
       - name: Verify package boundaries
-        run: npm run security:package-boundary
+        run: npm run security:package-boundary:check
       - name: Validate Windows installer lifecycle
         shell: pwsh
         run: ./scripts/desktop/validate-windows-installer.ps1

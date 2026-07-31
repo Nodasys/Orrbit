@@ -49,6 +49,9 @@ npm test
 ```
 
 Use `npm run test:backend` and `npm run test:desktop` for the focused suites.
+`npm run security:package-boundary` builds a local unpacked desktop package
+before scanning it; packaging workflows use the check-only variant after their
+installer build.
 
 ## Windows packages and public releases
 
