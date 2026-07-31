@@ -81,7 +81,7 @@ export async function verifyUpdatePackage(input: {
           "-NoProfile",
           "-NonInteractive",
           "-Command",
-          `(Get-AuthenticodeSignature -LiteralPath '${escaped}').Status`,
+          `Import-Module "$PSHOME\\Modules\\Microsoft.PowerShell.Security\\Microsoft.PowerShell.Security.psd1"; (Get-AuthenticodeSignature -LiteralPath '${escaped}').Status`,
         ],
         { windowsHide: true, timeout: 15_000 },
       );

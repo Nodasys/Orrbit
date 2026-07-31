@@ -1,6 +1,8 @@
-# Orrbit release checklist
+# Self-hosted instance release checklist
 
-Use this checklist before publishing a release to any update channel.
+Use this checklist for `.tar.gz` packages installed by the update worker.
+Windows application releases use
+[`npm run release`](./desktop-releases.md) and its mandatory automated gates.
 
 ## Version and code
 
@@ -22,14 +24,6 @@ Use this checklist before publishing a release to any update channel.
 - [ ] Compute checksum: `npm run update:hash -- <version>`
 - [ ] Sign package (production): `npm run update:sign -- <version> --key /secure/path/release.key`
 - [ ] Verify package size matches manifest `packageSizeBytes`
-- [ ] Run `npm run security:package-boundary`; the isolated protocol spike must
-      be absent from packaged files and `app.asar`
-- [ ] Verify the Windows executable and installer Authenticode status is
-      `Valid`; an unsigned development package is not release evidence
-- [ ] Run `ORRBIT_PUBLIC_RELEASE=true npm run desktop:signing-readiness`,
-      build the exact artifact, then run `npm run desktop:validate-installer`
-- [ ] Attach `windows-installer-validation.json` and match its SHA-256 to the
-      published installer
 
 ## Manifest
 

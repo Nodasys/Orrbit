@@ -109,4 +109,17 @@ describe("update package verification", () => {
     });
     assert.deepEqual(res, { ok: true });
   });
+
+  test("Authenticode rejects an unsigned package on Windows", {
+    skip: process.platform !== "win32",
+  }, async () => {
+    const res = await verifyUpdatePackage({
+      filePath: pkgPath,
+      expectedSha256: goodSha,
+      signatureBase64: null,
+      publicKeyPem: null,
+      requireAuthenticode: true,
+    });
+    assert.deepEqual(res, { ok: false, reason: "untrusted_authenticode" });
+  });
 });
