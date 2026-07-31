@@ -1721,6 +1721,30 @@
       "description": "Waiting for Orrbit to start…",
       "working": "Checking connection…"
     },
+    "progress": {
+      "initializing": "Preparing the desktop application…",
+      "renderer_startup": "Preparing the desktop application…",
+      "loading_configuration": "Loading your Orrbit configuration…",
+      "connecting_to_instance": "Connecting to your Orrbit server…",
+      "checking_compatibility": "Checking server compatibility…",
+      "restoring_session": "Restoring your session…",
+      "loading_account": "Loading your account…",
+      "loading_workspaces": "Loading your workspaces…",
+      "preparing_local_data": "Preparing local data…",
+      "application_shell": "Opening Orrbit…",
+      "ready": "Orrbit is ready."
+    },
+    "recovery": {
+      "failedStage": "Startup stopped while: {{stage}}",
+      "openLogs": "Open logs",
+      "copyDiagnostics": "Copy diagnostics",
+      "copied": "Copied",
+      "safeMode": "Start in safe mode",
+      "repairCaches": "Repair UI cache",
+      "repairConfirm": "Reset disposable UI and runtime caches? Sessions, drafts, messages, and account data will not be removed.",
+      "signOut": "Sign out",
+      "quit": "Quit Orrbit"
+    },
     "errors": {
       "unreachableTitle": "Connection problem",
       "unreachableDescription": "Orrbit could not reach this instance.",
@@ -2402,6 +2426,7 @@
       "notificationsExplanation": "Orrbit asks for notification permission only after you choose to enable it.",
       "enableNotifications": "Enable notifications",
       "workspaceName": "Workspace name (optional)",
+      "workspaceNameWhitespace": "Enter a workspace name or leave this field empty.",
       "createWorkspace": "Create workspace and finish"
     },
     "registrationPolicy": {

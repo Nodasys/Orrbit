@@ -192,6 +192,28 @@ export interface DiagnosticsSnapshot {
   };
 }
 
+export type StartupDiagnosticStage =
+  | "main_process"
+  | "preload_ready"
+  | "renderer_startup"
+  | "loading_configuration"
+  | "connecting_to_instance"
+  | "checking_compatibility"
+  | "restoring_session"
+  | "loading_account"
+  | "loading_workspaces"
+  | "preparing_local_data"
+  | "application_shell"
+  | "ready";
+
+export interface StartupDiagnosticEvent {
+  process: "preload" | "renderer";
+  stage: StartupDiagnosticStage;
+  outcome: "started" | "succeeded" | "failed" | "timed_out";
+  durationMs: number;
+  errorCategory?: string;
+}
+
 export interface E2eeFoundationStatus {
   storage: "uninitialized" | "ready" | "unavailable" | "corrupt";
   accountCount: number;

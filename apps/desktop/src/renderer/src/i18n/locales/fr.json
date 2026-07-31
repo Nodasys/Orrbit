@@ -1647,6 +1647,30 @@
       "description": "En attente du démarrage d’Orrbit…",
       "working": "Vérification de la connexion…"
     },
+    "progress": {
+      "initializing": "Préparation de l’application…",
+      "renderer_startup": "Préparation de l’application…",
+      "loading_configuration": "Chargement de votre configuration Orrbit…",
+      "connecting_to_instance": "Connexion à votre serveur Orrbit…",
+      "checking_compatibility": "Vérification de la compatibilité du serveur…",
+      "restoring_session": "Restauration de votre session…",
+      "loading_account": "Chargement de votre compte…",
+      "loading_workspaces": "Chargement de vos espaces…",
+      "preparing_local_data": "Préparation des données locales…",
+      "application_shell": "Ouverture d’Orrbit…",
+      "ready": "Orrbit est prêt."
+    },
+    "recovery": {
+      "failedStage": "Le démarrage s’est arrêté pendant : {{stage}}",
+      "openLogs": "Ouvrir les journaux",
+      "copyDiagnostics": "Copier les diagnostics",
+      "copied": "Copié",
+      "safeMode": "Démarrer en mode sans échec",
+      "repairCaches": "Réparer le cache d’interface",
+      "repairConfirm": "Réinitialiser les caches jetables de l’interface et d’exécution ? Les sessions, brouillons, messages et données du compte ne seront pas supprimés.",
+      "signOut": "Se déconnecter",
+      "quit": "Quitter Orrbit"
+    },
     "errors": {
       "unreachableTitle": "Problème de connexion",
       "unreachableDescription": "Orrbit n’a pas pu joindre cette instance.",
@@ -2267,6 +2291,7 @@
       "notificationsExplanation": "Orrbit demande l’autorisation uniquement après votre choix d’activer les notifications.",
       "enableNotifications": "Activer les notifications",
       "workspaceName": "Nom de l’espace (facultatif)",
+      "workspaceNameWhitespace": "Saisissez un nom d’espace ou laissez ce champ vide.",
       "createWorkspace": "Créer l’espace et terminer"
     },
     "registrationPolicy": {

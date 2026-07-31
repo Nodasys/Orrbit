@@ -185,8 +185,8 @@ export function DmMessageItem({
         if (moveMessageFocus(event.currentTarget, event.key)) event.preventDefault();
       }}
       className={cn(
-        "group flex gap-3 px-4 hover:bg-bg-hover/45",
-        compact ? "py-0.5" : "pb-1 pt-3",
+        "group relative flex gap-3 px-3 hover:bg-bg-raised/60",
+        compact ? "mt-1 py-0.5" : "mt-4 pt-0.5 first:mt-0",
         highlighted && "rounded-md bg-brand/10",
         selected && "rounded-md bg-brand/15",
       )}
@@ -206,11 +206,21 @@ export function DmMessageItem({
           {selected ? "✓" : ""}
         </button>
       )}
-      {compact ? (
-        <span className="w-8 shrink-0" aria-hidden />
-      ) : (
-        <Avatar name={senderName} avatarUrl={message.sender?.avatarUrl} size={32} />
-      )}
+      <div className="w-9 shrink-0">
+        {compact ? (
+          <time
+            dateTime={message.createdAt}
+            className="hidden pt-1 text-[10px] leading-5 text-content-faint group-hover:block group-focus-within:block"
+          >
+            {new Date(message.createdAt).toLocaleTimeString(undefined, {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </time>
+        ) : (
+          <Avatar name={senderName} avatarUrl={message.sender?.avatarUrl} size={36} />
+        )}
+      </div>
       <div className="min-w-0 flex-1">
         {!compact && (
           <p className="mb-0.5 flex items-baseline gap-2">
@@ -346,60 +356,18 @@ export function DmMessageItem({
             ))}
           </div>
         )}
-        <div className="mt-1 flex items-center gap-2 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
-          {!deleted && (
-            <button
-              type="button"
-              className="text-[10px] text-content-faint hover:text-content"
-              onClick={() => setReplyTarget(conversationId, message)}
-            >
-              {t("dm.reply")}
-            </button>
-          )}
-          {!deleted && (
-            <EmojiPickerPopover
-              open={reactionPickerOpen}
-              onClose={() => setReactionPickerOpen(false)}
-              mode="react"
-              onSelect={(emoji) => {
-                void toggleReaction(conversationId, message.id, emoji);
-                setReactionPickerOpen(false);
-              }}
-            >
-              <button
-                type="button"
-                className="inline-flex items-center gap-0.5 text-[10px] text-content-faint hover:text-content"
-                onClick={() => setReactionPickerOpen((open) => !open)}
-                aria-label={t("message.addReaction")}
-              >
-                <Icon name="smile" size={12} />
-                {t("message.addReaction")}
-              </button>
-            </EmojiPickerPopover>
-          )}
-          {message.deliveryState === "failed" && message.clientMessageId && (
-            <>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-auto px-1 py-0 text-[10px] text-danger"
-                onClick={() => retryMessage(conversationId, message.clientMessageId!)}
-              >
-                {t("common.retry")}
-              </Button>
-              <button
-                type="button"
-                className="text-[10px] text-content-faint hover:text-danger"
-                onClick={() => cancelPendingMessage(message.clientMessageId!)}
-              >
-                {t("common.cancel")}
-              </button>
-            </>
-          )}
-          {message.deliveryState === "pending" && (
-            <>
-              <span className="text-[10px] text-content-faint">{t("common.sending")}</span>
-              {message.clientMessageId && (
+        {(message.deliveryState === "failed" || message.deliveryState === "pending") && (
+          <div className="mt-1 flex items-center gap-2">
+            {message.deliveryState === "failed" && message.clientMessageId && (
+              <>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-auto px-1 py-0 text-[10px] text-danger"
+                  onClick={() => retryMessage(conversationId, message.clientMessageId!)}
+                >
+                  {t("common.retry")}
+                </Button>
                 <button
                   type="button"
                   className="text-[10px] text-content-faint hover:text-danger"
@@ -407,11 +375,72 @@ export function DmMessageItem({
                 >
                   {t("common.cancel")}
                 </button>
-              )}
-            </>
-          )}
-        </div>
+              </>
+            )}
+            {message.deliveryState === "pending" && (
+              <>
+                <span className="text-[10px] text-content-faint">{t("common.sending")}</span>
+                {message.clientMessageId && (
+                  <button
+                    type="button"
+                    className="text-[10px] text-content-faint hover:text-danger"
+                    onClick={() => cancelPendingMessage(message.clientMessageId!)}
+                  >
+                    {t("common.cancel")}
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        )}
       </div>
+      {!selectionMode && !deleted && (
+        <div className="absolute right-3 top-0 hidden gap-1 rounded-md border border-border bg-bg-panel p-0.5 shadow-theme group-focus-within:flex group-hover:flex max-md:flex">
+          <EmojiPickerPopover
+            open={reactionPickerOpen}
+            onClose={() => setReactionPickerOpen(false)}
+            mode="react"
+            onSelect={(emoji) => {
+              void toggleReaction(conversationId, message.id, emoji);
+              setReactionPickerOpen(false);
+            }}
+          >
+            <button
+              type="button"
+              className="rounded px-2 py-1 text-content-muted hover:bg-bg-hover hover:text-content"
+              onClick={() => setReactionPickerOpen((open) => !open)}
+              aria-label={t("message.addReaction")}
+              title={t("message.addReaction")}
+            >
+              <Icon name="smile" size={14} />
+            </button>
+          </EmojiPickerPopover>
+          <button
+            type="button"
+            className="rounded px-2 py-1 text-xs text-content-muted hover:bg-bg-hover hover:text-content"
+            onClick={() => setReplyTarget(conversationId, message)}
+          >
+            {t("dm.reply")}
+          </button>
+          {capabilities?.threadsEnabled !== false && !inThread && !message.parentId && (
+            <button
+              type="button"
+              className="rounded px-2 py-1 text-xs text-content-muted hover:bg-bg-hover hover:text-content"
+              onClick={() => void openThread(message.id)}
+            >
+              {t("dm.thread")}
+            </button>
+          )}
+          <button
+            type="button"
+            className="rounded px-2 py-1 text-xs text-content-muted hover:bg-bg-hover hover:text-content"
+            onClick={openMenu}
+            aria-label={t("message.moreActions", { defaultValue: "More actions" })}
+          >
+            {t("message.more", { defaultValue: "More" })}
+          </button>
+        </div>
+      )}
       {showRevisions && (
         <DmRevisionModal messageId={message.id} onClose={() => setShowRevisions(false)} />
       )}

@@ -3,13 +3,17 @@ import { useTranslation } from "react-i18next";
 import { useAuthStore } from "./store/auth.js";
 import { useChatStore } from "./store/chat.js";
 import { useConversationStore } from "./store/conversations.js";
+import { useDmStore } from "./store/dm.js";
+import { useNotificationStore } from "./store/notifications.js";
+import { useConnectionStore } from "./store/connection.js";
+import { useThreadStore } from "./store/thread.js";
 import { useUiStore } from "./store/ui.js";
 import { useSettingsStore } from "./store/settings.js";
 import { useStartupStore } from "./store/startup.js";
 import { startAppActivityBridge } from "./store/app-activity.js";
 import { AppShell } from "./views/AppShell.js";
 import { SetupWizardView } from "./views/SetupWizardView.js";
-import { CenteredSpinner } from "./components/ui/Spinner.js";
+import { CenteredSpinner, Spinner } from "./components/ui/Spinner.js";
 import { ErrorBoundary } from "./components/ErrorBoundary.js";
 import { WelcomeView } from "./views/startup/WelcomeView.js";
 import { ConnectView } from "./views/startup/ConnectView.js";
@@ -24,6 +28,8 @@ import type { DeepLinkPayload } from "../../preload/bridge-types.js";
 import { useDesktopIntegration } from "./hooks/useDesktopIntegration.js";
 import { outbox } from "./lib/outbox.js";
 import { flushPendingActivation, handleActivation } from "./lib/activation-router.js";
+import { connectionManager } from "./lib/connection-manager.js";
+import { syncManager } from "./lib/sync-manager.js";
 
 const SettingsPage = lazy(() =>
   import("./views/SettingsPage.js").then((m) => ({ default: m.SettingsPage })),
@@ -40,14 +46,24 @@ export function App() {
   const hydrateAccount = useSettingsStore((s) => s.hydrateAccount);
   const resetAccount = useSettingsStore((s) => s.resetAccount);
   const { t } = useTranslation();
-  const { route, initialize, completeSetup } = useStartupStore();
+  const { route, stage, initialize, completeSetup } = useStartupStore();
   const activeView = useUiStore((s) => s.activeView);
   const activeSelection = useUiStore((s) => s.activeSelection);
   const [bootstrapped, setBootstrapped] = useState(false);
+  const [showStartupDetail, setShowStartupDetail] = useState(false);
   const markedHealthy = useRef(false);
   const healthyTimer = useRef<number | null>(null);
 
   useEffect(() => startAppActivityBridge(), []);
+
+  useEffect(() => {
+    if (bootstrapped && route !== "loading") {
+      setShowStartupDetail(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setShowStartupDetail(true), 700);
+    return () => window.clearTimeout(timer);
+  }, [bootstrapped, route]);
 
   useEffect(() => {
     const handle = (payload: DeepLinkPayload) => handleActivation(payload);
@@ -137,8 +153,14 @@ export function App() {
 
   if (!bootstrapped || route === "loading") {
     return (
-      <div className="h-full w-full bg-bg">
-        <CenteredSpinner label={t("common.starting")} />
+      <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-bg text-content-muted">
+        <Spinner />
+        <span className="text-sm">{t("common.starting")}</span>
+        {showStartupDetail && stage !== "failed" && (
+          <span className="text-xs text-content-faint">
+            {t(`startup.progress.${stage}`, { defaultValue: t("startup.progress.initializing") })}
+          </span>
+        )}
       </div>
     );
   }
@@ -187,6 +209,7 @@ function AuthenticatedApp() {
   return (
     <ErrorBoundary>
       <DesktopUpdateHost>
+        <AuthenticatedRuntime />
         <CommandHost />
         {compatibility &&
           ["update_required", "upgrade_recommended", "restricted"].includes(
@@ -218,4 +241,56 @@ function AuthenticatedApp() {
       </DesktopUpdateHost>
     </ErrorBoundary>
   );
+}
+
+function AuthenticatedRuntime() {
+  const attachDmRealtime = useDmStore((state) => state.attachRealtime);
+  const hydrateConnection = useConnectionStore((state) => state.hydrate);
+  const sessionValid = useConnectionStore((state) => state.sessionValid);
+  const connectionPhase = useConnectionStore((state) => state.phase);
+  const lastError = useConnectionStore((state) => state.lastError);
+  const logout = useAuthStore((state) => state.logout);
+
+  useEffect(() => hydrateConnection(), [hydrateConnection]);
+  useEffect(() => useNotificationStore.getState().hydrate(), []);
+  useEffect(() => attachDmRealtime(), [attachDmRealtime]);
+
+  useEffect(() => {
+    const startedAt = performance.now();
+    void window.orrbit.diagnostics.logStartup({
+      process: "renderer",
+      stage: "application_shell",
+      outcome: "started",
+      durationMs: 0,
+    });
+    const stopManager = connectionManager.start();
+    const unregisterRecovery = connectionManager.registerRecoveryHook(async () => {
+      await useChatStore.getState().restoreSubscriptions();
+      await useConversationStore.getState().restoreSubscriptions();
+      await useDmStore.getState().restoreSubscriptions();
+      useThreadStore.getState().restoreSubscriptions();
+      await syncManager.recover();
+      await useNotificationStore.getState().refreshSummary();
+      await useNotificationStore.getState().flushPendingActions();
+      await outbox.flush();
+    });
+    void window.orrbit.diagnostics.logStartup({
+      process: "renderer",
+      stage: "application_shell",
+      outcome: "succeeded",
+      durationMs: performance.now() - startedAt,
+    });
+    return () => {
+      unregisterRecovery();
+      stopManager();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!sessionValid && connectionPhase === "failed" && lastError === "Session expired") {
+      void logout();
+    }
+  }, [sessionValid, connectionPhase, lastError, logout]);
+
+  return null;
 }

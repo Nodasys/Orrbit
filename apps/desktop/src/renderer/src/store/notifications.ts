@@ -94,27 +94,20 @@ function shouldSuppressDesktop(notification: NotificationDTO): boolean {
   const paused =
     pauseUntil === "indefinite" ||
     Boolean(
-      pauseUntil &&
-        Number.isFinite(Date.parse(pauseUntil)) &&
-        Date.parse(pauseUntil) > Date.now(),
+      pauseUntil && Number.isFinite(Date.parse(pauseUntil)) && Date.parse(pauseUntil) > Date.now(),
     );
   if (paused) {
     const preferences = useSettingsStore.getState().notifications;
     const allowedPriority =
       notification.priority === "urgent" ||
-      (notification.countsAsImportant &&
-        preferences?.suppressMentionsWhileMuted === false);
+      (notification.countsAsImportant && preferences?.suppressMentionsWhileMuted === false);
     if (!allowedPriority) return true;
   }
   const chat = useChatStore.getState();
   const ui = useUiStore.getState();
   const focused = document.hasFocus();
   if (!focused) return false;
-  if (
-    notification.channelId &&
-    notification.channelId === chat.activeChannelId &&
-    focused
-  ) {
+  if (notification.channelId && notification.channelId === chat.activeChannelId && focused) {
     return true;
   }
   const dmConversationId =
@@ -148,11 +141,15 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
         notification: NotificationDTO & { desktop?: boolean; sound?: boolean },
       ) => {
         if (!active()) return;
-        if (
-          notification.messageId ||
-          typeof notification.metadata?.dmConversationId === "string"
-        ) {
+        if (notification.messageId || typeof notification.metadata?.dmConversationId === "string") {
           window.dispatchEvent(new Event("orrbit:new-message-notification"));
+        }
+        const dmConversationId =
+          typeof notification.metadata?.dmConversationId === "string"
+            ? notification.metadata.dmConversationId
+            : null;
+        if (dmConversationId && notification.messageId) {
+          void useDmStore.getState().reconcileMessage(dmConversationId, notification.messageId);
         }
         set((state) => ({
           items: [notification, ...state.items.filter((item) => item.id !== notification.id)],
@@ -231,7 +228,9 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
       void import("../lib/activation-router.js").then(({ handleActivation }) =>
         handleActivation(payload.command),
       );
-      void get().markRead([payload.notificationId]).catch(() => undefined);
+      void get()
+        .markRead([payload.notificationId])
+        .catch(() => undefined);
     });
 
     void get().refreshSummary();
@@ -255,7 +254,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
   async loadNotifications(reset = false) {
     set({ loading: true, error: null });
     try {
-      const cursor = reset ? undefined : get().nextCursor ?? undefined;
+      const cursor = reset ? undefined : (get().nextCursor ?? undefined);
       const page = await api.listNotifications({
         cursor: reset ? undefined : cursor,
         limit: 25,
@@ -335,8 +334,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
         : notification.actorUserId;
     if (
       contactUserId &&
-      (notification.type === "DM_CONTACT_REQUEST" ||
-        notification.type === "DM_CONTACT_ACCEPTED")
+      (notification.type === "DM_CONTACT_REQUEST" || notification.type === "DM_CONTACT_ACCEPTED")
     ) {
       useUserProfileStore.getState().openFullProfile(contactUserId);
       if (!notification.readAt) await get().markRead([notification.id]);
@@ -376,10 +374,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
         document
           .querySelector(`[data-message-id="${notification.messageId}"]`)
           ?.scrollIntoView({ behavior: "smooth", block: "center" });
-        window.setTimeout(
-          () => useMessageUiStore.getState().setHighlightMessageId(null),
-          1800,
-        );
+        window.setTimeout(() => useMessageUiStore.getState().setHighlightMessageId(null), 1800);
       }, 120);
     }
     if (!notification.readAt) {

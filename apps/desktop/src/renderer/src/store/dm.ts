@@ -17,6 +17,7 @@ import { offlineAccountId } from "../lib/offline-account.js";
 import { socketManager } from "../lib/socket.js";
 import { useAuthStore } from "./auth.js";
 import { useUiStore } from "./ui.js";
+import { mergeDmMessages, shouldIncrementDmUnread } from "./dm-realtime-core.js";
 
 export type DmFilter = ListDmConversationsQuery["filter"];
 
@@ -105,6 +106,7 @@ interface DmState {
   editQueuedMessage: (clientMessageId: string, content: string) => void;
   applyOutboxEvent: (event: OutboxEvent) => void;
   syncMissedMessages: (after?: string) => Promise<void>;
+  reconcileMessage: (conversationId: string, messageId: string) => Promise<void>;
   restoreSubscriptions: () => Promise<void>;
   setDraft: (
     conversationId: string,
@@ -285,35 +287,10 @@ export const useDmStore = create<DmState>((set, get) => ({
         }
         set((state) => {
           const existing = state.messagesByConversation[normalized.conversationId] ?? [];
-          if (existing.some((item) => item.id === normalized.id)) {
-            return {
-              messagesByConversation: {
-                ...state.messagesByConversation,
-                [normalized.conversationId]: existing.map((item) =>
-                  item.id === normalized.id
-                    ? { ...normalized, deliveryState: item.deliveryState ?? "sent" }
-                    : item,
-                ),
-              },
-            };
-          }
-
-          const withoutPending = existing.filter((item) => {
-            if (!item.clientMessageId || item.deliveryState !== "pending") return true;
-            if (normalized.clientMessageId && item.clientMessageId === normalized.clientMessageId) {
-              return false;
-            }
-            if (item.senderId !== normalized.senderId) return true;
-            return item.content !== normalized.content;
-          });
-
           return {
             messagesByConversation: {
               ...state.messagesByConversation,
-              [normalized.conversationId]: [
-                ...withoutPending,
-                { ...normalized, deliveryState: "sent" as const },
-              ],
+              [normalized.conversationId]: mergeDmMessages(existing, [normalized]),
             },
           };
         });
@@ -339,6 +316,9 @@ export const useDmStore = create<DmState>((set, get) => ({
 
       const onMessageCreated = (message: DmMessageDTO) => {
         if (!isActive()) return;
+        const wasPresent = (get().messagesByConversation[message.conversationId] ?? []).some(
+          (item) => item.id === message.id,
+        );
         upsertMessage(message);
         set((state) => {
           const preview = message.deletedAt
@@ -360,7 +340,13 @@ export const useDmStore = create<DmState>((set, get) => ({
               lastMessage: preview,
               lastMessageAt: message.createdAt,
               draftPreview: isOwn ? null : existing.draftPreview,
-              unreadCount: isOwn || isActiveConv ? existing.unreadCount : existing.unreadCount + 1,
+              unreadCount: shouldIncrementDmUnread({
+                isOwn,
+                isActive: isActiveConv,
+                wasPresent,
+              })
+                ? existing.unreadCount + 1
+                : existing.unreadCount,
               updatedAt: message.createdAt,
             }),
           };
@@ -1176,19 +1162,71 @@ export const useDmStore = create<DmState>((set, get) => ({
       if (page.messages.length === 0) return;
       set((state) => {
         const current = state.messagesByConversation[conversationId] ?? [];
-        const seen = new Set(current.map((item) => item.id));
         return {
           messagesByConversation: {
             ...state.messagesByConversation,
-            [conversationId]: [
-              ...current,
-              ...page.messages.map(normalizeDmMessage).filter((item) => !seen.has(item.id)),
-            ],
+            [conversationId]: mergeDmMessages(current, page.messages),
           },
         };
       });
     } catch {
       /* ignore sync failures */
+    }
+  },
+
+  async reconcileMessage(conversationId, messageId) {
+    if (
+      (get().messagesByConversation[conversationId] ?? []).some((item) => item.id === messageId)
+    ) {
+      return;
+    }
+    try {
+      const page = await api.listDmMessages(conversationId, {
+        around: messageId,
+        limit: DM_LIMITS.MESSAGE_PAGE_SIZE,
+      });
+      const target = page.messages.find((message) => message.id === messageId);
+      set((state) => {
+        const existingConversation = state.conversations.find((item) => item.id === conversationId);
+        const isOwn = target?.senderId === accountUserId();
+        const isActive = state.activeConversationId === conversationId;
+        const wasPresent = (state.messagesByConversation[conversationId] ?? []).some(
+          (message) => message.id === messageId,
+        );
+        return {
+          messagesByConversation: {
+            ...state.messagesByConversation,
+            [conversationId]: mergeDmMessages(
+              state.messagesByConversation[conversationId] ?? [],
+              page.messages,
+            ),
+          },
+          conversations:
+            target && existingConversation
+              ? upsertConversationList(state.conversations, {
+                  ...existingConversation,
+                  lastMessage: {
+                    id: target.id,
+                    content: target.content,
+                    senderId: target.senderId,
+                    createdAt: target.createdAt,
+                    isDraft: false,
+                  },
+                  lastMessageAt: target.createdAt,
+                  updatedAt: target.createdAt,
+                  unreadCount: shouldIncrementDmUnread({
+                    isOwn,
+                    isActive,
+                    wasPresent,
+                  })
+                    ? existingConversation.unreadCount + 1
+                    : existingConversation.unreadCount,
+                })
+              : state.conversations,
+        };
+      });
+    } catch {
+      /* the normal reconnect/open reconciliation path will try again */
     }
   },
 

@@ -185,7 +185,7 @@ class ConnectionManager {
     this.activeRecoveryAttemptId += 1;
     this.recoveryPromise = null;
     this.cancelRetryTimer();
-    socketManager.disconnect();
+    socketManager.disconnect(false);
     this.patch({ retryCount: 0, nextRetryMs: null, manualRecoveryInFlight: true });
     try {
       return await this.recover("manual", true);

@@ -8,6 +8,7 @@ import {
   type UpdateProgressDTO,
 } from "@orrbit/shared";
 import { config } from "./config.js";
+import { DmRoomSubscriptions } from "./socket-subscriptions.js";
 
 type SocketBinder = (socket: Socket, generation: number) => () => void;
 
@@ -24,6 +25,7 @@ class SocketManager {
   private disconnectListeners = new Set<(reason: string) => void>();
   private errorListeners = new Set<(message: string) => void>();
   private binders = new Map<string, { binder: SocketBinder; cleanup: (() => void) | null }>();
+  private dmRooms = new DmRoomSubscriptions();
 
   private setState(state: SocketState): void {
     this.state = state;
@@ -66,6 +68,9 @@ class SocketManager {
 
     this.socket.on("connect", () => {
       this.setState("connected");
+      for (const conversationId of this.dmRooms.list()) {
+        this.socket?.emit(SOCKET_EVENTS.DM_JOIN, { conversationId });
+      }
       for (const listener of this.connectListeners) listener();
     });
 
@@ -83,7 +88,7 @@ class SocketManager {
     return this.socket;
   }
 
-  disconnect(): void {
+  disconnect(clearSubscriptions = true): void {
     for (const entry of this.binders.values()) {
       entry.cleanup?.();
       entry.cleanup = null;
@@ -91,6 +96,7 @@ class SocketManager {
     this.socket?.removeAllListeners();
     this.socket?.disconnect();
     this.socket = null;
+    if (clearSubscriptions) this.dmRooms.clear();
     this.setState("disconnected");
   }
 
@@ -250,10 +256,7 @@ class SocketManager {
     });
   }
 
-  updateConversationAssignment(
-    conversationId: string,
-    assignment: AssignConversationInput,
-  ): void {
+  updateConversationAssignment(conversationId: string, assignment: AssignConversationInput): void {
     this.socket?.emit(SOCKET_EVENTS.CONVERSATION_ASSIGNMENT_UPDATE, {
       conversationId,
       ...assignment,
@@ -316,19 +319,21 @@ class SocketManager {
     emoji: string,
     ack?: (response: { ok: boolean; reactions?: unknown; error?: string }) => void,
   ): void {
-    this.socket?.emit(
-      SOCKET_EVENTS.REACTION_TOGGLE,
-      { channelId, messageId, emoji },
-      ack,
-    );
+    this.socket?.emit(SOCKET_EVENTS.REACTION_TOGGLE, { channelId, messageId, emoji }, ack);
   }
 
   joinDm(conversationId: string): void {
-    this.socket?.emit(SOCKET_EVENTS.DM_JOIN, { conversationId });
+    const added = this.dmRooms.join(conversationId);
+    if (added && this.state === "connected") {
+      this.socket?.emit(SOCKET_EVENTS.DM_JOIN, { conversationId });
+    }
   }
 
   leaveDm(conversationId: string): void {
-    this.socket?.emit(SOCKET_EVENTS.DM_LEAVE, { conversationId });
+    const removed = this.dmRooms.leave(conversationId);
+    if (removed && this.state === "connected") {
+      this.socket?.emit(SOCKET_EVENTS.DM_LEAVE, { conversationId });
+    }
   }
 
   sendDmMessage(
@@ -381,11 +386,7 @@ class SocketManager {
     emoji: string,
     ack?: (response: { ok: boolean; reactions?: unknown; error?: string }) => void,
   ): void {
-    this.socket?.emit(
-      SOCKET_EVENTS.DM_REACTION_TOGGLE,
-      { messageId, emoji },
-      ack,
-    );
+    this.socket?.emit(SOCKET_EVENTS.DM_REACTION_TOGGLE, { messageId, emoji }, ack);
   }
 
   onUpdateProgress(listener: (progress: UpdateProgressDTO) => void): () => void {

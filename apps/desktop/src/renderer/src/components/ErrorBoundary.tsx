@@ -19,6 +19,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   override componentDidCatch(error: Error, info: ErrorInfo): void {
+    void window.orrbit.diagnostics.logStartup({
+      process: "renderer",
+      stage: "renderer_startup",
+      outcome: "failed",
+      durationMs: 0,
+      errorCategory: "RENDERER_EXCEPTION",
+    });
     if (import.meta.env.DEV) {
       console.error(
         "[Orrbit] UI error boundary caught:",
@@ -48,7 +55,7 @@ function ErrorFallback({ onRetry }: { onRetry: () => void }) {
     <div className="flex h-full w-full flex-col items-center justify-center gap-4 bg-bg px-6 text-center">
       <div className="text-lg font-semibold text-content">{t("errors.boundaryTitle")}</div>
       <p className="max-w-md text-sm text-content-muted">{t("errors.boundaryMessage")}</p>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap justify-center gap-2">
         <button
           type="button"
           onClick={onRetry}
@@ -62,6 +69,20 @@ function ErrorFallback({ onRetry }: { onRetry: () => void }) {
           className="rounded-md border border-border px-4 py-2 text-sm text-content-muted hover:bg-bg-hover hover:text-content"
         >
           {t("errors.reload")}
+        </button>
+        <button
+          type="button"
+          onClick={() => void window.orrbit.diagnostics.openLogs()}
+          className="rounded-md border border-border px-4 py-2 text-sm text-content-muted hover:bg-bg-hover hover:text-content"
+        >
+          {t("startup.recovery.openLogs")}
+        </button>
+        <button
+          type="button"
+          onClick={() => void window.orrbit.recovery.restartSafeOnce()}
+          className="rounded-md border border-border px-4 py-2 text-sm text-content-muted hover:bg-bg-hover hover:text-content"
+        >
+          {t("startup.recovery.safeMode")}
         </button>
       </div>
     </div>

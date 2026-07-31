@@ -1,9 +1,10 @@
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { DmMessageDTO } from "@orrbit/shared";
 import { useDmStore } from "../../store/dm.js";
 import { Spinner } from "../ui/Spinner.js";
 import { DmMessageItem } from "./DmMessageItem.js";
+import { isSameMessageDate, shouldGroupDmMessage } from "./dm-message-layout.js";
 
 const EMPTY_MESSAGES: DmMessageDTO[] = [];
 
@@ -60,19 +61,26 @@ export function DmMessageList({ conversationId }: { conversationId: string }) {
       )}
       {messages.map((message, index) => {
         const previous = messages[index - 1];
-        const compact =
-          message.type !== "system" &&
-          previous?.type !== "system" &&
-          previous?.senderId === message.senderId &&
-          new Date(message.createdAt).getTime() - new Date(previous.createdAt).getTime() <
-            5 * 60_000;
+        const compact = shouldGroupDmMessage(previous, message);
+        const showDate = !previous || !isSameMessageDate(previous.createdAt, message.createdAt);
         return (
-          <DmMessageItem
-            key={message.id}
-            message={message}
-            conversationId={conversationId}
-            compact={compact}
-          />
+          <Fragment key={message.id}>
+            {showDate && (
+              <div className="my-3 flex items-center gap-3" role="separator">
+                <span className="h-px flex-1 bg-border" />
+                <time
+                  dateTime={message.createdAt}
+                  className="text-[10px] font-medium text-content-faint"
+                >
+                  {new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(
+                    new Date(message.createdAt),
+                  )}
+                </time>
+                <span className="h-px flex-1 bg-border" />
+              </div>
+            )}
+            <DmMessageItem message={message} conversationId={conversationId} compact={compact} />
+          </Fragment>
         );
       })}
       <div ref={bottomRef} />

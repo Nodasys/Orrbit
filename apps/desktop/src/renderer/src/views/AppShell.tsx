@@ -5,7 +5,6 @@ import { useConversationStore } from "../store/conversations.js";
 import { useDmStore } from "../store/dm.js";
 import { useSettingsStore } from "../store/settings.js";
 import { useUiStore } from "../store/ui.js";
-import { connectionManager } from "../lib/connection-manager.js";
 import { outbox } from "../lib/outbox.js";
 import { offlineAccountId } from "../lib/offline-account.js";
 import { WorkspaceRail } from "../components/layout/WorkspaceRail.js";
@@ -33,7 +32,6 @@ import { TopBarActions } from "../components/layout/TopBarActions.js";
 import { ToastHost } from "../components/ui/ToastHost.js";
 import { usePresenceActivity } from "../hooks/usePresenceActivity.js";
 import { usePreventWindowFileNavigation } from "../hooks/usePreventWindowFileNavigation.js";
-import { useConnectionStore } from "../store/connection.js";
 import { useNotificationStore } from "../store/notifications.js";
 import { syncManager } from "../lib/sync-manager.js";
 import {
@@ -49,7 +47,6 @@ export function AppShell() {
   const loadWorkspaces = useChatStore((s) => s.loadWorkspaces);
   const attachChannelRealtime = useChatStore((s) => s.attachRealtime);
   const attachConversationRealtime = useConversationStore((s) => s.attachRealtime);
-  const attachDmRealtime = useDmStore((s) => s.attachRealtime);
   const workspaces = useChatStore((s) => s.workspaces);
   const loadingWorkspaces = useChatStore((s) => s.loadingWorkspaces);
   const activeWorkspaceId = useChatStore((s) => s.activeWorkspaceId);
@@ -68,11 +65,6 @@ export function AppShell() {
   const hydrateConversationsPanel = useUiStore((s) => s.hydrateConversationsPanel);
   const machine = useSettingsStore((s) => s.machine);
   const hydrateMachine = useSettingsStore((s) => s.hydrateMachine);
-  const hydrateConnection = useConnectionStore((s) => s.hydrate);
-  const sessionValid = useConnectionStore((s) => s.sessionValid);
-  const connectionPhase = useConnectionStore((s) => s.phase);
-  const lastError = useConnectionStore((s) => s.lastError);
-  const logout = useAuthStore((s) => s.logout);
   const [createOpen, setCreateOpen] = useState(false);
   const [, setFeatureRevision] = useState(0);
   const dmView = activeView === "dm" || activeSelection?.kind === "dm";
@@ -84,21 +76,36 @@ export function AppShell() {
   usePreventWindowFileNavigation();
 
   useEffect(() => {
-    return hydrateConnection();
-  }, [hydrateConnection]);
-
-  useEffect(() => {
-    return useNotificationStore.getState().hydrate();
-  }, []);
-
-  useEffect(() => {
     if (!accountId) return;
+    const startedAt = performance.now();
+    void window.orrbit.diagnostics.logStartup({
+      process: "renderer",
+      stage: "preparing_local_data",
+      outcome: "started",
+      durationMs: 0,
+    });
     const unsubscribe = outbox.subscribe((event) => {
       useChatStore.getState().applyOutboxEvent(event);
       useDmStore.getState().applyOutboxEvent(event);
       useThreadStore.getState().applyOutboxEvent(event);
     });
-    void outbox.hydrate(accountId);
+    void outbox.hydrate(accountId).then(
+      () =>
+        window.orrbit.diagnostics.logStartup({
+          process: "renderer",
+          stage: "preparing_local_data",
+          outcome: "succeeded",
+          durationMs: performance.now() - startedAt,
+        }),
+      () =>
+        window.orrbit.diagnostics.logStartup({
+          process: "renderer",
+          stage: "preparing_local_data",
+          outcome: "failed",
+          errorCategory: "local_data_error",
+          durationMs: performance.now() - startedAt,
+        }),
+    );
     return unsubscribe;
   }, [accountId]);
 
@@ -155,34 +162,10 @@ export function AppShell() {
   }, [accountId]);
 
   useEffect(() => {
-    const stopManager = connectionManager.start();
-    const unregisterRecovery = connectionManager.registerRecoveryHook(async () => {
-      await useChatStore.getState().restoreSubscriptions();
-      await useConversationStore.getState().restoreSubscriptions();
-      await useDmStore.getState().restoreSubscriptions();
-      useThreadStore.getState().restoreSubscriptions();
-      await syncManager.recover();
-      await useNotificationStore.getState().refreshSummary();
-      await useNotificationStore.getState().flushPendingActions();
-      await outbox.flush();
-    });
-    return () => {
-      unregisterRecovery();
-      stopManager();
-    };
-  }, []);
-
-  useEffect(() => {
     if (activeChannelId) {
       void useNotificationStore.getState().markActiveChannelRead();
     }
   }, [activeChannelId]);
-
-  useEffect(() => {
-    if (!sessionValid && connectionPhase === "failed" && lastError === "Session expired") {
-      void logout();
-    }
-  }, [sessionValid, connectionPhase, lastError, logout]);
 
   useEffect(() => {
     void hydrateMachine();
@@ -193,16 +176,29 @@ export function AppShell() {
   }, [machine, hydrateConversationsPanel]);
 
   useEffect(() => {
-    void loadWorkspaces();
+    const startedAt = performance.now();
+    void window.orrbit.diagnostics.logStartup({
+      process: "renderer",
+      stage: "loading_workspaces",
+      outcome: "started",
+      durationMs: 0,
+    });
+    void loadWorkspaces().then(() =>
+      window.orrbit.diagnostics.logStartup({
+        process: "renderer",
+        stage: "loading_workspaces",
+        outcome: useChatStore.getState().error ? "failed" : "succeeded",
+        durationMs: performance.now() - startedAt,
+        errorCategory: useChatStore.getState().error ? "WORKSPACE_LOAD_FAILED" : undefined,
+      }),
+    );
     const detachChannel = attachChannelRealtime();
     const detachConversation = attachConversationRealtime();
-    const detachDm = attachDmRealtime();
     return () => {
       detachChannel();
       detachConversation();
-      detachDm();
     };
-  }, [loadWorkspaces, attachChannelRealtime, attachConversationRealtime, attachDmRealtime]);
+  }, [loadWorkspaces, attachChannelRealtime, attachConversationRealtime]);
 
   useEffect(() => {
     void setConversationWorkspace(activeWorkspaceId);

@@ -6,6 +6,7 @@ interface EntryShellProps {
   title: string;
   description: string;
   instanceName?: string | null;
+  focusKey?: string | number;
   children: ReactNode;
 }
 
@@ -13,6 +14,7 @@ export function EntryShell({
   title,
   description,
   instanceName,
+  focusKey,
   children,
 }: EntryShellProps) {
   const { t } = useTranslation();
@@ -21,7 +23,7 @@ export function EntryShell({
   useLayoutEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
     headingRef.current?.focus({ preventScroll: true });
-  }, [title]);
+  }, [focusKey]);
   return (
     <main
       ref={mainRef}
@@ -73,9 +75,7 @@ export function EntryShell({
           <div className="rounded-2xl border border-border bg-bg-raised p-5 shadow-theme sm:p-7">
             {children}
           </div>
-          <p className="mt-6 text-center text-xs text-content-muted">
-            {t("entry.shell.legal")}
-          </p>
+          <p className="mt-6 text-center text-xs text-content-muted">{t("entry.shell.legal")}</p>
         </div>
       </section>
     </main>
