@@ -9,8 +9,11 @@ const textFiles = files.filter((file) => /\.(?:html|css|js)$/.test(file));
 
 for (const file of textFiles) {
   const content = await readFile(join(renderer, file), "utf8");
-  if (/(?:src|href)=["']\/(?:images|icons|assets)\//.test(content)) {
+  if (/["'`]\/(?:images|icons|assets)\//.test(content)) {
     throw new Error(`Packaged renderer contains a root-relative asset: ${file}`);
+  }
+  if (/["'`]updates\.app\.channelHint["'`]/.test(content)) {
+    throw new Error(`Packaged renderer translates the channel-hint object: ${file}`);
   }
 }
 
