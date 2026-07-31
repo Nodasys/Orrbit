@@ -115,6 +115,7 @@ function run(command, args, options = {}) {
     const child = spawn(command, args, {
       cwd: repoRoot,
       env: process.env,
+      shell: process.platform === "win32" && command.endsWith(".cmd"),
       stdio: options.capture ? ["ignore", "pipe", "inherit"] : "inherit",
       windowsHide: true,
     });
