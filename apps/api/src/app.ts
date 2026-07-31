@@ -15,15 +15,27 @@ import { assertWritesAllowed } from "./modules/operations/operations.service.js"
 import { increment, observe } from "./lib/metrics.js";
 import { isPublicUploadPath } from "./lib/public-upload-path.js";
 import { assertClientWritesCompatible } from "./modules/compatibility/compatibility.service.js";
+import { redactText } from "@orrbit/shared";
 
 const apiRoot = dirname(fileURLToPath(import.meta.url));
 
 /** Build and configure the Fastify instance (without starting to listen). */
 export async function buildApp(): Promise<FastifyInstance> {
+  const logger = {
+    serializers: {
+      req(request: { method?: string; url?: string }) {
+        return {
+          method: request.method,
+          url: redactText(request.url ?? ""),
+        };
+      },
+    },
+  };
   const app = Fastify({
     logger: isProd
-      ? true
+      ? logger
       : {
+          ...logger,
           transport: {
             target: "pino-pretty",
             options: { colorize: true, translateTime: "HH:MM:ss" },
@@ -80,11 +92,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(multipart, {
     limits: {
       // Per-route request.file() can set tighter limits; this is the global ceiling.
-      fileSize: Math.max(
-        AVATAR_MAX_BYTES,
-        WORKSPACE_ICON_MAX_BYTES,
-        env.ATTACHMENTS_MAX_FILE_SIZE,
-      ),
+      fileSize: Math.max(AVATAR_MAX_BYTES, WORKSPACE_ICON_MAX_BYTES, env.ATTACHMENTS_MAX_FILE_SIZE),
       files: 1,
     },
   });

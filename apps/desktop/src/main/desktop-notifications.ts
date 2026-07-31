@@ -19,7 +19,6 @@ function resolveNotificationIcon(): NativeImage | undefined {
     ...(resourcesPath ? [join(resourcesPath, "icon.png"), join(resourcesPath, "icon.ico")] : []),
     join(__dirname, "../../resources/icon.png"),
     join(__dirname, "../../resources/icon.ico"),
-    join(process.cwd(), "apps/desktop/resources/icon.png"),
   ];
   for (const path of candidates) {
     if (!existsSync(path)) continue;

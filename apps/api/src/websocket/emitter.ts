@@ -87,50 +87,45 @@ export function emitConversationMessageNew(
   conversationId: string,
   message: ConversationMessageDTO,
 ): void {
-  io
-    ?.to(conversationRoom(conversationId))
-    .emit(SOCKET_EVENTS.CONVERSATION_MESSAGE_NEW, message);
+  io?.to(conversationRoom(conversationId)).emit(SOCKET_EVENTS.CONVERSATION_MESSAGE_NEW, message);
 }
 
 export function emitConversationMessageUpdated(
   conversationId: string,
   message: ConversationMessageDTO,
 ): void {
-  io
-    ?.to(conversationRoom(conversationId))
-    .emit(SOCKET_EVENTS.CONVERSATION_MESSAGE_UPDATED, message);
+  io?.to(conversationRoom(conversationId)).emit(
+    SOCKET_EVENTS.CONVERSATION_MESSAGE_UPDATED,
+    message,
+  );
 }
 
-export function emitConversationStatusUpdated(
-  update: ConversationStatusUpdateDTO,
-): void {
-  io
-    ?.to(conversationRoom(update.conversationId))
-    .emit(SOCKET_EVENTS.CONVERSATION_STATUS_UPDATED, update);
+export function emitConversationStatusUpdated(update: ConversationStatusUpdateDTO): void {
+  io?.to(conversationRoom(update.conversationId)).emit(
+    SOCKET_EVENTS.CONVERSATION_STATUS_UPDATED,
+    update,
+  );
 }
 
-export function emitConversationAssignmentUpdated(
-  update: ConversationAssignmentUpdateDTO,
-): void {
-  io
-    ?.to(conversationRoom(update.conversationId))
-    .emit(SOCKET_EVENTS.CONVERSATION_ASSIGNMENT_UPDATED, update);
+export function emitConversationAssignmentUpdated(update: ConversationAssignmentUpdateDTO): void {
+  io?.to(conversationRoom(update.conversationId)).emit(
+    SOCKET_EVENTS.CONVERSATION_ASSIGNMENT_UPDATED,
+    update,
+  );
 }
 
-export function emitConversationPriorityUpdated(
-  update: ConversationPriorityUpdateDTO,
-): void {
-  io
-    ?.to(conversationRoom(update.conversationId))
-    .emit(SOCKET_EVENTS.CONVERSATION_PRIORITY_UPDATED, update);
+export function emitConversationPriorityUpdated(update: ConversationPriorityUpdateDTO): void {
+  io?.to(conversationRoom(update.conversationId)).emit(
+    SOCKET_EVENTS.CONVERSATION_PRIORITY_UPDATED,
+    update,
+  );
 }
 
-export function emitConversationLabelsUpdated(
-  update: ConversationLabelsUpdateDTO,
-): void {
-  io
-    ?.to(conversationRoom(update.conversationId))
-    .emit(SOCKET_EVENTS.CONVERSATION_LABELS_UPDATED, update);
+export function emitConversationLabelsUpdated(update: ConversationLabelsUpdateDTO): void {
+  io?.to(conversationRoom(update.conversationId)).emit(
+    SOCKET_EVENTS.CONVERSATION_LABELS_UPDATED,
+    update,
+  );
 }
 
 export function emitUpdateProgress(userId: string, progress: UpdateProgressDTO): void {
@@ -165,20 +160,32 @@ export function emitPresenceUpdated(payload: {
   presenceStatus: string;
   isConnected: boolean;
   lastSeenAt: string | null;
-  workspaceIds: string[];
+  viewerIds: string[];
 }): void {
-  const event = {
-    userId: payload.userId,
-    presenceStatus: payload.presenceStatus,
-    isConnected: payload.isConnected,
-    lastSeenAt: payload.lastSeenAt,
-  };
-  io?.emit(SOCKET_EVENTS.PRESENCE_UPDATED, event);
-  for (const workspaceId of payload.workspaceIds) {
-    io
-      ?.to(workspaceRoom(workspaceId))
-      .emit(SOCKET_EVENTS.WORKSPACE_MEMBER_PRESENCE_UPDATED, { workspaceId, ...event });
+  for (const viewerId of payload.viewerIds) {
+    io?.to(userRoom(viewerId)).emit(
+      SOCKET_EVENTS.PRESENCE_UPDATED,
+      presenceEventForViewer(payload, viewerId),
+    );
   }
+}
+
+export function presenceEventForViewer(
+  payload: {
+    userId: string;
+    presenceStatus: string;
+    isConnected: boolean;
+    lastSeenAt: string | null;
+  },
+  viewerId: string,
+) {
+  const invisible = viewerId !== payload.userId && payload.presenceStatus === "invisible";
+  return {
+    userId: payload.userId,
+    presenceStatus: invisible ? "offline" : payload.presenceStatus,
+    isConnected: invisible ? false : payload.isConnected,
+    lastSeenAt: viewerId === payload.userId ? payload.lastSeenAt : null,
+  };
 }
 
 /** Public profile fields changed — clients refetch compact/full cards. Never includes email/notes. */
@@ -203,16 +210,11 @@ export function emitStatusUpdated(): void {
 
 export function emitDurableSyncEvent(event: SyncEventDTO): void {
   const room =
-    event.scopeKind === "workspace"
-      ? workspaceRoom(event.scopeId)
-      : userRoom(event.scopeId);
+    event.scopeKind === "workspace" ? workspaceRoom(event.scopeId) : userRoom(event.scopeId);
   io?.to(room).emit(SOCKET_EVENTS.SYNC_EVENT, event);
 }
 
-export function emitFeatureFlagsChanged(payload: {
-  revision: number;
-  critical: boolean;
-}): void {
+export function emitFeatureFlagsChanged(payload: { revision: number; critical: boolean }): void {
   io?.emit(SOCKET_EVENTS.FEATURE_FLAGS_CHANGED, {
     ...payload,
     changedAt: new Date().toISOString(),

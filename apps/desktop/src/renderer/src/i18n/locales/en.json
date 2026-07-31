@@ -307,6 +307,39 @@
     "noChannels": "No channels yet",
     "searchPlaceholder": "Search"
   },
+  "home": {
+    "title": "Home",
+    "subtitle": "Messages, contacts, and what needs your attention.",
+    "newMessage": "New message",
+    "activity": "Activity summary",
+    "unreadMessages": "Unread direct messages",
+    "important": "Important notifications",
+    "pendingRequests": "Pending contact requests",
+    "failedOutbox": "Messages to retry",
+    "recentMessages": "Recent messages",
+    "recentMessagesHint": "Continue where you left off",
+    "openMessages": "View all",
+    "noRecentMessages": "Your recent conversations will appear here.",
+    "request": "Request",
+    "people": "Friends and contacts",
+    "peopleLoadError": "Contacts could not be loaded.",
+    "filters": {
+      "online": "Online",
+      "all": "All",
+      "pending": "Pending",
+      "blocked": "Blocked"
+    },
+    "incomingRequest": "Incoming contact request",
+    "requestSent": "Contact request sent",
+    "statusHidden": "Status hidden",
+    "openProfile": "Open {{name}}'s profile",
+    "empty": {
+      "online": "No contacts are online.",
+      "all": "No contacts yet.",
+      "pending": "No pending contact requests.",
+      "blocked": "No blocked accounts."
+    }
+  },
   "dm": {
     "title": "Messages",
     "inView": "{{count}} conversations",
@@ -339,6 +372,7 @@
     "messageUnavailable": "Original message unavailable",
     "unknownUser": "Unknown user",
     "memberCount": "{{count}} members",
+    "statusHidden": "Status hidden",
     "typing": "{{name}} is typing…",
     "quote": "Quote",
     "quotingCount": "Quoting {{count}} message(s)",
@@ -2316,7 +2350,11 @@
       "loading": "Checking this invitation…",
       "invalid": "This invitation is invalid or has expired.",
       "members": "{{count}} members",
-      "accept": "Accept invitation"
+      "accept": "Accept invitation",
+      "joined": "Workspace joined.",
+      "wrongInstance": "This invitation belongs to another Orrbit instance.",
+      "switchExplanation": "Connect to {{host}} before previewing or accepting it. Orrbit will not send this invitation to the current instance.",
+      "connectInstance": "Connect to this instance"
     },
     "onboarding": {
       "progress": "Onboarding progress",

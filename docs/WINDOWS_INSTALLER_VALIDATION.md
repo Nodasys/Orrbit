@@ -67,3 +67,18 @@ are intentionally unchecked.
 - [ ] Valid Authenticode chain, RFC 3161 timestamp, and SmartScreen observation.
 
 No SmartScreen reputation or production trust is claimed.
+
+## 0.1.1 pre-release validation — 2026-07-31
+
+The packaged renderer and unpacked Windows application passed build-time asset
+validation. In the unpacked application, the workspace-rail logo rendered from
+the packaged `file://` renderer, opened the application-level Home view, and a
+recent Home conversation opened the redesigned DM view. The automated
+repository validation passed after a clean `npm ci`.
+
+The local executable remains `NotSigned` because no trusted Authenticode
+certificate is configured in the required private environment variables.
+Consequently the secure release command correctly blocks NSIS publication, and
+the signed installer lifecycle, Windows Sandbox install/uninstall matrix,
+published `0.1.1` feed, and installed `0.1.0 → 0.1.1` update proof remain
+pending. Do not publish the unsigned preflight artifact.

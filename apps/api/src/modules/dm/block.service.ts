@@ -93,17 +93,13 @@ export async function listBlockedUsers(userId: string) {
     orderBy: { createdAt: "desc" },
   });
   return rows.map((row) => ({
-    userId: row.blockedId,
-    user: {
-      id: row.blocked.id,
-      username: row.blocked.username,
-      displayName: row.blocked.displayName,
-      avatarUrl: row.blocked.avatarUrl,
-      customStatus: row.blocked.customStatus,
-      presenceStatus: row.blocked.presenceStatus,
-      nickname: null,
-    },
-    createdAt: row.createdAt.toISOString(),
+    id: row.blocked.id,
+    username: row.blocked.username,
+    displayName: row.blocked.displayName,
+    avatarUrl: row.blocked.avatarUrl,
+    customStatus: null,
+    presenceStatus: null,
+    nickname: null,
   }));
 }
 
@@ -114,9 +110,5 @@ export async function listBlockedUserIds(userId: string): Promise<string[]> {
     },
     select: { blockerId: true, blockedId: true },
   });
-  return [
-    ...new Set(
-      rows.map((r) => (r.blockerId === userId ? r.blockedId : r.blockerId)),
-    ),
-  ];
+  return [...new Set(rows.map((r) => (r.blockerId === userId ? r.blockedId : r.blockerId)))];
 }

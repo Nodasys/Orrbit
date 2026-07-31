@@ -7,7 +7,7 @@ export type ActiveSelection =
   | { kind: "dm"; id: string | null };
 
 export type RightPanelView = "details" | "participants" | "activity";
-export type AppView = "workspace" | "settings" | "dm";
+export type AppView = "home" | "workspace" | "settings" | "dm";
 export type SettingsSectionId = string;
 
 interface UiState {
@@ -27,6 +27,7 @@ interface UiState {
   dmSearchOpen: boolean;
 
   openSettings: (section?: SettingsSectionId) => void;
+  selectHome: () => void;
   closeSettings: () => void;
   setSettingsSection: (section: SettingsSectionId) => void;
   setSettingsMobilePane: (pane: "nav" | "content") => void;
@@ -80,6 +81,10 @@ export const useUiStore = create<UiState>((set, get) => ({
       settingsSection: section ?? "account.myAccount",
       settingsMobilePane: "content",
     });
+  },
+
+  selectHome() {
+    set({ activeView: "home", activeSelection: null });
   },
 
   closeSettings() {

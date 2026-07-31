@@ -10,5 +10,9 @@ describe("security redaction", () => {
     });
     assert.doesNotMatch(JSON.stringify(result), /raw-refresh|secret/);
     assert.doesNotMatch(redactText("Authorization: Bearer abc.def.ghi"), /abc\.def\.ghi/);
+    assert.equal(
+      redactText("/api/invites/InviteSecret_2026/accept"),
+      "/api/invites/[REDACTED]/accept",
+    );
   });
 });

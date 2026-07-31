@@ -90,14 +90,43 @@ through login or registration and is never stored in renderer local storage.
 Acceptance is idempotent through workspace membership and
 `WorkspaceInviteAcceptance`.
 
+The copied share link is:
+
+```text
+https://<instance-host>/invite/<code>
+```
+
+The public page uses no third-party resources, analytics, or token-bearing
+referrers. It applies no-store, no-referrer, nosniff, and a restrictive content
+security policy, shows only the safe preview, and opens:
+
+```text
+orrbit://invite/<code>?instance=https%3A%2F%2F<instance-host>
+```
+
+The optional `instance` value is validated as HTTPS (or localhost for
+development). Duplicate parameters, fragments, unexpected query parameters,
+unsafe schemes, and malformed codes fail closed.
+
+Cold-start and second-instance protocol activations use the same validated
+pending invitation state. Logged-out users retain it through login or
+registration. A link for another instance is never previewed or accepted
+against the current API: the UI names the target host and requires an explicit
+instance switch. Successful acceptance refreshes workspaces and selects the
+joined workspace immediately. Invalid, expired, revoked, and exhausted links
+use generic failure text; invitation codes are redacted from application and
+API logs.
+
 ## Deep-link security
 
-Electron owns the `orrbit://` protocol. Only these actions are accepted:
+Electron owns the `orrbit://` protocol. Only these authentication actions and
+bounded application commands are accepted:
 
 - `verify-email`
 - `confirm-email-change`
 - `reset-password`
 - `invitation`
+- `invite/<code>` with an optional validated `instance`
 
 Tokens must match the opaque base64url-style format. Unknown actions, protocols,
 malformed tokens, and arbitrary navigation are rejected. A single-instance lock
@@ -160,6 +189,7 @@ npm run build --workspace @orrbit/api
 npm run typecheck --workspace @orrbit/desktop
 npm run build --workspace @orrbit/desktop
 npm run test:startup-routing
+npm run test:invites
 node --import tsx --test --test-force-exit apps/api/src/tests/entry-auth.integration.test.ts
 node --import tsx --test --test-force-exit apps/api/src/tests/installation.integration.test.ts
 ```

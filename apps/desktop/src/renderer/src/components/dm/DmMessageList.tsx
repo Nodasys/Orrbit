@@ -9,9 +9,7 @@ const EMPTY_MESSAGES: DmMessageDTO[] = [];
 
 export function DmMessageList({ conversationId }: { conversationId: string }) {
   const { t } = useTranslation();
-  const messages = useDmStore(
-    (s) => s.messagesByConversation[conversationId] ?? EMPTY_MESSAGES,
-  );
+  const messages = useDmStore((s) => s.messagesByConversation[conversationId] ?? EMPTY_MESSAGES);
   const hasMore = useDmStore((s) => s.hasMoreByConversation[conversationId] ?? false);
   const loadingOlder = useDmStore((s) => s.loadingOlder);
   const loadingMessages = useDmStore((s) => s.loadingMessages);
@@ -60,9 +58,23 @@ export function DmMessageList({ conversationId }: { conversationId: string }) {
           {t("common.loadMore")}
         </button>
       )}
-      {messages.map((message) => (
-        <DmMessageItem key={message.id} message={message} conversationId={conversationId} />
-      ))}
+      {messages.map((message, index) => {
+        const previous = messages[index - 1];
+        const compact =
+          message.type !== "system" &&
+          previous?.type !== "system" &&
+          previous?.senderId === message.senderId &&
+          new Date(message.createdAt).getTime() - new Date(previous.createdAt).getTime() <
+            5 * 60_000;
+        return (
+          <DmMessageItem
+            key={message.id}
+            message={message}
+            conversationId={conversationId}
+            compact={compact}
+          />
+        );
+      })}
       <div ref={bottomRef} />
     </div>
   );

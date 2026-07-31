@@ -31,10 +31,12 @@ import { syncRoutes } from "../modules/sync/sync.routes.js";
 import { operationsRoutes } from "../modules/operations/operations.routes.js";
 import { featureFlagRoutes } from "../modules/feature-flags/feature-flag.routes.js";
 import { e2eeRoutes } from "../modules/e2ee/e2ee.routes.js";
+import { invitePageRoutes } from "../modules/workspaces/invite-page.routes.js";
 
 /** Register all HTTP routes under the /api prefix. */
 export async function registerRoutes(app: FastifyInstance): Promise<void> {
   await registerHealthRoutes(app);
+  await app.register(invitePageRoutes);
 
   app.addHook("onRequest", installationSetupGuard);
 

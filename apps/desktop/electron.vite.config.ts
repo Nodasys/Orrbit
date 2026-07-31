@@ -36,6 +36,7 @@ export default defineConfig(({ mode }) => {
     renderer: {
       root: resolve(__dirname, "src/renderer"),
       publicDir: resolve(__dirname, "public"),
+      base: "./",
       define: {
         "import.meta.env.VITE_API_URL": JSON.stringify(apiUrl),
         "import.meta.env.VITE_SOCKET_URL": JSON.stringify(socketUrl),

@@ -141,18 +141,6 @@ export async function workspaceRoutes(app: FastifyInstance): Promise<void> {
     return reply.status(204).send();
   });
 
-  app.get("/invites/:code", async (request) => {
-    await enforceDualRateLimit(
-      rateLimitKey("invite-preview", request.ip),
-      { limit: 15, windowSeconds: 60 },
-      { limit: 100, windowSeconds: 3_600 },
-      "INVITE_LOOKUP_RATE_LIMITED",
-    );
-    const { code } = inviteCodeParamSchema.parse(request.params);
-    const invite = await inviteService.getInvitePreview(code);
-    return { invite };
-  });
-
   app.post("/invites/:code/accept", async (request) => {
     const { id } = requireUser(request);
     await enforceDualRateLimit(

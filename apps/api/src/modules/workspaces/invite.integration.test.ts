@@ -10,6 +10,7 @@ process.env.DATABASE_URL = testDatabaseUrl;
 
 let prisma: typeof import("../../lib/prisma.js").prisma;
 let invites: typeof import("./invite.service.js");
+let app: Awaited<ReturnType<typeof import("../../app.js").buildApp>>;
 let ownerId = "";
 let inviteeIds: string[] = [];
 let workspaceId = "";
@@ -17,6 +18,7 @@ let workspaceId = "";
 before(async () => {
   ({ prisma } = await import("../../lib/prisma.js"));
   invites = await import("./invite.service.js");
+  app = await (await import("../../app.js")).buildApp();
   const suffix = randomUUID().replaceAll("-", "");
   const users = await Promise.all(
     ["owner", "first", "second"].map((name) =>
@@ -44,6 +46,7 @@ before(async () => {
 });
 
 after(async () => {
+  await app.close();
   await prisma.workspace.deleteMany({ where: { id: workspaceId } });
   await prisma.user.deleteMany({ where: { id: { in: [ownerId, ...inviteeIds] } } });
   await prisma.$disconnect();
@@ -71,9 +74,57 @@ describe("secure workspace invitations", () => {
       where: { id: created.id },
     });
     assert.equal(consumed.usesCount, 1);
+    const exhaustedPreview = await invites.getInvitePreview(created.code);
+    assert.equal(exhaustedPreview.maxUsesReached, true);
 
     await invites.revokeInvite(ownerId, workspaceId, created.id);
     const preview = await invites.getInvitePreview(created.code);
     assert.equal(preview.revoked, true);
+  });
+
+  it("does not consume an invitation for an existing member", async () => {
+    const created = await invites.createInvite(ownerId, workspaceId, {
+      expiresIn: "24h",
+      maxUses: "1",
+    });
+    const result = await invites.acceptInvite(ownerId, created.code);
+    assert.equal(result.alreadyMember, true);
+    const stored = await prisma.workspaceInvite.findUniqueOrThrow({
+      where: { id: created.id },
+    });
+    assert.equal(stored.usesCount, 0);
+  });
+
+  it("rejects expired invitations and exposes only validity flags", async () => {
+    const created = await invites.createInvite(ownerId, workspaceId, {
+      expiresIn: "1h",
+      maxUses: "unlimited",
+    });
+    await prisma.workspaceInvite.update({
+      where: { id: created.id },
+      data: { expiresAt: new Date(Date.now() - 1_000) },
+    });
+    const preview = await invites.getInvitePreview(created.code);
+    assert.equal(preview.expired, true);
+    assert.equal(preview.revoked, false);
+    await assert.rejects(() => invites.acceptInvite(inviteeIds[0]!, created.code));
+  });
+
+  it("serves a no-store first-party HTTPS invitation handoff", async () => {
+    const created = await invites.createInvite(ownerId, workspaceId, {
+      expiresIn: "1h",
+      maxUses: "unlimited",
+    });
+    const response = await app.inject({
+      method: "GET",
+      url: `/invite/${created.code}`,
+    });
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.headers["cache-control"], "no-store");
+    assert.equal(response.headers["referrer-policy"], "no-referrer");
+    assert.match(response.headers["content-security-policy"] ?? "", /default-src 'none'/);
+    assert.match(response.body, /orrbit:\/\/invite\//);
+    assert.doesNotMatch(response.body, /file:\/\/|<script|https?:\/\/[^"]+analytics/i);
   });
 });

@@ -18,6 +18,26 @@ Writes from either the settings screen or tray are sanitized, persisted
 atomically, broadcast to renderer windows, and observed by `DesktopIntegration`.
 No polling or parallel native-state store is used.
 
+## Packaged branding
+
+`apps/desktop/public/images/logo.png` is the canonical 1024×1024 transparent
+Orrbit source. The renderer uses a relative URL and `electron-vite` builds with
+`base: "./"`, so the logo resolves beside the packaged `index.html` instead of
+against the root of a `file://` URL.
+
+Every desktop build runs `scripts/desktop/generate-icons.mjs` before bundling.
+The generator validates the canonical dimensions and alpha channel, writes the
+PNG sizes plus the multi-resolution ICO, and verifies that the ICO contains
+16×16 and 256×256 entries. `validate-packaged-assets.mjs` then rejects
+root-relative renderer assets and missing packaged branding. Main-process,
+tray, window, and notification icons resolve from application resources and do
+not depend on `process.cwd()`.
+
+Windows may retain icons for an old executable or pinned shortcut. Release
+validation therefore uses a clean Windows profile and checks the installed
+executable, installer, uninstaller, shortcuts, taskbar, tray, notifications,
+and Task Manager without clearing the icon cache.
+
 ## Tray lifecycle
 
 - The tray is created at most once when `showTray` is enabled.

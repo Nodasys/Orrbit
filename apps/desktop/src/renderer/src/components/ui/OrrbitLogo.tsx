@@ -1,12 +1,6 @@
-const LOGO_SRC = "/images/logo.png";
+const LOGO_SRC = "./images/logo.png";
 
-export function OrrbitLogo({
-  size = 40,
-  className = "",
-}: {
-  size?: number;
-  className?: string;
-}) {
+export function OrrbitLogo({ size = 40, className = "" }: { size?: number; className?: string }) {
   return (
     <img
       src={LOGO_SRC}

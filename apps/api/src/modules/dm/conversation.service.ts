@@ -10,7 +10,7 @@ import {
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
-import { canMessageDirectly, listSharedWorkspaces } from "./privacy.resolver.js";
+import { canMessageDirectly, canSeePresence, listSharedWorkspaces } from "./privacy.resolver.js";
 import { assertNotBlocked, getBlockState, requireActiveDmMember } from "./dm-access.js";
 import {
   loadNicknames,
@@ -117,10 +117,7 @@ export async function resolveOrCreateDirect(
     emitDmConversationCreated(peer.id, detail);
     return detail;
   } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2002"
-    ) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       const raced = await prisma.dmConversation.findUnique({
         where: {
           participantKey_securityMode: {
@@ -191,8 +188,7 @@ export async function createGroupConversation(
         userId: memberId,
         role: "MEMBER" as const,
         acceptedAt: now,
-        historyCutoffAt:
-          (input.historyVisibility ?? "FROM_JOIN") === "FROM_JOIN" ? now : null,
+        historyCutoffAt: (input.historyVisibility ?? "FROM_JOIN") === "FROM_JOIN" ? now : null,
       })),
     });
 
@@ -255,6 +251,7 @@ async function mapMembershipToListItem(
   },
   draftContent: string | null,
   nickname: string | null,
+  showPeerPresence: boolean,
 ) {
   const activeMembers = membership.conversation.members.filter((m) => !m.leftAt);
   const peerMember =
@@ -275,9 +272,7 @@ async function mapMembershipToListItem(
     securityMode: membership.conversation.securityMode,
     name: membership.conversation.name,
     iconUrl: membership.conversation.iconUrl,
-    peer: peerMember
-      ? toDmUserSummary(peerMember.user, nickname)
-      : null,
+    peer: peerMember ? toDmUserSummary(peerMember.user, nickname, showPeerPresence) : null,
     memberCount: activeMembers.length,
     lastMessage: last
       ? {
@@ -330,7 +325,10 @@ export async function listConversations(
     where.acceptedAt = { not: null };
   } else if (query.filter === "requests") {
     where.acceptedAt = null;
-    where.conversation = { type: "DIRECT", requests: { some: { toUserId: userId, status: "PENDING" } } };
+    where.conversation = {
+      type: "DIRECT",
+      requests: { some: { toUserId: userId, status: "PENDING" } },
+    };
   } else if (query.filter === "groups") {
     where.conversation = { type: "GROUP" };
     where.acceptedAt = { not: null };
@@ -391,13 +389,14 @@ export async function listConversations(
   const nicknames = await loadNicknames(userId, peerIds);
 
   const conversations = await Promise.all(
-    page.map((membership) => {
+    page.map(async (membership) => {
       const peerId = membership.conversation.members.find((m) => m.userId !== userId)?.userId;
       return mapMembershipToListItem(
         userId,
         membership,
         draftMap.get(membership.conversationId) ?? null,
-        peerId ? nicknames.get(peerId) ?? null : null,
+        peerId ? (nicknames.get(peerId) ?? null) : null,
+        peerId ? await canSeePresence(userId, peerId) : false,
       );
     }),
   );
@@ -441,6 +440,13 @@ export async function getConversation(
   });
 
   const peer = conversation.members.find((m) => m.userId !== userId);
+  const visiblePresence = new Map(
+    await Promise.all(
+      conversation.members.map(
+        async (member) => [member.userId, await canSeePresence(userId, member.userId)] as const,
+      ),
+    ),
+  );
   const nicknames = await loadNicknames(
     userId,
     conversation.members.map((m) => m.userId),
@@ -460,7 +466,8 @@ export async function getConversation(
       conversation,
     },
     draft?.content ?? null,
-    peer ? nicknames.get(peer.userId) ?? null : null,
+    peer ? (nicknames.get(peer.userId) ?? null) : null,
+    peer ? visiblePresence.get(peer.userId) === true : false,
   );
 
   let blockedByMe = false;
@@ -473,11 +480,7 @@ export async function getConversation(
     sendBlockedReason = "e2ee_not_available";
   }
 
-  if (
-    conversation.securityMode === "SERVER_ENCRYPTED" &&
-    conversation.type === "DIRECT" &&
-    peer
-  ) {
+  if (conversation.securityMode === "SERVER_ENCRYPTED" && conversation.type === "DIRECT" && peer) {
     const blocks = await getBlockState(userId, peer.userId);
     blockedByMe = blocks.blockedByMe;
     blockedMe = blocks.blockedMe;
@@ -494,9 +497,7 @@ export async function getConversation(
   }
 
   const sharedWorkspaces =
-    conversation.type === "DIRECT" && peer
-      ? await listSharedWorkspaces(userId, peer.userId)
-      : [];
+    conversation.type === "DIRECT" && peer ? await listSharedWorkspaces(userId, peer.userId) : [];
 
   return {
     ...listItem,
@@ -504,7 +505,11 @@ export async function getConversation(
       userId: m.userId,
       role: m.role,
       joinedAt: m.joinedAt.toISOString(),
-      user: toDmUserSummary(m.user, nicknames.get(m.userId) ?? null),
+      user: toDmUserSummary(
+        m.user,
+        nicknames.get(m.userId) ?? null,
+        visiblePresence.get(m.userId) === true,
+      ),
     })),
     ownerId: conversation.ownerId,
     historyVisibility: conversation.historyVisibility,
@@ -586,10 +591,7 @@ export async function muteConversation(
     where: { conversationId_userId: { conversationId, userId } },
     data: {
       notificationMode: durationMinutes === 0 ? "default" : "muted",
-      mutedUntil:
-        durationMinutes === 0
-          ? null
-          : new Date(Date.now() + durationMinutes * 60_000),
+      mutedUntil: durationMinutes === 0 ? null : new Date(Date.now() + durationMinutes * 60_000),
       muteBadge,
     },
   });

@@ -22,10 +22,12 @@ export function DmMessageItem({
   message,
   conversationId,
   inThread,
+  compact = false,
 }: {
   message: DmMessageDTO;
   conversationId: string;
   inThread?: boolean;
+  compact?: boolean;
 }) {
   const { t } = useTranslation();
   const currentUserId = useAuthStore((s) => s.user?.id);
@@ -128,14 +130,12 @@ export function DmMessageItem({
     entries.push({
       type: "action",
       label: message.savedByMe ? t("dm.unfavorite") : t("dm.favorite"),
-      onClick: () =>
-        void (message.savedByMe ? unsaveMessage(message.id) : saveMessage(message.id)),
+      onClick: () => void (message.savedByMe ? unsaveMessage(message.id) : saveMessage(message.id)),
     });
     entries.push({
       type: "action",
       label: message.pinnedByMe ? t("dm.unpin") : t("dm.pin"),
-      onClick: () =>
-        void (message.pinnedByMe ? unpinMessage(message.id) : pinMessage(message.id)),
+      onClick: () => void (message.pinnedByMe ? unpinMessage(message.id) : pinMessage(message.id)),
     });
     entries.push({
       type: "action",
@@ -185,8 +185,8 @@ export function DmMessageItem({
         if (moveMessageFocus(event.currentTarget, event.key)) event.preventDefault();
       }}
       className={cn(
-        "group flex gap-2 px-1 py-1.5",
-        isMine ? "flex-row-reverse" : "flex-row",
+        "group flex gap-3 px-4 hover:bg-bg-hover/45",
+        compact ? "py-0.5" : "pb-1 pt-3",
         highlighted && "rounded-md bg-brand/10",
         selected && "rounded-md bg-brand/15",
       )}
@@ -206,13 +206,30 @@ export function DmMessageItem({
           {selected ? "✓" : ""}
         </button>
       )}
-      {!isMine && <Avatar name={senderName} avatarUrl={message.sender?.avatarUrl} size={28} />}
-      <div className={cn("min-w-0 max-w-[75%]", isMine && "items-end")}>
-        {!isMine && (
-          <p className="mb-0.5 text-[11px] font-medium text-content-muted">{senderName}</p>
+      {compact ? (
+        <span className="w-8 shrink-0" aria-hidden />
+      ) : (
+        <Avatar name={senderName} avatarUrl={message.sender?.avatarUrl} size={32} />
+      )}
+      <div className="min-w-0 flex-1">
+        {!compact && (
+          <p className="mb-0.5 flex items-baseline gap-2">
+            <span className="text-xs font-semibold text-content">{senderName}</span>
+            <time
+              dateTime={message.createdAt}
+              className="text-[10px] font-normal text-content-faint"
+            >
+              {new Date(message.createdAt).toLocaleString(undefined, {
+                hour: "2-digit",
+                minute: "2-digit",
+                month: "short",
+                day: "numeric",
+              })}
+            </time>
+          </p>
         )}
         {message.forward && message.forward.withAttribution && (
-          <p className={cn("mb-1 text-[10px]", isMine ? "text-right text-brand-fg/70" : "text-content-faint")}>
+          <p className="mb-1 text-[10px] text-content-faint">
             {t("dm.forwardedFrom", {
               name: message.forward.fromSenderName ?? t("dm.unknownUser"),
             })}
@@ -232,28 +249,20 @@ export function DmMessageItem({
               {t("dm.replyingTo", { author: message.replyTo.senderName })}
             </p>
             <p className="truncate text-[11px] text-content-muted">
-              {message.replyTo.unavailable
-                ? t("dm.messageUnavailable")
-                : message.replyTo.content}
+              {message.replyTo.unavailable ? t("dm.messageUnavailable") : message.replyTo.content}
             </p>
           </button>
         )}
         <QuotationBlock
           quotations={message.quotations ?? []}
-          invert={isMine}
+          invert={false}
           onJump={(id) => {
             void jumpToMessage(conversationId, id);
             setHighlightMessageId(id);
             window.setTimeout(() => setHighlightMessageId(null), 1800);
           }}
         />
-        <div
-          className={cn(
-            "rounded-lg px-3 py-2 text-sm leading-5",
-            isMine ? "bg-brand text-brand-fg" : "bg-bg-raised text-content",
-            deleted && "italic opacity-70",
-          )}
-        >
+        <div className={cn("text-sm leading-5 text-content", deleted && "italic opacity-70")}>
           {editing ? (
             <div className="space-y-2">
               <textarea
@@ -285,13 +294,11 @@ export function DmMessageItem({
             t("dm.messageDeleted")
           ) : (
             <>
-              {message.content ? (
-                <SpoilerText content={message.content} invert={isMine} />
-              ) : null}
+              {message.content ? <SpoilerText content={message.content} invert={false} /> : null}
               {!deleted && message.attachments?.length > 0 && (
                 <DmMediaAttachments
                   attachments={message.attachments}
-                  invert={isMine}
+                  invert={false}
                   temporary={message.temporary}
                 />
               )}
@@ -300,7 +307,7 @@ export function DmMessageItem({
                   type="button"
                   className={cn(
                     "ml-2 text-[10px] underline-offset-2 hover:underline",
-                    isMine ? "text-brand-fg/70" : "text-content-faint",
+                    "text-content-faint",
                   )}
                   onClick={() => setShowRevisions(true)}
                 >
@@ -313,17 +320,14 @@ export function DmMessageItem({
         {!inThread && message.thread && message.thread.replyCount > 0 && (
           <button
             type="button"
-            className={cn(
-              "mt-1 text-[11px] font-medium",
-              isMine ? "text-brand" : "text-brand",
-            )}
+            className="mt-1 text-[11px] font-medium text-brand"
             onClick={() => void openThread(message.id)}
           >
             {t("dm.threadReplies", { count: message.thread.replyCount })}
           </button>
         )}
         {message.reactions.length > 0 && (
-          <div className={cn("mt-1 flex flex-wrap gap-1", isMine && "justify-end")}>
+          <div className="mt-1 flex flex-wrap gap-1">
             {message.reactions.map((reaction) => (
               <button
                 key={reaction.emojiUnified}
@@ -342,12 +346,7 @@ export function DmMessageItem({
             ))}
           </div>
         )}
-        <div
-          className={cn(
-            "mt-1 flex items-center gap-2 opacity-0 transition-opacity group-hover:opacity-100",
-            isMine ? "justify-end" : "justify-start",
-          )}
-        >
+        <div className="mt-1 flex items-center gap-2 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
           {!deleted && (
             <button
               type="button"

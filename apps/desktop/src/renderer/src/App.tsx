@@ -23,10 +23,7 @@ import { OnboardingView } from "./views/entry/OnboardingView.js";
 import type { DeepLinkPayload } from "../../preload/bridge-types.js";
 import { useDesktopIntegration } from "./hooks/useDesktopIntegration.js";
 import { outbox } from "./lib/outbox.js";
-import {
-  flushPendingActivation,
-  handleActivation,
-} from "./lib/activation-router.js";
+import { flushPendingActivation, handleActivation } from "./lib/activation-router.js";
 
 const SettingsPage = lazy(() =>
   import("./views/SettingsPage.js").then((m) => ({ default: m.SettingsPage })),
@@ -63,9 +60,9 @@ export function App() {
 
   useEffect(() => {
     void window.orrbit.recovery.get().then((recovery) => {
-      if (["workspace", "settings", "dm"].includes(recovery.lastContext.activeView ?? "")) {
+      if (["home", "workspace", "settings", "dm"].includes(recovery.lastContext.activeView ?? "")) {
         useUiStore.setState({
-          activeView: recovery.lastContext.activeView as "workspace" | "settings" | "dm",
+          activeView: recovery.lastContext.activeView as "home" | "workspace" | "settings" | "dm",
           activeSelection: recovery.lastContext.selection,
         });
       }
@@ -153,9 +150,7 @@ export function App() {
   if (route === "setup") {
     return (
       <div className="h-full min-h-0 w-full overflow-hidden">
-        <SetupWizardView
-          onComplete={completeSetup}
-        />
+        <SetupWizardView onComplete={completeSetup} />
       </div>
     );
   }
@@ -194,9 +189,7 @@ function AuthenticatedApp() {
       <CommandHost />
       <DesktopUpdateHost />
       {compatibility &&
-        ["update_required", "upgrade_recommended", "restricted"].includes(
-          compatibility.status,
-        ) && (
+        ["update_required", "upgrade_recommended", "restricted"].includes(compatibility.status) && (
           <div
             role="alert"
             className="fixed inset-x-0 top-0 z-[100] flex items-center justify-center gap-3 border-b border-warning/40 bg-bg-panel px-4 py-2 text-sm text-content shadow-md"
