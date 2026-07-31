@@ -1,8 +1,4 @@
-import {
-  type DmMessageDTO,
-  type ForwardDmMessagesInput,
-  redactSpoilers,
-} from "@orrbit/shared";
+import { type DmMessageDTO, type ForwardDmMessagesInput, redactSpoilers } from "@orrbit/shared";
 import { env } from "../../config/env.js";
 import { decryptMessageContent, toEncryptedMessageFields } from "../../lib/message-crypto.js";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
@@ -128,6 +124,10 @@ export async function forwardDmMessages(
 
   for (const destId of input.destinationConversationIds) {
     await requireActiveDmMember(userId, destId);
+    const members = await prisma.dmMember.findMany({
+      where: { conversationId: destId, leftAt: null },
+      select: { userId: true },
+    });
 
     for (const { message, links } of sources) {
       const plain = decryptMessageContent(message);
@@ -182,12 +182,18 @@ export async function forwardDmMessages(
       });
 
       const dto = await toDmMessageDTO(created, userId);
-      emitDmMessageCreated(destId, dto);
+      emitDmMessageCreated(
+        destId,
+        dto,
+        members.map((member) => member.userId),
+      );
       await bumpDmUnread(destId, userId, created.id);
       await markDmDelivered(created.id, destId, userId);
       const notifyText =
         plain ||
-        (dto.attachments.length > 0 ? `Forwarded ${dto.attachments.length} attachment(s)` : "Forwarded a message");
+        (dto.attachments.length > 0
+          ? `Forwarded ${dto.attachments.length} attachment(s)`
+          : "Forwarded a message");
       await notifyDmRecipients(destId, created.id, userId, redactSpoilers(notifyText));
       createdDtos.push(dto);
     }

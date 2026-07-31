@@ -18,6 +18,16 @@ DM bodies and a server operator with the key can access them.
 
 Reusable foundations: message encryption (`message-crypto`), Redis idempotency pattern, `connectionManager` recovery hooks, notification pipeline (`DIRECT_MESSAGE`, `DM_MESSAGE_REQUEST`, `DM_CONTACT_REQUEST`).
 
+New-message events are emitted to the union of `dm:{conversationId}` and every
+active member's authenticated `user:{userId}` room. Socket.IO de-duplicates a
+device that belongs to both. The desktop remembers the active DM room while the
+transport is connecting and replays that join on reconnect. The keyed DM
+listener lives for the full authenticated application lifecycle, including
+Settings navigation. A notification that arrives before its DM event performs a
+bounded `around: messageId` reconciliation; message ID and `clientMessageId`
+deduplication make either event order safe without polling or a full-history
+reload.
+
 ## Scope
 
 - Single Orrbit installation: all users are instance members.

@@ -1,10 +1,5 @@
 import { create } from "zustand";
-import type {
-  Login2faInput,
-  LoginInput,
-  RegisterInput,
-  UserDTO,
-} from "@orrbit/shared";
+import type { Login2faInput, LoginInput, RegisterInput, UserDTO } from "@orrbit/shared";
 import { api, ApiError } from "../lib/api.js";
 import { connectionManager } from "../lib/connection-manager.js";
 import type { OrrbitSession } from "../types.js";
@@ -12,11 +7,9 @@ import i18n from "../i18n/index.js";
 import { offlineAccountId } from "../lib/offline-account.js";
 import { outbox } from "../lib/outbox.js";
 import { syncManager } from "../lib/sync-manager.js";
-import {
-  eraseFeatureFlagCache,
-  resetFeatureFlags,
-} from "../lib/feature-flags.js";
+import { eraseFeatureFlagCache, resetFeatureFlags } from "../lib/feature-flags.js";
 import { useCommandBindingsStore } from "../commands/bindings-store.js";
+import { withStartupTimeout } from "../lib/startup-control.js";
 
 type AuthStatus = "loading" | "authenticated" | "unauthenticated";
 
@@ -39,7 +32,9 @@ interface AuthState {
   approvalPending: UserDTO | null;
   login2faChallenge: Login2faChallenge | null;
   bootstrap: () => Promise<void>;
-  tryRestoreSession: () => Promise<"authenticated" | "unauthenticated" | "unreachable">;
+  tryRestoreSession: (
+    onLoadingAccount?: () => void,
+  ) => Promise<"authenticated" | "unauthenticated" | "unreachable">;
   login: (input: LoginInput) => Promise<boolean>;
   login2fa: (input: Omit<Login2faInput, "challengeToken">) => Promise<boolean>;
   register: (input: RegisterInput) => Promise<boolean>;
@@ -101,8 +96,12 @@ export const useAuthStore = create<AuthState>((set, get) => {
     approvalPending: null,
     login2faChallenge: null,
 
-    async tryRestoreSession() {
-      const session = await window.orrbit.session.restore();
+    async tryRestoreSession(onLoadingAccount) {
+      const session = await withStartupTimeout(
+        window.orrbit.session.restore(),
+        25_000,
+        "restoring_session",
+      );
       if (!session) {
         set({ status: "unauthenticated" });
         return "unauthenticated";
@@ -115,7 +114,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
       }
 
       try {
-        const user = await api.me();
+        onLoadingAccount?.();
+        const user = await api.me(AbortSignal.timeout(20_000));
         set({ status: "authenticated", user });
         await window.orrbit.session.updateUser(user);
         return "authenticated";
@@ -326,6 +326,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
 
 function isNetworkError(err: unknown): boolean {
   if (err instanceof TypeError) return true;
+  if (err instanceof DOMException && ["AbortError", "TimeoutError"].includes(err.name)) return true;
   if (err instanceof ApiError && (err.status >= 500 || err.status === 0)) return true;
   return false;
 }

@@ -4,13 +4,23 @@ import { App } from "./App.js";
 import "./lib/i18n.js";
 import "./styles.css";
 import { SafeModeBanner } from "./components/SafeModeBanner.js";
+import { ErrorBoundary } from "./components/ErrorBoundary.js";
 
 const container = document.getElementById("root");
 if (!container) throw new Error("Root element not found");
 
+void window.orrbit.diagnostics.logStartup({
+  process: "renderer",
+  stage: "renderer_startup",
+  outcome: "started",
+  durationMs: 0,
+});
+
 createRoot(container).render(
   <StrictMode>
-    <SafeModeBanner />
-    <App />
+    <ErrorBoundary>
+      <SafeModeBanner />
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 );

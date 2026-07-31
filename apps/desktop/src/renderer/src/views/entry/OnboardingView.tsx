@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { LIMITS } from "@orrbit/shared";
 import { Button } from "../../components/ui/Button.js";
 import { Input } from "../../components/ui/Input.js";
 import { api } from "../../lib/api.js";
@@ -20,8 +21,11 @@ export function OnboardingView() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const instanceName =
-    startup.bootstrap?.instanceName ?? startup.activeConnection?.instanceName;
+  const instanceName = startup.bootstrap?.instanceName ?? startup.activeConnection?.instanceName;
+  const workspaceError =
+    workspaceName.length > 0 && !workspaceName.trim()
+      ? t("entry.onboarding.workspaceNameWhitespace")
+      : null;
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -52,9 +56,12 @@ export function OnboardingView() {
       setStep(2);
     });
 
-  const finish = () =>
+  const finish = (skipWorkspace = false) =>
     run(async () => {
-      if (workspaceName.trim()) await api.createWorkspace({ name: workspaceName.trim() });
+      if (!skipWorkspace && workspaceError) throw new Error(workspaceError);
+      if (!skipWorkspace && workspaceName.trim()) {
+        await api.createWorkspace({ name: workspaceName.trim() });
+      }
       const user = await api.completeOnboarding(ONBOARDING_VERSION);
       await auth.updateUser(user);
       useStartupStore.setState({
@@ -69,14 +76,13 @@ export function OnboardingView() {
       title={t(`entry.onboarding.step${step}.title`)}
       description={t(`entry.onboarding.step${step}.description`)}
       instanceName={instanceName}
+      focusKey={step}
     >
       <div className="mb-6 flex gap-2" aria-label={t("entry.onboarding.progress")}>
         {[0, 1, 2].map((index) => (
           <span
             key={index}
-            className={`h-1.5 flex-1 rounded-full ${
-              index <= step ? "bg-accent" : "bg-border"
-            }`}
+            className={`h-1.5 flex-1 rounded-full ${index <= step ? "bg-accent" : "bg-border"}`}
           />
         ))}
       </div>
@@ -110,6 +116,8 @@ export function OnboardingView() {
             label={t("entry.onboarding.workspaceName")}
             value={workspaceName}
             onChange={(event) => setWorkspaceName(event.target.value)}
+            maxLength={LIMITS.WORKSPACE_NAME_MAX}
+            error={workspaceError ?? undefined}
           />
           <Button loading={busy} onClick={() => void finish()}>
             {workspaceName.trim()
@@ -121,7 +129,7 @@ export function OnboardingView() {
               variant="ghost"
               onClick={() => {
                 setWorkspaceName("");
-                void finish();
+                void finish(true);
               }}
             >
               {t("entry.actions.skip")}
@@ -129,7 +137,11 @@ export function OnboardingView() {
           )}
         </div>
       )}
-      {error && <div className="mt-4"><FormAlert message={error} /></div>}
+      {error && (
+        <div className="mt-4">
+          <FormAlert message={error} />
+        </div>
+      )}
     </EntryShell>
   );
 }

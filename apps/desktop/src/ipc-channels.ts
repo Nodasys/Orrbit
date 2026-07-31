@@ -49,12 +49,7 @@ export const APP_ACTIVITY_CHANNELS = {
   POLICY_CHANGED: "resource-policy:changed",
 } as const;
 
-export type AppActivityState =
-  | "active"
-  | "unfocused"
-  | "hidden"
-  | "minimized"
-  | "system-suspended";
+export type AppActivityState = "active" | "unfocused" | "hidden" | "minimized" | "system-suspended";
 
 export const DEEP_LINK_CHANNELS = {
   RECEIVED: "orrbit:deep-link-received",
@@ -82,6 +77,7 @@ export const RECOVERY_CHANNELS = {
   RESTART_SAFE: "recovery:restart-safe",
   RESTART_SAFE_ONCE: "recovery:restart-safe-once",
   RESTART_NORMAL: "recovery:restart-normal",
+  QUIT: "recovery:quit",
 } as const;
 
 export const DIAGNOSTICS_CHANNELS = {
@@ -92,6 +88,7 @@ export const DIAGNOSTICS_CHANNELS = {
   OPEN_LOGS: "diagnostics:logs:open",
   CLEAR_OLD_LOGS: "diagnostics:logs:clear-old",
   SET_VERBOSE: "diagnostics:logs:set-verbose",
+  STARTUP_EVENT: "diagnostics:startup-event",
 } as const;
 
 export const GLOBAL_SHORTCUT_CHANNELS = {

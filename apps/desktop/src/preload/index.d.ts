@@ -1,4 +1,10 @@
-import type { AuthResultDTO, Login2faInput, LoginInput, RegisterInput, UserDTO } from "@orrbit/shared";
+import type {
+  AuthResultDTO,
+  Login2faInput,
+  LoginInput,
+  RegisterInput,
+  UserDTO,
+} from "@orrbit/shared";
 import type {
   AppMetadata,
   DesktopInstallBehavior,
@@ -24,6 +30,7 @@ import type {
   DiagnosticReport,
   DiagnosticRepairAction,
   DiagnosticsSnapshot,
+  StartupDiagnosticEvent,
   GlobalShortcutStatus,
   E2eeFoundationStatus,
 } from "./bridge-types.js";
@@ -40,12 +47,7 @@ export type OrrbitAuthResult = Omit<AuthResultDTO, "tokens"> & {
   sessionId?: string;
 };
 
-export type AppActivityState =
-  | "active"
-  | "unfocused"
-  | "hidden"
-  | "minimized"
-  | "system-suspended";
+export type AppActivityState = "active" | "unfocused" | "hidden" | "minimized" | "system-suspended";
 
 export interface OrrbitBridgeApi {
   platform: NodeJS.Platform;
@@ -83,6 +85,7 @@ export interface OrrbitBridgeApi {
     restartSafe: () => Promise<void>;
     restartSafeOnce: () => Promise<void>;
     restartNormal: () => Promise<void>;
+    quit: () => Promise<void>;
   };
   settings: {
     get: () => Promise<MachineSettings>;
@@ -98,11 +101,11 @@ export interface OrrbitBridgeApi {
     deleteOutbox: (accountId: string, clientMessageId: string) => Promise<void>;
     putCache: (record: OfflineCacheRecord) => Promise<void>;
     clearAccount: (accountId: string) => Promise<void>;
-    stageFile: (
+    stageFile: (accountId: string, file: File) => Promise<OfflineAttachmentPlaceholder>;
+    readFile: (
       accountId: string,
-      file: File,
-    ) => Promise<OfflineAttachmentPlaceholder>;
-    readFile: (accountId: string, id: string) => Promise<{
+      id: string,
+    ) => Promise<{
       id: string;
       name: string;
       size: number;
@@ -113,10 +116,7 @@ export interface OrrbitBridgeApi {
   };
   desktop: {
     setState: (state: DesktopRendererState) => Promise<DesktopRendererState>;
-    requestAttention: (payload: {
-      important: boolean;
-      muted: boolean;
-    }) => Promise<{ ok: boolean }>;
+    requestAttention: (payload: { important: boolean; muted: boolean }) => Promise<{ ok: boolean }>;
     setTransferProgress: (
       id: string,
       progress: {
@@ -146,6 +146,7 @@ export interface OrrbitBridgeApi {
     openLogs: () => Promise<{ ok: boolean; reason?: string }>;
     clearOldLogs: () => Promise<{ ok: true }>;
     setVerbose: (enabled: boolean) => Promise<{ verboseUntil: string | null }>;
+    logStartup: (event: StartupDiagnosticEvent) => Promise<void>;
   };
   e2eeFoundation: {
     status: () => Promise<E2eeFoundationStatus>;
@@ -163,9 +164,7 @@ export interface OrrbitBridgeApi {
   updates?: {
     getStatus: () => Promise<DesktopUpdateStatus>;
     setChannel: (channel: DesktopUpdateChannel) => Promise<DesktopUpdateStatus>;
-    setPreferences: (
-      patch: Partial<DesktopUpdatePreferences>,
-    ) => Promise<DesktopUpdateStatus>;
+    setPreferences: (patch: Partial<DesktopUpdatePreferences>) => Promise<DesktopUpdateStatus>;
     check: () => Promise<DesktopUpdateStatus>;
     download: () => Promise<DesktopUpdateStatus>;
     install: () => Promise<DesktopUpdateStatus>;
@@ -211,10 +210,7 @@ export interface OrrbitBridgeApi {
     subscribe: (listener: (payload: DeepLinkPayload) => void) => () => void;
   };
   notifications?: {
-    setBadge: (payload: {
-      hasUnread: boolean;
-      importantCount: number;
-    }) => Promise<{ ok: boolean }>;
+    setBadge: (payload: { hasUnread: boolean; importantCount: number }) => Promise<{ ok: boolean }>;
     showDesktop: (payload: {
       title: string;
       body: string;
@@ -223,10 +219,9 @@ export interface OrrbitBridgeApi {
       conversationSecurityMode: "SERVER_ENCRYPTED" | "END_TO_END_ENCRYPTED" | null;
       silent?: boolean;
     }) => Promise<{ ok: boolean; reason?: string }>;
-    onClick: (listener: (payload: {
-      notificationId: string;
-      command: DeepLinkCommand;
-    }) => void) => () => void;
+    onClick: (
+      listener: (payload: { notificationId: string; command: DeepLinkCommand }) => void,
+    ) => () => void;
     isWindowFocused?: () => boolean;
   };
 }

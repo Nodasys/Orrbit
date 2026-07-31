@@ -79,10 +79,7 @@ import type {
   TransferWorkspaceOwnershipInput,
 } from "@orrbit/shared";
 import { config } from "./config.js";
-import {
-  scheduleTransfer,
-  type TransferPriority,
-} from "./transfer-scheduler.js";
+import { scheduleTransfer, type TransferPriority } from "./transfer-scheduler.js";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -293,7 +290,11 @@ export class ApiClient {
     headers.set("x-api-contract-version", String(config.apiContractVersion));
     headers.set("x-local-data-schema-version", String(config.localDataSchemaVersion));
     headers.set("x-client-capabilities", config.clientCapabilities.join(","));
-    return fetch(`${config.apiBase}${path}`, { ...init, headers });
+    return fetch(`${config.apiBase}${path}`, {
+      ...init,
+      headers,
+      signal: init.signal ?? AbortSignal.timeout(30_000),
+    });
   }
 
   /** Ask the main-process vault to rotate the refresh credential. */
@@ -347,7 +348,11 @@ export class ApiClient {
       if (res.status === 204) return undefined as T;
       return (await res.json()) as T;
     } catch (error) {
-      if (error instanceof TypeError || (error instanceof ApiError && error.status >= 500)) {
+      if (
+        error instanceof TypeError ||
+        (error instanceof DOMException && ["AbortError", "TimeoutError"].includes(error.name)) ||
+        (error instanceof ApiError && error.status >= 500)
+      ) {
         void import("./connection-manager.js").then(({ connectionManager }) => {
           connectionManager.notifyApiNetworkFailure();
         });
@@ -476,8 +481,8 @@ export class ApiClient {
     await window.orrbit.session.logout();
   }
 
-  async me(): Promise<UserDTO> {
-    const data = await this.request<{ user: UserDTO }>("/auth/me");
+  async me(signal?: AbortSignal): Promise<UserDTO> {
+    const data = await this.request<{ user: UserDTO }>("/auth/me", { signal });
     return data.user;
   }
 
@@ -528,7 +533,11 @@ export class ApiClient {
       if (refreshed) {
         const retryHeaders = new Headers();
         if (this.accessToken) retryHeaders.set("Authorization", `Bearer ${this.accessToken}`);
-        res = await fetch(`${config.apiBase}${path}`, { method, headers: retryHeaders, body: formData });
+        res = await fetch(`${config.apiBase}${path}`, {
+          method,
+          headers: retryHeaders,
+          body: formData,
+        });
       }
     }
 
@@ -597,12 +606,14 @@ export class ApiClient {
     return data.preferences;
   }
 
-  listNotifications(query: {
-    cursor?: string;
-    limit?: number;
-    tab?: "all" | "mentions" | "conversations";
-    unreadOnly?: boolean;
-  } = {}): Promise<{ notifications: NotificationDTO[]; nextCursor: string | null }> {
+  listNotifications(
+    query: {
+      cursor?: string;
+      limit?: number;
+      tab?: "all" | "mentions" | "conversations";
+      unreadOnly?: boolean;
+    } = {},
+  ): Promise<{ notifications: NotificationDTO[]; nextCursor: string | null }> {
     const params = new URLSearchParams();
     if (query.cursor) params.set("cursor", query.cursor);
     if (query.limit) params.set("limit", String(query.limit));
@@ -613,9 +624,7 @@ export class ApiClient {
   }
 
   async getUnreadSummary(): Promise<UnreadSummaryDTO> {
-    const data = await this.request<{ summary: UnreadSummaryDTO }>(
-      "/notifications/unread-summary",
-    );
+    const data = await this.request<{ summary: UnreadSummaryDTO }>("/notifications/unread-summary");
     return data.summary;
   }
 
@@ -623,18 +632,18 @@ export class ApiClient {
     notificationIds?: string[];
     all?: boolean;
   }): Promise<UnreadSummaryDTO> {
-    const data = await this.request<{ summary: UnreadSummaryDTO }>(
-      "/notifications/read",
-      { method: "POST", body: JSON.stringify(input) },
-    );
+    const data = await this.request<{ summary: UnreadSummaryDTO }>("/notifications/read", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
     return data.summary;
   }
 
   async markAllNotificationsRead(): Promise<UnreadSummaryDTO> {
-    const data = await this.request<{ summary: UnreadSummaryDTO }>(
-      "/notifications/read-all",
-      { method: "POST", body: JSON.stringify({}) },
-    );
+    const data = await this.request<{ summary: UnreadSummaryDTO }>("/notifications/read-all", {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
     return data.summary;
   }
 
@@ -642,17 +651,11 @@ export class ApiClient {
     await this.request(`/notifications/${notificationId}/dismiss`, { method: "POST" });
   }
 
-  async markChannelRead(
-    channelId: string,
-    lastReadMessageId?: string,
-  ): Promise<UnreadSummaryDTO> {
-    const data = await this.request<{ summary: UnreadSummaryDTO }>(
-      `/channels/${channelId}/read`,
-      {
-        method: "POST",
-        body: JSON.stringify(lastReadMessageId ? { lastReadMessageId } : {}),
-      },
-    );
+  async markChannelRead(channelId: string, lastReadMessageId?: string): Promise<UnreadSummaryDTO> {
+    const data = await this.request<{ summary: UnreadSummaryDTO }>(`/channels/${channelId}/read`, {
+      method: "POST",
+      body: JSON.stringify(lastReadMessageId ? { lastReadMessageId } : {}),
+    });
     return data.summary;
   }
 
@@ -693,10 +696,7 @@ export class ApiClient {
     return data.sessions;
   }
 
-  async updateSession(
-    sessionId: string,
-    input: UpdateSessionInput,
-  ): Promise<UserSessionDTO> {
+  async updateSession(sessionId: string, input: UpdateSessionInput): Promise<UserSessionDTO> {
     const data = await this.request<{ session: UserSessionDTO }>(
       `/settings/sessions/${sessionId}`,
       { method: "PATCH", body: JSON.stringify(input) },
@@ -709,13 +709,10 @@ export class ApiClient {
   }
 
   async revokeOtherSessions(keepSessionId?: string): Promise<number> {
-    const data = await this.request<{ revokedCount: number }>(
-      "/settings/sessions/revoke-others",
-      {
-        method: "POST",
-        body: JSON.stringify(keepSessionId ? { keepSessionId } : {}),
-      },
-    );
+    const data = await this.request<{ revokedCount: number }>("/settings/sessions/revoke-others", {
+      method: "POST",
+      body: JSON.stringify(keepSessionId ? { keepSessionId } : {}),
+    });
     return data.revokedCount;
   }
 
@@ -733,9 +730,7 @@ export class ApiClient {
     });
   }
 
-  revokeCryptographicDevice(
-    deviceId: string,
-  ): Promise<CryptographicDeviceDirectoryDTO> {
+  revokeCryptographicDevice(deviceId: string): Promise<CryptographicDeviceDirectoryDTO> {
     return this.request(`/e2ee/devices/${deviceId}/revoke`, {
       method: "POST",
     });
@@ -759,11 +754,7 @@ export class ApiClient {
     });
   }
 
-  getAccountActivity(query: {
-    cursor?: string;
-    limit?: number;
-    action?: string;
-  } = {}): Promise<{
+  getAccountActivity(query: { cursor?: string; limit?: number; action?: string } = {}): Promise<{
     events: AuditEventDTO[];
     nextCursor: string | null;
   }> {
@@ -789,9 +780,7 @@ export class ApiClient {
   }
 
   async getDataExport(exportId: string): Promise<DataExportJobDTO> {
-    const data = await this.request<{ job: DataExportJobDTO }>(
-      `/settings/exports/${exportId}`,
-    );
+    const data = await this.request<{ job: DataExportJobDTO }>(`/settings/exports/${exportId}`);
     return data.job;
   }
 
@@ -827,20 +816,15 @@ export class ApiClient {
   }
 
   async getWorkspace(workspaceId: string): Promise<WorkspaceDTO> {
-    const data = await this.request<{ workspace: WorkspaceDTO }>(
-      `/workspaces/${workspaceId}`,
-    );
+    const data = await this.request<{ workspace: WorkspaceDTO }>(`/workspaces/${workspaceId}`);
     return data.workspace;
   }
 
-  async updateWorkspace(
-    workspaceId: string,
-    input: UpdateWorkspaceInput,
-  ): Promise<WorkspaceDTO> {
-    const data = await this.request<{ workspace: WorkspaceDTO }>(
-      `/workspaces/${workspaceId}`,
-      { method: "PATCH", body: JSON.stringify(input) },
-    );
+  async updateWorkspace(workspaceId: string, input: UpdateWorkspaceInput): Promise<WorkspaceDTO> {
+    const data = await this.request<{ workspace: WorkspaceDTO }>(`/workspaces/${workspaceId}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
     return data.workspace;
   }
 
@@ -917,10 +901,10 @@ export class ApiClient {
     workspaceId: string,
     input: CreateWorkspaceInviteInput,
   ): Promise<WorkspaceInviteDTO> {
-    return this.request<{ invite: WorkspaceInviteDTO }>(
-      `/workspaces/${workspaceId}/invites`,
-      { method: "POST", body: JSON.stringify(input) },
-    ).then((data) => data.invite);
+    return this.request<{ invite: WorkspaceInviteDTO }>(`/workspaces/${workspaceId}/invites`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }).then((data) => data.invite);
   }
 
   revokeWorkspaceInvite(workspaceId: string, inviteId: string): Promise<void> {
@@ -930,9 +914,9 @@ export class ApiClient {
   }
 
   listMyMentions(workspaceId: string): Promise<MessageDTO[]> {
-    return this.request<{ messages: MessageDTO[] }>(
-      `/workspaces/${workspaceId}/mentions`,
-    ).then((data) => data.messages);
+    return this.request<{ messages: MessageDTO[] }>(`/workspaces/${workspaceId}/mentions`).then(
+      (data) => data.messages,
+    );
   }
 
   async updateChannel(channelId: string, input: UpdateChannelInput): Promise<ChannelDTO> {
@@ -959,16 +943,12 @@ export class ApiClient {
   }
 
   async listWorkspaceLabels(workspaceId: string): Promise<LabelDTO[]> {
-    const data = await this.request<{ labels: LabelDTO[] }>(
-      `/workspaces/${workspaceId}/labels`,
-    );
+    const data = await this.request<{ labels: LabelDTO[] }>(`/workspaces/${workspaceId}/labels`);
     return data.labels;
   }
 
   async listWorkspaceTeams(workspaceId: string): Promise<TeamDTO[]> {
-    const data = await this.request<{ teams: TeamDTO[] }>(
-      `/workspaces/${workspaceId}/teams`,
-    );
+    const data = await this.request<{ teams: TeamDTO[] }>(`/workspaces/${workspaceId}/teams`);
     return data.teams;
   }
 
@@ -1062,10 +1042,7 @@ export class ApiClient {
     return data.conversation;
   }
 
-  async removeConversationLabel(
-    conversationId: string,
-    labelId: string,
-  ): Promise<ConversationDTO> {
+  async removeConversationLabel(conversationId: string, labelId: string): Promise<ConversationDTO> {
     const data = await this.request<{ conversation: ConversationDTO }>(
       `/conversations/${conversationId}/labels/${labelId}`,
       { method: "DELETE" },
@@ -1096,10 +1073,7 @@ export class ApiClient {
     return data.channels;
   }
 
-  async createChannel(
-    workspaceId: string,
-    input: CreateChannelInput,
-  ): Promise<ChannelDTO> {
+  async createChannel(workspaceId: string, input: CreateChannelInput): Promise<ChannelDTO> {
     const data = await this.request<{ channel: ChannelDTO }>(
       `/workspaces/${workspaceId}/channels`,
       { method: "POST", body: JSON.stringify(input) },
@@ -1121,20 +1095,22 @@ export class ApiClient {
     if (query.limit) params.set("limit", String(query.limit));
     if (query.search) params.set("search", query.search);
     const qs = params.toString();
-    return this.request<MessagePageDTO>(
-      `/channels/${channelId}/messages${qs ? `?${qs}` : ""}`,
-    );
+    return this.request<MessagePageDTO>(`/channels/${channelId}/messages${qs ? `?${qs}` : ""}`);
   }
 
   async createMessage(channelId: string, input: CreateMessageInput): Promise<MessageDTO> {
-    const data = await this.request<{ message: MessageDTO }>(
-      `/channels/${channelId}/messages`,
-      { method: "POST", body: JSON.stringify(input) },
-    );
+    const data = await this.request<{ message: MessageDTO }>(`/channels/${channelId}/messages`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
     return data.message;
   }
 
-  async updateMessage(messageId: string, content: string, expectedVersion: number): Promise<MessageDTO> {
+  async updateMessage(
+    messageId: string,
+    content: string,
+    expectedVersion: number,
+  ): Promise<MessageDTO> {
     const data = await this.request<{ message: MessageDTO }>(`/messages/${messageId}`, {
       method: "PATCH",
       body: JSON.stringify({ content, expectedVersion }),
@@ -1161,9 +1137,7 @@ export class ApiClient {
     });
   }
 
-  pinChannelMessage(
-    messageId: string,
-  ): Promise<import("@orrbit/shared").ChannelPinnedMessageDTO> {
+  pinChannelMessage(messageId: string): Promise<import("@orrbit/shared").ChannelPinnedMessageDTO> {
     return this.request(`/messages/${messageId}/pin`, { method: "POST" });
   }
 
@@ -1231,7 +1205,10 @@ export class ApiClient {
   listWorkspaceMembers(
     workspaceId: string,
     query: { search?: string; role?: string; cursor?: string; limit?: number } = {},
-  ): Promise<{ members: import("@orrbit/shared").WorkspaceMemberDTO[]; nextCursor: string | null }> {
+  ): Promise<{
+    members: import("@orrbit/shared").WorkspaceMemberDTO[];
+    nextCursor: string | null;
+  }> {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(query)) {
       if (value !== undefined && value !== "") params.set(key, String(value));
@@ -1271,7 +1248,9 @@ export class ApiClient {
     return this.request<void>(`/workspaces/${workspaceId}/leave`, { method: "POST" });
   }
 
-  listWorkspaceRoles(workspaceId: string): Promise<import("@orrbit/shared").WorkspaceRoleDefinitionDTO[]> {
+  listWorkspaceRoles(
+    workspaceId: string,
+  ): Promise<import("@orrbit/shared").WorkspaceRoleDefinitionDTO[]> {
     return this.request<{ roles: import("@orrbit/shared").WorkspaceRoleDefinitionDTO[] }>(
       `/workspaces/${workspaceId}/roles`,
     ).then((data) => data.roles);
@@ -1383,9 +1362,7 @@ export class ApiClient {
     });
   }
 
-  testWorkspaceGifProvider(
-    workspaceId: string,
-  ): Promise<{ ok: boolean; message: string }> {
+  testWorkspaceGifProvider(workspaceId: string): Promise<{ ok: boolean; message: string }> {
     return this.request(`/workspaces/${workspaceId}/gif-settings/test`, { method: "POST" });
   }
 
@@ -1418,7 +1395,9 @@ export class ApiClient {
     return this.uploadRequest(`/workspaces/${workspaceId}/gifs`, formData);
   }
 
-  listGifFavorites(workspaceId: string): Promise<{ favorites: import("@orrbit/shared").GifFavoriteDTO[] }> {
+  listGifFavorites(
+    workspaceId: string,
+  ): Promise<{ favorites: import("@orrbit/shared").GifFavoriteDTO[] }> {
     return this.request(`/workspaces/${workspaceId}/gifs/favorites`);
   }
 
@@ -1432,7 +1411,9 @@ export class ApiClient {
     });
   }
 
-  listRecentGifs(workspaceId: string): Promise<{ recent: import("@orrbit/shared").GifRecentDTO[] }> {
+  listRecentGifs(
+    workspaceId: string,
+  ): Promise<{ recent: import("@orrbit/shared").GifRecentDTO[] }> {
     return this.request(`/workspaces/${workspaceId}/gifs/recent`);
   }
 
@@ -1476,9 +1457,7 @@ export class ApiClient {
     return this.request("/updates/config");
   }
 
-  updateReleaseChannel(
-    channel: UpdateConfigDTO["channel"],
-  ): Promise<{ config: UpdateConfigDTO }> {
+  updateReleaseChannel(channel: UpdateConfigDTO["channel"]): Promise<{ config: UpdateConfigDTO }> {
     return this.request("/updates/config/channel", {
       method: "PATCH",
       body: JSON.stringify({ channel }),
@@ -1537,9 +1516,7 @@ export class ApiClient {
   startInstallation(): Promise<InstallationStatusDTO> {
     return this.request<{ status: InstallationStatusDTO }>("/installation/start", {
       method: "POST",
-    }).then(
-      (res) => res.status,
-    );
+    }).then((res) => res.status);
   }
 
   saveInstallationLanguage(language: string): Promise<InstallationStatusDTO> {
@@ -1663,9 +1640,9 @@ export class ApiClient {
     return this.request<{ result: { ok: boolean; message: string } }>(
       "/installation/storage/test",
       {
-      method: "POST",
-      headers: this.installationHeaders(installationToken),
-      body: JSON.stringify(input),
+        method: "POST",
+        headers: this.installationHeaders(installationToken),
+        body: JSON.stringify(input),
       },
     ).then((res) => res.result);
   }
@@ -1692,11 +1669,15 @@ export class ApiClient {
     return this.request("/updates/history");
   }
 
-  getInstancePermissions(): Promise<{ permissions: import("@orrbit/shared").InstancePermissionsDTO }> {
+  getInstancePermissions(): Promise<{
+    permissions: import("@orrbit/shared").InstancePermissionsDTO;
+  }> {
     return this.request("/instance/me/permissions");
   }
 
-  listInstanceMembers(query?: string): Promise<{ members: import("@orrbit/shared").InstanceMemberDTO[] }> {
+  listInstanceMembers(
+    query?: string,
+  ): Promise<{ members: import("@orrbit/shared").InstanceMemberDTO[] }> {
     const qs = query ? `?q=${encodeURIComponent(query)}` : "";
     return this.request(`/instance/members${qs}`);
   }
@@ -1735,16 +1716,27 @@ export class ApiClient {
 
   updateInstanceRole(
     roleId: string,
-    input: Partial<{ name: string; description?: string; color?: string; permissions?: Record<string, boolean> }>,
+    input: Partial<{
+      name: string;
+      description?: string;
+      color?: string;
+      permissions?: Record<string, boolean>;
+    }>,
   ): Promise<{ role: import("@orrbit/shared").InstanceRoleDTO }> {
-    return this.request(`/instance/roles/${roleId}`, { method: "PATCH", body: JSON.stringify(input) });
+    return this.request(`/instance/roles/${roleId}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
   }
 
   deleteInstanceRole(roleId: string): Promise<{ ok: true }> {
     return this.request(`/instance/roles/${roleId}`, { method: "DELETE" });
   }
 
-  assignInstanceMemberRoles(memberId: string, roleIds: string[]): Promise<{ member: import("@orrbit/shared").InstanceMemberDTO }> {
+  assignInstanceMemberRoles(
+    memberId: string,
+    roleIds: string[],
+  ): Promise<{ member: import("@orrbit/shared").InstanceMemberDTO }> {
     return this.request(`/instance/members/${memberId}/roles`, {
       method: "PATCH",
       body: JSON.stringify({ roleIds }),
@@ -1774,7 +1766,10 @@ export class ApiClient {
     password: string;
     confirmation: string;
   }): Promise<{ ok: true }> {
-    return this.request("/instance/ownership/transfer", { method: "POST", body: JSON.stringify(input) });
+    return this.request("/instance/ownership/transfer", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
   }
 
   // ------------------------ Private messaging (DM) -----------------------
@@ -1851,85 +1846,87 @@ export class ApiClient {
     signal?: AbortSignal,
     uploadSession?: import("@orrbit/shared").MediaUploadSessionDTO,
   ): Promise<import("@orrbit/shared").MediaUploadSessionDTO> {
-    return scheduleTransfer("message", async (scheduledSignal) => {
-      const sendPart = (
-        method: "POST" | "PUT",
-        path: string,
-        part: Blob,
-        completedBytes: number,
-      ) =>
-        new Promise<import("@orrbit/shared").MediaUploadSessionDTO>((resolve, reject) => {
-          const formData = new FormData();
-          formData.append("file", part, file.name);
-          const xhr = new XMLHttpRequest();
-          xhr.open(method, `${config.apiBase}${path}`);
-          const token = this.accessToken;
-          if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
-          if (this.sessionId) xhr.setRequestHeader("x-session-id", this.sessionId);
-          xhr.upload.onprogress = (event) => {
-            if (event.lengthComputable && onProgress) {
-              onProgress(Math.min(1, (completedBytes + event.loaded) / file.size));
-            }
-          };
-          xhr.onload = () => {
-            if (xhr.status >= 200 && xhr.status < 300) {
-              try {
-                resolve(
-                  JSON.parse(xhr.responseText) as import("@orrbit/shared").MediaUploadSessionDTO,
-                );
-              } catch (err) {
-                reject(err);
+    return scheduleTransfer(
+      "message",
+      async (scheduledSignal) => {
+        const sendPart = (
+          method: "POST" | "PUT",
+          path: string,
+          part: Blob,
+          completedBytes: number,
+        ) =>
+          new Promise<import("@orrbit/shared").MediaUploadSessionDTO>((resolve, reject) => {
+            const formData = new FormData();
+            formData.append("file", part, file.name);
+            const xhr = new XMLHttpRequest();
+            xhr.open(method, `${config.apiBase}${path}`);
+            const token = this.accessToken;
+            if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+            if (this.sessionId) xhr.setRequestHeader("x-session-id", this.sessionId);
+            xhr.upload.onprogress = (event) => {
+              if (event.lengthComputable && onProgress) {
+                onProgress(Math.min(1, (completedBytes + event.loaded) / file.size));
               }
-              return;
-            }
-            reject(new ApiError(xhr.status, "UPLOAD_FAILED", xhr.responseText || "Upload failed"));
-          };
-          xhr.onerror = () => reject(new ApiError(0, "NETWORK_ERROR", "Upload network error"));
-          xhr.onabort = () => reject(new ApiError(0, "ABORTED", "Upload cancelled"));
-          const abort = () => xhr.abort();
-          scheduledSignal.addEventListener("abort", abort, { once: true });
-          xhr.onloadend = () => scheduledSignal.removeEventListener("abort", abort);
-          xhr.send(formData);
-        });
+            };
+            xhr.onload = () => {
+              if (xhr.status >= 200 && xhr.status < 300) {
+                try {
+                  resolve(
+                    JSON.parse(xhr.responseText) as import("@orrbit/shared").MediaUploadSessionDTO,
+                  );
+                } catch (err) {
+                  reject(err);
+                }
+                return;
+              }
+              reject(
+                new ApiError(xhr.status, "UPLOAD_FAILED", xhr.responseText || "Upload failed"),
+              );
+            };
+            xhr.onerror = () => reject(new ApiError(0, "NETWORK_ERROR", "Upload network error"));
+            xhr.onabort = () => reject(new ApiError(0, "ABORTED", "Upload cancelled"));
+            const abort = () => xhr.abort();
+            scheduledSignal.addEventListener("abort", abort, { once: true });
+            xhr.onloadend = () => scheduledSignal.removeEventListener("abort", abort);
+            xhr.send(formData);
+          });
 
-      if (!uploadSession?.chunkSizeBytes || !uploadSession.totalChunks) {
-        return sendPart("POST", `/media/uploads/${sessionId}`, file, 0);
-      }
-
-      const received = new Set(uploadSession.receivedChunkIndexes);
-      for (let index = 0; index < uploadSession.totalChunks; index += 1) {
-        const start = index * uploadSession.chunkSizeBytes;
-        const end = Math.min(file.size, start + uploadSession.chunkSizeBytes);
-        if (received.has(index)) {
-          onProgress?.(end / file.size);
-          continue;
+        if (!uploadSession?.chunkSizeBytes || !uploadSession.totalChunks) {
+          return sendPart("POST", `/media/uploads/${sessionId}`, file, 0);
         }
-        await sendPart(
-          "PUT",
-          `/media/uploads/${sessionId}/chunks/${index}`,
-          file.slice(start, end),
-          start,
-        );
-      }
-      return this.request(`/media/uploads/${sessionId}/complete`, {
-        method: "POST",
-        body: "{}",
-        signal: scheduledSignal,
-      });
-    }, signal);
+
+        const received = new Set(uploadSession.receivedChunkIndexes);
+        for (let index = 0; index < uploadSession.totalChunks; index += 1) {
+          const start = index * uploadSession.chunkSizeBytes;
+          const end = Math.min(file.size, start + uploadSession.chunkSizeBytes);
+          if (received.has(index)) {
+            onProgress?.(end / file.size);
+            continue;
+          }
+          await sendPart(
+            "PUT",
+            `/media/uploads/${sessionId}/chunks/${index}`,
+            file.slice(start, end),
+            start,
+          );
+        }
+        return this.request(`/media/uploads/${sessionId}/complete`, {
+          method: "POST",
+          body: "{}",
+          signal: scheduledSignal,
+        });
+      },
+      signal,
+    );
   }
 
   async getFeatureFlags(workspaceId?: string): Promise<FeatureFlagSnapshotDTO> {
     const query = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
-    const data = await this.request<{ snapshot: FeatureFlagSnapshotDTO }>(
-      `/features${query}`,
-    );
+    const data = await this.request<{ snapshot: FeatureFlagSnapshotDTO }>(`/features${query}`);
     return data.snapshot;
   }
 
-  getMediaAttachment(
-    attachmentId: string,
-  ): Promise<import("@orrbit/shared").MediaAttachmentDTO> {
+  getMediaAttachment(attachmentId: string): Promise<import("@orrbit/shared").MediaAttachmentDTO> {
     return this.request(`/media/attachments/${attachmentId}`);
   }
 
@@ -1939,17 +1936,21 @@ export class ApiClient {
     priority: TransferPriority = "visible",
     signal?: AbortSignal,
   ): Promise<Blob> {
-    return scheduleTransfer(priority, async (scheduledSignal) => {
-    const headers = new Headers();
-    if (this.accessToken) headers.set("Authorization", `Bearer ${this.accessToken}`);
-    if (this.sessionId) headers.set("x-session-id", this.sessionId);
-    const res = await fetch(
-      `${config.apiBase}/media/attachments/${attachmentId}/content?variant=${encodeURIComponent(variant)}`,
-      { headers, signal: scheduledSignal },
+    return scheduleTransfer(
+      priority,
+      async (scheduledSignal) => {
+        const headers = new Headers();
+        if (this.accessToken) headers.set("Authorization", `Bearer ${this.accessToken}`);
+        if (this.sessionId) headers.set("x-session-id", this.sessionId);
+        const res = await fetch(
+          `${config.apiBase}/media/attachments/${attachmentId}/content?variant=${encodeURIComponent(variant)}`,
+          { headers, signal: scheduledSignal },
+        );
+        if (!res.ok) throw await this.parseError(res);
+        return res.blob();
+      },
+      signal,
     );
-    if (!res.ok) throw await this.parseError(res);
-    return res.blob();
-    }, signal);
   }
 
   listSyncScopes(): Promise<{ scopes: import("@orrbit/shared").SyncScopeDTO[] }> {
@@ -1987,9 +1988,7 @@ export class ApiClient {
     });
   }
 
-  retryMediaAttachment(
-    attachmentId: string,
-  ): Promise<import("@orrbit/shared").MediaAttachmentDTO> {
+  retryMediaAttachment(attachmentId: string): Promise<import("@orrbit/shared").MediaAttachmentDTO> {
     return this.request(`/media/attachments/${attachmentId}/retry`, { method: "POST" });
   }
 
@@ -2074,15 +2073,11 @@ export class ApiClient {
     });
   }
 
-  getBulkDownload(
-    jobId: string,
-  ): Promise<{ job: import("@orrbit/shared").BulkDownloadJobDTO }> {
+  getBulkDownload(jobId: string): Promise<{ job: import("@orrbit/shared").BulkDownloadJobDTO }> {
     return this.request(`/media/bulk-downloads/${jobId}`);
   }
 
-  cancelBulkDownload(
-    jobId: string,
-  ): Promise<{ job: import("@orrbit/shared").BulkDownloadJobDTO }> {
+  cancelBulkDownload(jobId: string): Promise<{ job: import("@orrbit/shared").BulkDownloadJobDTO }> {
     return this.request(`/media/bulk-downloads/${jobId}/cancel`, { method: "POST" });
   }
 
@@ -2154,9 +2149,7 @@ export class ApiClient {
     channelId: string,
     draftKey = "main",
   ): Promise<{ draft: import("@orrbit/shared").ChannelDraftDTO | null }> {
-    return this.request(
-      `/channels/${channelId}/drafts?draftKey=${encodeURIComponent(draftKey)}`,
-    );
+    return this.request(`/channels/${channelId}/drafts?draftKey=${encodeURIComponent(draftKey)}`);
   }
 
   putChannelDraft(
@@ -2313,7 +2306,10 @@ export class ApiClient {
     ).then((r) => r.profile);
   }
 
-  setUserNickname(userId: string, nickname: string): Promise<{ targetId: string; nickname: string }> {
+  setUserNickname(
+    userId: string,
+    nickname: string,
+  ): Promise<{ targetId: string; nickname: string }> {
     return this.request(`/dm/users/${userId}/nickname`, {
       method: "PUT",
       body: JSON.stringify({ nickname }),
@@ -2579,15 +2575,11 @@ export class ApiClient {
     return this.request("/operations/overview");
   }
 
-  listOperationsReliabilityResults(
-    limit = 20,
-  ): Promise<{ runs: OperationsReliabilityRun[] }> {
+  listOperationsReliabilityResults(limit = 20): Promise<{ runs: OperationsReliabilityRun[] }> {
     return this.request(`/operations/reliability/results?limit=${limit}`);
   }
 
-  getOperationsReliabilityResult(
-    runId: string,
-  ): Promise<{ run: OperationsReliabilityResult }> {
+  getOperationsReliabilityResult(runId: string): Promise<{ run: OperationsReliabilityResult }> {
     return this.request(`/operations/reliability/results/${encodeURIComponent(runId)}`);
   }
 

@@ -18,23 +18,13 @@ import { increment } from "../../lib/metrics.js";
 import { enforceMessageAbuse } from "../../lib/abuse.js";
 import { requireActiveDmMember, requireDmMessageAccess } from "./dm-access.js";
 import { snapshotExcerptFromContent, toDmMessageDTO } from "./dm-mapper.js";
-import {
-  emitDmMessageCreated,
-  emitDmMessageDeleted,
-  emitDmMessageUpdated,
-} from "./dm-emitter.js";
+import { emitDmMessageCreated, emitDmMessageDeleted, emitDmMessageUpdated } from "./dm-emitter.js";
 import { notifyDmRecipients } from "./dm-notification.service.js";
 import { bumpDmUnread, markDmDelivered } from "./read.service.js";
 import { MEDIA_LIMITS } from "@orrbit/shared";
 import { detachMediaFromDmMessage } from "../media/cleanup.service.js";
-import {
-  assertCanEditMessage,
-  createRevisionFromMessage,
-} from "./revision.service.js";
-import {
-  autoFollowThreadParticipants,
-  bumpThreadMeta,
-} from "./thread.service.js";
+import { assertCanEditMessage, createRevisionFromMessage } from "./revision.service.js";
+import { autoFollowThreadParticipants, bumpThreadMeta } from "./thread.service.js";
 import type { ClientCapability } from "@orrbit/shared";
 import { resolveDmSendRoute } from "../e2ee/e2ee-routing.js";
 import { isFeatureEnabled } from "../feature-flags/feature-flag.service.js";
@@ -152,14 +142,11 @@ export async function createDmMessage(
   if (!conversation) throw new NotFoundError("Conversation not found");
 
   if (conversation.securityMode !== "SERVER_ENCRYPTED") {
-    const featureEnabled = await isFeatureEnabled(
-      "e2eeDirectMessageCreationEnabled",
-      {
-        userId,
-        backendVersion: getInstalledVersion(),
-        capabilities: clientCapabilities,
-      },
-    );
+    const featureEnabled = await isFeatureEnabled("e2eeDirectMessageCreationEnabled", {
+      userId,
+      backendVersion: getInstalledVersion(),
+      capabilities: clientCapabilities,
+    });
     const route = resolveDmSendRoute({
       securityMode: conversation.securityMode,
       clientCapabilities,
@@ -172,12 +159,9 @@ export async function createDmMessage(
         action: "e2ee.downgrade_prevented",
         metadata: { conversationId, reason: route.reason },
       });
-      throw new AppError(
-        409,
-        route.code,
-        "End-to-end encrypted messaging is not available.",
-        { reason: route.reason },
-      );
+      throw new AppError(409, route.code, "End-to-end encrypted messaging is not available.", {
+        reason: route.reason,
+      });
     }
   }
 
@@ -224,12 +208,14 @@ export async function createDmMessage(
   });
   if (byUnique) {
     increment("orrbit_message_idempotency_hits_total");
-    await redis.set(
-      idemKey(userId, conversationId, input.clientMessageId),
-      byUnique.id,
-      "EX",
-      IDEMPOTENCY_TTL,
-    ).catch(() => undefined);
+    await redis
+      .set(
+        idemKey(userId, conversationId, input.clientMessageId),
+        byUnique.id,
+        "EX",
+        IDEMPOTENCY_TTL,
+      )
+      .catch(() => undefined);
     return toDmMessageDTO(byUnique, userId);
   }
 
@@ -403,12 +389,9 @@ export async function createDmMessage(
     });
   });
 
-  await redis.set(
-    idemKey(userId, conversationId, input.clientMessageId),
-    created.id,
-    "EX",
-    IDEMPOTENCY_TTL,
-  ).catch(() => undefined);
+  await redis
+    .set(idemKey(userId, conversationId, input.clientMessageId), created.id, "EX", IDEMPOTENCY_TTL)
+    .catch(() => undefined);
   increment("orrbit_messages_accepted_total");
 
   const dto = await toDmMessageDTO(created, userId);
@@ -434,7 +417,11 @@ export async function createDmMessage(
       });
     }
   } else {
-    emitDmMessageCreated(conversationId, dto);
+    emitDmMessageCreated(
+      conversationId,
+      dto,
+      conversation.members.map((member) => member.userId),
+    );
     await bumpDmUnread(conversationId, userId, created.id);
     await markDmDelivered(created.id, conversationId, userId);
     const notifyText =
@@ -460,7 +447,14 @@ export async function listDmMessages(
   const hiddenIds = new Set(hidden.map((h) => h.messageId));
 
   if (query.around) {
-    return listAround(userId, conversationId, query.around, query.limit, member.historyCutoffAt, hiddenIds);
+    return listAround(
+      userId,
+      conversationId,
+      query.around,
+      query.limit,
+      member.historyCutoffAt,
+      hiddenIds,
+    );
   }
 
   const where: {
@@ -546,13 +540,19 @@ async function listAround(
 
   const [before, afterIncl] = await Promise.all([
     prisma.dmMessage.findMany({
-      where: { ...baseWhere, createdAt: { ...(historyCutoffAt ? { gte: historyCutoffAt } : {}), lt: anchor.createdAt } },
+      where: {
+        ...baseWhere,
+        createdAt: { ...(historyCutoffAt ? { gte: historyCutoffAt } : {}), lt: anchor.createdAt },
+      },
       orderBy: { sequence: "desc" },
       take: half,
       include: messageInclude,
     }),
     prisma.dmMessage.findMany({
-      where: { ...baseWhere, createdAt: { ...(historyCutoffAt ? { gte: historyCutoffAt } : {}), gte: anchor.createdAt } },
+      where: {
+        ...baseWhere,
+        createdAt: { ...(historyCutoffAt ? { gte: historyCutoffAt } : {}), gte: anchor.createdAt },
+      },
       orderBy: { sequence: "asc" },
       take: half + 1,
       include: messageInclude,
@@ -594,10 +594,7 @@ export async function updateDmMessage(
   return dto;
 }
 
-export async function deleteDmMessageForEveryone(
-  userId: string,
-  messageId: string,
-): Promise<void> {
+export async function deleteDmMessageForEveryone(userId: string, messageId: string): Promise<void> {
   const { message } = await requireDmMessageAccess(userId, messageId);
   if (message.senderId !== userId) {
     throw new ForbiddenError("Only the sender can delete this message for everyone");
@@ -659,6 +656,14 @@ export async function createSystemMessage(
     data: { lastMessageAt: created.createdAt, lastMessageId: created.id },
   });
   const dto = await toDmMessageDTO(created, senderId);
-  emitDmMessageCreated(conversationId, dto);
+  const members = await prisma.dmMember.findMany({
+    where: { conversationId, leftAt: null },
+    select: { userId: true },
+  });
+  emitDmMessageCreated(
+    conversationId,
+    dto,
+    members.map((member) => member.userId),
+  );
   return dto;
 }

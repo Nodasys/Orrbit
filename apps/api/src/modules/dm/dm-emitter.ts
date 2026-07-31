@@ -35,8 +35,14 @@ export function emitDmConversationUpdated(
   emitToDm(conversation.id, SOCKET_EVENTS.DM_CONVERSATION_UPDATED, conversation);
 }
 
-export function emitDmMessageCreated(conversationId: string, message: DmMessageDTO): void {
-  emitToDm(conversationId, SOCKET_EVENTS.DM_MESSAGE_CREATED, message);
+export function emitDmMessageCreated(
+  conversationId: string,
+  message: DmMessageDTO,
+  memberUserIds: string[] = [],
+): void {
+  getIO()
+    ?.to([dmRoom(conversationId), ...memberUserIds.map((userId) => `user:${userId}`)])
+    .emit(SOCKET_EVENTS.DM_MESSAGE_CREATED, message);
 }
 
 export function emitDmMessageUpdated(conversationId: string, message: DmMessageDTO): void {
@@ -69,11 +75,7 @@ export function emitDmReadStateUpdated(
   emitToDm(conversationId, SOCKET_EVENTS.DM_READ_STATE_UPDATED, payload);
 }
 
-export function emitDmTyping(
-  conversationId: string,
-  started: boolean,
-  payload: DmTypingDTO,
-): void {
+export function emitDmTyping(conversationId: string, started: boolean, payload: DmTypingDTO): void {
   emitToDm(
     conversationId,
     started ? SOCKET_EVENTS.DM_TYPING_STARTED : SOCKET_EVENTS.DM_TYPING_STOPPED,

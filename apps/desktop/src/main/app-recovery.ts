@@ -341,6 +341,7 @@ export function registerRecoveryHandlers(
     persist();
     relaunch(false);
   });
+  ipcMain.handle(RECOVERY_CHANNELS.QUIT, () => app.quit());
 
   app.on("child-process-gone", (_event, details) => {
     if (details.type === "GPU" && details.reason !== "clean-exit") {

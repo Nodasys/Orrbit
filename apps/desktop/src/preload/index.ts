@@ -42,6 +42,7 @@ import type {
   DiagnosticReport,
   DiagnosticRepairAction,
   DiagnosticsSnapshot,
+  StartupDiagnosticEvent,
   GlobalShortcutStatus,
   E2eeFoundationStatus,
 } from "./bridge-types.js";
@@ -72,20 +73,18 @@ const api = {
       activeView: string;
       route: string;
       selection: { kind: "channel" | "conversation" | "dm"; id: string | null } | null;
-    }): Promise<RecoveryStatus> =>
-      ipcRenderer.invoke(RECOVERY_CHANNELS.HEALTHY, context),
+    }): Promise<RecoveryStatus> => ipcRenderer.invoke(RECOVERY_CHANNELS.HEALTHY, context),
     saveContext: (context: {
       activeView: string;
       route: string;
       selection: { kind: "channel" | "conversation" | "dm"; id: string | null } | null;
-    }): Promise<RecoveryStatus> =>
-      ipcRenderer.invoke(RECOVERY_CHANNELS.SAVE_CONTEXT, context),
+    }): Promise<RecoveryStatus> => ipcRenderer.invoke(RECOVERY_CHANNELS.SAVE_CONTEXT, context),
     repairCaches: (): Promise<{ ok: boolean }> =>
       ipcRenderer.invoke(RECOVERY_CHANNELS.REPAIR_CACHES),
     restartSafe: (): Promise<void> => ipcRenderer.invoke(RECOVERY_CHANNELS.RESTART_SAFE),
-    restartSafeOnce: (): Promise<void> =>
-      ipcRenderer.invoke(RECOVERY_CHANNELS.RESTART_SAFE_ONCE),
+    restartSafeOnce: (): Promise<void> => ipcRenderer.invoke(RECOVERY_CHANNELS.RESTART_SAFE_ONCE),
     restartNormal: (): Promise<void> => ipcRenderer.invoke(RECOVERY_CHANNELS.RESTART_NORMAL),
+    quit: (): Promise<void> => ipcRenderer.invoke(RECOVERY_CHANNELS.QUIT),
   },
   settings: {
     get: (): Promise<MachineSettings> => ipcRenderer.invoke(MACHINE_CHANNELS.GET),
@@ -114,10 +113,7 @@ const api = {
       ipcRenderer.invoke(OFFLINE_CHANNELS.PUT_CACHE, record),
     clearAccount: (accountId: string): Promise<void> =>
       ipcRenderer.invoke(OFFLINE_CHANNELS.CLEAR_ACCOUNT, accountId),
-    stageFile: (
-      accountId: string,
-      file: File,
-    ): Promise<OfflineAttachmentPlaceholder> =>
+    stageFile: (accountId: string, file: File): Promise<OfflineAttachmentPlaceholder> =>
       ipcRenderer.invoke(OFFLINE_CHANNELS.STAGE_FILE, {
         accountId,
         sourcePath: webUtils.getPathForFile(file),
@@ -125,7 +121,10 @@ const api = {
         size: file.size,
         type: file.type,
       }),
-    readFile: (accountId: string, id: string): Promise<{
+    readFile: (
+      accountId: string,
+      id: string,
+    ): Promise<{
       id: string;
       name: string;
       size: number;
@@ -138,10 +137,7 @@ const api = {
   desktop: {
     setState: (state: DesktopRendererState): Promise<DesktopRendererState> =>
       ipcRenderer.invoke(DESKTOP_INTEGRATION_CHANNELS.SET_STATE, state),
-    requestAttention: (payload: {
-      important: boolean;
-      muted: boolean;
-    }): Promise<{ ok: boolean }> =>
+    requestAttention: (payload: { important: boolean; muted: boolean }): Promise<{ ok: boolean }> =>
       ipcRenderer.invoke(DESKTOP_INTEGRATION_CHANNELS.ATTENTION, payload),
     setTransferProgress: (
       id: string,
@@ -176,13 +172,10 @@ const api = {
     clearCache: () => ipcRenderer.invoke(MACHINE_CHANNELS.CLEAR_CACHE),
   },
   diagnostics: {
-    get: (): Promise<DiagnosticsSnapshot> =>
-      ipcRenderer.invoke(DIAGNOSTICS_CHANNELS.GET),
+    get: (): Promise<DiagnosticsSnapshot> => ipcRenderer.invoke(DIAGNOSTICS_CHANNELS.GET),
     previewReport: (renderer: unknown): Promise<DiagnosticReport> =>
       ipcRenderer.invoke(DIAGNOSTICS_CHANNELS.PREVIEW_REPORT, renderer),
-    exportReport: (
-      renderer: unknown,
-    ): Promise<{ ok: boolean; canceled: boolean }> =>
+    exportReport: (renderer: unknown): Promise<{ ok: boolean; canceled: boolean }> =>
       ipcRenderer.invoke(DIAGNOSTICS_CHANNELS.EXPORT_REPORT, renderer),
     repair: (action: DiagnosticRepairAction): Promise<{ ok: true }> =>
       ipcRenderer.invoke(DIAGNOSTICS_CHANNELS.REPAIR, action),
@@ -190,40 +183,31 @@ const api = {
       ipcRenderer.invoke(DIAGNOSTICS_CHANNELS.OPEN_LOGS),
     clearOldLogs: (): Promise<{ ok: true }> =>
       ipcRenderer.invoke(DIAGNOSTICS_CHANNELS.CLEAR_OLD_LOGS),
-    setVerbose: (
-      enabled: boolean,
-    ): Promise<{ verboseUntil: string | null }> =>
+    setVerbose: (enabled: boolean): Promise<{ verboseUntil: string | null }> =>
       ipcRenderer.invoke(DIAGNOSTICS_CHANNELS.SET_VERBOSE, enabled),
+    logStartup: (event: StartupDiagnosticEvent): Promise<void> =>
+      ipcRenderer.invoke(DIAGNOSTICS_CHANNELS.STARTUP_EVENT, event),
   },
   e2eeFoundation: {
-    status: (): Promise<E2eeFoundationStatus> =>
-      ipcRenderer.invoke(E2EE_CHANNELS.STATUS),
+    status: (): Promise<E2eeFoundationStatus> => ipcRenderer.invoke(E2EE_CHANNELS.STATUS),
     initialize: (input: {
       accountId: string;
       deviceId: string;
       deviceDirectoryVersion: string;
-    }): Promise<{ ok: true }> =>
-      ipcRenderer.invoke(E2EE_CHANNELS.INITIALIZE_FOUNDATION, input),
+    }): Promise<{ ok: true }> => ipcRenderer.invoke(E2EE_CHANNELS.INITIALIZE_FOUNDATION, input),
   },
   globalShortcut: {
-    get: (): Promise<GlobalShortcutStatus> =>
-      ipcRenderer.invoke(GLOBAL_SHORTCUT_CHANNELS.GET),
-    subscribe: (
-      listener: (status: GlobalShortcutStatus) => void,
-    ): (() => void) => {
-      const handler = (
-        _event: Electron.IpcRendererEvent,
-        status: GlobalShortcutStatus,
-      ) => listener(status);
+    get: (): Promise<GlobalShortcutStatus> => ipcRenderer.invoke(GLOBAL_SHORTCUT_CHANNELS.GET),
+    subscribe: (listener: (status: GlobalShortcutStatus) => void): (() => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, status: GlobalShortcutStatus) =>
+        listener(status);
       ipcRenderer.on(GLOBAL_SHORTCUT_CHANNELS.CHANGED, handler);
-      return () =>
-        ipcRenderer.removeListener(GLOBAL_SHORTCUT_CHANNELS.CHANGED, handler);
+      return () => ipcRenderer.removeListener(GLOBAL_SHORTCUT_CHANNELS.CHANGED, handler);
     },
     onOpenPalette: (listener: () => void): (() => void) => {
       const handler = () => listener();
       ipcRenderer.on(GLOBAL_SHORTCUT_CHANNELS.OPEN_PALETTE, handler);
-      return () =>
-        ipcRenderer.removeListener(GLOBAL_SHORTCUT_CHANNELS.OPEN_PALETTE, handler);
+      return () => ipcRenderer.removeListener(GLOBAL_SHORTCUT_CHANNELS.OPEN_PALETTE, handler);
     },
   },
   updates: {
@@ -231,22 +215,17 @@ const api = {
       ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.GET_STATUS),
     setChannel: (channel: DesktopUpdateChannel): Promise<DesktopUpdateStatus> =>
       ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.SET_CHANNEL, channel),
-    setPreferences: (
-      patch: Partial<DesktopUpdatePreferences>,
-    ): Promise<DesktopUpdateStatus> =>
+    setPreferences: (patch: Partial<DesktopUpdatePreferences>): Promise<DesktopUpdateStatus> =>
       ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.SET_PREFERENCES, patch),
-    check: (): Promise<DesktopUpdateStatus> =>
-      ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.CHECK),
+    check: (): Promise<DesktopUpdateStatus> => ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.CHECK),
     download: (): Promise<DesktopUpdateStatus> =>
       ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.DOWNLOAD),
     install: (): Promise<DesktopUpdateStatus> =>
       ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.INSTALL),
     scheduleInstall: (mode: DesktopInstallBehavior): Promise<DesktopUpdateStatus> =>
       ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.SCHEDULE_INSTALL, mode),
-    snooze: (): Promise<DesktopUpdateStatus> =>
-      ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.SNOOZE),
-    relaunch: (): Promise<{ ok: boolean }> =>
-      ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.RELAUNCH),
+    snooze: (): Promise<DesktopUpdateStatus> => ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.SNOOZE),
+    relaunch: (): Promise<{ ok: boolean }> => ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.RELAUNCH),
     getHistory: (): Promise<DesktopUpdateHistoryEntry[]> =>
       ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.GET_HISTORY),
     rollback: (): Promise<DesktopUpdateStatus> =>
@@ -257,8 +236,7 @@ const api = {
       inCall?: boolean;
       criticalOperation?: boolean;
       instanceUpdateActive?: boolean;
-    }): Promise<{ ok: boolean }> =>
-      ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.SET_CONTEXT, patch),
+    }): Promise<{ ok: boolean }> => ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.SET_CONTEXT, patch),
     setNetwork: (patch: { metered?: boolean }): Promise<{ ok: boolean }> =>
       ipcRenderer.invoke(DESKTOP_UPDATE_CHANNELS.SET_NETWORK, patch),
     onProgress: (listener: (status: DesktopUpdateStatus) => void): (() => void) => {
@@ -280,8 +258,7 @@ const api = {
     closeDevTools: (): Promise<{ ok: boolean }> => ipcRenderer.invoke(DEVTOOLS_CHANNELS.CLOSE),
     toggleDevTools: (): Promise<{ ok: boolean; reason?: string }> =>
       ipcRenderer.invoke(DEVTOOLS_CHANNELS.TOGGLE),
-    isDevToolsOpen: (): Promise<{ open: boolean }> =>
-      ipcRenderer.invoke(DEVTOOLS_CHANNELS.IS_OPEN),
+    isDevToolsOpen: (): Promise<{ open: boolean }> => ipcRenderer.invoke(DEVTOOLS_CHANNELS.IS_OPEN),
     reload: (): Promise<{ ok: boolean; reason?: string }> =>
       ipcRenderer.invoke(DEVTOOLS_CHANNELS.RELOAD),
     openLogsFolder: (): Promise<{ ok: boolean; reason?: string }> =>
@@ -299,19 +276,14 @@ const api = {
       ipcRenderer.on(APP_ACTIVITY_CHANNELS.CHANGED, handler);
       return () => ipcRenderer.removeListener(APP_ACTIVITY_CHANNELS.CHANGED, handler);
     },
-    getPolicy: (): Promise<ResourcePolicy> =>
-      ipcRenderer.invoke(APP_ACTIVITY_CHANNELS.POLICY_GET),
-    setNetwork: (value: {
-      limited: boolean;
-      offline: boolean;
-    }): Promise<{ ok: true }> =>
+    getPolicy: (): Promise<ResourcePolicy> => ipcRenderer.invoke(APP_ACTIVITY_CHANNELS.POLICY_GET),
+    setNetwork: (value: { limited: boolean; offline: boolean }): Promise<{ ok: true }> =>
       ipcRenderer.invoke(APP_ACTIVITY_CHANNELS.POLICY_SET_NETWORK, value),
     subscribePolicy: (listener: (policy: ResourcePolicy) => void): (() => void) => {
       const handler = (_event: Electron.IpcRendererEvent, policy: ResourcePolicy) =>
         listener(policy);
       ipcRenderer.on(APP_ACTIVITY_CHANNELS.POLICY_CHANGED, handler);
-      return () =>
-        ipcRenderer.removeListener(APP_ACTIVITY_CHANNELS.POLICY_CHANGED, handler);
+      return () => ipcRenderer.removeListener(APP_ACTIVITY_CHANNELS.POLICY_CHANGED, handler);
     },
   },
   shell: {
@@ -329,10 +301,8 @@ const api = {
     },
   },
   notifications: {
-    setBadge: (payload: {
-      hasUnread: boolean;
-      importantCount: number;
-    }): Promise<{ ok: boolean }> => ipcRenderer.invoke(BADGE_CHANNELS.SET, payload),
+    setBadge: (payload: { hasUnread: boolean; importantCount: number }): Promise<{ ok: boolean }> =>
+      ipcRenderer.invoke(BADGE_CHANNELS.SET, payload),
     showDesktop: (payload: {
       title: string;
       body: string;
@@ -342,15 +312,16 @@ const api = {
       silent?: boolean;
     }): Promise<{ ok: boolean; reason?: string }> =>
       ipcRenderer.invoke(BADGE_CHANNELS.NOTIFY, payload),
-    onClick: (listener: (payload: {
-      notificationId: string;
-      command: DeepLinkCommand;
-    }) => void): (() => void) => {
-      const handler = (_event: Electron.IpcRendererEvent, payload: {
-        notificationId: string;
-        command: DeepLinkCommand;
-      }) =>
-        listener(payload);
+    onClick: (
+      listener: (payload: { notificationId: string; command: DeepLinkCommand }) => void,
+    ): (() => void) => {
+      const handler = (
+        _event: Electron.IpcRendererEvent,
+        payload: {
+          notificationId: string;
+          command: DeepLinkCommand;
+        },
+      ) => listener(payload);
       ipcRenderer.on(BADGE_CHANNELS.CLICK, handler);
       return () => ipcRenderer.removeListener(BADGE_CHANNELS.CLICK, handler);
     },
@@ -362,5 +333,14 @@ const api = {
 };
 
 contextBridge.exposeInMainWorld("orrbit", api);
+
+void ipcRenderer
+  .invoke(DIAGNOSTICS_CHANNELS.STARTUP_EVENT, {
+    process: "preload",
+    stage: "preload_ready",
+    outcome: "succeeded",
+    durationMs: 0,
+  } satisfies StartupDiagnosticEvent)
+  .catch(() => undefined);
 
 export type OrrbitBridge = typeof api;

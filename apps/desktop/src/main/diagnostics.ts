@@ -16,6 +16,7 @@ import type {
   DiagnosticReport,
   DiagnosticRepairAction,
   DiagnosticsSnapshot,
+  StartupDiagnosticEvent,
 } from "../preload/bridge-types.js";
 import { getAppActivityState } from "./app-activity.js";
 import { getRecoveryStatus } from "./app-recovery.js";
@@ -57,7 +58,9 @@ async function pathBytes(path: string, budget = { remaining: 20_000 }): Promise<
 }
 
 async function rotateLogs(): Promise<void> {
-  const size = await stat(LOG_FILE()).then((value) => value.size).catch(() => 0);
+  const size = await stat(LOG_FILE())
+    .then((value) => value.size)
+    .catch(() => 0);
   if (!shouldRotateLog(size, MAX_LOG_BYTES)) return;
   await rm(`${LOG_FILE()}.${RETAINED_LOGS}`, { force: true });
   for (let index = RETAINED_LOGS - 1; index >= 1; index -= 1) {
@@ -84,7 +87,7 @@ export function diagnosticLog(
       await rotateLogs();
       await appendFile(
         LOG_FILE(),
-        `${JSON.stringify({ at: new Date(now).toISOString(), ...sanitized as object })}\n`,
+        `${JSON.stringify({ at: new Date(now).toISOString(), ...(sanitized as object) })}\n`,
         { encoding: "utf8", mode: 0o600 },
       );
     });
@@ -131,21 +134,28 @@ async function availableDiskBytes(): Promise<number | null> {
 async function buildSnapshot(): Promise<DiagnosticsSnapshot> {
   if (cachedSnapshot && Date.now() - cachedSnapshot.at < 30_000) return cachedSnapshot.value;
   const root = app.getPath("userData");
-  const [settings, runtimeCacheBytes, offlineStateBytes, updateBytes, logBytes, freeBytes, e2eeStorage] =
-    await Promise.all([
-      readMachineSettings(),
-      Promise.all([
-        pathBytes(join(root, "Cache")),
-        pathBytes(join(root, "Code Cache")),
-        pathBytes(join(root, "GPUCache")),
-        pathBytes(join(root, "Service Worker")),
-      ]).then((values) => values.reduce((sum, value) => sum + value, 0)),
-      pathBytes(join(root, "offline-state.bin")),
-      pathBytes(join(root, "desktop-update-packages")),
-      pathBytes(LOG_DIR()),
-      availableDiskBytes(),
-      getE2eeFoundationStorageStatus(),
-    ]);
+  const [
+    settings,
+    runtimeCacheBytes,
+    offlineStateBytes,
+    updateBytes,
+    logBytes,
+    freeBytes,
+    e2eeStorage,
+  ] = await Promise.all([
+    readMachineSettings(),
+    Promise.all([
+      pathBytes(join(root, "Cache")),
+      pathBytes(join(root, "Code Cache")),
+      pathBytes(join(root, "GPUCache")),
+      pathBytes(join(root, "Service Worker")),
+    ]).then((values) => values.reduce((sum, value) => sum + value, 0)),
+    pathBytes(join(root, "offline-state.bin")),
+    pathBytes(join(root, "desktop-update-packages")),
+    pathBytes(LOG_DIR()),
+    availableDiskBytes(),
+    getE2eeFoundationStorageStatus(),
+  ]);
   const recovery = getRecoveryStatus();
   const update = getDesktopUpdateStatus();
   const value: DiagnosticsSnapshot = {
@@ -245,6 +255,14 @@ async function repair(action: DiagnosticRepairAction): Promise<{ ok: true }> {
 
 export function registerDiagnosticsHandlers(ipcMain: IpcMain): void {
   void clearExpiredLogs();
+  diagnosticLog("info", "startup-stage", {
+    applicationVersion: app.getVersion(),
+    process: "main",
+    stage: "main_process",
+    outcome: "succeeded",
+    durationMs: Date.now() - startedAt,
+    errorCategory: null,
+  });
   ipcMain.handle(DIAGNOSTICS_CHANNELS.GET, () => buildSnapshot());
   ipcMain.handle(DIAGNOSTICS_CHANNELS.PREVIEW_REPORT, (_event, renderer: unknown) =>
     createReport(renderer),
@@ -280,5 +298,53 @@ export function registerDiagnosticsHandlers(ipcMain: IpcMain): void {
     diagnosticLog("info", enabled ? "verbose-diagnostics-enabled" : "verbose-diagnostics-disabled");
     return { verboseUntil: verboseUntil ? new Date(verboseUntil).toISOString() : null };
   });
+  ipcMain.handle(DIAGNOSTICS_CHANNELS.STARTUP_EVENT, (_event, input: unknown) => {
+    if (!isStartupDiagnosticEvent(input)) throw new Error("Invalid startup diagnostic event");
+    diagnosticLog(
+      input.outcome === "failed" || input.outcome === "timed_out" ? "error" : "info",
+      "startup-stage",
+      {
+        applicationVersion: app.getVersion(),
+        process: input.process,
+        stage: input.stage,
+        outcome: input.outcome,
+        durationMs: input.durationMs,
+        errorCategory: input.errorCategory ?? null,
+      },
+    );
+  });
   diagnosticLog("info", "diagnostics-ready", { packaged: app.isPackaged });
+}
+
+const STARTUP_PROCESSES = new Set(["preload", "renderer"]);
+const STARTUP_STAGES = new Set([
+  "main_process",
+  "preload_ready",
+  "renderer_startup",
+  "loading_configuration",
+  "connecting_to_instance",
+  "checking_compatibility",
+  "restoring_session",
+  "loading_account",
+  "loading_workspaces",
+  "preparing_local_data",
+  "application_shell",
+  "ready",
+]);
+const STARTUP_OUTCOMES = new Set(["started", "succeeded", "failed", "timed_out"]);
+
+function isStartupDiagnosticEvent(value: unknown): value is StartupDiagnosticEvent {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const event = value as Partial<StartupDiagnosticEvent>;
+  return (
+    STARTUP_PROCESSES.has(String(event.process)) &&
+    STARTUP_STAGES.has(String(event.stage)) &&
+    STARTUP_OUTCOMES.has(String(event.outcome)) &&
+    typeof event.durationMs === "number" &&
+    Number.isFinite(event.durationMs) &&
+    event.durationMs >= 0 &&
+    event.durationMs <= 120_000 &&
+    (event.errorCategory === undefined ||
+      (typeof event.errorCategory === "string" && event.errorCategory.length <= 100))
+  );
 }
