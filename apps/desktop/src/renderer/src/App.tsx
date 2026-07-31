@@ -186,33 +186,36 @@ function AuthenticatedApp() {
 
   return (
     <ErrorBoundary>
-      <CommandHost />
-      <DesktopUpdateHost />
-      {compatibility &&
-        ["update_required", "upgrade_recommended", "restricted"].includes(compatibility.status) && (
-          <div
-            role="alert"
-            className="fixed inset-x-0 top-0 z-[100] flex items-center justify-center gap-3 border-b border-warning/40 bg-bg-panel px-4 py-2 text-sm text-content shadow-md"
-          >
-            <span>{compatibility.message}</span>
-            {compatibility.status === "update_required" && (
-              <button
-                type="button"
-                className="rounded bg-brand px-3 py-1 text-white"
-                onClick={() => void window.orrbit.updates?.check()}
-              >
-                Check for update
-              </button>
-            )}
-          </div>
+      <DesktopUpdateHost>
+        <CommandHost />
+        {compatibility &&
+          ["update_required", "upgrade_recommended", "restricted"].includes(
+            compatibility.status,
+          ) && (
+            <div
+              role="alert"
+              className="fixed inset-x-0 top-0 z-[100] flex items-center justify-center gap-3 border-b border-warning/40 bg-bg-panel px-4 py-2 text-sm text-content shadow-md"
+            >
+              <span>{compatibility.message}</span>
+              {compatibility.status === "update_required" && (
+                <button
+                  type="button"
+                  className="rounded bg-brand px-3 py-1 text-white"
+                  onClick={() => void window.orrbit.updates?.check()}
+                >
+                  {t("updates.actions.check")}
+                </button>
+              )}
+            </div>
+          )}
+        {activeView === "settings" ? (
+          <Suspense fallback={<CenteredSpinner label={t("common.starting")} />}>
+            <SettingsPage />
+          </Suspense>
+        ) : (
+          <AppShell />
         )}
-      {activeView === "settings" ? (
-        <Suspense fallback={<CenteredSpinner label={t("common.starting")} />}>
-          <SettingsPage />
-        </Suspense>
-      ) : (
-        <AppShell />
-      )}
+      </DesktopUpdateHost>
     </ErrorBoundary>
   );
 }

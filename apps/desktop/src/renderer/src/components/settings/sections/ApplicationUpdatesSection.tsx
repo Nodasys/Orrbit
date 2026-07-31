@@ -22,6 +22,10 @@ import {
 import { Button } from "../../ui/Button.js";
 import { Spinner } from "../../ui/Spinner.js";
 import {
+  INSTALL_BEHAVIOR_TRANSLATION_KEYS,
+  resolveDesktopUpdateTargetVersion,
+} from "../../updates/desktop-update-presentation.js";
+import {
   ConfirmDialog,
   SettingsRow,
   SettingsSection,
@@ -187,13 +191,7 @@ function DesktopApplicationUpdates() {
       setStatus(next);
       setHistory(await desktopUpdates.getHistory());
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : t("updates.app.errors.downloadFailed", {
-              defaultValue: "Could not download the application update.",
-            }),
-      );
+      setError(err instanceof Error ? err.message : t("updates.app.errors.downloadFailed"));
     } finally {
       setBusy(false);
     }
@@ -278,7 +276,7 @@ function DesktopApplicationUpdates() {
     try {
       await desktopUpdates.rollback();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Rollback failed");
+      setError(err instanceof Error ? err.message : t("updates.app.errors.rollbackFailed"));
       setBusy(false);
     }
   };
@@ -288,6 +286,7 @@ function DesktopApplicationUpdates() {
   const downloading =
     status?.downloadPhase === "downloading" || status?.downloadPhase === "verifying";
   const downloadFailed = status?.downloadPhase === "failed";
+  const targetVersion = resolveDesktopUpdateTargetVersion(status);
 
   const unavailableHint = !bridgeReady
     ? t("updates.app.hints.bridgeMissing")
@@ -296,7 +295,7 @@ function DesktopApplicationUpdates() {
       : status?.unavailableReason === "feed_unconfigured"
         ? t("updates.app.hints.feedUnconfigured")
         : status?.unavailableReason === "trust_unconfigured"
-          ? "Updates are disabled until a release signing public key is configured."
+          ? t("updates.app.hints.trustUnconfigured")
           : status?.unavailableReason === "up_to_date" && status.lastCheckedAt
             ? t("updates.app.hints.upToDate")
             : null;
@@ -349,66 +348,38 @@ function DesktopApplicationUpdates() {
         {status && bridgeReady && prefs && (
           <>
             <ToggleRow
-              label={t("updates.app.preferences.autoCheck", {
-                defaultValue: "Check automatically",
-              })}
-              description={t("updates.app.preferences.autoCheckHint", {
-                defaultValue:
-                  "Look for updates after startup and every few hours while Orrbit is open.",
-              })}
+              label={t("updates.app.prefs.autoCheck")}
+              description={t("updates.app.prefs.autoCheckHint")}
               checked={prefs.autoCheck}
               disabled={busy}
               onChange={(autoCheck) => void patchPreferences({ autoCheck })}
             />
             <ToggleRow
-              label={t("updates.app.preferences.autoDownload", {
-                defaultValue: "Automatically download updates",
-              })}
-              description={t("updates.app.preferences.autoDownloadHint", {
-                defaultValue:
-                  "Download verified packages in the background. Does not install them.",
-              })}
+              label={t("updates.app.prefs.autoDownload")}
+              description={t("updates.app.prefs.autoDownloadHint")}
               checked={prefs.autoDownload}
               disabled={busy}
               onChange={(autoDownload) => void patchPreferences({ autoDownload })}
             />
             <ToggleRow
-              label={t("updates.app.preferences.downloadOnMetered", {
-                defaultValue: "Download updates on metered connections",
-              })}
+              label={t("updates.app.prefs.downloadOnMetered")}
               checked={prefs.downloadOnMetered}
               disabled={busy}
               onChange={(downloadOnMetered) => void patchPreferences({ downloadOnMetered })}
             />
             <ToggleRow
-              label={t("updates.app.preferences.downloadOnBattery", {
-                defaultValue: "Download updates while using battery power",
-              })}
+              label={t("updates.app.prefs.downloadOnBattery")}
               checked={prefs.downloadOnBattery}
               disabled={busy}
               onChange={(downloadOnBattery) => void patchPreferences({ downloadOnBattery })}
             />
             <SelectRow
-              label={t("updates.app.preferences.installBehavior", {
-                defaultValue: "Install behavior",
-              })}
-              description={t("updates.app.preferences.installBehaviorHint", {
-                defaultValue:
-                  "How Orrbit applies a downloaded update. Ask before installing is the default.",
-              })}
+              label={t("updates.app.prefs.installBehavior")}
+              description={t("updates.app.prefs.installBehaviorHint")}
               value={prefs.installBehavior}
               options={INSTALL_BEHAVIORS.map((behavior) => ({
                 value: behavior,
-                label: t(`updates.app.installBehaviors.${behavior}`, {
-                  defaultValue:
-                    behavior === "ask"
-                      ? "Ask before installing"
-                      : behavior === "on_close"
-                        ? "Install when Orrbit closes"
-                        : behavior === "on_restart"
-                          ? "Install on next restart"
-                          : "Install when idle",
-                }),
+                label: t(INSTALL_BEHAVIOR_TRANSLATION_KEYS[behavior]),
               }))}
               onChange={(value) =>
                 void patchPreferences({ installBehavior: value as DesktopInstallBehavior })
@@ -421,12 +392,7 @@ function DesktopApplicationUpdates() {
         {status && downloading && (
           <div className="border-t border-border px-4 py-4">
             <h3 className="text-sm font-medium text-content">
-              {t(`updates.app.downloadPhase.${status.downloadPhase}`, {
-                defaultValue:
-                  status.downloadPhase === "verifying"
-                    ? "Verifying update…"
-                    : "Downloading update…",
-              })}
+              {t(`updates.app.phase.${status.downloadPhase}`)}
             </h3>
             <div className="mt-3">
               <div className="h-2 overflow-hidden rounded-full bg-bg-raised">
@@ -444,27 +410,23 @@ function DesktopApplicationUpdates() {
 
         {status?.readyToInstall && (
           <p className="border-t border-border px-4 py-3 text-sm text-success">
-            {t("updates.app.readyToInstall", {
-              defaultValue: "An Orrbit update is ready to install.",
-            })}
+            {targetVersion
+              ? t("updates.app.readyToInstall", {
+                  version: targetVersion,
+                })
+              : t("updates.app.readyToInstallFallback")}
           </p>
         )}
         {status?.awaitingStartupHealth && (
           <p className="border-t border-border px-4 py-3 text-sm text-content-muted">
-            This version is awaiting startup health validation.
+            {t("updates.app.awaitingStartupHealth")}
           </p>
         )}
 
         {status?.pendingInstallMode && (
-          <SettingsRow
-            label={t("updates.app.scheduledInstall", {
-              defaultValue: "Scheduled installation",
-            })}
-          >
+          <SettingsRow label={t("updates.app.scheduledInstall")}>
             <span className="text-sm text-content-muted">
-              {t(`updates.app.installBehaviors.${status.pendingInstallMode}`, {
-                defaultValue: status.pendingInstallMode,
-              })}
+              {t(INSTALL_BEHAVIOR_TRANSLATION_KEYS[status.pendingInstallMode])}
             </span>
           </SettingsRow>
         )}
@@ -501,12 +463,12 @@ function DesktopApplicationUpdates() {
               loading={busy}
               onClick={() => void handleDownload()}
             >
-              {t("updates.app.actions.download", { defaultValue: "Download" })}
+              {t("updates.app.actions.download")}
             </Button>
           )}
           {downloadFailed && bridgeReady && (
             <Button size="sm" loading={busy} onClick={() => void handleDownload()}>
-              {t("updates.app.actions.retryDownload", { defaultValue: "Retry download" })}
+              {t("updates.app.actions.retryDownload")}
             </Button>
           )}
           {status?.readyToInstall && bridgeReady && (
@@ -516,7 +478,7 @@ function DesktopApplicationUpdates() {
           )}
           {status?.rollbackAvailable && bridgeReady && (
             <Button size="sm" variant="subtle" loading={busy} onClick={() => void handleRollback()}>
-              Roll back to last known good
+              {t("updates.app.actions.rollback")}
             </Button>
           )}
           {status?.readyToInstall && bridgeReady && (
@@ -526,9 +488,7 @@ function DesktopApplicationUpdates() {
               loading={busy}
               onClick={() => void handleScheduleInstall("on_close")}
             >
-              {t("updates.app.actions.installOnClose", {
-                defaultValue: "Install when I close Orrbit",
-              })}
+              {t("updates.app.actions.installOnClose")}
             </Button>
           )}
           <Button
@@ -598,17 +558,11 @@ function DesktopApplicationUpdates() {
 
       <ConfirmDialog
         open={channelConfirm !== null}
-        title={t("updates.app.channelConfirm.title", {
-          defaultValue: "Leave the Stable channel?",
-        })}
+        title={t("updates.app.channelConfirm.title")}
         description={t("updates.app.channelConfirm.description", {
-          defaultValue:
-            "Beta and Development builds may be less stable. Orrbit will check for updates on the new channel. An older version will never install without a separate confirmation.",
           channel: channelConfirm ?? "",
         })}
-        confirmLabel={t("updates.app.channelConfirm.confirm", {
-          defaultValue: "Change channel",
-        })}
+        confirmLabel={t("updates.app.channelConfirm.confirm")}
         loading={busy}
         onCancel={() => setChannelConfirm(null)}
         onConfirm={() => {

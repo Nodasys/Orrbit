@@ -98,7 +98,8 @@
     backdrop-filter: none;
   }
 
-  :root.focus-visible-strong :focus-visible:not(.orrbit-field):not(.orrbit-composer-input):not(.composer-send-btn) {
+  :root.focus-visible-strong
+    :focus-visible:not(.orrbit-field):not(.orrbit-composer-input):not(.composer-send-btn) {
     outline: 2px solid rgb(var(--color-brand));
     outline-offset: 2px;
   }
@@ -148,6 +149,24 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+@keyframes desktop-update-indicator-in {
+  0% {
+    opacity: 0.35;
+    transform: translateY(-3px) scale(0.94);
+  }
+  70% {
+    transform: translateY(0) scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.desktop-update-indicator-enter {
+  animation: desktop-update-indicator-in 320ms ease-out both;
 }
 
 @media (forced-colors: active) {

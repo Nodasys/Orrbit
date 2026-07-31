@@ -1362,10 +1362,13 @@
       "downloadStatus": "Download status",
       "verified": "Verified",
       "readyToInstall": "Version {{version}} is downloaded and verified — ready to install.",
+      "readyToInstallFallback": "The update is downloaded and verified — ready to install.",
       "scheduledInstall": "Scheduled installation",
+      "awaitingStartupHealth": "This version is awaiting startup health validation.",
       "hints": {
         "devBuild": "This development build cannot install packaged application updates. You can still check status and restart Orrbit.",
         "feedUnconfigured": "Automatic desktop updates are not configured for this installation yet. You can still view the version, check status, and restart Orrbit.",
+        "trustUnconfigured": "Updates are disabled until a release signing public key is configured.",
         "upToDate": "This installation is up to date.",
         "bridgeMissing": "Restart Orrbit fully to enable application update controls. Hot reload does not refresh the desktop update bridge."
       },
@@ -1412,10 +1415,34 @@
         "installOnClose": "Install when I close Orrbit",
         "later": "Later"
       },
+      "indicator": {
+        "availableTitle": "Orrbit update available",
+        "availableStatus": "{{version}} is ready to download.",
+        "availableAria": "{{version}} is available. Open update details.",
+        "downloadingTitle": "Downloading Orrbit update",
+        "downloadingStatus": "Downloading {{version}} — {{percent}}% complete.",
+        "downloadingAria": "Downloading {{version}}, {{percent}}% complete. Open update details.",
+        "verifyingStatus": "The download is complete. Orrbit is verifying {{version}}.",
+        "readyTitle": "Orrbit update ready",
+        "readyStatus": "Downloaded and cryptographically verified. Orrbit will restart to install it.",
+        "readyAria": "{{version}} is ready to install. Open update details.",
+        "readyLabel": "Update ready",
+        "failedTitle": "Update failed",
+        "failedStatus": "Orrbit could not prepare this update. Open Updates for details or try again.",
+        "failedAria": "The Orrbit update failed. Open update details.",
+        "unknownVersion": "Orrbit update",
+        "downloadProgress": "Update download progress",
+        "downloadedPercent": "{{percent}}% downloaded",
+        "releaseNotesPreview": "Release notes",
+        "noReleaseNotes": "No release notes were provided for this update.",
+        "scheduledMode": "Scheduled: {{mode}}"
+      },
       "actions": {
         "restart": "Restart Orrbit",
         "download": "Download update",
-        "retryDownload": "Retry download"
+        "retryDownload": "Retry download",
+        "installOnClose": "Install when I close Orrbit",
+        "rollback": "Roll back to last known good"
       },
       "historyAction": {
         "checked": "Checked for updates",
@@ -1440,7 +1467,8 @@
         "installFailed": "Could not start the application update.",
         "configFailed": "Could not save application update settings.",
         "bridgeMissing": "Restart Orrbit fully to enable application updates.",
-        "restartFailed": "Could not restart Orrbit."
+        "restartFailed": "Could not restart Orrbit.",
+        "rollbackFailed": "Could not roll back Orrbit."
       }
     },
     "instance": {

@@ -29,7 +29,7 @@ import { LayoutOverlays } from "../components/layout/LayoutOverlays.js";
 import { ConnectionBanner } from "../components/layout/ConnectionBanner.js";
 import { LayoutPanelControls } from "../components/layout/LayoutPanelControls.js";
 import { GlobalSearchBar } from "../components/search/GlobalSearchBar.js";
-import { NotificationBell } from "../components/notifications/NotificationCenter.js";
+import { TopBarActions } from "../components/layout/TopBarActions.js";
 import { ToastHost } from "../components/ui/ToastHost.js";
 import { usePresenceActivity } from "../hooks/usePresenceActivity.js";
 import { usePreventWindowFileNavigation } from "../hooks/usePreventWindowFileNavigation.js";
@@ -279,7 +279,7 @@ export function AppShell() {
             <div className="min-w-0 flex-1">
               <GlobalSearchBar />
             </div>
-            <NotificationBell />
+            <TopBarActions />
           </div>
           <ConnectionBanner />
           <DmShell />
@@ -295,7 +295,7 @@ export function AppShell() {
               <div className="min-w-0 flex-1">
                 <GlobalSearchBar />
               </div>
-              <NotificationBell />
+              <TopBarActions />
             </div>
             <ConnectionBanner />
             {collapsed && conversationsEnabled && activeSelection?.kind !== "channel" && (

@@ -4,6 +4,38 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const renderer = join(root, "apps/desktop/out/renderer");
+const updatesSection = await readFile(
+  join(
+    root,
+    "apps/desktop/src/renderer/src/components/settings/sections/ApplicationUpdatesSection.tsx",
+  ),
+  "utf8",
+);
+const readyTranslationCall = updatesSection.match(
+  /t\("updates\.app\.readyToInstall",\s*\{([\s\S]*?)\}\)/,
+);
+if (!readyTranslationCall || !/\bversion\s*:/.test(readyTranslationCall[1])) {
+  throw new Error("The packaged update-ready translation must receive its target version.");
+}
+if (/updates\.app\.(?:installBehaviors|preferences|downloadPhase)/.test(updatesSection)) {
+  throw new Error("Desktop update UI uses a non-canonical translation path.");
+}
+
+for (const locale of ["en", "fr"]) {
+  const messages = JSON.parse(
+    await readFile(join(root, `apps/desktop/src/renderer/src/i18n/locales/${locale}.json`), "utf8"),
+  );
+  if (!messages.updates.app.readyToInstall.includes("{{version}}")) {
+    throw new Error(`${locale}: update-ready translation is missing {{version}}.`);
+  }
+  for (const mode of ["ask", "on_close", "on_restart", "when_idle"]) {
+    const label = messages.updates.app.installBehavior[mode];
+    if (typeof label !== "string" || !label.trim() || label === mode) {
+      throw new Error(`${locale}: missing user-facing installation label for ${mode}.`);
+    }
+  }
+}
+
 const files = await readdir(renderer, { recursive: true });
 const textFiles = files.filter((file) => /\.(?:html|css|js)$/.test(file));
 

@@ -14,7 +14,7 @@ import { Avatar } from "../components/ui/Avatar.js";
 import { Button } from "../components/ui/Button.js";
 import { Icon } from "../components/ui/Icons.js";
 import { GlobalSearchBar } from "../components/search/GlobalSearchBar.js";
-import { NotificationBell } from "../components/notifications/NotificationCenter.js";
+import { TopBarActions } from "../components/layout/TopBarActions.js";
 
 type PeopleFilter = "online" | "all" | "pending" | "blocked";
 
@@ -101,7 +101,7 @@ export function HomeView() {
         <div className="min-w-0 flex-1">
           <GlobalSearchBar />
         </div>
-        <NotificationBell />
+        <TopBarActions />
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto p-5 lg:p-7">
         <div className="mx-auto max-w-6xl">

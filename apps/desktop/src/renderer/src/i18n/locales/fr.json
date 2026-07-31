@@ -1288,11 +1288,14 @@
       "historyTitle": "Historique des mises à jour de l’application",
       "downloadStatus": "État du téléchargement",
       "verified": "Vérifié",
-      "readyToInstall": "La version {{version}} est téléchargée et vérifiée — prête à installer.",
+      "readyToInstall": "La version {{version}} est téléchargée et vérifiée — prête à être installée.",
+      "readyToInstallFallback": "La mise à jour est téléchargée et vérifiée — prête à être installée.",
       "scheduledInstall": "Installation planifiée",
+      "awaitingStartupHealth": "Cette version attend la validation de son bon démarrage.",
       "hints": {
         "devBuild": "Cette version de développement ne peut pas installer de mises à jour empaquetées. Vous pouvez quand même vérifier l’état et redémarrer Orrbit.",
         "feedUnconfigured": "Les mises à jour automatiques de l’application de bureau ne sont pas encore configurées pour cette installation. Vous pouvez toujours consulter la version, vérifier l’état et redémarrer Orrbit.",
+        "trustUnconfigured": "Les mises à jour sont désactivées jusqu’à la configuration d’une clé publique de signature des versions.",
         "upToDate": "Cette installation est à jour.",
         "bridgeMissing": "Redémarrez complètement Orrbit pour activer les contrôles de mise à jour de l’application. Le rechargement à chaud ne rafraîchit pas le pont de mises à jour."
       },
@@ -1320,7 +1323,7 @@
         "downloadOnBatteryHint": "Désactivé par défaut pour économiser la batterie."
       },
       "installBehavior": {
-        "ask": "Demander avant d’installer",
+        "ask": "Demander avant l’installation",
         "on_close": "Installer à la fermeture d’Orrbit",
         "on_restart": "Installer au prochain redémarrage",
         "when_idle": "Installer lorsque Orrbit est inactif"
@@ -1339,10 +1342,34 @@
         "installOnClose": "Installer à la fermeture d’Orrbit",
         "later": "Plus tard"
       },
+      "indicator": {
+        "availableTitle": "Mise à jour Orrbit disponible",
+        "availableStatus": "{{version}} est prête à être téléchargée.",
+        "availableAria": "{{version}} est disponible. Ouvrir les détails de la mise à jour.",
+        "downloadingTitle": "Téléchargement de la mise à jour Orrbit",
+        "downloadingStatus": "Téléchargement de {{version}} — {{percent}} % terminé.",
+        "downloadingAria": "Téléchargement de {{version}}, {{percent}} % terminé. Ouvrir les détails de la mise à jour.",
+        "verifyingStatus": "Le téléchargement est terminé. Orrbit vérifie {{version}}.",
+        "readyTitle": "Mise à jour Orrbit prête",
+        "readyStatus": "Téléchargée et vérifiée cryptographiquement. Orrbit redémarrera pour l’installer.",
+        "readyAria": "{{version}} est prête à être installée. Ouvrir les détails de la mise à jour.",
+        "readyLabel": "Mise à jour prête",
+        "failedTitle": "Échec de la mise à jour",
+        "failedStatus": "Orrbit n’a pas pu préparer cette mise à jour. Ouvrez Mises à jour pour obtenir les détails ou réessayez.",
+        "failedAria": "La mise à jour Orrbit a échoué. Ouvrir les détails de la mise à jour.",
+        "unknownVersion": "Mise à jour Orrbit",
+        "downloadProgress": "Progression du téléchargement de la mise à jour",
+        "downloadedPercent": "{{percent}} % téléchargé",
+        "releaseNotesPreview": "Notes de version",
+        "noReleaseNotes": "Aucune note de version n’a été fournie pour cette mise à jour.",
+        "scheduledMode": "Planifiée : {{mode}}"
+      },
       "actions": {
         "restart": "Redémarrer Orrbit",
         "download": "Télécharger la mise à jour",
-        "retryDownload": "Réessayer le téléchargement"
+        "retryDownload": "Réessayer le téléchargement",
+        "installOnClose": "Installer à la fermeture d’Orrbit",
+        "rollback": "Revenir à la dernière version fonctionnelle"
       },
       "historyAction": {
         "checked": "Recherche de mises à jour",
@@ -1367,7 +1394,8 @@
         "installFailed": "Impossible de démarrer la mise à jour de l’application.",
         "configFailed": "Impossible d’enregistrer les paramètres de mise à jour de l’application.",
         "bridgeMissing": "Redémarrez complètement Orrbit pour activer les mises à jour de l’application.",
-        "restartFailed": "Impossible de redémarrer Orrbit."
+        "restartFailed": "Impossible de redémarrer Orrbit.",
+        "rollbackFailed": "Impossible de restaurer la version précédente d’Orrbit."
       }
     },
     "instance": {
