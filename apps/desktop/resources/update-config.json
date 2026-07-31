@@ -8,5 +8,5 @@
   "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAvc/g7RM9En045t3dFJ34\nUb5r0CBPlgeScFqlLkt5Y6GJluber5C0+nH0NJRiXMkTGQvkcuWB0rCf1vlCyXaa\nmreHk09A5KxZ6EtJEm/P9Leq0vu8gQ63neKyIn3n43GP/3rcLyEfL0ZLVM4xBker\nbhuINnjIHNob3DV1tvKAq4UczeUiWCclaSzm9KfXuLuPj9iDIOhxtxG1i+Ti9TyJ\nCn9bHMWUd8Ist+WM3UEkBOiorsHxYyzwEEL10PbK/JywHf308QMjZhlkhsI0ya5c\nyXx5mwlgubGtDQbLDIFOKgu3msfOzW67QhpMtFrYubclC4nNH5NqWt/fbDCJrA2i\nBhP9iVmfBVKFd/y71unRAag0kRKyPeWLg7Qx0jF7EfHGdeVcKtCrOfevR1CHA5xu\ntOUxKG6RCBTAUz2qYW0dt2wuezkn8XXnGL1HfTkBPgRvCDdJXUv1h2TmDX0wJcvh\nb5Hdp6dARsbrdn6JY+05HBPKVN7uvxun26C02UBRZBw9AgMBAAE=\n-----END PUBLIC KEY-----",
   "trustedOrigins": [],
   "allowDevelopmentChannel": true,
-  "allowUnsignedAuthenticodeChannels": ["development"]
+  "allowUnsignedAuthenticodeChannels": ["stable", "beta", "development"]
 }

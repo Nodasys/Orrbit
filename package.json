@@ -32,6 +32,7 @@
     "release:desktop": "node scripts/desktop/release.mjs --channel stable",
     "release:stable": "node scripts/desktop/release.mjs --channel stable",
     "release:internal": "node scripts/desktop/release.mjs --channel development",
+    "release:all": "node scripts/desktop/release.mjs --channel development --publish-all",
     "test:release": "node --test scripts/desktop/release.test.mjs",
     "dev:rpi": "npx dotenv-cli -e .env.raspberry -e .env.raspberry.local -- npm run dev --workspace @orrbit/desktop -- --mode raspberry",
     "dev:updater": "npm run dev --workspace @orrbit/update-worker",

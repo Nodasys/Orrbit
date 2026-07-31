@@ -68,16 +68,14 @@ script signale qu'il faut vérifier la compatibilité.
 La procédure complète et ses garanties sont décrites dans
 [`docs/updates/desktop-releases.md`](./updates/desktop-releases.md).
 
-Une release interne sans certificat et une release stable publique se font avec
-des commandes distinctes :
+Une release sans certificat destinée à tous les canaux se fait avec :
 
 ```powershell
-npm run release:internal -- 0.1.2 "Internal release notes"
-npm run release:stable -- 1.0.0 "Public release notes"
+npm run release:all -- 0.1.2 "Certificate-free release notes"
 ```
 
-Stable exige toujours Authenticode `Valid`. Internal/Development accepte honnêtement
-`NotSigned`, mais conserve le manifeste RSA signé, la signature du hash du paquet, SHA-256,
+Stable, Beta et Internal/Development acceptent honnêtement `NotSigned`, mais conservent
+le manifeste RSA signé, la signature du hash du paquet, SHA-256,
 la taille exacte, HTTPS et tous les contrôles de compatibilité. Sans version, la commande
 incrémente le patch. Elle exécute les validations dans Windows Sandbox, construit
 l'installateur x64, transfère les artefacts atomiquement vers le sous-dossier du canal, publie le manifeste en

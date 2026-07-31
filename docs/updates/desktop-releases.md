@@ -27,12 +27,14 @@ the downloaded manifest cannot change its policy.
 
 | Channel | Use | Authenticode | Always required |
 |---|---|---|---|
-| Stable | Future public releases | `Valid` | HTTPS, signed manifest, signed package hash, SHA-256, exact size, trusted origin, version and compatibility checks |
-| Beta | Public prereleases | `Valid` | Same as Stable |
-| Internal / Development | Private testing | `Valid` or `NotSigned` | Every check above except Authenticode |
+| Stable | Default updates | `Valid` or `NotSigned` | HTTPS, signed manifest, signed package hash, SHA-256, exact size, trusted origin, version and compatibility checks |
+| Beta | Pre-release testing | `Valid` or `NotSigned` | Same as Stable |
+| Internal / Development | Private testing | `Valid` or `NotSigned` | Same as Stable |
 
-Only `development` may appear in `allowUnsignedAuthenticodeChannels`, and only
-when `allowDevelopmentChannel` is true. Invalid configuration fails closed.
+The packaged policy currently lists all three channels in
+`allowUnsignedAuthenticodeChannels`; Development additionally requires
+`allowDevelopmentChannel`. This is a release-wide policy, not a user permission.
+Invalid or unknown values fail closed.
 The private RSA key is never packaged; only its public key is embedded.
 
 The manifest has two RSA/SHA-256 signatures:
@@ -50,7 +52,7 @@ Run from Windows with a clean branch synchronized with its remote:
 
 ```powershell
 npm run release:internal -- 0.1.2 "Validate secure internal in-app updates"
-npm run release:stable -- 1.0.0 "Public release notes"
+npm run release:all -- 0.1.2 "Certificate-free release notes"
 ```
 
 The version is optional and defaults to the next patch. Notes are optional.
@@ -63,10 +65,10 @@ Both commands require:
 - an authenticated GitHub CLI with access to `Nodasys/Orrbit`;
 - Windows Sandbox enabled for the real install/launch/uninstall lifecycle test.
 
-Stable additionally requires a trusted certificate through `WIN_CSC_LINK` or
-`WINDOWS_CSC_LINK` and its password. Internal releases deliberately disable
-certificate auto-discovery and accept only `NotSigned` or `Valid`; other
-Authenticode failures remain blocking.
+Certificate-free releases deliberately disable certificate auto-discovery and
+accept only `NotSigned` or `Valid`; other Authenticode failures remain blocking.
+`release:all` publishes channel-bound signed manifests to Stable, Beta and
+Development so every installation can use its selected channel.
 
 ## Release guarantees
 
@@ -80,8 +82,8 @@ The installer and validation report are uploaded first. `manifest.json` is
 moved into place last, so a failed publication leaves the previous feed active.
 The command verifies the public manifest, cache headers, evidence, installer
 Content-Length and every downloaded byte before creating the Git tag and GitHub
-Release. Internal releases are marked as prereleases and clearly identified as
-unsigned internal builds. Stable releases are normal public releases.
+Release. Certificate-free releases are marked as prereleases and clearly state
+that publisher identity is not publicly verified.
 
 The command does not claim that an old installed version completed an in-app
 update. That remains a separate acceptance test from Settings → Updates.
@@ -113,5 +115,6 @@ caching. Directory browsing is disabled and unknown paths return 404.
 Orrbit 0.1.0 hard-coded Authenticode for every packaged Windows update. Source
 changes cannot alter that installed code, so it cannot accept an unsigned
 installer remotely. Install the unsigned 0.1.1 bootstrap over 0.1.0 without
-uninstalling it. Beginning with 0.1.1, Internal / Development releases can be
-downloaded and installed entirely inside Orrbit while Stable stays fail-closed.
+uninstalling it. Beginning with 0.1.1, Development can bootstrap the first
+certificate-free update. Beginning with 0.1.2, Stable, Beta and Development all
+accept the same signed-manifest update policy without user-specific permissions.

@@ -63,12 +63,15 @@ export function parseDesktopReleaseConfig(value: unknown): DesktopReleaseConfig 
     if (!Array.isArray(value.allowUnsignedAuthenticodeChannels)) return null;
     allowUnsignedAuthenticodeChannels = [];
     for (const channel of value.allowUnsignedAuthenticodeChannels) {
-      if (!CHANNELS.has(channel as DesktopUpdateChannel) || channel !== "development") return null;
+      if (!CHANNELS.has(channel as DesktopUpdateChannel)) return null;
       if (!allowUnsignedAuthenticodeChannels.includes(channel)) {
         allowUnsignedAuthenticodeChannels.push(channel);
       }
     }
-    if (allowUnsignedAuthenticodeChannels.length > 0 && value.allowDevelopmentChannel !== true) {
+    if (
+      allowUnsignedAuthenticodeChannels.includes("development") &&
+      value.allowDevelopmentChannel !== true
+    ) {
       return null;
     }
   }
@@ -89,12 +92,11 @@ export function desktopUpdateTrustPolicy(
   packaged: boolean,
   platform: NodeJS.Platform,
 ): { requireSignature: boolean; requireAuthenticode: boolean } {
-  const unsignedInternal =
-    channel === "development" &&
-    config?.allowDevelopmentChannel === true &&
-    config.allowUnsignedAuthenticodeChannels?.includes("development") === true;
+  const unsignedAllowed =
+    config?.allowUnsignedAuthenticodeChannels?.includes(channel) === true &&
+    (channel !== "development" || config.allowDevelopmentChannel === true);
   return {
     requireSignature: packaged,
-    requireAuthenticode: packaged && platform === "win32" && !unsignedInternal,
+    requireAuthenticode: packaged && platform === "win32" && !unsignedAllowed,
   };
 }

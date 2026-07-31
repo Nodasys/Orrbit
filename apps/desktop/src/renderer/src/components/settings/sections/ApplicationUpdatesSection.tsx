@@ -328,11 +328,9 @@ function DesktopApplicationUpdates() {
               onChange={(value) => handleChannelChange(value as DesktopUpdateChannel)}
               disabled={busy}
             />
-            {status.channel === "development" && (
-              <p className="border-t border-warning/40 bg-warning/10 px-4 py-3 text-sm text-content">
-                {t("updates.app.internalWarning")}
-              </p>
-            )}
+            <p className="border-t border-warning/40 bg-warning/10 px-4 py-3 text-sm text-content">
+              {t("updates.app.internalWarning")}
+            </p>
           </>
         )}
         <SettingsRow label={t("updates.latestVersion")}>

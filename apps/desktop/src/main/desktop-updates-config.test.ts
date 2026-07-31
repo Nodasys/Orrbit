@@ -10,10 +10,10 @@ const internalConfig = parseDesktopReleaseConfig({
   publicKeyPem: "public key",
   trustedOrigins: [],
   allowDevelopmentChannel: true,
-  allowUnsignedAuthenticodeChannels: ["development"],
+  allowUnsignedAuthenticodeChannels: ["stable", "beta", "development"],
 });
 
-test("only locally enabled development builds may omit Authenticode", () => {
+test("locally approved channels may omit Authenticode", () => {
   assert.ok(internalConfig);
   assert.equal(
     desktopUpdateTrustPolicy("development", internalConfig, true, "win32").requireAuthenticode,
@@ -21,11 +21,11 @@ test("only locally enabled development builds may omit Authenticode", () => {
   );
   assert.equal(
     desktopUpdateTrustPolicy("stable", internalConfig, true, "win32").requireAuthenticode,
-    true,
+    false,
   );
   assert.equal(
     desktopUpdateTrustPolicy("beta", internalConfig, true, "win32").requireAuthenticode,
-    true,
+    false,
   );
   assert.equal(
     desktopUpdateTrustPolicy("development", null, true, "win32").requireAuthenticode,
@@ -35,7 +35,6 @@ test("only locally enabled development builds may omit Authenticode", () => {
 
 test("hostile or malformed unsigned-channel configuration fails closed", () => {
   assert.equal(parseDesktopReleaseConfig(null), null);
-  assert.equal(parseDesktopReleaseConfig({ allowUnsignedAuthenticodeChannels: ["stable"] }), null);
   assert.equal(parseDesktopReleaseConfig({ allowUnsignedAuthenticodeChannels: ["unknown"] }), null);
   assert.equal(
     parseDesktopReleaseConfig({
@@ -49,6 +48,7 @@ test("hostile or malformed unsigned-channel configuration fails closed", () => {
     null,
   );
   assert.equal(parseDesktopReleaseConfig({ feeds: { stable: "file:///tmp/feed" } }), null);
+  assert.ok(parseDesktopReleaseConfig({ allowUnsignedAuthenticodeChannels: ["stable", "beta"] }));
 });
 
 test("renderer-selectable channels cannot alter the packaged policy", () => {
