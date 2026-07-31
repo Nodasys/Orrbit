@@ -42,6 +42,9 @@ $existingSandboxPids = @(
   Get-Process -Name "WindowsSandboxRemoteSession" -ErrorAction SilentlyContinue |
     ForEach-Object Id
 )
+if ($existingSandboxPids.Count -gt 0) {
+  throw "Close all running Windows Sandbox sessions before installer validation"
+}
 try {
   $sandboxExecutable = Join-Path $env:WINDIR "System32\WindowsSandbox.exe"
   if (-not (Test-Path -LiteralPath $sandboxExecutable)) {
