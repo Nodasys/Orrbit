@@ -1,0 +1,78 @@
+param(
+  [Parameter(Mandatory = $true)][string]$InstallerPath,
+  [string]$EvidencePath = "",
+  [ValidateSet("stable", "beta", "development")][string]$Channel = "stable"
+)
+
+$ErrorActionPreference = "Stop"
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
+$installer = (Resolve-Path -LiteralPath $InstallerPath).Path
+if (-not $installer.StartsWith($repoRoot, [StringComparison]::OrdinalIgnoreCase)) {
+  throw "The installer must be inside the Orrbit repository"
+}
+if (-not $EvidencePath) {
+  $EvidencePath = Join-Path $repoRoot "apps/desktop/release/windows-installer-validation.json"
+}
+
+$resultDirectory = Join-Path ([IO.Path]::GetTempPath()) "OrrbitSandbox-$([Guid]::NewGuid().ToString('N'))"
+New-Item -ItemType Directory -Path $resultDirectory | Out-Null
+$configPath = Join-Path $resultDirectory "validation.wsb"
+$relativeInstaller = $installer.Substring($repoRoot.Length).TrimStart("\")
+$sandboxInstaller = "C:\Orrbit\$relativeInstaller"
+$sandboxEvidence = "C:\OrrbitResult\windows-installer-validation.json"
+$command = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Orrbit\scripts\desktop\validate-windows-installer-sandbox-run.ps1 -InstallerPath `"$sandboxInstaller`" -EvidencePath `"$sandboxEvidence`" -Channel $Channel -ResultDirectory C:\OrrbitResult"
+$escapedRepo = [Security.SecurityElement]::Escape($repoRoot)
+$escapedResult = [Security.SecurityElement]::Escape($resultDirectory)
+$escapedCommand = [Security.SecurityElement]::Escape($command)
+$configuration = @"
+<Configuration>
+  <VGpu>Disable</VGpu>
+  <Networking>Disable</Networking>
+  <MappedFolders>
+    <MappedFolder><HostFolder>$escapedRepo</HostFolder><SandboxFolder>C:\Orrbit</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
+    <MappedFolder><HostFolder>$escapedResult</HostFolder><SandboxFolder>C:\OrrbitResult</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>
+  </MappedFolders>
+  <LogonCommand><Command>$escapedCommand</Command></LogonCommand>
+</Configuration>
+"@
+Set-Content -LiteralPath $configPath -Value $configuration -Encoding utf8
+
+$sandbox = $null
+try {
+  $sandboxExecutable = Join-Path $env:WINDIR "System32\WindowsSandbox.exe"
+  if (-not (Test-Path -LiteralPath $sandboxExecutable)) {
+    throw "Windows Sandbox is not installed"
+  }
+  $sandbox = Start-Process -FilePath $sandboxExecutable -ArgumentList "`"$configPath`"" -PassThru
+  $deadline = [DateTime]::UtcNow.AddMinutes(6)
+  $successPath = Join-Path $resultDirectory "success"
+  $errorPath = Join-Path $resultDirectory "error.txt"
+  $lastObserved = "Windows Sandbox started"
+  while ([DateTime]::UtcNow -lt $deadline) {
+    if (Test-Path -LiteralPath $errorPath) { throw (Get-Content -Raw -LiteralPath $errorPath) }
+    if (Test-Path -LiteralPath $successPath) {
+      if (-not (Test-Path -LiteralPath (Join-Path $resultDirectory "windows-installer-validation.json"))) {
+        throw "Sandbox completed without validation evidence"
+      }
+      Copy-Item -LiteralPath (Join-Path $resultDirectory "windows-installer-validation.json") `
+        -Destination $EvidencePath -Force
+      Write-Host "Windows Sandbox installer lifecycle validation passed."
+      return
+    }
+    if ($sandbox.HasExited) {
+      throw "Windows Sandbox exited before validation completed (exit $($sandbox.ExitCode))"
+    }
+    $lastObserved = "Sandbox process $($sandbox.Id) is running"
+    Start-Sleep -Seconds 1
+  }
+  throw "Windows Sandbox validation timed out after 6 minutes. Last observed: $lastObserved"
+} finally {
+  if ($sandbox -and -not $sandbox.HasExited) {
+    $sandbox.CloseMainWindow() | Out-Null
+    if (-not $sandbox.WaitForExit(10000)) { Stop-Process -Id $sandbox.Id -Force }
+  }
+  if (Test-Path -LiteralPath $resultDirectory) {
+    Remove-Item -LiteralPath $resultDirectory -Recurse -Force
+  }
+}
+

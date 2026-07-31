@@ -2,7 +2,8 @@
 
 Use this checklist for `.tar.gz` packages installed by the update worker.
 Windows application releases use
-[`npm run release`](./desktop-releases.md) and its mandatory automated gates.
+[`npm run release:stable`](./desktop-releases.md) or
+[`npm run release:internal`](./desktop-releases.md) and their mandatory automated gates.
 
 ## Version and code
 

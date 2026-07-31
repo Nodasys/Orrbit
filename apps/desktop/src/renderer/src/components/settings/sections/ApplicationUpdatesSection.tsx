@@ -316,17 +316,24 @@ function DesktopApplicationUpdates() {
           <span className="text-sm text-content">{displayedVersion}</span>
         </SettingsRow>
         {status && bridgeReady && (
-          <SelectRow
-            label={t("updates.channel")}
-            description={t(`updates.app.channelHint.${status.channel}`)}
-            value={status.channel}
-            options={UPDATE_CHANNELS.map((channel) => ({
-              value: channel,
-              label: t(`updates.channels.${channel}`),
-            }))}
-            onChange={(value) => handleChannelChange(value as DesktopUpdateChannel)}
-            disabled={busy}
-          />
+          <>
+            <SelectRow
+              label={t("updates.channel")}
+              description={t(`updates.app.channelHint.${status.channel}`)}
+              value={status.channel}
+              options={UPDATE_CHANNELS.map((channel) => ({
+                value: channel,
+                label: t(`updates.channels.${channel}`),
+              }))}
+              onChange={(value) => handleChannelChange(value as DesktopUpdateChannel)}
+              disabled={busy}
+            />
+            {status.channel === "development" && (
+              <p className="border-t border-warning/40 bg-warning/10 px-4 py-3 text-sm text-content">
+                {t("updates.app.internalWarning")}
+              </p>
+            )}
+          </>
         )}
         <SettingsRow label={t("updates.latestVersion")}>
           <span className="text-sm text-content">

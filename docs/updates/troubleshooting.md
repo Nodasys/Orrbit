@@ -9,11 +9,18 @@
 This section concerns self-hosted instance packages. For the Windows application
 feed, see [desktop-releases.md](./desktop-releases.md).
 
-For `Feed HTTP 404` from the packaged Windows application, verify the embedded
-`resources/update-config.json`, then inspect `/opt/orrbit/data/desktop-updates`
-and `/srv/desktop-updates` inside `orrbit-caddy`. A valid route with an empty
-mounted directory correctly returns 404: do not create a placeholder manifest.
-Publish only through the signed desktop release command.
+The UI reports `No update feed has been published for the selected channel`
+when the selected channel returns 404; diagnostics and update history retain the
+technical `Feed HTTP 404`. Verify the matching URL in packaged
+`resources/update-config.json`, then inspect the same channel directory under
+`/opt/orrbit/data/desktop-updates` and `/srv/desktop-updates` in `orrbit-caddy`.
+Do not create a placeholder manifest: publish through `release:stable` or
+`release:internal` so the feed is signed and activated atomically.
+
+For `untrusted_authenticode`, confirm the selected channel. Stable and Beta
+always require a valid Windows publisher signature. Internal / Development may
+accept `NotSigned`, but only in a build whose packaged local policy explicitly
+allows it. Signature, checksum, size or origin failures are never bypassable.
 
 ## Check for updates fails
 

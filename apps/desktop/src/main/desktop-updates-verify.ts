@@ -1,5 +1,5 @@
 import { createHash, createVerify, timingSafeEqual } from "node:crypto";
-import { createReadStream, existsSync, unlinkSync } from "node:fs";
+import { createReadStream, existsSync, statSync, unlinkSync } from "node:fs";
 import { finished } from "node:stream/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -35,6 +35,7 @@ export async function verifyUpdatePackage(input: {
   expectedSha256: string | null;
   signatureBase64: string | null;
   publicKeyPem: string | null;
+  expectedSizeBytes?: number | null;
   requireSignature?: boolean;
   requireAuthenticode?: boolean;
 }): Promise<{ ok: true } | { ok: false; reason: string }> {
@@ -43,6 +44,12 @@ export async function verifyUpdatePackage(input: {
   }
   if (!input.expectedSha256) {
     return { ok: false, reason: "missing_checksum" };
+  }
+  if (
+    input.expectedSizeBytes != null &&
+    statSync(input.filePath).size !== input.expectedSizeBytes
+  ) {
+    return { ok: false, reason: "size_mismatch" };
   }
 
   const actual = await sha256File(input.filePath);

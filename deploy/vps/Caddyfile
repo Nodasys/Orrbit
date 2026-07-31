@@ -15,10 +15,16 @@
 		Permissions-Policy "camera=(), geolocation=(), microphone=()"
 	}
 
-	@desktop_update_manifest path /desktop-updates/manifest.json
-	header @desktop_update_manifest Cache-Control "no-store"
-	@desktop_update_installer path /desktop-updates/*.exe
-	header @desktop_update_installer Cache-Control "public, max-age=31536000, immutable"
+	@desktop_update_manifest path /desktop-updates/manifest.json /desktop-updates/*/manifest.json
+	header @desktop_update_manifest {
+		Cache-Control "no-store"
+		Content-Type "application/json"
+	}
+	@desktop_update_installer path /desktop-updates/*.exe /desktop-updates/*/*.exe
+	header @desktop_update_installer {
+		Cache-Control "public, max-age=31536000, immutable"
+		Content-Type "application/vnd.microsoft.portable-executable"
+	}
 
 	handle_path /desktop-updates/* {
 		root * /srv/desktop-updates

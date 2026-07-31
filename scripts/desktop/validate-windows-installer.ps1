@@ -1,6 +1,8 @@
 param(
   [string]$InstallerPath = "",
-  [string]$EvidencePath = ""
+  [string]$EvidencePath = "",
+  [ValidateSet("stable", "beta", "development")]
+  [string]$Channel = "stable"
 )
 
 $ErrorActionPreference = "Stop"
@@ -179,9 +181,12 @@ try {
   }
 
   $signature = Get-AuthenticodeSignature -FilePath $installer.FullName
-  $publicRelease = $env:ORRBIT_PUBLIC_RELEASE -eq "true"
-  if ($publicRelease -and $signature.Status -ne "Valid") {
-    throw "Public release blocked: installer Authenticode status is $($signature.Status)"
+  $authenticodeRequired = $Channel -ne "development"
+  if ($authenticodeRequired -and $signature.Status -ne "Valid") {
+    throw "$Channel release blocked: installer Authenticode status is $($signature.Status)"
+  }
+  if (-not $authenticodeRequired -and $signature.Status -notin @("Valid", "NotSigned")) {
+    throw "Internal release blocked: installer Authenticode status is $($signature.Status)"
   }
   $evidence = [ordered]@{
     validatedAtUtc = [DateTime]::UtcNow.ToString("o")
@@ -192,7 +197,11 @@ try {
     productName = $productName
     authenticodeStatus = [string]$signature.Status
     signer = if ($signature.SignerCertificate) { $signature.SignerCertificate.Subject } else { $null }
-    publicRelease = $publicRelease
+    channel = $Channel
+    authenticodeRequired = $authenticodeRequired
+    publicRelease = $Channel -eq "stable"
+    internalRelease = $Channel -eq "development"
+    publisherNotice = if ($Channel -eq "development") { "Publisher identity is not publicly verified. Package integrity is verified by Orrbit's signed manifest and SHA-256." } else { $null }
     protocolRegistration = "passed"
     startupWithWindows = "passed"
     singleInstance = "passed"

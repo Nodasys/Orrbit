@@ -71,8 +71,11 @@ Required public-release secrets:
 No repository variable is required by these workflows.
 
 No workflow publishes to production. The separately protected
-`npm run release` command performs the manifest signature, exact artifact
-validation, and VPS publication after all local release gates pass.
+`npm run release:stable` command retains the public Authenticode gate.
+`npm run release:internal` permits a truthful `NotSigned` installer, creates a
+GitHub prerelease and publishes only to the Development feed. Both commands
+sign the complete manifest and package hash, validate the exact artifacts in
+Windows Sandbox, and verify the VPS bytes after all local gates pass.
 
 ## Artifacts and quota controls
 

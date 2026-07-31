@@ -68,23 +68,25 @@ script signale qu'il faut vérifier la compatibilité.
 La procédure complète et ses garanties sont décrites dans
 [`docs/updates/desktop-releases.md`](./updates/desktop-releases.md).
 
-Une fois le certificat Authenticode configuré dans `WIN_CSC_LINK` et son mot de passe dans
-`WIN_CSC_KEY_PASSWORD`, une release stable complète se fait depuis un dépôt propre :
+Une release interne sans certificat et une release stable publique se font avec
+des commandes distinctes :
 
 ```powershell
-npm run release
-npm run release -- "Corrections et améliorations"
-npm run release -- 0.2.0 "Version majeure"
+npm run release:internal -- 0.1.2 "Internal release notes"
+npm run release:stable -- 1.0.0 "Public release notes"
 ```
 
-Sans version, la commande incrémente le patch. Les notes sont facultatives. Elle exécute les
-validations, construit et valide l'installateur x64 signé, crée le manifeste signé, transfère
-les artefacts atomiquement vers `/opt/orrbit/data/desktop-updates`, publie le manifeste en
+Stable exige toujours Authenticode `Valid`. Internal/Development accepte honnêtement
+`NotSigned`, mais conserve le manifeste RSA signé, la signature du hash du paquet, SHA-256,
+la taille exacte, HTTPS et tous les contrôles de compatibilité. Sans version, la commande
+incrémente le patch. Elle exécute les validations dans Windows Sandbox, construit
+l'installateur x64, transfère les artefacts atomiquement vers le sous-dossier du canal, publie le manifeste en
 dernier, vérifie le feed HTTPS public et le SHA-256 téléchargé, puis crée la GitHub Release
 avec l'installateur exact et `windows-installer-validation.json`. La clé privée de manifeste est conservée uniquement dans
 `%USERPROFILE%\.orrbit\desktop-update-private.pem` ; elle doit être sauvegardée hors ligne.
-Le premier installateur intégrant le feed doit être distribué manuellement, puis les versions
-suivantes sont vérifiées et téléchargées automatiquement par Orrbit.
+`/desktop-updates/manifest.json` reste l'alias historique de Stable. Les feeds canoniques
+sont `/desktop-updates/stable/manifest.json` et
+`/desktop-updates/development/manifest.json`.
 
 Le `update-worker` décrit dans `docs/updates/` installe les paquets `.tar.gz`
 des instances auto-hébergées, notamment Raspberry Pi. Il n'est volontairement
