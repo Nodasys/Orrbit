@@ -1370,10 +1370,11 @@
         "bridgeMissing": "Restart Orrbit fully to enable application update controls. Hot reload does not refresh the desktop update bridge."
       },
       "channelHint": {
-        "stable": "Recommended for everyday use.",
-        "beta": "Earlier access with occasional rough edges.",
-        "development": "Unstable builds for testing. Not recommended for daily work."
+        "stable": "Stable updates. Package integrity is cryptographically verified by Orrbit.",
+        "beta": "Pre-release updates. Package integrity is cryptographically verified by Orrbit.",
+        "development": "Private testing channel. Package integrity is cryptographically verified by Orrbit."
       },
+      "internalWarning": "Windows may show an unknown publisher warning. Publisher identity is not publicly verified; the signed Orrbit manifest, SHA-256, package size and download origin are still verified on every channel.",
       "channelConfirm": {
         "title": "Switch update channel?",
         "description": "You are leaving Stable for {{channel}}. These builds may be less reliable. Orrbit will check for updates on the new channel and will not install an older version without confirmation.",
@@ -1455,7 +1456,7 @@
     "channels": {
       "stable": "Stable",
       "beta": "Beta",
-      "development": "Development"
+      "development": "Internal / Development"
     },
     "actions": {
       "check": "Check for updates",

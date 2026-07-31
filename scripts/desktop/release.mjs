@@ -2,13 +2,17 @@
 import { spawn } from "node:child_process";
 import { createHash, createPrivateKey, createPublicKey, createSign } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { ORRBIT_API_COMPATIBILITY_VERSION, ORRBIT_LOCAL_DATA_SCHEMA_VERSION } from "@orrbit/shared";
+import {
+  canonicalJson,
+  ORRBIT_API_COMPATIBILITY_VERSION,
+  ORRBIT_LOCAL_DATA_SCHEMA_VERSION,
+} from "@orrbit/shared";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const rootPackagePath = join(repoRoot, "package.json");
@@ -47,6 +51,8 @@ export function parseReleaseArgs(argv, currentVersion) {
   let version = null;
   let notes = null;
   let help = false;
+  let channel = "stable";
+  let publishAll = false;
   const positional = [];
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -56,6 +62,13 @@ export function parseReleaseArgs(argv, currentVersion) {
     } else if (argument === "--notes") {
       notes = argv[++index];
       if (!notes?.trim()) throw new Error("--notes requires text");
+    } else if (argument === "--channel") {
+      channel = argv[++index];
+      if (!["stable", "development"].includes(channel)) {
+        throw new Error("--channel must be stable or development");
+      }
+    } else if (argument === "--publish-all") {
+      publishAll = true;
     } else if (argument.startsWith("-")) {
       throw new Error(`Unknown option: ${argument}`);
     } else {
@@ -73,6 +86,8 @@ export function parseReleaseArgs(argv, currentVersion) {
     version,
     notes: notes?.trim() ?? `Orrbit ${version}`,
     help,
+    channel,
+    publishAll,
   };
 }
 
@@ -110,6 +125,7 @@ export function formatReleaseSummary(summary = releaseSummary) {
 }
 
 export function createDesktopManifest({
+  channel = "stable",
   currentVersion,
   version,
   notes,
@@ -121,7 +137,7 @@ export function createDesktopManifest({
 }) {
   return {
     product: "orrbit",
-    channel: "stable",
+    channel,
     version,
     buildNumber: Math.floor(new Date(publishedAt).getTime() / 1_000),
     publishedAt,
@@ -144,13 +160,24 @@ export function createDesktopManifest({
   };
 }
 
-export function validateInstallerEvidence(evidence, expected) {
+export function signDesktopManifest(manifest, privateKey) {
+  const signer = createSign("RSA-SHA256");
+  signer.update(canonicalJson(manifest, new Set(["manifestSignature"])), "utf8");
+  signer.end();
+  return { ...manifest, manifestSignature: signer.sign(privateKey).toString("base64") };
+}
+
+export function validateInstallerEvidence(evidence, expected, channel = "stable") {
+  const authenticodeValid = ["NotSigned", "Valid"].includes(evidence?.authenticodeStatus);
   if (
     evidence?.installer !== expected.installer ||
     evidence?.version !== expected.version ||
     evidence?.sha256 !== expected.sha256 ||
-    evidence?.authenticodeStatus !== "Valid" ||
-    evidence?.publicRelease !== true
+    !authenticodeValid ||
+    evidence?.channel !== channel ||
+    evidence?.authenticodeRequired !== false ||
+    evidence?.publicRelease !== false ||
+    evidence?.internalRelease !== true
   ) {
     throw new Error("Windows validation evidence does not match the signed release artifact");
   }
@@ -204,6 +231,7 @@ function isNewerVersion(candidate, current) {
 }
 
 async function publishRelease({
+  channel,
   installerPath,
   evidencePath,
   manifestPath,
@@ -217,6 +245,7 @@ async function publishRelease({
   if (!/^\/opt\/orrbit\/data\/[A-Za-z0-9/_-]+$/.test(remoteDir)) {
     throw new Error("ORRBIT_DESKTOP_UPDATE_REMOTE_DIR is invalid");
   }
+  const channelDir = `${remoteDir}/${channel}`;
 
   const installerName = basename(installerPath);
   const evidenceName = basename(evidencePath);
@@ -226,8 +255,11 @@ async function publishRelease({
   if (evidenceName !== "windows-installer-validation.json") {
     throw new Error("Windows validation evidence filename is invalid");
   }
-  const stagingDir = `${remoteDir}/.staging-${Date.now()}`;
-  await run("ssh", [sshTarget, `install -d -m 0755 '${remoteDir}' '${stagingDir}'`]);
+  const stagingDir = `${channelDir}/.staging-${Date.now()}`;
+  await run("ssh", [
+    sshTarget,
+    `install -d -m 0755 '${remoteDir}' '${channelDir}' '${stagingDir}'`,
+  ]);
   try {
     await run("scp", [installerPath, evidencePath, manifestPath, `${sshTarget}:${stagingDir}/`]);
     await run("ssh", [
@@ -239,13 +271,16 @@ async function publishRelease({
         `test "$(sha256sum '${stagingDir}/manifest.json' | cut -d' ' -f1)" = '${manifestSha256}'`,
         `test "$(sha256sum '${stagingDir}/${evidenceName}' | cut -d' ' -f1)" = '${evidenceSha256}'`,
         `chmod 0644 '${stagingDir}/${installerName}' '${stagingDir}/${evidenceName}' '${stagingDir}/manifest.json'`,
-        `if test -e '${remoteDir}/${installerName}'; then test "$(sha256sum '${remoteDir}/${installerName}' | cut -d' ' -f1)" = '${manifest.sha256}' && rm -f '${stagingDir}/${installerName}'; else mv '${stagingDir}/${installerName}' '${remoteDir}/${installerName}'; fi`,
-        `mv -f '${stagingDir}/${evidenceName}' '${remoteDir}/${evidenceName}'`,
-        `docker exec orrbit-caddy test -r '/srv/desktop-updates/${installerName}'`,
-        `docker exec orrbit-caddy test -r '/srv/desktop-updates/${evidenceName}'`,
-        `mv -f '${stagingDir}/manifest.json' '${remoteDir}/manifest.json'`,
-        `docker exec orrbit-caddy test -r '/srv/desktop-updates/manifest.json'`,
-        `find '${remoteDir}' -maxdepth 1 -type f -name 'Orrbit-*-win-x64.exe' -printf '%T@ %p\\n' | sort -nr | tail -n +6 | cut -d' ' -f2- | while IFS= read -r old; do rm -f -- "$old"; done`,
+        `if test -e '${channelDir}/${installerName}'; then test "$(sha256sum '${channelDir}/${installerName}' | cut -d' ' -f1)" = '${manifest.sha256}' && rm -f '${stagingDir}/${installerName}'; else mv '${stagingDir}/${installerName}' '${channelDir}/${installerName}'; fi`,
+        `mv -f '${stagingDir}/${evidenceName}' '${channelDir}/${evidenceName}'`,
+        `docker exec orrbit-caddy test -r '/srv/desktop-updates/${channel}/${installerName}'`,
+        `docker exec orrbit-caddy test -r '/srv/desktop-updates/${channel}/${evidenceName}'`,
+        `mv -f '${stagingDir}/manifest.json' '${channelDir}/manifest.json'`,
+        channel === "stable"
+          ? `cp '${channelDir}/manifest.json' '${remoteDir}/manifest.json.tmp' && mv -f '${remoteDir}/manifest.json.tmp' '${remoteDir}/manifest.json'`
+          : "true",
+        `docker exec orrbit-caddy test -r '/srv/desktop-updates/${channel}/manifest.json'`,
+        `find '${channelDir}' -maxdepth 1 -type f -name 'Orrbit-*-win-x64.exe' -printf '%T@ %p\\n' | sort -nr | tail -n +6 | cut -d' ' -f2- | while IFS= read -r old; do rm -f -- "$old"; done`,
         `rmdir '${stagingDir}'`,
       ].join(" && "),
     ]);
@@ -319,13 +354,14 @@ async function verifyPublishedFeed({ feedUrl, manifest, manifestSha256, evidence
   }
 }
 
-async function prepareGithubRelease(version) {
+async function prepareGithubRelease(version, channel) {
   const branch = await run("git", ["branch", "--show-current"], { capture: true });
-  if (branch !== "main") throw new Error("Public desktop releases must be created from main");
-  await run("git", ["fetch", "origin", "main", "--tags", "--quiet"]);
-  const remoteMain = await run("git", ["rev-parse", "origin/main"], { capture: true });
+  await run("git", ["fetch", "origin", branch, "--tags", "--quiet"]);
+  const remoteHead = await run("git", ["rev-parse", `origin/${branch}`], { capture: true });
   const localHead = await run("git", ["rev-parse", "HEAD"], { capture: true });
-  if (remoteMain !== localHead) throw new Error("Local main must exactly match origin/main");
+  if (remoteHead !== localHead) {
+    throw new Error(`Local ${branch} must exactly match origin/${branch}`);
+  }
   const tag = `v${version}`;
   const tagExists = await run("git", ["rev-parse", "--verify", `refs/tags/${tag}`], {
     capture: true,
@@ -335,9 +371,12 @@ async function prepareGithubRelease(version) {
   );
   if (tagExists) throw new Error(`Git tag ${tag} already exists`);
   await run("gh", ["auth", "status"]);
+  return branch;
 }
 
 async function createGithubRelease({
+  channel,
+  branch,
   version,
   notes,
   installerPath,
@@ -347,15 +386,21 @@ async function createGithubRelease({
   temporaryDir,
 }) {
   const tag = `v${version}`;
-  const title = `Orrbit ${version}`;
+  const internal = true;
+  const title = internal
+    ? `Orrbit ${version} Internal${version === "0.1.1" ? " Bootstrap" : ""}`
+    : `Orrbit ${version}`;
   const notesPath = join(temporaryDir, "github-release-notes.md");
-  await writeFile(notesPath, `${notes}\n\nWindows x64 installer SHA-256: \`${installerSha256}\`\n`);
+  await writeFile(
+    notesPath,
+    `${notes}\n\n${internal ? "Internal unsigned build. Publisher identity is not publicly verified. Package integrity is verified by Orrbit's signed manifest and SHA-256.\n\n" : ""}Windows x64 installer SHA-256: \`${installerSha256}\`\n`,
+  );
 
-  await run("git", ["push", "origin", "main"]);
+  await run("git", ["push", "origin", branch]);
   releaseSummary.codeMerged = true;
   await run("git", ["tag", "-a", tag, "-m", title]);
   await run("git", ["push", "origin", tag]);
-  await run("gh", [
+  const releaseArgs = [
     "release",
     "create",
     tag,
@@ -368,7 +413,9 @@ async function createGithubRelease({
     "--notes-file",
     notesPath,
     "--verify-tag",
-  ]);
+  ];
+  if (internal) releaseArgs.push("--prerelease");
+  await run("gh", releaseArgs);
 
   const release = JSON.parse(
     await run(
@@ -392,7 +439,7 @@ async function createGithubRelease({
     release.tagName !== tag ||
     release.name !== title ||
     release.isDraft ||
-    release.isPrerelease ||
+    release.isPrerelease !== internal ||
     installer?.digest !== `sha256:${installerSha256}` ||
     evidence?.digest !== `sha256:${evidenceSha256}`
   ) {
@@ -403,17 +450,16 @@ async function createGithubRelease({
 
 function printHelp() {
   console.log(`Usage:
-  npm run release
-  npm run release -- 0.2.0
-  npm run release -- "Corrections et améliorations"
-  npm run release -- 0.2.0 "Corrections et améliorations"
+  npm run release:stable -- 0.2.0 "Release notes"
+  npm run release:internal -- 0.2.0 "Internal release notes"
+  npm run release:all -- 0.2.0 "Certificate-free release notes"
 
 The version defaults to the next patch. Release notes are optional.`);
 }
 
 export async function main(argv = process.argv.slice(2)) {
   if (process.platform !== "win32") {
-    throw new Error("Public Windows releases must be built on Windows");
+    throw new Error("Windows desktop releases must be built on Windows");
   }
 
   Object.assign(releaseSummary, {
@@ -447,7 +493,7 @@ export async function main(argv = process.argv.slice(2)) {
   if (status) throw new Error("Commit or stash local changes before releasing");
 
   const updateConfig = JSON.parse(await readFile(updateConfigPath, "utf8"));
-  const feedUrl = String(updateConfig.feedUrl || "");
+  const feedUrl = String(updateConfig.feeds?.[options.channel] || updateConfig.feedUrl || "");
   if (!feedUrl.startsWith("https://")) {
     throw new Error("Desktop update feed is not configured with HTTPS");
   }
@@ -462,13 +508,14 @@ export async function main(argv = process.argv.slice(2)) {
     throw new Error("Desktop release private key does not match the bundled public key");
   }
 
-  process.env.ORRBIT_PUBLIC_RELEASE = "true";
-  if (!process.env.WIN_CSC_LINK && process.env.WINDOWS_CSC_LINK) {
-    process.env.WIN_CSC_LINK = process.env.WINDOWS_CSC_LINK;
-  }
-  if (!process.env.WIN_CSC_KEY_PASSWORD && process.env.WINDOWS_CSC_KEY_PASSWORD) {
-    process.env.WIN_CSC_KEY_PASSWORD = process.env.WINDOWS_CSC_KEY_PASSWORD;
-  }
+  process.env.ORRBIT_PUBLIC_RELEASE = "false";
+  process.env.CSC_IDENTITY_AUTO_DISCOVERY = "false";
+  delete process.env.WIN_CSC_LINK;
+  delete process.env.WINDOWS_CSC_LINK;
+  delete process.env.CSC_LINK;
+  delete process.env.WIN_CSC_KEY_PASSWORD;
+  delete process.env.WINDOWS_CSC_KEY_PASSWORD;
+  delete process.env.CSC_KEY_PASSWORD;
   const originalHead = await run("git", ["rev-parse", "HEAD"], { capture: true });
   const originalRootPackage = await readFile(rootPackagePath);
   const originalDesktopPackage = await readFile(desktopPackagePath);
@@ -478,7 +525,7 @@ export async function main(argv = process.argv.slice(2)) {
   let versionCommitted = false;
   try {
     await runNpm(["run", "desktop:signing-readiness"]);
-    await prepareGithubRelease(options.version);
+    const branch = await prepareGithubRelease(options.version, options.channel);
     await runNpm(["ci"]);
     await runNpm(["version", options.version, "--no-git-tag-version", "--ignore-scripts"]);
     await runNpm([
@@ -508,37 +555,98 @@ export async function main(argv = process.argv.slice(2)) {
     );
     await stat(installerPath);
     releaseSummary.installerBuilt = true;
-    await runNpm(["run", "desktop:validate-installer", "--", "-InstallerPath", installerPath]);
+    await runNpm([
+      "run",
+      "desktop:validate-installer:sandbox",
+      "--",
+      "-InstallerPath",
+      installerPath,
+      "-Channel",
+      options.channel,
+    ]);
 
     const packageSizeBytes = (await stat(installerPath)).size;
     if (packageSizeBytes === 0) throw new Error("Built Windows installer is empty");
     const sha256 = await sha256File(installerPath);
     const evidence = JSON.parse(await readFile(validationEvidencePath, "utf8"));
-    validateInstallerEvidence(evidence, {
-      installer: basename(installerPath),
-      version: options.version,
-      sha256,
-    });
-    releaseSummary.installerSigned = true;
+    validateInstallerEvidence(
+      evidence,
+      {
+        installer: basename(installerPath),
+        version: options.version,
+        sha256,
+      },
+      options.channel,
+    );
+    releaseSummary.installerSigned = evidence.authenticodeStatus === "Valid";
 
     const signer = createSign("RSA-SHA256");
     signer.update(Buffer.from(sha256, "hex"));
     signer.end();
     const signature = signer.sign(privateKey).toString("base64");
-    const downloadUrl = new URL(basename(installerPath), feedUrl).toString();
-    const manifest = createDesktopManifest({
-      currentVersion,
-      version: options.version,
-      notes: options.notes,
-      downloadUrl,
-      sha256,
-      signature,
-      packageSizeBytes,
-    });
-    const manifestPath = join(temporaryDir, "manifest.json");
-    await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
-    const manifestSha256 = await sha256File(manifestPath);
-    const evidenceSha256 = await sha256File(validationEvidencePath);
+    const releaseChannels = options.publishAll
+      ? ["stable", "beta", "development"]
+      : [options.channel];
+    const channelArtifacts = [];
+    for (const channel of releaseChannels) {
+      const channelFeedUrl = String(updateConfig.feeds?.[channel] || "");
+      if (!channelFeedUrl.startsWith("https://")) {
+        throw new Error(`Desktop ${channel} update feed is not configured with HTTPS`);
+      }
+      const channelDir = join(temporaryDir, channel);
+      await mkdir(channelDir, { recursive: true });
+      const channelEvidencePath =
+        channel === options.channel
+          ? validationEvidencePath
+          : join(channelDir, "windows-installer-validation.json");
+      if (channelEvidencePath !== validationEvidencePath) {
+        await writeFile(
+          channelEvidencePath,
+          `${JSON.stringify(
+            {
+              ...evidence,
+              channel,
+              authenticodeRequired: false,
+              publicRelease: false,
+              internalRelease: true,
+              publisherNotice:
+                "Publisher identity is not publicly verified. Package integrity is verified by Orrbit's signed manifest and SHA-256.",
+            },
+            null,
+            2,
+          )}\n`,
+        );
+      }
+      validateInstallerEvidence(
+        JSON.parse(await readFile(channelEvidencePath, "utf8")),
+        { installer: basename(installerPath), version: options.version, sha256 },
+        channel,
+      );
+      const manifest = signDesktopManifest(
+        createDesktopManifest({
+          channel,
+          currentVersion,
+          version: options.version,
+          notes: options.notes,
+          downloadUrl: new URL(basename(installerPath), channelFeedUrl).toString(),
+          sha256,
+          signature,
+          packageSizeBytes,
+        }),
+        privateKey,
+      );
+      const manifestPath = join(channelDir, "manifest.json");
+      await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+      channelArtifacts.push({
+        channel,
+        feedUrl: channelFeedUrl,
+        evidencePath: channelEvidencePath,
+        evidenceSha256: await sha256File(channelEvidencePath),
+        manifest,
+        manifestPath,
+        manifestSha256: await sha256File(manifestPath),
+      });
+    }
 
     await run("git", [
       "add",
@@ -550,29 +658,40 @@ export async function main(argv = process.argv.slice(2)) {
     await run("git", ["commit", "-m", `Release Orrbit ${options.version}`]);
     versionCommitted = true;
 
-    await publishRelease({
-      installerPath,
-      evidencePath: validationEvidencePath,
-      manifestPath,
-      manifest,
-      manifestSha256,
-      evidenceSha256,
-    });
+    for (const artifact of channelArtifacts) {
+      await publishRelease({
+        channel: artifact.channel,
+        installerPath,
+        evidencePath: artifact.evidencePath,
+        manifestPath: artifact.manifestPath,
+        manifest: artifact.manifest,
+        manifestSha256: artifact.manifestSha256,
+        evidenceSha256: artifact.evidenceSha256,
+      });
+    }
     releaseSummary.manifestPublished = true;
-    await verifyPublishedFeed({
-      feedUrl,
-      manifest,
-      manifestSha256,
-      evidenceSha256,
-    });
+    for (const artifact of channelArtifacts) {
+      await verifyPublishedFeed({
+        feedUrl: artifact.feedUrl,
+        manifest: artifact.manifest,
+        manifestSha256: artifact.manifestSha256,
+        evidenceSha256: artifact.evidenceSha256,
+      });
+    }
     releaseSummary.publicFeedVerified = true;
+    const primaryArtifact = channelArtifacts.find(
+      (artifact) => artifact.channel === options.channel,
+    );
+    if (!primaryArtifact) throw new Error("Primary release channel was not generated");
     await createGithubRelease({
+      channel: options.channel,
+      branch,
       version: options.version,
       notes: options.notes,
       installerPath,
       evidencePath: validationEvidencePath,
       installerSha256: sha256,
-      evidenceSha256,
+      evidenceSha256: primaryArtifact.evidenceSha256,
       temporaryDir,
     });
   } finally {
@@ -589,7 +708,7 @@ export async function main(argv = process.argv.slice(2)) {
     console.log(formatReleaseSummary());
   }
 
-  console.log(`Published and archived Orrbit desktop artifacts ${options.version}: ${feedUrl}`);
+  console.log(`Published and archived Orrbit desktop artifacts ${options.version}.`);
   console.log("The old-version in-app update acceptance test is still required.");
 }
 

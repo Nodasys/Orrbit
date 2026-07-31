@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { generateKeyPairSync, verify } from "node:crypto";
+import { canonicalJson } from "@orrbit/shared";
 import {
   assertVersionSources,
   createDesktopManifest,
   formatReleaseSummary,
   nextPatchVersion,
   parseReleaseArgs,
+  signDesktopManifest,
   validateInstallerEvidence,
   validatePublishedManifest,
 } from "./release.mjs";
@@ -15,12 +18,18 @@ test("release defaults to the next patch and optional notes override the default
     version: "1.2.4",
     notes: "Orrbit 1.2.4",
     help: false,
+    channel: "stable",
+    publishAll: false,
   });
   assert.deepEqual(parseReleaseArgs(["2.0.0", "New calls"], "1.2.3"), {
     version: "2.0.0",
     notes: "New calls",
     help: false,
+    channel: "stable",
+    publishAll: false,
   });
+  assert.equal(parseReleaseArgs(["--channel", "development"], "1.2.3").channel, "development");
+  assert.equal(parseReleaseArgs(["--publish-all"], "1.2.3").publishAll, true);
   assert.equal(parseReleaseArgs(["Fixes"], "1.2.3").notes, "Fixes");
   assert.equal(nextPatchVersion("0.9.9"), "0.9.10");
 });
@@ -44,7 +53,45 @@ test("desktop manifest carries the package trust and compatibility fields", () =
   assert.equal(manifest.signature, "signed");
 });
 
-test("public release evidence must match the exact signed installer", () => {
+test("internal manifests are channel-bound and signed over all fields", () => {
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const manifest = signDesktopManifest(
+    createDesktopManifest({
+      channel: "development",
+      currentVersion: "0.1.1",
+      version: "0.1.2",
+      notes: "Internal",
+      downloadUrl: "https://updates.example/development/Orrbit-0.1.2-win-x64.exe",
+      sha256: "a".repeat(64),
+      signature: "package-signature",
+      packageSizeBytes: 42,
+    }),
+    privateKey,
+  );
+  assert.equal(manifest.channel, "development");
+  assert.equal(
+    verify(
+      "RSA-SHA256",
+      Buffer.from(canonicalJson(manifest, new Set(["manifestSignature"]))),
+      publicKey,
+      Buffer.from(manifest.manifestSignature, "base64"),
+    ),
+    true,
+  );
+  assert.equal(
+    verify(
+      "RSA-SHA256",
+      Buffer.from(
+        canonicalJson({ ...manifest, channel: "stable" }, new Set(["manifestSignature"])),
+      ),
+      publicKey,
+      Buffer.from(manifest.manifestSignature, "base64"),
+    ),
+    false,
+  );
+});
+
+test("certificate-free release evidence must match the exact installer", () => {
   const expected = {
     installer: "Orrbit-1.2.4-win-x64.exe",
     version: "1.2.4",
@@ -55,22 +102,40 @@ test("public release evidence must match the exact signed installer", () => {
       {
         ...expected,
         authenticodeStatus: "Valid",
-        publicRelease: true,
+        channel: "stable",
+        authenticodeRequired: false,
+        publicRelease: false,
+        internalRelease: true,
       },
       expected,
     ),
   );
-  assert.throws(
-    () =>
-      validateInstallerEvidence(
-        {
-          ...expected,
-          authenticodeStatus: "NotSigned",
-          publicRelease: false,
-        },
-        expected,
-      ),
-    /does not match/,
+  assert.doesNotThrow(() =>
+    validateInstallerEvidence(
+      {
+        ...expected,
+        authenticodeStatus: "NotSigned",
+        channel: "stable",
+        authenticodeRequired: false,
+        publicRelease: false,
+        internalRelease: true,
+      },
+      expected,
+    ),
+  );
+  assert.doesNotThrow(() =>
+    validateInstallerEvidence(
+      {
+        ...expected,
+        authenticodeStatus: "NotSigned",
+        channel: "development",
+        authenticodeRequired: false,
+        publicRelease: false,
+        internalRelease: true,
+      },
+      expected,
+      "development",
+    ),
   );
 });
 

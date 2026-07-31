@@ -1297,10 +1297,11 @@
         "bridgeMissing": "Redémarrez complètement Orrbit pour activer les contrôles de mise à jour de l’application. Le rechargement à chaud ne rafraîchit pas le pont de mises à jour."
       },
       "channelHint": {
-        "stable": "Recommandé pour un usage quotidien.",
-        "beta": "Accès anticipé, avec parfois quelques aspérités.",
-        "development": "Versions instables pour les tests. Non recommandé au quotidien."
+        "stable": "Mises à jour stables. L’intégrité du paquet est vérifiée cryptographiquement par Orrbit.",
+        "beta": "Mises à jour de préversion. L’intégrité du paquet est vérifiée cryptographiquement par Orrbit.",
+        "development": "Canal de test privé. L’intégrité du paquet est vérifiée cryptographiquement par Orrbit."
       },
+      "internalWarning": "Windows peut afficher un avertissement d’éditeur inconnu. L’identité de l’éditeur n’est pas vérifiée publiquement ; le manifeste Orrbit signé, le SHA-256, la taille du paquet et l’origine du téléchargement restent vérifiés sur chaque canal.",
       "channelConfirm": {
         "title": "Changer de canal de mise à jour ?",
         "description": "Vous quittez Stable pour {{channel}}. Ces versions peuvent être moins fiables. Orrbit recherchera des mises à jour sur le nouveau canal et n’installera pas une version plus ancienne sans confirmation.",
@@ -1382,7 +1383,7 @@
     "channels": {
       "stable": "Stable",
       "beta": "Bêta",
-      "development": "Développement"
+      "development": "Interne / Développement"
     },
     "actions": {
       "check": "Rechercher des mises à jour",

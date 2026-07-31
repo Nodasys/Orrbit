@@ -62,6 +62,17 @@ describe("update package verification", () => {
     assert.deepEqual(res, { ok: false, reason: "checksum_mismatch" });
   });
 
+  test("package size mismatch fails before signature verification", async () => {
+    const res = await verifyUpdatePackage({
+      filePath: pkgPath,
+      expectedSha256: goodSha,
+      expectedSizeBytes: contents.length + 1,
+      signatureBase64: null,
+      publicKeyPem: null,
+    });
+    assert.deepEqual(res, { ok: false, reason: "size_mismatch" });
+  });
+
   test("valid checksum, no signature required, passes", async () => {
     const res = await verifyUpdatePackage({
       filePath: pkgPath,

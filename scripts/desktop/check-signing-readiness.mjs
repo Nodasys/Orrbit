@@ -14,5 +14,5 @@ if (publicRelease && !certificate) {
 console.log(
   publicRelease
     ? "Public Windows release requested; Authenticode validity will be verified after packaging."
-    : "Unsigned local Windows packaging is allowed; the artifact must not be published.",
+    : "Certificate-free Windows release is allowed; Orrbit manifest and package signatures remain mandatory.",
 );
