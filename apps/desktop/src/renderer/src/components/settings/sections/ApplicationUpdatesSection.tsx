@@ -40,12 +40,7 @@ const ACTIVE_STATES = new Set([
   "rollback_started",
 ]);
 
-const INSTALL_BEHAVIORS: DesktopInstallBehavior[] = [
-  "ask",
-  "on_close",
-  "on_restart",
-  "when_idle",
-];
+const INSTALL_BEHAVIORS: DesktopInstallBehavior[] = ["ask", "on_close", "on_restart", "when_idle"];
 
 function formatBytes(bytes: number | null | undefined): string {
   if (!bytes) return "—";
@@ -144,9 +139,7 @@ function DesktopApplicationUpdates() {
     });
   }, [desktopUpdates]);
 
-  const patchPreferences = async (
-    patch: Partial<DesktopUpdateStatus["preferences"]>,
-  ) => {
+  const patchPreferences = async (patch: Partial<DesktopUpdateStatus["preferences"]>) => {
     if (!desktopUpdates) {
       setError(t("updates.app.errors.bridgeMissing"));
       return;
@@ -304,9 +297,9 @@ function DesktopApplicationUpdates() {
         ? t("updates.app.hints.feedUnconfigured")
         : status?.unavailableReason === "trust_unconfigured"
           ? "Updates are disabled until a release signing public key is configured."
-        : status?.unavailableReason === "up_to_date" && status.lastCheckedAt
-          ? t("updates.app.hints.upToDate")
-          : null;
+          : status?.unavailableReason === "up_to_date" && status.lastCheckedAt
+            ? t("updates.app.hints.upToDate")
+            : null;
 
   if (loading && !status && !appVersion) {
     return (
@@ -318,20 +311,14 @@ function DesktopApplicationUpdates() {
 
   return (
     <>
-      <SettingsSection
-        title={t("updates.app.title")}
-        description={t("updates.app.description")}
-      >
+      <SettingsSection title={t("updates.app.title")} description={t("updates.app.description")}>
         <SettingsRow label={t("updates.currentVersion")}>
           <span className="text-sm text-content">{displayedVersion}</span>
         </SettingsRow>
         {status && bridgeReady && (
           <SelectRow
             label={t("updates.channel")}
-            description={t("updates.app.channelHint", {
-              defaultValue:
-                "Stable is recommended. Beta and Development may include unfinished changes.",
-            })}
+            description={t(`updates.app.channelHint.${status.channel}`)}
             value={status.channel}
             options={UPDATE_CHANNELS.map((channel) => ({
               value: channel,
@@ -361,7 +348,8 @@ function DesktopApplicationUpdates() {
                 defaultValue: "Check automatically",
               })}
               description={t("updates.app.preferences.autoCheckHint", {
-                defaultValue: "Look for updates after startup and every few hours while Orrbit is open.",
+                defaultValue:
+                  "Look for updates after startup and every few hours while Orrbit is open.",
               })}
               checked={prefs.autoCheck}
               disabled={busy}
@@ -372,7 +360,8 @@ function DesktopApplicationUpdates() {
                 defaultValue: "Automatically download updates",
               })}
               description={t("updates.app.preferences.autoDownloadHint", {
-                defaultValue: "Download verified packages in the background. Does not install them.",
+                defaultValue:
+                  "Download verified packages in the background. Does not install them.",
               })}
               checked={prefs.autoDownload}
               disabled={busy}
@@ -399,7 +388,8 @@ function DesktopApplicationUpdates() {
                 defaultValue: "Install behavior",
               })}
               description={t("updates.app.preferences.installBehaviorHint", {
-                defaultValue: "How Orrbit applies a downloaded update. Ask before installing is the default.",
+                defaultValue:
+                  "How Orrbit applies a downloaded update. Ask before installing is the default.",
               })}
               value={prefs.installBehavior}
               options={INSTALL_BEHAVIORS.map((behavior) => ({
@@ -491,7 +481,12 @@ function DesktopApplicationUpdates() {
           </div>
         )}
         <div className="flex flex-wrap gap-2 border-t border-border px-4 py-4">
-          <Button size="sm" loading={busy} disabled={!bridgeReady} onClick={() => void handleCheck()}>
+          <Button
+            size="sm"
+            loading={busy}
+            disabled={!bridgeReady}
+            onClick={() => void handleCheck()}
+          >
             {t("updates.actions.check")}
           </Button>
           {status?.updateAvailable && !status.readyToInstall && bridgeReady && !downloading && (
@@ -621,7 +616,6 @@ function DesktopApplicationUpdates() {
   );
 }
 
-
 function InstanceUpdates() {
   const { t, i18n } = useTranslation();
   const [allowed, setAllowed] = useState(false);
@@ -691,7 +685,9 @@ function InstanceUpdates() {
     if (!allowed) return;
     const unsubscribe = socketManager.onUpdateProgress((progress) => {
       setOperation(progress);
-      if (["completed", "failed", "rollback_completed", "cancelled", "idle"].includes(progress.state)) {
+      if (
+        ["completed", "failed", "rollback_completed", "cancelled", "idle"].includes(progress.state)
+      ) {
         void refresh();
       }
     });
@@ -893,7 +889,9 @@ function InstanceUpdates() {
                   <p className="mt-2 text-sm text-danger">{t("updates.failed")}</p>
                 )}
                 {operation.state === "rollback_completed" && (
-                  <p className="mt-2 text-sm text-content-muted">{t("updates.rollbackCompleted")}</p>
+                  <p className="mt-2 text-sm text-content-muted">
+                    {t("updates.rollbackCompleted")}
+                  </p>
                 )}
               </div>
             )}
