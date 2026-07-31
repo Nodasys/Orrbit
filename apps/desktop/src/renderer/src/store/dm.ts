@@ -8,6 +8,7 @@ import {
   type DmMessageDTO,
   type DmReactionDTO,
   type DmTypingDTO,
+  type DisplayPresenceStatus,
   type ListDmConversationsQuery,
 } from "@orrbit/shared";
 import { api, ApiError } from "../lib/api.js";
@@ -193,7 +194,9 @@ function offlineAccountScope(): string | null {
   return userId ? offlineAccountId(userId) : null;
 }
 
-function peerDisplayName(conversation: DmConversationListItemDTO | DmConversationDetailDTO | null): string {
+function peerDisplayName(
+  conversation: DmConversationListItemDTO | DmConversationDetailDTO | null,
+): string {
   if (!conversation) return "Chat";
   if (conversation.name) return conversation.name;
   const peer = conversation.peer;
@@ -287,7 +290,9 @@ export const useDmStore = create<DmState>((set, get) => ({
               messagesByConversation: {
                 ...state.messagesByConversation,
                 [normalized.conversationId]: existing.map((item) =>
-                  item.id === normalized.id ? { ...normalized, deliveryState: item.deliveryState ?? "sent" } : item,
+                  item.id === normalized.id
+                    ? { ...normalized, deliveryState: item.deliveryState ?? "sent" }
+                    : item,
                 ),
               },
             };
@@ -390,13 +395,14 @@ export const useDmStore = create<DmState>((set, get) => ({
           const conversationId =
             payload.conversationId ??
             Object.keys(state.messagesByConversation).find((id) =>
-              (state.messagesByConversation[id] ?? []).some((item) => item.id === payload.messageId),
+              (state.messagesByConversation[id] ?? []).some(
+                (item) => item.id === payload.messageId,
+              ),
             );
           if (!conversationId) return state;
           const existing = state.messagesByConversation[conversationId];
           if (!existing) return state;
-          const hideOnlyForMe =
-            payload.forEveryone === false && payload.userId === accountUserId();
+          const hideOnlyForMe = payload.forEveryone === false && payload.userId === accountUserId();
           return {
             messagesByConversation: {
               ...state.messagesByConversation,
@@ -417,10 +423,7 @@ export const useDmStore = create<DmState>((set, get) => ({
         });
       };
 
-      const onReactionUpdated = (payload: {
-        messageId: string;
-        reactions: DmReactionDTO[];
-      }) => {
+      const onReactionUpdated = (payload: { messageId: string; reactions: DmReactionDTO[] }) => {
         if (!isActive()) return;
         set((state) => {
           const conversationId = Object.keys(state.messagesByConversation).find((id) =>
@@ -491,6 +494,46 @@ export const useDmStore = create<DmState>((set, get) => ({
         });
       };
 
+      const onPresence = (payload: { userId: string; presenceStatus: DisplayPresenceStatus }) => {
+        if (!isActive()) return;
+        set((state) => ({
+          conversations: state.conversations.map((conversation) =>
+            conversation.peer?.id === payload.userId
+              ? {
+                  ...conversation,
+                  peer: {
+                    ...conversation.peer,
+                    presenceStatus: payload.presenceStatus,
+                  },
+                }
+              : conversation,
+          ),
+          activeDetail: state.activeDetail
+            ? {
+                ...state.activeDetail,
+                peer:
+                  state.activeDetail.peer?.id === payload.userId
+                    ? {
+                        ...state.activeDetail.peer,
+                        presenceStatus: payload.presenceStatus,
+                      }
+                    : state.activeDetail.peer,
+                members: state.activeDetail.members.map((member) =>
+                  member.userId === payload.userId
+                    ? {
+                        ...member,
+                        user: {
+                          ...member.user,
+                          presenceStatus: payload.presenceStatus,
+                        },
+                      }
+                    : member,
+                ),
+              }
+            : null,
+        }));
+      };
+
       const onMediaAttachmentUpdated = (payload: {
         attachment: import("@orrbit/shared").MediaAttachmentDTO;
         dmMessageIds: string[];
@@ -502,10 +545,7 @@ export const useDmStore = create<DmState>((set, get) => ({
           const next = { ...state.messagesByConversation };
           let changed = false;
           for (const [conversationId, messages] of Object.entries(next)) {
-            if (
-              payload.conversationId &&
-              conversationId !== payload.conversationId
-            ) {
+            if (payload.conversationId && conversationId !== payload.conversationId) {
               continue;
             }
             const updated = messages.map((message) => {
@@ -516,7 +556,11 @@ export const useDmStore = create<DmState>((set, get) => ({
               }
               const attachments = (message.attachments ?? []).map((attachment) =>
                 attachment.id === payload.attachment.id
-                  ? { ...payload.attachment, sortOrder: attachment.sortOrder, caption: attachment.caption }
+                  ? {
+                      ...payload.attachment,
+                      sortOrder: attachment.sortOrder,
+                      caption: attachment.caption,
+                    }
                   : attachment,
               );
               if (attachments === message.attachments) return message;
@@ -548,11 +592,9 @@ export const useDmStore = create<DmState>((set, get) => ({
       socket.on(SOCKET_EVENTS.DM_GROUP_MEMBER_ADDED, onConversationUpdated);
       socket.on(SOCKET_EVENTS.DM_GROUP_MEMBER_REMOVED, onConversationUpdated);
       socket.on(SOCKET_EVENTS.MEDIA_ATTACHMENT_UPDATED, onMediaAttachmentUpdated);
+      socket.on(SOCKET_EVENTS.PRESENCE_UPDATED, onPresence);
 
-      const onPinUpdated = (payload: {
-        messageId: string;
-        pinned: boolean;
-      }) => {
+      const onPinUpdated = (payload: { messageId: string; pinned: boolean }) => {
         if (!isActive()) return;
         set((state) => {
           const next = { ...state.messagesByConversation };
@@ -647,6 +689,7 @@ export const useDmStore = create<DmState>((set, get) => ({
         socket.off(SOCKET_EVENTS.DM_GROUP_MEMBER_ADDED, onConversationUpdated);
         socket.off(SOCKET_EVENTS.DM_GROUP_MEMBER_REMOVED, onConversationUpdated);
         socket.off(SOCKET_EVENTS.MEDIA_ATTACHMENT_UPDATED, onMediaAttachmentUpdated);
+        socket.off(SOCKET_EVENTS.PRESENCE_UPDATED, onPresence);
         socket.off(SOCKET_EVENTS.DM_PIN_UPDATED, onPinUpdated);
         socket.off(SOCKET_EVENTS.DM_SAVE_UPDATED, onSaveUpdated);
         socket.off(SOCKET_EVENTS.DM_THREAD_SUMMARY_UPDATED, onThreadSummary);
@@ -677,9 +720,7 @@ export const useDmStore = create<DmState>((set, get) => ({
       }
     } catch (err) {
       const conversations =
-        (await cachedDmRows<DmConversationListItemDTO>(
-          `navigation:dm:${nextFilter}`,
-        )) ?? [];
+        (await cachedDmRows<DmConversationListItemDTO>(`navigation:dm:${nextFilter}`)) ?? [];
       set({
         conversations,
         loadingConversations: false,
@@ -736,10 +777,7 @@ export const useDmStore = create<DmState>((set, get) => ({
         (item) => item.key === `messages:dm:${conversationId}`,
       )?.messages;
       if (cached?.length) {
-        const [detail, ...messages] = cached as [
-          DmConversationDetailDTO,
-          ...DmMessageDTO[],
-        ];
+        const [detail, ...messages] = cached as [DmConversationDetailDTO, ...DmMessageDTO[]];
         if (detail?.id === conversationId) {
           set((state) => ({
             activeDetail: detail,
@@ -782,14 +820,14 @@ export const useDmStore = create<DmState>((set, get) => ({
           !localDraft?.replyToMessageId &&
           !(localDraft?.quotedMessageIds?.length ?? 0) &&
           !(localDraft?.attachmentPlaceholders?.length ?? 0)
-          ? {
-              ...state.draftsByConversation,
-              [conversationId]: {
-                content: draft.content,
-                replyToMessageId: draft.replyToMessageId,
-              },
-            }
-          : state.draftsByConversation;
+            ? {
+                ...state.draftsByConversation,
+                [conversationId]: {
+                  content: draft.content,
+                  replyToMessageId: draft.replyToMessageId,
+                },
+              }
+            : state.draftsByConversation;
 
         return {
           activeDetail: detail,
@@ -816,9 +854,7 @@ export const useDmStore = create<DmState>((set, get) => ({
     } catch (err) {
       set({
         loadingMessages: false,
-        error: get().messagesByConversation[conversationId]?.length
-          ? null
-          : toMessage(err),
+        error: get().messagesByConversation[conversationId]?.length ? null : toMessage(err),
       });
     }
   },
@@ -856,7 +892,9 @@ export const useDmStore = create<DmState>((set, get) => ({
       input.quotedMessageIds ?? get().quoteIdsByConversation[conversationId] ?? [];
     const replySource =
       replyToMessageId != null
-        ? (get().messagesByConversation[conversationId] ?? []).find((item) => item.id === replyToMessageId)
+        ? (get().messagesByConversation[conversationId] ?? []).find(
+            (item) => item.id === replyToMessageId,
+          )
         : null;
 
     const optimistic: DmMessageDTO = {
@@ -995,13 +1033,15 @@ export const useDmStore = create<DmState>((set, get) => ({
       captions,
       temporary,
     };
-    void outbox.enqueue({
-      clientMessageId,
-      kind: "dm",
-      targetId: conversationId,
-      payload,
-      createdAt: optimistic.createdAt,
-    }).catch(() => markFailed());
+    void outbox
+      .enqueue({
+        clientMessageId,
+        kind: "dm",
+        targetId: conversationId,
+        payload,
+        createdAt: optimistic.createdAt,
+      })
+      .catch(() => markFailed());
   },
 
   retryMessage(conversationId, clientMessageId) {
@@ -1030,16 +1070,12 @@ export const useDmStore = create<DmState>((set, get) => ({
       set((state) => {
         const without = (state.messagesByConversation[conversationId] ?? []).filter(
           (item) =>
-            item.clientMessageId !== event.record.clientMessageId &&
-            item.id !== persisted.id,
+            item.clientMessageId !== event.record.clientMessageId && item.id !== persisted.id,
         );
         return {
           messagesByConversation: {
             ...state.messagesByConversation,
-            [conversationId]: [
-              ...without,
-              { ...persisted, deliveryState: "sent" as const },
-            ],
+            [conversationId]: [...without, { ...persisted, deliveryState: "sent" as const }],
           },
           sendQueueByUserId: {
             ...state.sendQueueByUserId,
@@ -1049,10 +1085,7 @@ export const useDmStore = create<DmState>((set, get) => ({
           },
         };
       });
-      void window.orrbit.offline.deleteDraft(
-        event.record.accountId,
-        `dm:${conversationId}`,
-      );
+      void window.orrbit.offline.deleteDraft(event.record.accountId, `dm:${conversationId}`);
       void api
         .saveDmDraft(conversationId, { content: "", replyToMessageId: null })
         .catch(() => undefined);
@@ -1080,9 +1113,7 @@ export const useDmStore = create<DmState>((set, get) => ({
             },
           };
         }
-        const previous = existing.find(
-          (item) => item.clientMessageId === record.clientMessageId,
-        );
+        const previous = existing.find((item) => item.clientMessageId === record.clientMessageId);
         const optimistic: DmMessageDTO = {
           id: record.clientMessageId,
           conversationId: record.targetId,
@@ -1135,8 +1166,7 @@ export const useDmStore = create<DmState>((set, get) => ({
     if (!conversationId) return;
     const existing = get().messagesByConversation[conversationId] ?? [];
     const cursor =
-      after ??
-      [...existing].reverse().find((item) => !item.id.startsWith("temp-"))?.id;
+      after ?? [...existing].reverse().find((item) => !item.id.startsWith("temp-"))?.id;
     if (!cursor) return;
     try {
       const page = await api.listDmMessages(conversationId, {
@@ -1270,9 +1300,7 @@ export const useDmStore = create<DmState>((set, get) => ({
       await api.markDmRead(conversationId, lastReadMessageId);
       set((state) => ({
         conversations: state.conversations.map((item) =>
-          item.id === conversationId
-            ? { ...item, unreadCount: 0, importantUnreadCount: 0 }
-            : item,
+          item.id === conversationId ? { ...item, unreadCount: 0, importantUnreadCount: 0 } : item,
         ),
       }));
     } catch {
@@ -1318,10 +1346,11 @@ export const useDmStore = create<DmState>((set, get) => ({
             set((state) => ({
               messagesByConversation: {
                 ...state.messagesByConversation,
-                [conversationId]: (state.messagesByConversation[conversationId] ?? []).map((item) =>
-                  item.id === messageId
-                    ? { ...item, reactions: response.reactions as DmReactionDTO[] }
-                    : item,
+                [conversationId]: (state.messagesByConversation[conversationId] ?? []).map(
+                  (item) =>
+                    item.id === messageId
+                      ? { ...item, reactions: response.reactions as DmReactionDTO[] }
+                      : item,
                 ),
               },
             }));

@@ -1,7 +1,4 @@
-import type {
-  DeepLinkCommand,
-  DeepLinkPayload,
-} from "../../../preload/bridge-types.js";
+import type { DeepLinkCommand, DeepLinkPayload } from "../../../preload/bridge-types.js";
 import { useAuthStore } from "../store/auth.js";
 import { useChatStore } from "../store/chat.js";
 import { useConversationStore } from "../store/conversations.js";
@@ -30,9 +27,7 @@ export async function routeDeepLinkCommand(command: DeepLinkCommand): Promise<vo
         useUiStore
           .getState()
           .openSettings(
-            command.section === "notifications"
-              ? "application.notifications"
-              : undefined,
+            command.section === "notifications" ? "application.notifications" : undefined,
           );
         return;
       case "open-unread":
@@ -42,23 +37,17 @@ export async function routeDeepLinkCommand(command: DeepLinkCommand): Promise<vo
         useUserProfileStore.getState().openFullProfile(command.userId);
         return;
       case "join-invite":
-        useStartupStore
-          .getState()
-          .handleDeepLink({ action: "invitation", token: command.inviteCode });
+        useStartupStore.getState().handleDeepLink({
+          action: "invitation",
+          token: command.inviteCode,
+          ...(command.instanceBaseUrl ? { instanceBaseUrl: command.instanceBaseUrl } : {}),
+        });
         return;
       case "open-workspace":
-        if (
-          !useChatStore
-            .getState()
-            .workspaces.some((item) => item.id === command.workspaceId)
-        ) {
+        if (!useChatStore.getState().workspaces.some((item) => item.id === command.workspaceId)) {
           await useChatStore.getState().loadWorkspaces();
         }
-        if (
-          !useChatStore
-            .getState()
-            .workspaces.some((item) => item.id === command.workspaceId)
-        ) {
+        if (!useChatStore.getState().workspaces.some((item) => item.id === command.workspaceId)) {
           fail();
           return;
         }
@@ -67,11 +56,7 @@ export async function routeDeepLinkCommand(command: DeepLinkCommand): Promise<vo
       case "open-channel":
       case "open-message":
         await useChatStore.getState().selectWorkspace(command.workspaceId);
-        if (
-          !useChatStore
-            .getState()
-            .channels.some((item) => item.id === command.channelId)
-        ) {
+        if (!useChatStore.getState().channels.some((item) => item.id === command.channelId)) {
           fail();
           return;
         }
@@ -82,14 +67,10 @@ export async function routeDeepLinkCommand(command: DeepLinkCommand): Promise<vo
         }
         useUiStore.getState().selectChannel(command.channelId);
         if (command.type === "open-message") {
-          await useChatStore
-            .getState()
-            .jumpToMessage(command.channelId, command.messageId);
+          await useChatStore.getState().jumpToMessage(command.channelId, command.messageId);
           useMessageUiStore.getState().setHighlightMessageId(command.messageId);
           window.setTimeout(() => {
-            const element = document.querySelector(
-              `[data-message-id="${command.messageId}"]`,
-            );
+            const element = document.querySelector(`[data-message-id="${command.messageId}"]`);
             if (!element) {
               fail("That message is no longer available.");
               return;
@@ -104,13 +85,8 @@ export async function routeDeepLinkCommand(command: DeepLinkCommand): Promise<vo
         return;
       case "open-conversation":
         useUiStore.getState().selectConversation(command.conversationId);
-        await useConversationStore
-          .getState()
-          .selectConversation(command.conversationId);
-        if (
-          useConversationStore.getState().selectedConversation?.id !==
-          command.conversationId
-        ) {
+        await useConversationStore.getState().selectConversation(command.conversationId);
+        if (useConversationStore.getState().selectedConversation?.id !== command.conversationId) {
           fail();
         }
         return;
@@ -123,13 +99,9 @@ export async function routeDeepLinkCommand(command: DeepLinkCommand): Promise<vo
           return;
         }
         if (command.messageId) {
-          await useDmStore
-            .getState()
-            .jumpToMessage(command.conversationId, command.messageId);
+          await useDmStore.getState().jumpToMessage(command.conversationId, command.messageId);
           window.setTimeout(() => {
-            const element = document.querySelector(
-              `[data-message-id="${command.messageId}"]`,
-            );
+            const element = document.querySelector(`[data-message-id="${command.messageId}"]`);
             if (!element) {
               fail("That direct message is no longer available.");
               return;
@@ -139,7 +111,7 @@ export async function routeDeepLinkCommand(command: DeepLinkCommand): Promise<vo
         }
         window.setTimeout(() => {
           const composer = document.querySelector(
-            'textarea[placeholder]',
+            "textarea[placeholder]",
           ) as HTMLTextAreaElement | null;
           composer?.focus();
         }, 180);
@@ -153,6 +125,10 @@ export async function routeDeepLinkCommand(command: DeepLinkCommand): Promise<vo
 export function handleActivation(payload: DeepLinkPayload): void {
   if ("action" in payload) {
     useStartupStore.getState().handleDeepLink(payload);
+    return;
+  }
+  if (payload.type === "join-invite") {
+    void routeDeepLinkCommand(payload);
     return;
   }
   if (useAuthStore.getState().status !== "authenticated") {

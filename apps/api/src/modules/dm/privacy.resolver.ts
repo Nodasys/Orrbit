@@ -4,9 +4,7 @@ import { prisma } from "../../lib/prisma.js";
 
 export function parseDmPrivacy(preferences: unknown): DmPrivacySettings {
   const doc =
-    preferences && typeof preferences === "object"
-      ? (preferences as Record<string, unknown>)
-      : {};
+    preferences && typeof preferences === "object" ? (preferences as Record<string, unknown>) : {};
   const privacy = (doc.privacy ?? doc.dmPrivacy ?? {}) as Record<string, unknown>;
 
   // Backward-compat: allowDirectMessages false → nobody
@@ -34,8 +32,7 @@ export function parseDmPrivacy(preferences: unknown): DmPrivacySettings {
         ? "nobody"
         : "everyone"),
     whoCanMessageRequest:
-      privacy.whoCanMessageRequest ??
-      (legacyAllow ? "shared_workspace" : "nobody"),
+      privacy.whoCanMessageRequest ?? (legacyAllow ? "shared_workspace" : "nobody"),
     whoCanSeeOnlineStatus:
       privacy.whoCanSeeOnlineStatus ??
       (privacy.showOnlineStatus === false ? "nobody" : "shared_workspace"),
@@ -124,17 +121,12 @@ export async function canDiscoverUser(
     shareWorkspace(viewerId, subjectId),
   ]);
   return audienceAllowsContext(
-    field === "username"
-      ? privacy.whoCanFindByUsername
-      : privacy.whoCanFindByDisplayName,
+    field === "username" ? privacy.whoCanFindByUsername : privacy.whoCanFindByDisplayName,
     { isContact: contact, sharesWorkspace: shared },
   );
 }
 
-export async function canSendContactRequest(
-  viewerId: string,
-  subjectId: string,
-): Promise<boolean> {
+export async function canSendContactRequest(viewerId: string, subjectId: string): Promise<boolean> {
   const [privacy, contact, shared] = await Promise.all([
     loadDmPrivacy(subjectId),
     areContacts(viewerId, subjectId),
@@ -191,58 +183,98 @@ export async function canMessageDirectly(
   return { allowed: true, requiresRequest: true };
 }
 
-export async function canSeePresence(
-  viewerId: string,
-  subjectId: string,
-): Promise<boolean> {
+export async function canSeePresence(viewerId: string, subjectId: string): Promise<boolean> {
   if (viewerId === subjectId) return true;
+  const blocked = await prisma.userBlock.findFirst({
+    where: {
+      OR: [
+        { blockerId: viewerId, blockedId: subjectId },
+        { blockerId: subjectId, blockedId: viewerId },
+      ],
+    },
+    select: { id: true },
+  });
+  if (blocked) return false;
   const privacy = await loadDmPrivacy(subjectId);
   return audienceAllows(privacy.whoCanSeeOnlineStatus, viewerId, subjectId);
 }
 
+export async function listPresenceViewerIds(subjectId: string): Promise<string[]> {
+  const privacy = await loadDmPrivacy(subjectId);
+  let viewerIds: string[] = [];
+
+  if (privacy.whoCanSeeOnlineStatus === "everyone") {
+    const users = await prisma.user.findMany({
+      where: { accountState: "active", deletedAt: null, disabledAt: null },
+      select: { id: true },
+    });
+    viewerIds = users.map((user) => user.id);
+  } else if (privacy.whoCanSeeOnlineStatus === "contacts") {
+    const contacts = await prisma.contactRelationship.findMany({
+      where: {
+        status: "accepted",
+        OR: [{ ownerId: subjectId }, { peerId: subjectId }],
+      },
+      select: { ownerId: true, peerId: true },
+    });
+    viewerIds = contacts.map((row) => (row.ownerId === subjectId ? row.peerId : row.ownerId));
+  } else if (privacy.whoCanSeeOnlineStatus === "shared_workspace") {
+    const memberships = await prisma.workspaceMember.findMany({
+      where: { userId: subjectId },
+      select: { workspaceId: true },
+    });
+    const viewers = memberships.length
+      ? await prisma.workspaceMember.findMany({
+          where: { workspaceId: { in: memberships.map((row) => row.workspaceId) } },
+          select: { userId: true },
+          distinct: ["userId"],
+        })
+      : [];
+    viewerIds = viewers.map((row) => row.userId);
+  }
+
+  const blocked = await prisma.userBlock.findMany({
+    where: {
+      OR: [{ blockerId: subjectId }, { blockedId: subjectId }],
+    },
+    select: { blockerId: true, blockedId: true },
+  });
+  const blockedIds = new Set(
+    blocked.map((row) => (row.blockerId === subjectId ? row.blockedId : row.blockerId)),
+  );
+  return [...new Set([subjectId, ...viewerIds])].filter(
+    (viewerId) => viewerId === subjectId || !blockedIds.has(viewerId),
+  );
+}
+
 /** Can `viewerId` see `subjectId`'s email address? */
-export async function canSeeEmail(
-  viewerId: string,
-  subjectId: string,
-): Promise<boolean> {
+export async function canSeeEmail(viewerId: string, subjectId: string): Promise<boolean> {
   if (viewerId === subjectId) return true;
   const privacy = await loadDmPrivacy(subjectId);
   return audienceAllows(privacy.whoCanSeeEmail, viewerId, subjectId);
 }
 
 /** Can `viewerId` see when `subjectId` joined a workspace? */
-export async function canSeeJoinedAt(
-  viewerId: string,
-  subjectId: string,
-): Promise<boolean> {
+export async function canSeeJoinedAt(viewerId: string, subjectId: string): Promise<boolean> {
   if (viewerId === subjectId) return true;
   const privacy = await loadDmPrivacy(subjectId);
   return audienceAllows(privacy.whoCanSeeJoinedAt, viewerId, subjectId);
 }
 
 /** Can `viewerId` see `subjectId`'s last active time? */
-export async function canSeeLastActive(
-  viewerId: string,
-  subjectId: string,
-): Promise<boolean> {
+export async function canSeeLastActive(viewerId: string, subjectId: string): Promise<boolean> {
   if (viewerId === subjectId) return true;
   const privacy = await loadDmPrivacy(subjectId);
   return audienceAllows(privacy.whoCanSeeLastActive, viewerId, subjectId);
 }
 
-export async function canSeeBiography(
-  viewerId: string,
-  subjectId: string,
-): Promise<boolean> {
+export async function canSeeBiography(viewerId: string, subjectId: string): Promise<boolean> {
   if (viewerId === subjectId) return true;
   const privacy = await loadDmPrivacy(subjectId);
   return audienceAllows(privacy.whoCanSeeBiography, viewerId, subjectId);
 }
 
-export async function canSeeLinks(
-  viewerId: string,
-  subjectId: string,
-): Promise<boolean> {
+export async function canSeeLinks(viewerId: string, subjectId: string): Promise<boolean> {
   if (viewerId === subjectId) return true;
   const privacy = await loadDmPrivacy(subjectId);
   return audienceAllows(privacy.whoCanSeeLinks, viewerId, subjectId);

@@ -25,12 +25,7 @@ export type VideoQuality = "auto" | "720p" | "1080p";
 export type CloseBehavior = "tray" | "taskbar" | "quit" | "ask";
 export type NotificationPrivacy = "preview" | "sender" | "generic";
 export type ManualPresence = "online" | "away" | "do_not_disturb" | "invisible";
-export type AppActivityState =
-  | "active"
-  | "unfocused"
-  | "hidden"
-  | "minimized"
-  | "system-suspended";
+export type AppActivityState = "active" | "unfocused" | "hidden" | "minimized" | "system-suspended";
 
 export interface RecentDesktopConversation {
   id: string;
@@ -243,12 +238,7 @@ export interface GlobalShortcutStatus {
   enabled: boolean;
   accelerator: string;
   registered: boolean;
-  reason:
-    | "registered"
-    | "disabled"
-    | "development_disabled"
-    | "invalid"
-    | "unavailable";
+  reason: "registered" | "disabled" | "development_disabled" | "invalid" | "unavailable";
 }
 
 export type DesktopUpdateChannel = "stable" | "beta" | "development";
@@ -302,12 +292,7 @@ export interface DesktopUpdateStatus {
   releaseNotes: string | null;
   downloadUrl: string | null;
   canInstall: boolean;
-  unavailableReason:
-    | "dev_build"
-    | "feed_unconfigured"
-    | "trust_unconfigured"
-    | "up_to_date"
-    | null;
+  unavailableReason: "dev_build" | "feed_unconfigured" | "trust_unconfigured" | "up_to_date" | null;
   feedConfigured: boolean;
   isPackaged: boolean;
   preferences: DesktopUpdatePreferences;
@@ -363,16 +348,13 @@ export type DeepLinkCommand =
   | { type: "open-conversation"; conversationId: string }
   | { type: "open-dm"; conversationId: string; messageId?: string }
   | { type: "open-user"; userId: string }
-  | { type: "join-invite"; inviteCode: string }
+  | { type: "join-invite"; inviteCode: string; instanceBaseUrl?: string }
   | { type: "open-settings"; section?: "notifications" }
   | { type: "open-unread" };
 export type DeepLinkPayload =
-  | { action: AuthDeepLinkAction; token: string }
+  | { action: AuthDeepLinkAction; token: string; instanceBaseUrl?: string }
   | DeepLinkCommand;
-export type AuthDeepLinkPayload = Extract<
-  DeepLinkPayload,
-  { action: AuthDeepLinkAction }
->;
+export type AuthDeepLinkPayload = Extract<DeepLinkPayload, { action: AuthDeepLinkAction }>;
 
 export interface OfflineDraftRecord {
   key: string;

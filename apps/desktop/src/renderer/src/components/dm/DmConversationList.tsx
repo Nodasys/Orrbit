@@ -3,6 +3,7 @@ import type { RefObject } from "react";
 import type { DmConversationListItemDTO } from "@orrbit/shared";
 import { dmConversationTitle, useDmStore, type DmFilter } from "../../store/dm.js";
 import { cn } from "../../lib/cn.js";
+import { visibleDmPresence } from "../../lib/dm-presence.js";
 import { Avatar } from "../ui/Avatar.js";
 import { Icon } from "../ui/Icons.js";
 import { Spinner } from "../ui/Spinner.js";
@@ -40,29 +41,35 @@ function ListRow({
   const title = dmConversationTitle(conversation);
   const muted =
     conversation.mutedUntil != null && new Date(conversation.mutedUntil).getTime() > Date.now();
-  const preview =
-    conversation.draftPreview?.trim()
-      ? t("dm.draftPreview", { preview: conversation.draftPreview })
-      : conversation.lastMessage?.content || t("dm.noMessages");
+  const preview = conversation.draftPreview?.trim()
+    ? t("dm.draftPreview", { preview: conversation.draftPreview })
+    : conversation.lastMessage?.content || t("dm.noMessages");
 
   return (
     <button
       type="button"
       onClick={onSelect}
       className={cn(
-        "relative flex w-full gap-2.5 border-b border-border-subtle px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brand",
-        active ? "bg-selected/70" : "hover:bg-bg-hover/70",
+        "relative flex w-full gap-2.5 px-3 py-2 text-left outline-none transition-colors focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brand",
+        active ? "bg-selected text-selected-fg" : "hover:bg-bg-hover/70",
       )}
     >
       {active && <span className="absolute inset-y-2 left-0 w-0.5 rounded-r bg-brand" />}
       <Avatar
         name={title}
         avatarUrl={conversation.peer?.avatarUrl ?? conversation.iconUrl}
-        size={30}
+        size={34}
+        status={
+          conversation.type === "DIRECT"
+            ? (visibleDmPresence(conversation.peer?.presenceStatus ?? null) ?? undefined)
+            : undefined
+        }
       />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className="min-w-0 flex-1 truncate text-xs font-semibold text-content">{title}</span>
+          <span className="min-w-0 flex-1 truncate text-xs font-semibold text-content">
+            {title}
+          </span>
           {muted && <Icon name="bell" size={11} className="shrink-0 text-content-faint" />}
           <time className="shrink-0 text-[9px] text-content-faint">
             {formatRelative(conversation.lastMessageAt)}
@@ -154,9 +161,7 @@ export function DmConversationList({
           </div>
         ) : conversations.length === 0 ? (
           <div className="px-4 py-8 text-center">
-            <p className="text-xs text-content-faint">
-              {error ?? t("dm.emptyList")}
-            </p>
+            <p className="text-xs text-content-faint">{error ?? t("dm.emptyList")}</p>
           </div>
         ) : (
           conversations.map((conversation) => (

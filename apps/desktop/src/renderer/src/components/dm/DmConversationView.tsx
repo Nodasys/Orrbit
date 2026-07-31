@@ -13,6 +13,8 @@ import { DmForwardPicker } from "./DmForwardPicker.js";
 import { DmPinnedPanel, DmFavoritesPanel } from "./DmSidePanels.js";
 import { ConversationContentPanel } from "../discovery/ConversationContentPanel.js";
 import { ConversationSecurityStatus } from "../security/ConversationSecurityStatus.js";
+import { PresenceDot, presenceLabelKey } from "../presence/PresenceDot.js";
+import { visibleDmPresence } from "../../lib/dm-presence.js";
 
 const EMPTY_TYPING: DmTypingUser[] = [];
 
@@ -65,12 +67,18 @@ export function DmConversationView() {
   }
 
   const title = dmConversationTitle(activeDetail);
+  const peerStatus =
+    activeDetail?.type === "DIRECT"
+      ? visibleDmPresence(activeDetail.peer?.presenceStatus ?? null)
+      : null;
   const subtitle =
     activeDetail?.type === "GROUP"
       ? t("dm.memberCount", { count: activeDetail.memberCount })
-      : activeDetail?.peer?.username
-        ? `@${activeDetail.peer.username}`
-        : null;
+      : peerStatus
+        ? [t(presenceLabelKey(peerStatus)), activeDetail?.peer?.customStatus]
+            .filter(Boolean)
+            .join(" · ")
+        : t("dm.statusHidden");
 
   const onDragEnter = (event: React.DragEvent) => {
     if (!canSend || !isFileDrag(event)) return;
@@ -120,16 +128,25 @@ export function DmConversationView() {
             name={title}
             avatarUrl={activeDetail?.peer?.avatarUrl ?? activeDetail?.iconUrl}
             size={28}
+            status={peerStatus ?? undefined}
           />
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-xs font-semibold text-content">{title}</h2>
-            {subtitle && <p className="truncate text-[10px] text-content-faint">{subtitle}</p>}
+            {subtitle && (
+              <p className="flex items-center gap-1.5 truncate text-[10px] text-content-faint">
+                {activeDetail?.type === "DIRECT" && (
+                  <PresenceDot
+                    status={peerStatus ?? "offline"}
+                    size={7}
+                    title={peerStatus ? t(presenceLabelKey(peerStatus)) : t("dm.statusHidden")}
+                  />
+                )}
+                <span className="truncate">{subtitle}</span>
+              </p>
+            )}
           </div>
           {activeDetail?.securityMode && (
-            <ConversationSecurityStatus
-              mode={activeDetail.securityMode}
-              compact
-            />
+            <ConversationSecurityStatus mode={activeDetail.securityMode} compact />
           )}
           <button
             type="button"

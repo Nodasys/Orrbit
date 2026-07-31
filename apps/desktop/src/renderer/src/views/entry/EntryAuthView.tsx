@@ -6,6 +6,9 @@ import { Input } from "../../components/ui/Input.js";
 import { api, ApiError } from "../../lib/api.js";
 import { useAuthStore } from "../../store/auth.js";
 import { useStartupStore } from "../../store/startup.js";
+import { useChatStore } from "../../store/chat.js";
+import { useUiStore } from "../../store/ui.js";
+import { useToastStore } from "../../store/toast.js";
 import { EntryShell } from "./EntryShell.js";
 import { FormAlert } from "./FormAlert.js";
 
@@ -451,22 +454,41 @@ function InvitationView({ instanceName }: { instanceName?: string | null }) {
   const auth = useAuthStore();
   const token =
     startup.pendingDeepLink?.action === "invitation" ? startup.pendingDeepLink.token : null;
+  const intendedInstance =
+    startup.pendingDeepLink?.action === "invitation"
+      ? startup.pendingDeepLink.instanceBaseUrl
+      : undefined;
+  const activeInstance = startup.activeConnection?.baseUrl.replace(/\/+$/, "");
+  const wrongInstance = Boolean(intendedInstance) && intendedInstance !== activeInstance;
   const [preview, setPreview] = useState<InvitePreviewDTO | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (!token) return;
+    setPreview(null);
+    setError(null);
+    if (!token || wrongInstance) return;
     void api
       .getInvitationPreview(token)
-      .then(setPreview)
+      .then((next) => {
+        if (next.expired || next.revoked || next.maxUsesReached) {
+          setError(t("entry.invitation.invalid"));
+          return;
+        }
+        setPreview(next);
+      })
       .catch(() => setError(t("entry.invitation.invalid")));
-  }, [token, t]);
+  }, [token, wrongInstance, t]);
 
   const accept = async () => {
     if (!token) return;
     setBusy(true);
     try {
-      await api.acceptInvitation(token);
+      const result = await api.acceptInvitation(token);
+      await useChatStore.getState().loadWorkspaces();
+      await useChatStore.getState().selectWorkspace(result.workspaceId);
+      const channelId = useChatStore.getState().activeChannelId;
+      if (channelId) useUiStore.getState().selectChannel(channelId);
+      useToastStore.getState().push(t("entry.invitation.joined"), "success");
       startup.clearDeepLink();
       useStartupStore.setState({
         route: (auth.user?.onboardingVersion ?? 0) < 1 ? "onboarding" : "app",
@@ -480,6 +502,15 @@ function InvitationView({ instanceName }: { instanceName?: string | null }) {
     }
   };
 
+  const cancel = () => {
+    startup.clearDeepLink();
+    useStartupStore.setState({
+      route: auth.status === "authenticated" ? "app" : "login",
+      phase: auth.status === "authenticated" ? "authenticated" : "unauthenticated",
+      explicitRoute: null,
+    });
+  };
+
   return (
     <EntryShell
       title={t("entry.invitation.title")}
@@ -490,6 +521,23 @@ function InvitationView({ instanceName }: { instanceName?: string | null }) {
       }
       instanceName={instanceName}
     >
+      {wrongInstance && intendedInstance ? (
+        <div className="mb-4 rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm text-content">
+          <p className="font-medium">{t("entry.invitation.wrongInstance")}</p>
+          <p className="mt-1 text-content-muted">
+            {t("entry.invitation.switchExplanation", {
+              host: new URL(intendedInstance).host,
+            })}
+          </p>
+          <Button
+            className="mt-4 w-full"
+            loading={startup.probing}
+            onClick={() => void startup.connectToAddress(intendedInstance)}
+          >
+            {t("entry.invitation.connectInstance")}
+          </Button>
+        </div>
+      ) : null}
       {error && <FormAlert message={error} />}
       {preview && !error && (
         <div className="mb-4 rounded-xl border border-border bg-bg p-4 text-sm text-content">
@@ -499,7 +547,7 @@ function InvitationView({ instanceName }: { instanceName?: string | null }) {
           </p>
         </div>
       )}
-      {auth.status === "authenticated" ? (
+      {!wrongInstance && auth.status === "authenticated" ? (
         <Button
           className="w-full"
           loading={busy}
@@ -508,7 +556,7 @@ function InvitationView({ instanceName }: { instanceName?: string | null }) {
         >
           {t("entry.invitation.accept")}
         </Button>
-      ) : (
+      ) : !wrongInstance ? (
         <div className="flex flex-col gap-2">
           <Button
             className="w-full"
@@ -521,7 +569,10 @@ function InvitationView({ instanceName }: { instanceName?: string | null }) {
             {t("entry.actions.signIn")}
           </Button>
         </div>
-      )}
+      ) : null}
+      <Button variant="ghost" className="mt-2 w-full" onClick={cancel}>
+        {t("common.cancel")}
+      </Button>
     </EntryShell>
   );
 }

@@ -13,7 +13,14 @@ import { registerInstanceConnectionHandlers } from "./instance-connection.js";
 import { registerExternalLinkHandlers } from "./external-link.js";
 import { registerDesktopNotificationHandlers } from "./desktop-notifications.js";
 import { registerOfflineStoreHandlers } from "./offline-store.js";
-import { registerDesktopUpdateHandlers, prepareDesktopUpdatesBeforeWindow, registerDesktopUpdateLifecycle, setDesktopUpdateProgressReporter, startDesktopUpdateScheduler, markDesktopUpdateHealthy } from "./desktop-updates.js";
+import {
+  registerDesktopUpdateHandlers,
+  prepareDesktopUpdatesBeforeWindow,
+  registerDesktopUpdateLifecycle,
+  setDesktopUpdateProgressReporter,
+  startDesktopUpdateScheduler,
+  markDesktopUpdateHealthy,
+} from "./desktop-updates.js";
 import { PRESENCE_IDLE_CHANNELS } from "./presence-idle.js";
 import { DEEP_LINK_CHANNELS } from "../ipc-channels.js";
 import {
@@ -29,9 +36,7 @@ import {
   flushPendingDeepLink,
   registerDeepLinkProtocol,
 } from "./deep-links.js";
-import {
-  DesktopIntegration,
-} from "./desktop-integration.js";
+import { DesktopIntegration } from "./desktop-integration.js";
 import { DESKTOP_INTEGRATION_CHANNELS } from "./desktop-integration-channels.js";
 import { findDesktopLaunchAction } from "./desktop-integration-core.js";
 import {
@@ -113,16 +118,9 @@ function resolveLogoPath(): string | undefined {
   const resourcesPath = process.resourcesPath;
   const candidates = [
     // Packaged: electron-builder extraResources
-    ...(resourcesPath
-      ? [join(resourcesPath, "icon.ico"), join(resourcesPath, "icon.png")]
-      : []),
+    ...(resourcesPath ? [join(resourcesPath, "icon.ico"), join(resourcesPath, "icon.png")] : []),
     join(__dirname, "../../resources/icon.ico"),
     join(__dirname, "../../resources/icon.png"),
-    join(__dirname, "../../public/images/logo.png"),
-    join(process.cwd(), "public/images/logo.png"),
-    join(process.cwd(), "apps/desktop/public/images/logo.png"),
-    join(process.cwd(), "apps/desktop/resources/icon.ico"),
-    join(process.cwd(), "apps/desktop/resources/icon.png"),
   ];
   return candidates.find((path) => existsSync(path));
 }
@@ -220,11 +218,7 @@ app.whenReady().then(async () => {
   // Shortcuts are still gated by installDevToolsGuards + Developer Mode.
   if (process.platform === "darwin") {
     Menu.setApplicationMenu(
-      Menu.buildFromTemplate([
-        { role: "appMenu" },
-        { role: "editMenu" },
-        { role: "windowMenu" },
-      ]),
+      Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }, { role: "windowMenu" }]),
     );
   } else {
     Menu.setApplicationMenu(null);
@@ -281,12 +275,7 @@ app.whenReady().then(async () => {
         } | null;
       },
     ) => {
-      if (
-        !value ||
-        typeof value.id !== "string" ||
-        !value.id ||
-        value.id.length > 200
-      ) {
+      if (!value || typeof value.id !== "string" || !value.id || value.id.length > 200) {
         throw new Error("Invalid progress id");
       }
       if (value.progress === null) {

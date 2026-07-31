@@ -115,6 +115,31 @@ conversation cannot use this field and requires a protected device-local index.
 
 Central resolver: `apps/api/src/modules/dm/privacy.resolver.ts`. UI preferences map into `whoCanMessageRequest`, presence/last-active audiences, read receipts, typing, shared workspaces, contact requests.
 
+DM summaries include presence only when `canSeePresence(viewer, subject)`
+permits it. Mutual blocks always hide presence. Invisible is rendered as
+Offline to other users, while hidden or unknown state is displayed as “Status
+hidden”. Presence changes use the existing Socket.IO connection and are sent
+only to the subject's currently authorized user rooms; there is no global or
+per-conversation socket.
+
+One-to-one headers and avatars display the permitted canonical status and
+custom status. Group DMs display member count instead of inventing a group
+presence. Consecutive messages from the same sender are visually grouped while
+replies, quotes, attachments, reactions, edits, threads, offline delivery, and
+message actions continue to use their existing data paths.
+
+## Orrbit Home
+
+`activeView: "home"` is an application-level destination outside workspaces.
+The workspace-rail logo selects it; selecting a workspace, channel, or DM
+leaves it. Recovery may restore Home, while a validated deep link still
+overrides recovered navigation.
+
+Home reuses the DM, notification, contact, block, profile, and outbox stores. It
+shows recent conversations, previews, drafts, unread/request badges, a compact
+activity summary, and Online/All/Pending/Blocked people filters. It loads
+summary pages only and adds no polling or message-history fan-out.
+
 ## Reporting
 
 `DmReport` with destination `local_instance` only. Self-hosted instances do **not** silently transmit private messages to an external Orrbit platform. Context is limited to reporter-selected message IDs.

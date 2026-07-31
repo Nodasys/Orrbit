@@ -9,12 +9,10 @@ import { AppError, NotFoundError } from "../../lib/errors.js";
 import { prisma } from "../../lib/prisma.js";
 import { createNotification } from "../notifications/notification.service.js";
 import { getBlockState } from "./dm-access.js";
-import {
-  emitDmContactUpdated,
-  emitDmRelationshipUpdated,
-} from "./dm-emitter.js";
+import { emitDmContactUpdated, emitDmRelationshipUpdated } from "./dm-emitter.js";
 import { toDmUserSummary } from "./dm-mapper.js";
 import { canSendContactRequest as privacyAllowsContactRequest } from "./privacy.resolver.js";
+import { canSeePresence } from "./privacy.resolver.js";
 
 const userSelect = {
   id: true,
@@ -41,18 +39,15 @@ function toContact(
   },
   viewerId: string,
   other: SelectedUser,
+  showPresence: boolean,
 ): ContactDTO {
   return {
     id: row.id,
     userId: other.id,
-    user: toDmUserSummary(other),
+    user: toDmUserSummary(other, null, showPresence),
     status: row.status,
     direction:
-      row.status === "accepted"
-        ? "accepted"
-        : row.ownerId === viewerId
-          ? "outgoing"
-          : "incoming",
+      row.status === "accepted" ? "accepted" : row.ownerId === viewerId ? "outgoing" : "incoming",
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -77,12 +72,14 @@ export async function listContacts(userId: string): Promise<{
   const contacts: ContactDTO[] = [];
   const incoming: ContactDTO[] = [];
   const outgoing: ContactDTO[] = [];
-  for (const row of rows) {
-    const dto = toContact(
+  const visibleRows = await Promise.all(
+    rows.map(async (row) => ({
       row,
-      userId,
-      row.ownerId === userId ? row.peer : row.owner,
-    );
+      showPresence: await canSeePresence(userId, row.ownerId === userId ? row.peerId : row.ownerId),
+    })),
+  );
+  for (const { row, showPresence } of visibleRows) {
+    const dto = toContact(row, userId, row.ownerId === userId ? row.peer : row.owner, showPresence);
     if (dto.direction === "accepted") contacts.push(dto);
     else if (dto.direction === "incoming") incoming.push(dto);
     else outgoing.push(dto);
@@ -112,23 +109,19 @@ export async function sendContactRequest(userId: string, peerId: string): Promis
     throw error(403, "USER_BLOCKED", "This interaction is unavailable");
   }
   if (!(await privacyAllowsContactRequest(userId, peerId))) {
-    throw error(
-      403,
-      "CONTACT_REQUEST_NOT_ALLOWED",
-      "This user is not accepting contact requests",
-    );
+    throw error(403, "CONTACT_REQUEST_NOT_ALLOWED", "This user is not accepting contact requests");
   }
 
   const pairKey = directParticipantKey(userId, peerId);
   const existing = await prisma.contactRelationship.findUnique({ where: { pairKey } });
   if (existing?.status === "accepted") {
-    return toContact(existing, userId, peer);
+    return toContact(existing, userId, peer, await canSeePresence(userId, peerId));
   }
   if (existing?.status === "pending") {
     if (existing.ownerId === peerId) {
       return acceptContactRequest(userId, existing.id);
     }
-    return toContact(existing, userId, peer);
+    return toContact(existing, userId, peer, await canSeePresence(userId, peerId));
   }
   if (existing?.status === "declined") {
     const retryAt =
@@ -158,10 +151,7 @@ export async function sendContactRequest(userId: string, peerId: string): Promis
           data: { pairKey, ownerId: userId, peerId, status: "pending" },
         });
   } catch (cause) {
-    if (
-      cause instanceof Prisma.PrismaClientKnownRequestError &&
-      cause.code === "P2002"
-    ) {
+    if (cause instanceof Prisma.PrismaClientKnownRequestError && cause.code === "P2002") {
       return sendContactRequest(userId, peerId);
     }
     throw cause;
@@ -176,7 +166,7 @@ export async function sendContactRequest(userId: string, peerId: string): Promis
     metadata: { fromUserId: userId },
   });
 
-  const dto = toContact(row, userId, peer);
+  const dto = toContact(row, userId, peer, await canSeePresence(userId, peerId));
   emitDmContactUpdated(userId, dto);
   emitDmContactUpdated(peerId, { ...dto, direction: "incoming" });
   emitDmRelationshipUpdated(userId, { peerId, relationship: "outgoing_request" });
@@ -184,10 +174,7 @@ export async function sendContactRequest(userId: string, peerId: string): Promis
   return dto;
 }
 
-export async function acceptContactRequest(
-  userId: string,
-  requestId: string,
-): Promise<ContactDTO> {
+export async function acceptContactRequest(userId: string, requestId: string): Promise<ContactDTO> {
   const row = await prisma.contactRelationship.findUnique({
     where: { id: requestId },
     include: { owner: { select: userSelect }, peer: { select: userSelect } },
@@ -224,13 +211,20 @@ export async function acceptContactRequest(
     });
   }
 
-  const dto = toContact({ ...row, status: "accepted" }, userId, row.owner);
-  emitDmContactUpdated(userId, dto);
-  emitDmContactUpdated(row.ownerId, {
-    ...dto,
+  const dto = toContact(
+    { ...row, status: "accepted" },
     userId,
-    user: toDmUserSummary(row.peer),
-  });
+    row.owner,
+    await canSeePresence(userId, row.ownerId),
+  );
+  const ownerDto = toContact(
+    { ...row, status: "accepted" },
+    row.ownerId,
+    row.peer,
+    await canSeePresence(row.ownerId, userId),
+  );
+  emitDmContactUpdated(userId, dto);
+  emitDmContactUpdated(row.ownerId, ownerDto);
   emitDmRelationshipUpdated(userId, { peerId: row.ownerId, relationship: "contact" });
   emitDmRelationshipUpdated(row.ownerId, { peerId: userId, relationship: "contact" });
   return dto;

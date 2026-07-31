@@ -36,6 +36,9 @@ export function normalizeInstanceUrl(
 ): { baseUrl: string; apiBaseUrl: string } | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed) && !/^https?:\/\//i.test(trimmed)) {
+    return null;
+  }
 
   try {
     const explicitProtocol = /^https?:\/\//i.test(trimmed);
@@ -63,6 +66,14 @@ export function normalizeInstanceUrl(
   } catch {
     return null;
   }
+}
+
+export function buildWorkspaceInviteUrl(instanceBaseUrl: string, code: string): string {
+  const instance = normalizeInstanceUrl(instanceBaseUrl);
+  if (!instance || !/^[A-Za-z0-9_-]{8,128}$/.test(code)) {
+    throw new Error("Invalid Orrbit invitation URL");
+  }
+  return `${instance.baseUrl}/invite/${encodeURIComponent(code)}`;
 }
 
 export function splitTextWithUrls(text: string): Array<{ type: "text" | "url"; value: string }> {

@@ -307,6 +307,39 @@
     "noChannels": "Aucun canal pour l’instant",
     "searchPlaceholder": "Rechercher"
   },
+  "home": {
+    "title": "Accueil",
+    "subtitle": "Vos messages, contacts et éléments à suivre.",
+    "newMessage": "Nouveau message",
+    "activity": "Résumé de l’activité",
+    "unreadMessages": "Messages directs non lus",
+    "important": "Notifications importantes",
+    "pendingRequests": "Demandes de contact",
+    "failedOutbox": "Messages à réessayer",
+    "recentMessages": "Messages récents",
+    "recentMessagesHint": "Reprenez là où vous vous êtes arrêté",
+    "openMessages": "Tout afficher",
+    "noRecentMessages": "Vos conversations récentes apparaîtront ici.",
+    "request": "Demande",
+    "people": "Amis et contacts",
+    "peopleLoadError": "Impossible de charger les contacts.",
+    "filters": {
+      "online": "En ligne",
+      "all": "Tous",
+      "pending": "En attente",
+      "blocked": "Bloqués"
+    },
+    "incomingRequest": "Demande de contact reçue",
+    "requestSent": "Demande de contact envoyée",
+    "statusHidden": "Statut masqué",
+    "openProfile": "Ouvrir le profil de {{name}}",
+    "empty": {
+      "online": "Aucun contact n’est en ligne.",
+      "all": "Aucun contact pour l’instant.",
+      "pending": "Aucune demande de contact en attente.",
+      "blocked": "Aucun compte bloqué."
+    }
+  },
   "dm": {
     "title": "Messages",
     "inView": "{{count}} conversations",
@@ -339,6 +372,7 @@
     "messageUnavailable": "Message d’origine indisponible",
     "unknownUser": "Utilisateur inconnu",
     "memberCount": "{{count}} membres",
+    "statusHidden": "Statut masqué",
     "typing": "{{name}} écrit…",
     "quote": "Citer",
     "quotingCount": "Citation de {{count}} message(s)",
@@ -2181,7 +2215,11 @@
       "loading": "Vérification de l’invitation…",
       "invalid": "Cette invitation est invalide ou a expiré.",
       "members": "{{count}} membres",
-      "accept": "Accepter l’invitation"
+      "accept": "Accepter l’invitation",
+      "joined": "Espace de travail rejoint.",
+      "wrongInstance": "Cette invitation appartient à une autre instance Orrbit.",
+      "switchExplanation": "Connectez-vous à {{host}} avant de l’afficher ou de l’accepter. Orrbit n’enverra pas cette invitation à l’instance actuelle.",
+      "connectInstance": "Se connecter à cette instance"
     },
     "onboarding": {
       "progress": "Progression de l’accueil",

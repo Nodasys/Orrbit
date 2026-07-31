@@ -5,6 +5,7 @@ import {
   WORKSPACE_PERMISSIONS,
   WORKSPACE_ICON_IMAGE_PRESET,
   IMAGE_SOURCE_MAX_BYTES,
+  buildWorkspaceInviteUrl,
   roleAtLeast,
   type ChannelDTO,
   type CreateChannelInput,
@@ -15,6 +16,7 @@ import {
   type WorkspaceMemberDTO,
 } from "@orrbit/shared";
 import { api } from "../../lib/api.js";
+import { config } from "../../lib/config.js";
 import { cn } from "../../lib/cn.js";
 import { fieldClass, selectFieldClass, textareaClass } from "../../lib/fieldStyles.js";
 import { AuditLogSection } from "./AuditLogSection.js";
@@ -75,8 +77,8 @@ function SectionNav({
 
 function FeaturesSection() {
   const { t } = useTranslation();
-  const workspace = useChatStore((s) =>
-    s.workspaces.find((item) => item.id === s.activeWorkspaceId) ?? null,
+  const workspace = useChatStore(
+    (s) => s.workspaces.find((item) => item.id === s.activeWorkspaceId) ?? null,
   );
   const updateWorkspaceFeatures = useChatStore((s) => s.updateWorkspaceFeatures);
   const [conversationsEnabled, setConversationsEnabled] = useState(
@@ -107,7 +109,9 @@ function FeaturesSection() {
     <div className="mx-auto w-full max-w-2xl space-y-4">
       <div>
         <h3 className="text-base font-semibold text-content">{t("workspaceSettings.features")}</h3>
-        <p className="mt-1 text-sm text-content-muted">{t("workspaceSettings.featuresDescription")}</p>
+        <p className="mt-1 text-sm text-content-muted">
+          {t("workspaceSettings.featuresDescription")}
+        </p>
       </div>
       {error && <p className="text-sm text-danger">{error}</p>}
 
@@ -194,8 +198,8 @@ function FeatureToggleRow({
 
 function OverviewSection() {
   const { t } = useTranslation();
-  const workspace = useChatStore((s) =>
-    s.workspaces.find((item) => item.id === s.activeWorkspaceId) ?? null,
+  const workspace = useChatStore(
+    (s) => s.workspaces.find((item) => item.id === s.activeWorkspaceId) ?? null,
   );
   const updateWorkspaceDetails = useChatStore((s) => s.updateWorkspaceDetails);
   const loadWorkspaces = useChatStore((s) => s.loadWorkspaces);
@@ -265,7 +269,9 @@ function OverviewSection() {
     <div className="mx-auto w-full max-w-2xl space-y-4">
       <div>
         <h3 className="text-base font-semibold text-content">{t("workspaceSettings.overview")}</h3>
-        <p className="mt-1 text-sm text-content-muted">{t("workspaceSettings.overviewDescription")}</p>
+        <p className="mt-1 text-sm text-content-muted">
+          {t("workspaceSettings.overviewDescription")}
+        </p>
       </div>
       {error && <p className="text-sm text-danger">{error}</p>}
       <div className="rounded-lg border border-border bg-bg-panel p-4">
@@ -285,7 +291,12 @@ function OverviewSection() {
           preview={<Avatar name={workspace.name} avatarUrl={workspace.iconUrl} size={56} />}
         />
       </div>
-      <Input id="ws-name" label={t("contextMenus.workspaceName")} value={name} onChange={(e) => setName(e.target.value)} />
+      <Input
+        id="ws-name"
+        label={t("contextMenus.workspaceName")}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
       <div className="flex flex-col gap-1.5">
         <label htmlFor="ws-description" className="text-xs font-medium text-content-muted">
           {t("contextMenus.workspaceDescription")}
@@ -312,7 +323,9 @@ function OverviewSection() {
           <option value="internal">{t("workspaceSettings.internalWorkspace")}</option>
         </select>
       </div>
-      <Button loading={saving} onClick={() => void save()}>{t("common.save")}</Button>
+      <Button loading={saving} onClick={() => void save()}>
+        {t("common.save")}
+      </Button>
     </div>
   );
 }
@@ -320,8 +333,8 @@ function OverviewSection() {
 function MembersSection() {
   const { t } = useTranslation();
   const workspaceId = useChatStore((s) => s.activeWorkspaceId);
-  const workspace = useChatStore((s) =>
-    s.workspaces.find((item) => item.id === s.activeWorkspaceId) ?? null,
+  const workspace = useChatStore(
+    (s) => s.workspaces.find((item) => item.id === s.activeWorkspaceId) ?? null,
   );
   const removeWorkspaceMember = useChatStore((s) => s.removeWorkspaceMember);
   const [members, setMembers] = useState<WorkspaceMemberDTO[]>([]);
@@ -347,7 +360,9 @@ function MembersSection() {
     <div className="mx-auto w-full max-w-2xl space-y-4">
       <div>
         <h3 className="text-base font-semibold text-content">{t("workspaceSettings.members")}</h3>
-        <p className="mt-1 text-sm text-content-muted">{t("workspaceSettings.membersDescription")}</p>
+        <p className="mt-1 text-sm text-content-muted">
+          {t("workspaceSettings.membersDescription")}
+        </p>
       </div>
       <input
         value={search}
@@ -387,11 +402,7 @@ function MembersSection() {
                   {member.role}
                 </span>
                 {canManage && member.role !== "owner" && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setPendingRemoveId(member.id)}
-                  >
+                  <Button size="sm" variant="ghost" onClick={() => setPendingRemoveId(member.id)}>
                     {t("workspaceSettings.removeMember")}
                   </Button>
                 )}
@@ -426,8 +437,8 @@ function MembersSection() {
 function InvitationsSection() {
   const { t } = useTranslation();
   const workspaceId = useChatStore((s) => s.activeWorkspaceId);
-  const workspace = useChatStore((s) =>
-    s.workspaces.find((item) => item.id === s.activeWorkspaceId) ?? null,
+  const workspace = useChatStore(
+    (s) => s.workspaces.find((item) => item.id === s.activeWorkspaceId) ?? null,
   );
   const [invites, setInvites] = useState<WorkspaceInviteDTO[]>([]);
   const [loading, setLoading] = useState(false);
@@ -471,21 +482,29 @@ function InvitationsSection() {
     }
   };
 
-  const inviteUrl = (code: string) => `${window.location.origin}/invite/${code}`;
+  const inviteUrl = (code: string) => buildWorkspaceInviteUrl(config.apiUrl, code);
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-4">
       <div>
-        <h3 className="text-base font-semibold text-content">{t("workspaceSettings.invitations")}</h3>
-        <p className="mt-1 text-sm text-content-muted">{t("workspaceSettings.invitationsDescription")}</p>
+        <h3 className="text-base font-semibold text-content">
+          {t("workspaceSettings.invitations")}
+        </h3>
+        <p className="mt-1 text-sm text-content-muted">
+          {t("workspaceSettings.invitationsDescription")}
+        </p>
       </div>
       {error && <p className="text-sm text-danger">{error}</p>}
       <div className="grid gap-3 rounded-lg border border-border bg-bg-panel p-4 sm:grid-cols-2">
         <div>
-          <label className="text-xs text-content-muted">{t("workspaceSettings.inviteExpires")}</label>
+          <label className="text-xs text-content-muted">
+            {t("workspaceSettings.inviteExpires")}
+          </label>
           <select
             value={expiresIn}
-            onChange={(e) => setExpiresIn(e.target.value as CreateWorkspaceInviteInput["expiresIn"])}
+            onChange={(e) =>
+              setExpiresIn(e.target.value as CreateWorkspaceInviteInput["expiresIn"])
+            }
             className={cn(selectFieldClass, "mt-1 h-10 w-full")}
           >
             <option value="1h">1 hour</option>
@@ -511,7 +530,9 @@ function InvitationsSection() {
           {t("workspaceSettings.createInvite")}
         </Button>
       </div>
-      <h4 className="text-sm font-medium text-content">{t("workspaceSettings.activeInvitations")}</h4>
+      <h4 className="text-sm font-medium text-content">
+        {t("workspaceSettings.activeInvitations")}
+      </h4>
       {loading ? (
         <Spinner />
       ) : invites.length === 0 ? (
@@ -526,7 +547,9 @@ function InvitationsSection() {
                   <p className="text-xs text-content-faint">
                     {invite.usesCount}
                     {invite.maxUses ? ` / ${invite.maxUses}` : ""} uses
-                    {invite.expiresAt ? ` · expires ${new Date(invite.expiresAt).toLocaleString()}` : ""}
+                    {invite.expiresAt
+                      ? ` · expires ${new Date(invite.expiresAt).toLocaleString()}`
+                      : ""}
                   </p>
                 </div>
                 <div className="flex gap-2">
@@ -578,7 +601,9 @@ function RolesSection() {
   return (
     <div className="mx-auto w-full max-w-2xl space-y-4">
       <div>
-        <h3 className="text-base font-semibold text-content">{t("workspaceSettings.rolesPermissions")}</h3>
+        <h3 className="text-base font-semibold text-content">
+          {t("workspaceSettings.rolesPermissions")}
+        </h3>
         <p className="mt-1 text-sm text-content-muted">{t("workspaceSettings.rolesDescription")}</p>
       </div>
       <div className="space-y-3">
@@ -601,8 +626,8 @@ function RolesSection() {
 
 function ChannelsSection() {
   const { t } = useTranslation();
-  const workspace = useChatStore((s) =>
-    s.workspaces.find((item) => item.id === s.activeWorkspaceId) ?? null,
+  const workspace = useChatStore(
+    (s) => s.workspaces.find((item) => item.id === s.activeWorkspaceId) ?? null,
   );
   const channels = useChatStore((s) => s.channels);
   const createChannel = useChatStore((s) => s.createChannel);
@@ -628,7 +653,9 @@ function ChannelsSection() {
     <div className="mx-auto w-full max-w-2xl space-y-4">
       <div>
         <h3 className="text-base font-semibold text-content">{t("workspaceSettings.channels")}</h3>
-        <p className="mt-1 text-sm text-content-muted">{t("workspaceSettings.channelsDescription")}</p>
+        <p className="mt-1 text-sm text-content-muted">
+          {t("workspaceSettings.channelsDescription")}
+        </p>
       </div>
       {canManage && (
         <div className="flex flex-wrap items-center gap-2">
@@ -654,11 +681,7 @@ function ChannelsSection() {
               <p className="text-xs text-content-faint">{channel.topic ?? channel.type}</p>
             </div>
             {canManage && channel.name !== "general" && (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => setPendingDeleteId(channel.id)}
-              >
+              <Button size="sm" variant="ghost" onClick={() => setPendingDeleteId(channel.id)}>
                 {t("workspaceSettings.deleteChannel")}
               </Button>
             )}
@@ -691,8 +714,8 @@ function AuditSection() {
 
 function DangerSection() {
   const { t } = useTranslation();
-  const workspace = useChatStore((s) =>
-    s.workspaces.find((item) => item.id === s.activeWorkspaceId) ?? null,
+  const workspace = useChatStore(
+    (s) => s.workspaces.find((item) => item.id === s.activeWorkspaceId) ?? null,
   );
   const deleteWorkspaceById = useChatStore((s) => s.deleteWorkspaceById);
   const cancelWorkspaceDeletion = useChatStore((s) => s.cancelWorkspaceDeletion);
@@ -723,7 +746,9 @@ function DangerSection() {
     <div className="mx-auto w-full max-w-2xl space-y-4">
       <div>
         <h3 className="text-base font-semibold text-danger">{t("workspaceSettings.dangerZone")}</h3>
-        <p className="mt-1 text-sm text-content-muted">{t("workspaceSettings.dangerDescription")}</p>
+        <p className="mt-1 text-sm text-content-muted">
+          {t("workspaceSettings.dangerDescription")}
+        </p>
       </div>
       {workspace?.role !== "owner" && (
         <Button variant="ghost" loading={loading} onClick={() => setConfirmLeave(true)}>
@@ -751,9 +776,11 @@ function DangerSection() {
       {workspace?.role === "owner" && workspace.lifecycleState === "deletion_pending" && (
         <div className="space-y-3 rounded-lg border border-warning/30 p-3">
           <p className="text-sm text-content-muted">
-            Deletion is scheduled for {workspace.deletionScheduledAt
+            Deletion is scheduled for{" "}
+            {workspace.deletionScheduledAt
               ? new Date(workspace.deletionScheduledAt).toLocaleString()
-              : "the cooling-off deadline"}.
+              : "the cooling-off deadline"}
+            .
           </p>
           <Input
             type="password"
@@ -883,9 +910,11 @@ export function WorkspaceSettingsPanel() {
   const open = useWorkspaceSettingsStore((s) => s.open);
   const section = useWorkspaceSettingsStore((s) => s.section);
   const closeWorkspaceSettings = useWorkspaceSettingsStore((s) => s.closeWorkspaceSettings);
-  const setWorkspaceSettingsSection = useWorkspaceSettingsStore((s) => s.setWorkspaceSettingsSection);
-  const workspace = useChatStore((s) =>
-    s.workspaces.find((item) => item.id === s.activeWorkspaceId) ?? null,
+  const setWorkspaceSettingsSection = useWorkspaceSettingsStore(
+    (s) => s.setWorkspaceSettingsSection,
+  );
+  const workspace = useChatStore(
+    (s) => s.workspaces.find((item) => item.id === s.activeWorkspaceId) ?? null,
   );
 
   useEffect(() => {

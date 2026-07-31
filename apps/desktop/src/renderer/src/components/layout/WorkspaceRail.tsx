@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { formatImportantBadgeCount } from "@orrbit/shared";
 import { useChatStore } from "../../store/chat.js";
 import { useNotificationStore } from "../../store/notifications.js";
@@ -12,10 +13,13 @@ import { buildWorkspaceContextMenu } from "../../lib/contextMenus.js";
 import { useWorkspaceSettingsStore } from "../../store/workspaceSettings.js";
 
 export function WorkspaceRail() {
+  const { t } = useTranslation();
   const workspaces = useChatStore((state) => state.workspaces);
   const activeWorkspaceId = useChatStore((state) => state.activeWorkspaceId);
   const selectWorkspace = useChatStore((state) => state.selectWorkspace);
   const selectUiChannel = useUiStore((state) => state.selectChannel);
+  const activeView = useUiStore((state) => state.activeView);
+  const selectHome = useUiStore((state) => state.selectHome);
   const workspaceBadges = useNotificationStore((state) => state.summary.workspaces);
   const [createOpen, setCreateOpen] = useState(false);
 
@@ -27,14 +31,27 @@ export function WorkspaceRail() {
 
   return (
     <aside className="flex h-full w-[52px] shrink-0 flex-col items-center border-r border-border bg-bg-sidebar py-2">
-      <div className="app-drag flex h-8 w-full items-center justify-center">
+      <button
+        type="button"
+        title={`Orrbit · ${t("home.title")}`}
+        aria-label={`Orrbit · ${t("home.title")}`}
+        aria-current={activeView === "home" ? "page" : undefined}
+        onClick={selectHome}
+        className={cn(
+          "app-no-drag relative flex h-8 w-8 shrink-0 items-center justify-center rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand/60",
+          activeView === "home" ? "bg-brand/15" : "hover:bg-bg-hover",
+        )}
+      >
         <OrrbitLogo size={28} className="rounded-md" />
-      </div>
+        {activeView === "home" && (
+          <span className="absolute -left-[11px] h-4 w-0.5 rounded-r bg-brand" />
+        )}
+      </button>
 
       <div className="my-2 h-px w-7 bg-border" />
       <div className="flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto px-1">
         {workspaces.map((workspace) => {
-          const active = workspace.id === activeWorkspaceId;
+          const active = activeView === "workspace" && workspace.id === activeWorkspaceId;
           const badge = workspaceBadges[workspace.id];
           const mentionLabel = formatImportantBadgeCount(badge?.importantCount ?? 0);
           return (
@@ -57,7 +74,9 @@ export function WorkspaceRail() {
                   ? "border-brand shadow-[0_0_0_1px_rgba(91,124,250,.18)]"
                   : "border-border hover:border-content-faint",
               )}
-              style={workspace.iconUrl ? undefined : { backgroundColor: colorFromString(workspace.name) }}
+              style={
+                workspace.iconUrl ? undefined : { backgroundColor: colorFromString(workspace.name) }
+              }
             >
               {workspace.iconUrl ? (
                 <img

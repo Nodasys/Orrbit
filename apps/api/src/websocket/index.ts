@@ -44,6 +44,7 @@ import {
 } from "./emitter.js";
 import * as presenceService from "../modules/presence/presence.service.js";
 import { emitPresenceUpdated } from "./emitter.js";
+import { listPresenceViewerIds } from "../modules/dm/privacy.resolver.js";
 import { z } from "zod";
 import * as dmMessageService from "../modules/dm/message.service.js";
 import * as dmReactionService from "../modules/dm/reaction.service.js";
@@ -197,7 +198,6 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
   socket.join(userRoom(userId));
   const wentOnline = await addConnection(userId);
   const displayStatus = await presenceService.loadPresenceOnConnect(userId);
-  const workspaceIds = await presenceService.getWorkspaceIdsForUser(userId);
 
   if (wentOnline) {
     emitPresenceUpdated({
@@ -205,7 +205,7 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
       presenceStatus: displayStatus,
       isConnected: true,
       lastSeenAt: null,
-      workspaceIds,
+      viewerIds: await listPresenceViewerIds(userId),
     });
   }
 
@@ -592,13 +592,12 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
     const wentOffline = await removeConnection(userId);
     if (wentOffline) {
       await presenceService.markUserLastSeen(userId);
-      const workspaceIds = await presenceService.getWorkspaceIdsForUser(userId);
       emitPresenceUpdated({
         userId,
         presenceStatus: "offline",
         isConnected: false,
         lastSeenAt: new Date().toISOString(),
-        workspaceIds,
+        viewerIds: await listPresenceViewerIds(userId),
       });
     }
   });

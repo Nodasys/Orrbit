@@ -13,6 +13,7 @@ import { NavigationSidebar } from "../components/layout/NavigationSidebar.js";
 import { ConversationList } from "../components/conversation/ConversationList.js";
 import { ConversationView } from "../components/conversation/ConversationView.js";
 import { DmShell } from "../components/dm/DmShell.js";
+import { HomeView } from "./HomeView.js";
 import { RightContextPanel } from "../components/layout/RightContextPanel.js";
 import { WorkspaceMembersPanel } from "../components/layout/WorkspaceMembersPanel.js";
 import { ThreadPanel } from "../components/thread/ThreadPanel.js";
@@ -43,9 +44,7 @@ import {
 } from "../lib/feature-flags.js";
 
 export function AppShell() {
-  const accountId = useAuthStore((s) =>
-    s.user ? offlineAccountId(s.user.id) : null,
-  );
+  const accountId = useAuthStore((s) => (s.user ? offlineAccountId(s.user.id) : null));
   const syncAccountId = useAuthStore((s) => s.user?.id ?? null);
   const loadWorkspaces = useChatStore((s) => s.loadWorkspaces);
   const attachChannelRealtime = useChatStore((s) => s.attachRealtime);
@@ -77,6 +76,7 @@ export function AppShell() {
   const [createOpen, setCreateOpen] = useState(false);
   const [, setFeatureRevision] = useState(0);
   const dmView = activeView === "dm" || activeSelection?.kind === "dm";
+  const homeView = activeView === "home";
   const backendTemporarilyUnavailable =
     hasFeatureFlagSnapshot() && !isFeatureEnabled("backendCompatibility");
 
@@ -209,8 +209,10 @@ export function AppShell() {
   }, [activeWorkspaceId, setConversationWorkspace]);
 
   useEffect(() => {
-    if (activeChannelId && !activeSelection && !dmView) selectUiChannel(activeChannelId);
-  }, [activeChannelId, activeSelection, selectUiChannel, dmView]);
+    if (activeChannelId && !activeSelection && activeView === "workspace") {
+      selectUiChannel(activeChannelId);
+    }
+  }, [activeChannelId, activeSelection, activeView, selectUiChannel]);
 
   const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId);
   const conversationsEnabled = activeWorkspace?.conversationsEnabled ?? true;
@@ -232,22 +234,25 @@ export function AppShell() {
     return <CenteredSpinner label="Loading your workspaces..." />;
   }
 
-  if (!loadingWorkspaces && workspaces.length === 0) {
+  if (!loadingWorkspaces && workspaces.length === 0 && !homeView) {
     return (
-      <div className="flex h-full w-full flex-col items-center justify-center gap-4 bg-bg text-center">
-        <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-brand/30 bg-brand/10 text-brand">
-          <Icon name="spark" size={22} />
+      <div className="relative flex h-full min-w-[860px] w-full overflow-hidden bg-bg">
+        <WorkspaceRail />
+        <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-4 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-brand/30 bg-brand/10 text-brand">
+            <Icon name="spark" size={22} />
+          </div>
+          <div>
+            <h1 className="text-lg font-semibold text-content">Welcome to Orrbit</h1>
+            <p className="mt-1 text-sm text-content-muted">
+              {chatError
+                ? `We couldn't load your workspaces: ${chatError}`
+                : "You're not part of any workspace yet. Create one to get started."}
+            </p>
+          </div>
+          <Button onClick={() => setCreateOpen(true)}>Create a workspace</Button>
+          <CreateWorkspaceModal open={createOpen} onClose={() => setCreateOpen(false)} />
         </div>
-        <div>
-          <h1 className="text-lg font-semibold text-content">Welcome to Orrbit</h1>
-          <p className="mt-1 text-sm text-content-muted">
-            {chatError
-              ? `We couldn't load your workspaces: ${chatError}`
-              : "You're not part of any workspace yet. Create one to get started."}
-          </p>
-        </div>
-        <Button onClick={() => setCreateOpen(true)}>Create a workspace</Button>
-        <CreateWorkspaceModal open={createOpen} onClose={() => setCreateOpen(false)} />
       </div>
     );
   }
@@ -259,13 +264,15 @@ export function AppShell() {
           role="alert"
           className="fixed inset-x-0 top-0 z-[101] border-b border-danger/40 bg-bg-panel px-4 py-2 text-center text-sm text-content shadow-md"
         >
-          This instance has temporarily paused normal client operations. Drafts and queued
-          messages remain on this device and will retry after compatibility is restored.
+          This instance has temporarily paused normal client operations. Drafts and queued messages
+          remain on this device and will retry after compatibility is restored.
         </div>
       )}
       <WorkspaceRail />
-      {!operationsDeskCollapsed && <NavigationSidebar />}
-      {dmView ? (
+      {!homeView && !operationsDeskCollapsed && <NavigationSidebar />}
+      {homeView ? (
+        <HomeView />
+      ) : dmView ? (
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="app-no-drag flex shrink-0 items-center gap-3 border-b border-border bg-bg-panel px-3 py-2">
             {operationsDeskCollapsed && <LayoutPanelControls />}
@@ -303,7 +310,11 @@ export function AppShell() {
             <ConversationView />
           </div>
           {activeSelection?.kind === "channel" ? (
-            activeThreadId ? <ThreadPanel /> : <WorkspaceMembersPanel />
+            activeThreadId ? (
+              <ThreadPanel />
+            ) : (
+              <WorkspaceMembersPanel />
+            )
           ) : (
             <RightContextPanel />
           )}

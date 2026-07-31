@@ -4,13 +4,11 @@ import type {
   ManualPresenceStatus,
   UserPresenceDTO,
 } from "@orrbit/shared";
-import {
-  computeEffectivePresence,
-  normalizeManualPresence,
-} from "@orrbit/shared";
+import { computeEffectivePresence, normalizeManualPresence } from "@orrbit/shared";
 import { prisma } from "../../lib/prisma.js";
 import * as redisPresence from "../../websocket/presence.js";
 import { emitPresenceUpdated } from "../../websocket/emitter.js";
+import { listPresenceViewerIds } from "../dm/privacy.resolver.js";
 
 function toPresenceDTO(input: {
   manualStatus: ManualPresenceStatus;
@@ -39,13 +37,12 @@ async function emitUserPresence(userId: string, dto: UserPresenceDTO): Promise<v
     await redisPresence.setDisplayStatus(userId, dto.effectiveStatus);
     await redisPresence.setActivityState(userId, dto.activityState);
   }
-  const workspaceIds = await getWorkspaceIdsForUser(userId);
   emitPresenceUpdated({
     userId,
     presenceStatus: dto.effectiveStatus,
     isConnected: dto.isConnected,
     lastSeenAt: null,
-    workspaceIds,
+    viewerIds: await listPresenceViewerIds(userId),
   });
 }
 
@@ -59,9 +56,7 @@ async function buildPresence(userId: string): Promise<UserPresenceDTO> {
   });
   const isConnected = await redisPresence.isConnected(userId);
   const manualStatus = normalizeManualPresence(user?.presenceStatus ?? "online");
-  const activityState = isConnected
-    ? await redisPresence.getActivityState(userId)
-    : "disconnected";
+  const activityState = isConnected ? await redisPresence.getActivityState(userId) : "disconnected";
   return toPresenceDTO({
     manualStatus,
     activityState,
@@ -91,9 +86,7 @@ export async function updateUserPresence(
   });
   const isConnected = await redisPresence.isConnected(userId);
   const manualStatus = normalizeManualPresence(updated.presenceStatus);
-  const activityState = isConnected
-    ? await redisPresence.getActivityState(userId)
-    : "disconnected";
+  const activityState = isConnected ? await redisPresence.getActivityState(userId) : "disconnected";
   const dto = toPresenceDTO({
     manualStatus,
     activityState,
@@ -133,9 +126,7 @@ export async function getMemberPresence(
 }> {
   const isConnected = await redisPresence.isConnected(userId);
   const manualStatus = normalizeManualPresence(selectedStatus);
-  const activityState = isConnected
-    ? await redisPresence.getActivityState(userId)
-    : "disconnected";
+  const activityState = isConnected ? await redisPresence.getActivityState(userId) : "disconnected";
   return {
     presenceStatus: computeEffectivePresence({
       manualStatus,

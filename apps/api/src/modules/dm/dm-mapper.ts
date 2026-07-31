@@ -26,14 +26,15 @@ type UserRow = {
 export function toDmUserSummary(
   user: UserRow,
   nickname: string | null = null,
+  showPresence = false,
 ): DmUserSummaryDTO {
   return {
     id: user.id,
     username: user.username,
     displayName: user.displayName,
     avatarUrl: user.avatarUrl,
-    customStatus: user.customStatus,
-    presenceStatus: user.presenceStatus,
+    customStatus: showPresence ? user.customStatus : null,
+    presenceStatus: showPresence ? user.presenceStatus : null,
     nickname,
   };
 }
@@ -155,7 +156,11 @@ export async function toDmMessageDTO(
 
   let replyTo: DmReplyPreviewDTO | null = null;
   if (row.replyToMessageId) {
-    if (!row.replyToMessage || row.replyToMessage.deletedAt || row.replyToMessage.deletedForEveryone) {
+    if (
+      !row.replyToMessage ||
+      row.replyToMessage.deletedAt ||
+      row.replyToMessage.deletedForEveryone
+    ) {
       replyTo = {
         id: row.replyToMessageId,
         senderId: row.replyToMessage?.senderId ?? "",
@@ -192,18 +197,14 @@ export async function toDmMessageDTO(
     sortOrder: q.sortOrder,
     snapshotExcerpt: q.snapshotExcerpt,
     snapshotAuthorId: q.snapshotAuthorId,
-    snapshotAuthorName:
-      q.snapshotAuthor?.displayName ?? q.snapshotAuthor?.username ?? "Unknown",
-    unavailable: Boolean(
-      q.quotedMessage?.deletedAt || q.quotedMessage?.deletedForEveryone,
-    ),
+    snapshotAuthorName: q.snapshotAuthor?.displayName ?? q.snapshotAuthor?.username ?? "Unknown",
+    unavailable: Boolean(q.quotedMessage?.deletedAt || q.quotedMessage?.deletedForEveryone),
   }));
 
   let thread: DmThreadSummaryDTO | null = null;
   if (!row.parentId && (row.threadReplyCount ?? 0) > 0) {
     const followedByMe =
-      options?.followedByMe ??
-      Boolean(row.threadFollowers?.some((f) => f.userId === viewerId));
+      options?.followedByMe ?? Boolean(row.threadFollowers?.some((f) => f.userId === viewerId));
     thread = {
       replyCount: row.threadReplyCount ?? 0,
       lastReplyAt: row.lastThreadReplyAt?.toISOString() ?? null,
@@ -214,8 +215,7 @@ export async function toDmMessageDTO(
       replyCount: 0,
       lastReplyAt: null,
       followedByMe:
-        options?.followedByMe ??
-        Boolean(row.threadFollowers?.some((f) => f.userId === viewerId)),
+        options?.followedByMe ?? Boolean(row.threadFollowers?.some((f) => f.userId === viewerId)),
     };
   }
 
@@ -223,9 +223,7 @@ export async function toDmMessageDTO(
   if (row.forwardedFromMessageId) {
     const fromSender = row.forwardedFrom?.sender;
     const unavailable =
-      !row.forwardedFrom ||
-      row.forwardedFrom.deletedAt ||
-      row.forwardedFrom.deletedForEveryone;
+      !row.forwardedFrom || row.forwardedFrom.deletedAt || row.forwardedFrom.deletedForEveryone;
     forward = {
       fromMessageId: unavailable ? null : row.forwardedFromMessageId,
       fromSenderName: row.forwardAttribution
