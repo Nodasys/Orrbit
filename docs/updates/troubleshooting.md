@@ -9,6 +9,12 @@
 This section concerns self-hosted instance packages. For the Windows application
 feed, see [desktop-releases.md](./desktop-releases.md).
 
+For `Feed HTTP 404` from the packaged Windows application, verify the embedded
+`resources/update-config.json`, then inspect `/opt/orrbit/data/desktop-updates`
+and `/srv/desktop-updates` inside `orrbit-caddy`. A valid route with an empty
+mounted directory correctly returns 404: do not create a placeholder manifest.
+Publish only through the signed desktop release command.
+
 ## Check for updates fails
 
 - Validate manifest JSON against the schema in `packages/shared/src/schemas/update.ts`

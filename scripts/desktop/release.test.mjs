@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  assertVersionSources,
   createDesktopManifest,
+  formatReleaseSummary,
   nextPatchVersion,
   parseReleaseArgs,
   validateInstallerEvidence,
+  validatePublishedManifest,
 } from "./release.mjs";
 
 test("release defaults to the next patch and optional notes override the default", () => {
@@ -69,4 +72,46 @@ test("public release evidence must match the exact signed installer", () => {
       ),
     /does not match/,
   );
+});
+
+test("desktop release requires synchronized versions and an exact public manifest", () => {
+  assert.equal(
+    assertVersionSources({
+      rootPackage: "0.1.0",
+      desktopPackage: "0.1.0",
+      versionFile: "0.1.0",
+    }),
+    "0.1.0",
+  );
+  assert.throws(
+    () =>
+      assertVersionSources({
+        rootPackage: "0.1.0",
+        desktopPackage: "0.1.1",
+        versionFile: "0.1.0",
+      }),
+    /version sources disagree/,
+  );
+  const manifest = { version: "0.1.1", sha256: "a".repeat(64) };
+  assert.doesNotThrow(() => validatePublishedManifest({ ...manifest }, manifest));
+  assert.throws(
+    () => validatePublishedManifest({ ...manifest, version: "0.1.2" }, manifest),
+    /does not exactly match/,
+  );
+});
+
+test("release summary never collapses independent completion gates", () => {
+  const summary = formatReleaseSummary({
+    codeMerged: true,
+    backendDeployed: "not changed",
+    installerBuilt: true,
+    installerSigned: false,
+    manifestPublished: false,
+    publicFeedVerified: false,
+    oldVersionUpdateVerified: false,
+    githubReleaseCreated: false,
+  });
+  assert.match(summary, /Code merged: yes/);
+  assert.match(summary, /Desktop installer signed: no/);
+  assert.match(summary, /Old-version in-app update verified: no/);
 });

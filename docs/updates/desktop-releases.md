@@ -24,26 +24,39 @@ La version est facultative et vaut par défaut le prochain patch. Les notes sont
 - la clé privée du manifeste dans
   `%USERPROFILE%\.orrbit\desktop-update-private.pem`, sauvegardée hors ligne ;
 - l'accès SSH `contabo`.
+- GitHub CLI authentifié avec accès au dépôt privé `Nodasys/Orrbit`.
 
 Ni le certificat, ni son mot de passe, ni la clé privée ne doivent être
 commités. La clé publique intégrée à l'application n'est pas secrète.
 
 ## Ce que la commande garantit
 
-1. dépôt propre, version supérieure, feed HTTPS et clés cohérentes ;
-2. validations complètes du dépôt ;
-3. incrément de version, build NSIS et signature Authenticode ;
+1. dépôt `main` propre et synchronisé avec `origin/main`, version supérieure,
+   feed HTTPS et clés cohérentes ;
+2. synchronisation de `package.json`, `apps/desktop/package.json`, `VERSION` et
+   du lockfile, puis validations complètes du dépôt ;
+3. build NSIS et signature Authenticode ;
 4. cycle réel installation/lancement/désinstallation ;
 5. correspondance exacte entre le SHA-256 du binaire et le rapport
    `windows-installer-validation.json` en mode release publique ;
 6. signature RSA/SHA-256 du paquet et manifeste de compatibilité ;
-7. transfert atomique sur le VPS, vérification distante, puis contrôle du feed
-   et de la taille de l'installateur ;
-8. conservation des cinq derniers installateurs.
+7. transfert atomique sur le VPS de l'installateur, du rapport de validation et
+   du manifeste publié en dernier ; un installateur versionné existant n'est
+   jamais remplacé par des octets différents ;
+8. vérification depuis Caddy puis depuis Internet du manifeste exact, de sa
+   politique `no-store`, du rapport, de la taille et du SHA-256 téléchargé de
+   l'installateur ;
+9. commit et push de la version sur `main`, tag signé logiquement `vX.Y.Z`, puis
+   création et vérification de la GitHub Release avec les deux artefacts exacts ;
+10. conservation des cinq derniers installateurs et résumé distinct de chaque
+   étape. Le test in-app depuis l'ancienne version reste une acceptation séparée
+   et n'est jamais déclaré réussi automatiquement.
 
-Si une étape échoue avant publication, les fichiers de version sont restaurés.
-Après publication, ils restent modifiés afin d'être commités. La commande ne
-publie jamais un binaire non signé.
+Si une étape échoue avant publication, les fichiers de version et l'éventuel
+commit local sont restaurés. Après publication, la commande échoue encore si le
+feed public ou la GitHub Release ne correspondent pas exactement aux artefacts.
+Elle ne publie jamais un binaire non signé et ne résume jamais un simple merge
+comme une release complète.
 
 ## Hébergement et amorçage
 

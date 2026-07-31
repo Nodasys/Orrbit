@@ -52,12 +52,7 @@ jobs:
         run: npm run reliability:up
       - name: Wait for disposable API
         shell: bash
-        run: |
-          for attempt in {1..120}; do
-            curl -fsS http://127.0.0.1:4400/health && exit 0
-            sleep 2
-          done
-          exit 1
+        run: curl --retry 120 --retry-all-errors --retry-delay 1 --retry-max-time 120 -fsS http://127.0.0.1:4400/health
       - name: Seed disposable reliability accounts
         run: npm run reliability:seed
       - name: Run realistic load

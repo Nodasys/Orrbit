@@ -4,6 +4,7 @@ set -euo pipefail
 RELEASE_DIR="${1:-}"
 ORRBIT_ROOT="${ORRBIT_ROOT:-/opt/orrbit}"
 ENV_FILE="$ORRBIT_ROOT/config/.env"
+source "$(dirname "$0")/wait-until.sh"
 
 if [[ ! "$RELEASE_DIR" =~ ^/opt/orrbit/releases/[0-9]{14}-[0-9a-f]{7,40}$ || ! -f "$ENV_FILE" ]]; then
   echo "Invalid release or missing $ENV_FILE" >&2
@@ -52,16 +53,14 @@ fi
 "${compose[@]}" run --rm --no-deps api npx prisma migrate status
 "${compose[@]}" up -d api
 
-healthy=false
-for _ in $(seq 1 60); do
-  if docker inspect -f '{{.State.Health.Status}}' orrbit-api 2>/dev/null | grep -qx healthy; then
-    healthy=true
-    break
-  fi
-  sleep 3
-done
+api_healthy() {
+  local state
+  state="$(docker inspect -f '{{.State.Health.Status}}' orrbit-api 2>/dev/null || echo missing)"
+  echo "container health=$state"
+  [[ "$state" == healthy ]]
+}
 
-if [[ "$healthy" != true ]]; then
+if ! wait_until 180 "Orrbit API container health" api_healthy; then
   echo "New release failed health validation; restoring the previous application image." >&2
   "${compose[@]}" logs --tail=100 api caddy >&2 || true
   if [[ -n "$previous_dir" ]]; then
@@ -73,15 +72,13 @@ if [[ "$healthy" != true ]]; then
 fi
 
 "${compose[@]}" up -d media-worker caddy --remove-orphans
-external_healthy=false
-for _ in $(seq 1 60); do
-  if curl -fsS --max-time 10 "https://$ORRBIT_DOMAIN/health" >/dev/null; then
-    external_healthy=true
-    break
-  fi
-  sleep 3
-done
-if [[ "$external_healthy" != true ]]; then
+external_healthy() {
+  local status
+  status="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "https://$ORRBIT_DOMAIN/health" || true)"
+  echo "HTTP ${status:-unreachable}"
+  [[ "$status" == 200 ]]
+}
+if ! wait_until 180 "public Orrbit health endpoint" external_healthy; then
   "${compose[@]}" logs --tail=100 caddy >&2 || true
   if [[ -n "$previous_dir" ]]; then
     export ORRBIT_RELEASE="$previous_id"

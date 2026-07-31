@@ -79,8 +79,9 @@ npm run release -- 0.2.0 "Version majeure"
 
 Sans version, la commande incrémente le patch. Les notes sont facultatives. Elle exécute les
 validations, construit et valide l'installateur x64 signé, crée le manifeste signé, transfère
-les deux fichiers atomiquement vers `/opt/orrbit/data/desktop-updates`, puis vérifie le feed
-HTTPS public. La clé privée de manifeste est conservée uniquement dans
+les artefacts atomiquement vers `/opt/orrbit/data/desktop-updates`, publie le manifeste en
+dernier, vérifie le feed HTTPS public et le SHA-256 téléchargé, puis crée la GitHub Release
+avec l'installateur exact et `windows-installer-validation.json`. La clé privée de manifeste est conservée uniquement dans
 `%USERPROFILE%\.orrbit\desktop-update-private.pem` ; elle doit être sauvegardée hors ligne.
 Le premier installateur intégrant le feed doit être distribué manuellement, puis les versions
 suivantes sont vérifiées et téléchargées automatiquement par Orrbit.

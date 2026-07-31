@@ -3,9 +3,7 @@ name: Windows package
 on:
   pull_request:
     paths:
-      - "apps/desktop/src/main/**"
-      - "apps/desktop/resources/**"
-      - "apps/desktop/electron-builder.yml"
+      - "apps/desktop/**"
       - "packages/shared/**"
       - "scripts/desktop/**"
       - "scripts/security/**"
@@ -16,9 +14,7 @@ on:
     branches: [main]
     tags: ["v*"]
     paths:
-      - "apps/desktop/src/main/**"
-      - "apps/desktop/resources/**"
-      - "apps/desktop/electron-builder.yml"
+      - "apps/desktop/**"
       - "packages/shared/**"
       - "scripts/desktop/**"
       - "scripts/security/**"

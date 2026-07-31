@@ -82,3 +82,12 @@ Consequently the secure release command correctly blocks NSIS publication, and
 the signed installer lifecycle, Windows Sandbox install/uninstall matrix,
 published `0.1.1` feed, and installed `0.1.0 → 0.1.1` update proof remain
 pending. Do not publish the unsigned preflight artifact.
+
+The exact installed 0.1.0 package was also inspected without modification. It
+uses the canonical production feed, its RSA public-key fingerprint is
+`0cf776100ca4e443057895dedd217cea430cbbf35544ca5b3582528d9d38a8be`, and
+its API/data compatibility versions are both `1`. It requires the package
+signature, exact size and checksum, and valid Authenticode before execution.
+The current HTTP 404 is caused by an empty mounted VPS publication directory,
+not by a feed, key, Caddy, or updater incompatibility. No bootstrap installation
+is currently indicated.

@@ -53,12 +53,26 @@ function Stop-TestProcess([Diagnostics.Process]$Process) {
 }
 
 function Wait-Until([scriptblock]$Condition, [int]$TimeoutSeconds, [string]$Failure) {
+  $started = [DateTime]::UtcNow
   $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+  $lastObserved = "condition not checked"
+  Write-Host "Waiting: $Failure"
   do {
-    if (& $Condition) { return }
+    try {
+      $ready = [bool](& $Condition)
+      $lastObserved = "condition returned $ready"
+    } catch {
+      $ready = $false
+      $lastObserved = $_.Exception.Message
+    }
+    if ($ready) {
+      Write-Host "Ready after $([math]::Round(([DateTime]::UtcNow - $started).TotalSeconds, 1))s"
+      return
+    }
     Start-Sleep -Milliseconds 250
   } while ([DateTime]::UtcNow -lt $deadline)
-  throw $Failure
+  $elapsed = [math]::Round(([DateTime]::UtcNow - $started).TotalSeconds, 1)
+  throw "$Failure after ${elapsed}s. Last observed: $lastObserved"
 }
 
 function Get-PeMachine([string]$Path) {
@@ -115,8 +129,7 @@ try {
   $appProcess = Start-Process -FilePath $executable `
     -ArgumentList "--hidden", "--user-data-dir=`"$userDataDir`"" -PassThru
   Wait-Until { -not $appProcess.HasExited } 5 "Packaged application exited during launch"
-  Start-Sleep -Seconds 2
-  if ($appProcess.HasExited) { throw "Packaged application exited early" }
+  if ($appProcess.WaitForExit(2000)) { throw "Packaged application exited early" }
   Wait-Until { $null -ne (Find-StartupEntry $executable) } 10 `
     "Start-with-Windows registration was not created"
   $startupEntry = Find-StartupEntry $executable
