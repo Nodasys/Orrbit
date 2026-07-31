@@ -7,11 +7,19 @@ import {
   createDesktopManifest,
   formatReleaseSummary,
   nextPatchVersion,
+  normalizeReleaseFile,
   parseReleaseArgs,
   signDesktopManifest,
   validateInstallerEvidence,
   validatePublishedManifest,
 } from "./release.mjs";
+
+test("release-normalized manifests use the repository LF convention", () => {
+  assert.equal(
+    normalizeReleaseFile('{\r\n  "version": "0.1.3"\r\n}\r\n'),
+    '{\n  "version": "0.1.3"\n}\n',
+  );
+});
 
 test("release defaults to the next patch and optional notes override the default", () => {
   assert.deepEqual(parseReleaseArgs([], "1.2.3"), {
