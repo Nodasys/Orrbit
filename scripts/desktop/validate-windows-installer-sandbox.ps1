@@ -18,9 +18,14 @@ $resultDirectory = Join-Path ([IO.Path]::GetTempPath()) "OrrbitSandbox-$([Guid]:
 New-Item -ItemType Directory -Path $resultDirectory | Out-Null
 $configPath = Join-Path $resultDirectory "validation.wsb"
 $relativeInstaller = $installer.Substring($repoRoot.Length).TrimStart("\")
-$sandboxInstaller = "C:\Orrbit\$relativeInstaller"
-$sandboxEvidence = "C:\OrrbitResult\windows-installer-validation.json"
-$command = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Orrbit\scripts\desktop\validate-windows-installer-sandbox-run.ps1 -InstallerPath `"$sandboxInstaller`" -EvidencePath `"$sandboxEvidence`" -Channel $Channel -ResultDirectory C:\OrrbitResult"
+$expectedRelativeInstaller = "apps\desktop\release\$([IO.Path]::GetFileName($installer))"
+if ($relativeInstaller -ne $expectedRelativeInstaller) {
+  throw "The installer must be in apps/desktop/release"
+}
+@{ installer = [IO.Path]::GetFileName($installer); channel = $Channel } |
+  ConvertTo-Json -Compress |
+  Set-Content -LiteralPath (Join-Path $resultDirectory "request.json") -Encoding utf8
+$command = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Orrbit\scripts\desktop\validate-windows-installer-sandbox-run.ps1"
 $escapedRepo = [Security.SecurityElement]::Escape($repoRoot)
 $escapedResult = [Security.SecurityElement]::Escape($resultDirectory)
 $escapedCommand = [Security.SecurityElement]::Escape($command)

@@ -1,11 +1,5 @@
-param(
-  [Parameter(Mandatory = $true)][string]$InstallerPath,
-  [Parameter(Mandatory = $true)][string]$EvidencePath,
-  [ValidateSet("stable", "beta", "development")][string]$Channel = "stable",
-  [Parameter(Mandatory = $true)][string]$ResultDirectory
-)
-
 $ErrorActionPreference = "Stop"
+$ResultDirectory = "C:\OrrbitResult"
 function Wait-HostAcknowledgement {
   $deadline = [DateTime]::UtcNow.AddSeconds(30)
   $acknowledgement = Join-Path $ResultDirectory "host-acknowledged"
@@ -16,8 +10,18 @@ function Wait-HostAcknowledgement {
 }
 
 try {
+  $request = Get-Content -Raw -LiteralPath (Join-Path $ResultDirectory "request.json") |
+    ConvertFrom-Json
+  if ($request.installer -notmatch '^Orrbit-\d+\.\d+\.\d+-win-x64\.exe$') {
+    throw "Sandbox validation request contains an invalid installer name"
+  }
+  if ($request.channel -notin @("stable", "beta", "development")) {
+    throw "Sandbox validation request contains an invalid channel"
+  }
+  $installerPath = Join-Path "C:\Orrbit\apps\desktop\release" $request.installer
+  $evidencePath = Join-Path $ResultDirectory "windows-installer-validation.json"
   & "C:\Orrbit\scripts\desktop\validate-windows-installer.ps1" `
-    -InstallerPath $InstallerPath -EvidencePath $EvidencePath -Channel $Channel
+    -InstallerPath $installerPath -EvidencePath $evidencePath -Channel $request.channel
   Set-Content -LiteralPath (Join-Path $ResultDirectory "success") -Value "ok" -NoNewline
   Wait-HostAcknowledgement
 } catch {
