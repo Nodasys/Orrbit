@@ -1,9 +1,7 @@
 appId: com.nodasys.orrbit
 productName: Orrbit
 copyright: Copyright © Orrbit
-# Monorepo: electron is hoisted to the repo root.
 electronVersion: 43.2.0
-electronDist: ../../node_modules/electron/dist
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
 protocols:
   - name: Orrbit

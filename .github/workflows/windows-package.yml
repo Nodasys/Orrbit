@@ -1,0 +1,96 @@
+name: Windows package
+
+on:
+  pull_request:
+    paths:
+      - "apps/desktop/src/main/**"
+      - "apps/desktop/resources/**"
+      - "apps/desktop/electron-builder.yml"
+      - "packages/shared/**"
+      - "scripts/desktop/**"
+      - "scripts/security/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/windows-package.yml"
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths:
+      - "apps/desktop/src/main/**"
+      - "apps/desktop/resources/**"
+      - "apps/desktop/electron-builder.yml"
+      - "packages/shared/**"
+      - "scripts/desktop/**"
+      - "scripts/security/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/windows-package.yml"
+  workflow_dispatch:
+    inputs:
+      public_release:
+        description: Require trusted Authenticode validation
+        required: true
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  windows-package:
+    name: Windows installer lifecycle
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      ORRBIT_PUBLIC_RELEASE: ${{ ((startsWith(github.ref, 'refs/tags/') && !contains(github.ref_name, '-')) || inputs.public_release == true) && 'true' || 'false' }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Build shared types
+        run: npm run build:shared
+      - name: Run secure storage and update compatibility tests
+        run: npm run test:desktop-reliability
+      - name: Check signing readiness
+        env:
+          WIN_CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
+        run: npm run desktop:signing-readiness
+      - name: Build NSIS installer
+        env:
+          WIN_CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_KEY_PASSWORD }}
+        run: npm run dist:win --workspace @orrbit/desktop
+      - name: Verify package boundaries
+        run: npm run security:package-boundary:check
+      - name: Validate Windows installer lifecycle
+        shell: pwsh
+        run: ./scripts/desktop/validate-windows-installer.ps1
+      - name: Upload failed installer evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer-failure-${{ github.run_id }}
+          path: apps/desktop/release/windows-installer-validation.json
+          if-no-files-found: ignore
+          retention-days: 3
+      - name: Upload installer for manual or tag builds
+        if: success() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer-${{ github.run_id }}
+          path: |
+            apps/desktop/release/*.exe
+            apps/desktop/release/windows-installer-validation.json
+          if-no-files-found: error
+          retention-days: 7
