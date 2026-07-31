@@ -49,13 +49,17 @@ try {
   $errorPath = Join-Path $resultDirectory "error.txt"
   $lastObserved = "Windows Sandbox started"
   while ([DateTime]::UtcNow -lt $deadline) {
-    if (Test-Path -LiteralPath $errorPath) { throw (Get-Content -Raw -LiteralPath $errorPath) }
+    if (Test-Path -LiteralPath $errorPath) {
+      Set-Content -LiteralPath (Join-Path $resultDirectory "host-acknowledged") -Value "ok" -NoNewline
+      throw (Get-Content -Raw -LiteralPath $errorPath)
+    }
     if (Test-Path -LiteralPath $successPath) {
       if (-not (Test-Path -LiteralPath (Join-Path $resultDirectory "windows-installer-validation.json"))) {
         throw "Sandbox completed without validation evidence"
       }
       Copy-Item -LiteralPath (Join-Path $resultDirectory "windows-installer-validation.json") `
         -Destination $EvidencePath -Force
+      Set-Content -LiteralPath (Join-Path $resultDirectory "host-acknowledged") -Value "ok" -NoNewline
       Write-Host "Windows Sandbox installer lifecycle validation passed."
       return
     }
@@ -75,4 +79,3 @@ try {
     Remove-Item -LiteralPath $resultDirectory -Recurse -Force
   }
 }
-
