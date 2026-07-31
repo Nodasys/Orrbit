@@ -47,6 +47,10 @@ export function nextPatchVersion(current) {
   return `${match[1]}.${match[2]}.${Number(match[3]) + 1}`;
 }
 
+export function normalizeReleaseFile(value) {
+  return value.replace(/\r\n?/g, "\n");
+}
+
 export function parseReleaseArgs(argv, currentVersion) {
   let version = null;
   let notes = null;
@@ -536,6 +540,9 @@ export async function main(argv = process.argv.slice(2)) {
       "--no-git-tag-version",
       "--ignore-scripts",
     ]);
+    for (const path of [rootPackagePath, desktopPackagePath, packageLockPath]) {
+      await writeFile(path, normalizeReleaseFile(await readFile(path, "utf8")));
+    }
     await writeFile(versionPath, `${options.version}\n`);
     assertVersionSources({
       rootPackage: JSON.parse(await readFile(rootPackagePath, "utf8")).version,
