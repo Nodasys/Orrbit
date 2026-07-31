@@ -21,7 +21,6 @@ const validationEvidencePath = join(
   "windows-installer-validation.json",
 );
 const defaultPrivateKeyPath = join(homedir(), ".orrbit", "desktop-update-private.pem");
-const npm = process.platform === "win32" ? "npm.cmd" : "npm";
 const semverPattern = /^(\d+)\.(\d+)\.(\d+)$/;
 
 export function nextPatchVersion(current) {
@@ -115,7 +114,6 @@ function run(command, args, options = {}) {
     const child = spawn(command, args, {
       cwd: repoRoot,
       env: process.env,
-      shell: process.platform === "win32" && command.endsWith(".cmd"),
       stdio: options.capture ? ["ignore", "pipe", "inherit"] : "inherit",
       windowsHide: true,
     });
@@ -129,6 +127,13 @@ function run(command, args, options = {}) {
       else reject(new Error(`${command} exited with code ${code}`));
     });
   });
+}
+
+function runNpm(args) {
+  if (process.platform !== "win32") return run("npm", args);
+  const npmCli = process.env.npm_execpath?.trim();
+  if (!npmCli) throw new Error("Run desktop releases through npm run release");
+  return run(process.execPath, [npmCli, ...args]);
 }
 
 async function sha256File(path) {
@@ -262,21 +267,21 @@ export async function main(argv = process.argv.slice(2)) {
   if (!process.env.WIN_CSC_KEY_PASSWORD && process.env.WINDOWS_CSC_KEY_PASSWORD) {
     process.env.WIN_CSC_KEY_PASSWORD = process.env.WINDOWS_CSC_KEY_PASSWORD;
   }
-  await run(npm, ["run", "desktop:signing-readiness"]);
-  await run(npm, ["run", "validate"]);
+  await runNpm(["run", "desktop:signing-readiness"]);
+  await runNpm(["run", "validate"]);
   const originalDesktopPackage = await readFile(desktopPackagePath);
   const originalPackageLock = await readFile(packageLockPath);
   const temporaryDir = await mkdtemp(join(tmpdir(), "orrbit-release-"));
   let published = false;
   try {
-    await run(npm, [
+    await runNpm([
       "version",
       options.version,
       "--workspace",
       "@orrbit/desktop",
       "--no-git-tag-version",
     ]);
-    await run(npm, ["run", "dist:win", "--workspace", "@orrbit/desktop"]);
+    await runNpm(["run", "dist:win", "--workspace", "@orrbit/desktop"]);
 
     const installerPath = join(
       repoRoot,
@@ -286,7 +291,7 @@ export async function main(argv = process.argv.slice(2)) {
       `Orrbit-${options.version}-win-x64.exe`,
     );
     await stat(installerPath);
-    await run(npm, ["run", "desktop:validate-installer", "--", "-InstallerPath", installerPath]);
+    await runNpm(["run", "desktop:validate-installer", "--", "-InstallerPath", installerPath]);
 
     const packageSizeBytes = (await stat(installerPath)).size;
     const sha256 = await sha256File(installerPath);
