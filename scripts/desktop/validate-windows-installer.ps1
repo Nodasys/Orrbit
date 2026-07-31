@@ -26,6 +26,15 @@ $installDir = Join-Path ([IO.Path]::GetTempPath()) "OrrbitInstaller-$suffix"
 $userDataDir = Join-Path ([IO.Path]::GetTempPath()) "OrrbitData-$suffix"
 $marker = Join-Path $userDataDir "validation-marker.txt"
 $protocolBackup = Join-Path ([IO.Path]::GetTempPath()) "OrrbitProtocol-$suffix.reg"
+$existingInstall = Join-Path $env:LOCALAPPDATA "Programs\Orrbit\Orrbit.exe"
+$existingRegistration = Get-ChildItem `
+  "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall" `
+  -ErrorAction SilentlyContinue |
+  Where-Object { (Get-ItemProperty $_.PSPath).DisplayName -eq "Orrbit" } |
+  Select-Object -First 1
+if ((Test-Path -LiteralPath $existingInstall) -or $existingRegistration) {
+  throw "An existing Orrbit installation was found in this Windows profile. Run installer lifecycle validation in Windows Sandbox or another clean Windows profile."
+}
 $hadProtocol = Test-Path "HKCU:\Software\Classes\orrbit"
 if ($hadProtocol) {
   & reg.exe export "HKCU\Software\Classes\orrbit" $protocolBackup /y | Out-Null

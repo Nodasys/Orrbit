@@ -12,7 +12,10 @@ npm run desktop:validate-installer
 
 The validator installs into a unique temporary directory and uses an isolated
 user-data directory. It preserves and restores any existing development
-`orrbit://` and startup registration.
+`orrbit://` and startup registration. It refuses to run when Orrbit is already
+installed in the current Windows profile because NSIS product registration is
+not isolated by a custom install directory; use Windows Sandbox or a clean
+Windows profile for that case.
 
 ## Evidence from 2026-07-29
 
