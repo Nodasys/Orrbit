@@ -97,8 +97,19 @@ try {
     ForEach-Object {
       $_.CloseMainWindow() | Out-Null
       if (-not $_.WaitForExit(10000)) { Stop-Process -Id $_.Id -Force }
-    }
+  }
   if (Test-Path -LiteralPath $resultDirectory) {
-    Remove-Item -LiteralPath $resultDirectory -Recurse -Force
+    $cleanupDeadline = [DateTime]::UtcNow.AddSeconds(15)
+    do {
+      try {
+        Remove-Item -LiteralPath $resultDirectory -Recurse -Force
+        break
+      } catch {
+        Start-Sleep -Seconds 1
+      }
+    } while ([DateTime]::UtcNow -lt $cleanupDeadline)
+    if (Test-Path -LiteralPath $resultDirectory) {
+      Write-Warning "Sandbox result directory remains locked: $resultDirectory"
+    }
   }
 }
