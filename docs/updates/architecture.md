@@ -1,4 +1,8 @@
-# Orrbit Update System Architecture
+# Orrbit instance update system architecture
+
+This document covers self-hosted instance packages, primarily Raspberry Pi.
+Windows application releases use a separate feed and are documented in
+[desktop-releases.md](./desktop-releases.md).
 
 Orrbit updates are managed by a dedicated **update worker** service that runs alongside the API. The desktop settings UI talks only to the API; the API proxies narrowly scoped operations to the worker using a shared internal token.
 

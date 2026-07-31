@@ -146,6 +146,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ${ORRBIT_DATA_DIR}/caddy/data:/data
       - ${ORRBIT_DATA_DIR}/caddy/config:/config
+      - ${ORRBIT_DATA_DIR}/desktop-updates:/srv/desktop-updates:ro
     networks: [app]
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:2019/config/"]

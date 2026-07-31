@@ -63,6 +63,34 @@ Les cinq dernières releases sont conservées. Une migration de base n'est jamai
 automatiquement : en cas d'échec, l'image précédente revient, la base reste intacte et le
 script signale qu'il faut vérifier la compatibilité.
 
+## Release de l'application Windows
+
+La procédure complète et ses garanties sont décrites dans
+[`docs/updates/desktop-releases.md`](./updates/desktop-releases.md).
+
+Une fois le certificat Authenticode configuré dans `WIN_CSC_LINK` et son mot de passe dans
+`WIN_CSC_KEY_PASSWORD`, une release stable complète se fait depuis un dépôt propre :
+
+```powershell
+npm run release
+npm run release -- "Corrections et améliorations"
+npm run release -- 0.2.0 "Version majeure"
+```
+
+Sans version, la commande incrémente le patch. Les notes sont facultatives. Elle exécute les
+validations, construit et valide l'installateur x64 signé, crée le manifeste signé, transfère
+les deux fichiers atomiquement vers `/opt/orrbit/data/desktop-updates`, puis vérifie le feed
+HTTPS public. La clé privée de manifeste est conservée uniquement dans
+`%USERPROFILE%\.orrbit\desktop-update-private.pem` ; elle doit être sauvegardée hors ligne.
+Le premier installateur intégrant le feed doit être distribué manuellement, puis les versions
+suivantes sont vérifiées et téléchargées automatiquement par Orrbit.
+
+Le `update-worker` décrit dans `docs/updates/` installe les paquets `.tar.gz`
+des instances auto-hébergées, notamment Raspberry Pi. Il n'est volontairement
+pas utilisé pour remplacer le backend central : les mises à jour du VPS passent
+par `deploy/vps/deploy.ps1`, avec sauvegarde, healthchecks et rollback de la
+release applicative.
+
 ## Exploitation
 
 Définir une fois les raccourcis dans une session SSH :

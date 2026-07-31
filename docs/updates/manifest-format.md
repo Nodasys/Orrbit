@@ -1,6 +1,10 @@
-# Update manifest format
+# Instance update manifest format
 
-Manifests describe a single Orrbit release. They are validated with `updateManifestSchema` in `@orrbit/shared`.
+These manifests describe `.tar.gz` releases for self-hosted instances. They are
+validated with `updateManifestSchema` in `@orrbit/shared`.
+
+The Windows desktop feed uses a different RSA-signed manifest documented in
+[desktop-releases.md](./desktop-releases.md).
 
 ## Example
 
@@ -22,10 +26,6 @@ Manifests describe a single Orrbit release. They are validated with `updateManif
   "fullSystemRestartRequired": false,
   "migrations": [],
   "minimumFreeStorageBytes": 536870912,
-  "compatibilityVersion": 1,
-  "dataCompatibilityVersion": 1,
-  "platform": "win32",
-  "arch": "x64",
   "signature": {
     "algorithm": "ed25519",
     "publicKeyId": "release-2026",
@@ -55,16 +55,6 @@ Manifests describe a single Orrbit release. They are validated with `updateManif
 | `migrations` | no | Irreversible migrations must set `reversible: false` |
 | `signature` | no | Ed25519 signature over the package SHA-256 digest |
 | `minimumFreeStorageBytes` | no | Default 512 MiB |
-| `compatibilityVersion` | desktop release | Must match `ORRBIT_API_COMPATIBILITY_VERSION` |
-| `dataCompatibilityVersion` | desktop release | Must match the installed local-data format for rollback safety |
-| `platform` | desktop release | Electron platform, for example `win32` |
-| `arch` | desktop release | Electron architecture, for example `x64` |
-
-For packaged Windows desktop releases, `signature` is supplied as the base64
-RSA/SHA-256 signature string expected by the desktop client. The `.exe` must
-also carry a Windows Authenticode signature trusted by the machine. Development
-feeds may omit these only when Electron is not packaged.
-
 ## Manifest providers
 
 Configure via environment:

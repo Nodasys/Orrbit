@@ -1,10 +1,13 @@
 # Update troubleshooting
 
-## Settings shows "Application updates are not available"
+## Instance settings shows "Application updates are not available"
 
 - Ensure the update worker is running: `npm run dev:updater` or `docker compose up update-worker`
 - Verify `UPDATER_BASE_URL` and `UPDATER_INTERNAL_TOKEN` match between API and worker
 - Check worker logs at `data/update/logs/update.log`
+
+This section concerns self-hosted instance packages. For the Windows application
+feed, see [desktop-releases.md](./desktop-releases.md).
 
 ## Check for updates fails
 
