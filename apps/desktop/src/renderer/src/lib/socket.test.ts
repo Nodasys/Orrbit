@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DmRoomSubscriptions } from "./socket-subscriptions.js";
+import { canReuseSocket } from "./socket.js";
+
+test("reuses an in-flight or connected socket for the same session token", () => {
+  assert.equal(canReuseSocket("token", "connecting", "token"), true);
+  assert.equal(canReuseSocket("token", "connected", "token"), true);
+  assert.equal(canReuseSocket("token", "error", "token"), false);
+  assert.equal(canReuseSocket("old", "connected", "new"), false);
+});
 
 test("DM room intent survives reconnects and is removed on leave or logout", () => {
   const rooms = new DmRoomSubscriptions();

@@ -109,7 +109,7 @@ export function App() {
     if (status === "authenticated") {
       flushPendingActivation();
       const startup = useStartupStore.getState();
-      if (!startup.bootstrap?.configured) {
+      if (startup.bootstrap && !startup.bootstrap.configured) {
         useStartupStore.setState({
           phase: "instance_not_configured",
           route: startup.explicitRoute === "setup" ? "setup" : "unconfigured",

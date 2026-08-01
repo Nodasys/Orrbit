@@ -32,6 +32,10 @@ interface AuthState {
   approvalPending: UserDTO | null;
   login2faChallenge: Login2faChallenge | null;
   bootstrap: () => Promise<void>;
+  restoreSessionVault: (
+    signal?: AbortSignal,
+  ) => Promise<"account_required" | "unauthenticated" | "unreachable">;
+  loadRestoredAccount: (signal?: AbortSignal) => Promise<"authenticated" | "unauthenticated">;
   tryRestoreSession: (
     onLoadingAccount?: () => void,
   ) => Promise<"authenticated" | "unauthenticated" | "unreachable">;
@@ -46,11 +50,10 @@ interface AuthState {
   clearLogin2faChallenge: () => void;
 }
 
-/** Apply an authenticated session: wire API tokens and connect the socket. */
+/** Apply API credentials. The authenticated runtime owns the single Socket.IO connection. */
 function activateSession(session: OrrbitSession): void {
   if (!session.accessToken) return;
   api.setTokens({ accessToken: session.accessToken, sessionId: session.sessionId });
-  void connectionManager.handleAuthenticated(session.accessToken);
 }
 
 function applyAuthResult(result: {
@@ -96,32 +99,34 @@ export const useAuthStore = create<AuthState>((set, get) => {
     approvalPending: null,
     login2faChallenge: null,
 
-    async tryRestoreSession(onLoadingAccount) {
-      const session = await withStartupTimeout(
-        window.orrbit.session.restore(),
-        25_000,
-        "restoring_session",
-      );
+    async restoreSessionVault(signal) {
+      const session = await window.orrbit.session.restore();
+      signal?.throwIfAborted();
       if (!session) {
-        set({ status: "unauthenticated" });
+        set({ status: "unauthenticated", user: null, sessionId: null });
         return "unauthenticated";
       }
       activateSession(session);
-      set({ sessionId: session.sessionId, status: "loading" });
+      set({ sessionId: session.sessionId, status: "loading", user: session.user });
       if (!session.accessToken) {
         set({ status: "authenticated", user: session.user });
         return "unreachable";
       }
+      return "account_required";
+    },
 
+    async loadRestoredAccount(signal) {
       try {
-        onLoadingAccount?.();
-        const user = await api.me(AbortSignal.timeout(20_000));
+        const user = await api.me(signal);
+        signal?.throwIfAborted();
         set({ status: "authenticated", user });
         await window.orrbit.session.updateUser(user);
+        signal?.throwIfAborted();
         return "authenticated";
       } catch (err) {
+        signal?.throwIfAborted();
         if (isNetworkError(err)) {
-          set({ status: "authenticated", user: session.user });
+          set({ status: "authenticated" });
           return "authenticated";
         }
         await window.orrbit.session.clear();
@@ -131,36 +136,19 @@ export const useAuthStore = create<AuthState>((set, get) => {
       }
     },
 
-    async bootstrap() {
-      const session = await window.orrbit.session.restore();
-      if (!session) {
-        set({ status: "unauthenticated" });
-        return;
-      }
-      activateSession(session);
-      set({ sessionId: session.sessionId });
-      if (!session.accessToken) {
-        set({ status: "authenticated", user: session.user });
-        return;
-      }
+    async tryRestoreSession(onLoadingAccount) {
+      const restored = await withStartupTimeout(
+        get().restoreSessionVault(),
+        25_000,
+        "restoring_session",
+      );
+      if (restored !== "account_required") return restored;
+      onLoadingAccount?.();
+      return get().loadRestoredAccount(AbortSignal.timeout(20_000));
+    },
 
-      try {
-        const user = await api.me();
-        set({ status: "authenticated", user });
-        await window.orrbit.session.updateUser(user);
-      } catch (err) {
-        if (isNetworkError(err)) {
-          set({ status: "authenticated", user: session.user });
-          return;
-        }
-        await window.orrbit.session.clear();
-        connectionManager.handleLoggedOut();
-        set({
-          status: "unauthenticated",
-          user: null,
-          sessionId: null,
-        });
-      }
+    async bootstrap() {
+      await get().tryRestoreSession();
     },
 
     async login(input) {

@@ -45,9 +45,13 @@ function isBootstrapPayload(value: unknown): value is InstanceBootstrapDTO {
 export async function probeInstance(
   apiBaseUrl: string,
   timeoutMs = DEFAULT_TIMEOUT_MS,
+  cancellationSignal?: AbortSignal,
 ): Promise<InstanceProbeResult> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  const signal = cancellationSignal
+    ? AbortSignal.any([controller.signal, cancellationSignal])
+    : controller.signal;
 
   try {
     const response = await fetch(`${apiBaseUrl.replace(/\/+$/, "")}/instance/bootstrap`, {
@@ -61,7 +65,7 @@ export async function probeInstance(
         "x-local-data-schema-version": String(config.localDataSchemaVersion),
         "x-client-capabilities": config.clientCapabilities.join(","),
       },
-      signal: controller.signal,
+      signal,
     });
 
     if (!response.ok) {
@@ -111,12 +115,28 @@ export async function probeInstance(
 
     return { ok: true, bootstrap };
   } catch (error) {
+    if (cancellationSignal?.aborted) throw error;
     if (error instanceof DOMException && error.name === "AbortError") {
       return { ok: false, code: "timeout", message: "Orrbit could not reach this instance." };
     }
     return { ok: false, code: "network", message: "Orrbit could not reach this instance." };
   } finally {
     window.clearTimeout(timer);
+  }
+}
+
+export function isLocalInstanceAddress(address: string): boolean {
+  try {
+    const hostname = new URL(address).hostname.toLowerCase();
+    return (
+      ["localhost", "127.0.0.1", "::1"].includes(hostname) ||
+      hostname.endsWith(".local") ||
+      /^10\./.test(hostname) ||
+      /^192\.168\./.test(hostname) ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(hostname)
+    );
+  } catch {
+    return false;
   }
 }
 

@@ -197,10 +197,13 @@ export type StartupDiagnosticStage =
   | "preload_ready"
   | "renderer_startup"
   | "loading_configuration"
-  | "connecting_to_instance"
+  | "checking_instance"
   | "checking_compatibility"
   | "restoring_session"
+  | "refreshing_session"
   | "loading_account"
+  | "connecting_realtime"
+  | "synchronizing_messages"
   | "loading_workspaces"
   | "preparing_local_data"
   | "application_shell"
@@ -209,9 +212,16 @@ export type StartupDiagnosticStage =
 export interface StartupDiagnosticEvent {
   process: "preload" | "renderer";
   stage: StartupDiagnosticStage;
-  outcome: "started" | "succeeded" | "failed" | "timed_out";
+  outcome: "started" | "succeeded" | "failed" | "timed_out" | "cancelled";
   durationMs: number;
   errorCategory?: string;
+  attemptId?: number;
+  operationId?: number;
+  callSite?: string;
+  transport?: "http" | "socket_io" | "local_storage" | "ipc";
+  destinationHostname?: string;
+  endpointCategory?: string;
+  cancellationReason?: string;
 }
 
 export interface E2eeFoundationStatus {

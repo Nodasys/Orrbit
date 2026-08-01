@@ -12,12 +12,23 @@ import { DmRoomSubscriptions } from "./socket-subscriptions.js";
 
 type SocketBinder = (socket: Socket, generation: number) => () => void;
 
+export function canReuseSocket(
+  currentAccessToken: string | null,
+  state: SocketState,
+  nextAccessToken: string,
+): boolean {
+  return (
+    currentAccessToken === nextAccessToken && (state === "connecting" || state === "connected")
+  );
+}
+
 /**
  * Wraps the Socket.IO client. Connection retries are owned by the centralized
  * connection manager — not Socket.IO's built-in reconnection loop.
  */
 class SocketManager {
   private socket: Socket | null = null;
+  private accessToken: string | null = null;
   private generation = 0;
   private state: SocketState = "disconnected";
   private stateListeners = new Set<(state: SocketState) => void>();
@@ -37,7 +48,11 @@ class SocketManager {
   }
 
   connect(accessToken: string): Socket {
+    if (this.socket && canReuseSocket(this.accessToken, this.state, accessToken)) {
+      return this.socket;
+    }
     this.generation += 1;
+    this.accessToken = accessToken;
 
     for (const entry of this.binders.values()) {
       entry.cleanup?.();
@@ -96,6 +111,7 @@ class SocketManager {
     this.socket?.removeAllListeners();
     this.socket?.disconnect();
     this.socket = null;
+    this.accessToken = null;
     if (clearSubscriptions) this.dmRooms.clear();
     this.setState("disconnected");
   }

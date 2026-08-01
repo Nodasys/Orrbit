@@ -72,6 +72,13 @@ The main process writes sanitized JSON-lines lifecycle logs:
 - production debug entries are disabled unless temporary verbose diagnostics is active;
 - verbose diagnostics automatically expires after 30 minutes and uses the same redaction boundary.
 
+Startup operation entries include monotonic attempt and operation IDs, a bounded
+call-site label, HTTP/Socket.IO/IPC/local-storage transport, sanitized hostname,
+endpoint category, outcome, duration, and cancellation reason. They never include
+query strings, request bodies, cookies, or credentials. Stage changes no longer
+infer that the preceding operation succeeded; each operation records its own
+actual completion.
+
 Heartbeat, presence payloads, message payloads, notification text, credentials, and attachment names are not logged.
 
 ## Runtime resource policies

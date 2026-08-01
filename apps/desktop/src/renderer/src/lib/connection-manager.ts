@@ -81,6 +81,7 @@ class ConnectionManager {
   private started = false;
   private recoveryPromise: Promise<boolean> | null = null;
   private activeRecoveryAttemptId = 0;
+  private nextDiagnosticOperationId = 0;
   private cleanupFns: Array<() => void> = [];
 
   getState(): ConnectionSnapshot {
@@ -99,7 +100,7 @@ class ConnectionManager {
   }
 
   start(): () => void {
-    if (this.started) return () => this.stop();
+    if (this.started) return () => undefined;
     this.started = true;
 
     const onOnline = () => {
@@ -175,6 +176,7 @@ class ConnectionManager {
 
   stop(): void {
     this.started = false;
+    this.activeRecoveryAttemptId += 1;
     this.cancelRetryTimer();
     for (const cleanup of this.cleanupFns) cleanup();
     this.cleanupFns = [];
@@ -195,10 +197,8 @@ class ConnectionManager {
   }
 
   async handleAuthenticated(accessToken: string): Promise<void> {
-    socketManager.connect(accessToken);
-    if (this.started) {
-      await this.recover("auth-token", true);
-    }
+    if (!this.started || !accessToken) return;
+    await this.recover("auth-token");
   }
 
   handleLoggedOut(): void {
@@ -284,12 +284,28 @@ class ConnectionManager {
       }
       this.patch({ sessionValid: true });
 
-      socketManager.connect(token);
-      await this.waitForSocketConnected(attemptId);
+      await this.diagnosticOperation(
+        attemptId,
+        "connecting_realtime",
+        "socket_io",
+        "connectionManager.connectRealtime",
+        "realtime_handshake",
+        async () => {
+          socketManager.connect(token);
+          await this.waitForSocketConnected(attemptId);
+        },
+      );
       if (attemptId !== this.activeRecoveryAttemptId) return false;
 
       this.patch({ phase: "synchronizing", socketConnected: true });
-      await withTimeout(this.runRecoveryHooks(attemptId), SYNC_TIMEOUT_MS, "Synchronization");
+      await this.diagnosticOperation(
+        attemptId,
+        "synchronizing_messages",
+        "socket_io",
+        "connectionManager.runRecoveryHooks",
+        "realtime_recovery",
+        () => withTimeout(this.runRecoveryHooks(attemptId), SYNC_TIMEOUT_MS, "Synchronization"),
+      );
       if (attemptId !== this.activeRecoveryAttemptId) return false;
 
       this.patch({
@@ -342,7 +358,10 @@ class ConnectionManager {
 
   private async ensureSession(): Promise<string | null> {
     const token = api.getAccessToken();
-    if (!token) return null;
+    if (!token) {
+      const refreshed = await api.refreshSession();
+      return refreshed ? api.getAccessToken() : null;
+    }
 
     try {
       await withTimeout(api.me(), API_HEALTH_TIMEOUT_MS, "Session validation");
@@ -381,6 +400,51 @@ class ConnectionManager {
     for (const hook of this.recoveryHooks) {
       if (attemptId !== this.activeRecoveryAttemptId) return;
       await hook();
+    }
+  }
+
+  private async diagnosticOperation(
+    attemptId: number,
+    stage: "connecting_realtime" | "synchronizing_messages",
+    transport: "socket_io",
+    callSite: string,
+    endpointCategory: string,
+    work: () => Promise<void>,
+  ): Promise<void> {
+    const operationId = ++this.nextDiagnosticOperationId;
+    const startedAt = performance.now();
+    const destinationHostname = (() => {
+      try {
+        return new URL(config.socketUrl).hostname;
+      } catch {
+        return undefined;
+      }
+    })();
+    const log = (
+      outcome: "started" | "succeeded" | "failed" | "timed_out",
+      errorCategory?: string,
+    ) =>
+      void window.orrbit.diagnostics.logStartup({
+        process: "renderer",
+        stage,
+        outcome,
+        durationMs: outcome === "started" ? 0 : performance.now() - startedAt,
+        errorCategory,
+        attemptId,
+        operationId,
+        callSite,
+        transport,
+        destinationHostname,
+        endpointCategory,
+      });
+    log("started");
+    try {
+      await work();
+      log("succeeded");
+    } catch (error) {
+      const timedOut = error instanceof Error && error.message.toLowerCase().includes("timed out");
+      log(timedOut ? "timed_out" : "failed", timedOut ? "STARTUP_STAGE_TIMEOUT" : "STARTUP_FAILED");
+      throw error;
     }
   }
 
