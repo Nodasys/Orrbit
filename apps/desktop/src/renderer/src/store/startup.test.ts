@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { InstanceBootstrapDTO } from "@orrbit/shared";
 import { resolveDeepLinkRoute } from "../lib/startup-routing.js";
+import { isLocalInstanceAddress } from "../lib/instance-probe.js";
 
 const bootstrap: InstanceBootstrapDTO = {
   product: "orrbit",
@@ -40,4 +41,11 @@ describe("startup deep-link guards", () => {
       "unconfigured",
     );
   });
+});
+
+test("derives retry locality from the URL instead of stale profile metadata", () => {
+  assert.equal(isLocalInstanceAddress("https://vmi3475237.contaboserver.net"), false);
+  assert.equal(isLocalInstanceAddress("http://localhost:4000"), true);
+  assert.equal(isLocalInstanceAddress("http://orrbit.local:4000"), true);
+  assert.equal(isLocalInstanceAddress("http://192.168.1.20:4000"), true);
 });

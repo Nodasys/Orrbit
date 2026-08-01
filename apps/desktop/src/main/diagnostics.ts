@@ -310,6 +310,13 @@ export function registerDiagnosticsHandlers(ipcMain: IpcMain): void {
         outcome: input.outcome,
         durationMs: input.durationMs,
         errorCategory: input.errorCategory ?? null,
+        attemptId: input.attemptId ?? null,
+        operationId: input.operationId ?? null,
+        callSite: input.callSite ?? null,
+        transport: input.transport ?? null,
+        destinationHostname: input.destinationHostname ?? null,
+        endpointCategory: input.endpointCategory ?? null,
+        cancellationReason: input.cancellationReason ?? null,
       },
     );
   });
@@ -322,16 +329,28 @@ const STARTUP_STAGES = new Set([
   "preload_ready",
   "renderer_startup",
   "loading_configuration",
-  "connecting_to_instance",
+  "checking_instance",
   "checking_compatibility",
   "restoring_session",
+  "refreshing_session",
   "loading_account",
+  "connecting_realtime",
+  "synchronizing_messages",
   "loading_workspaces",
   "preparing_local_data",
   "application_shell",
   "ready",
 ]);
-const STARTUP_OUTCOMES = new Set(["started", "succeeded", "failed", "timed_out"]);
+const STARTUP_OUTCOMES = new Set(["started", "succeeded", "failed", "timed_out", "cancelled"]);
+const STARTUP_TRANSPORTS = new Set(["http", "socket_io", "local_storage", "ipc"]);
+
+function isOptionalBoundedString(value: unknown, maxLength = 100): boolean {
+  return value === undefined || (typeof value === "string" && value.length <= maxLength);
+}
+
+function isOptionalPositiveInteger(value: unknown): boolean {
+  return value === undefined || (Number.isInteger(value) && Number(value) > 0);
+}
 
 function isStartupDiagnosticEvent(value: unknown): value is StartupDiagnosticEvent {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
@@ -344,7 +363,13 @@ function isStartupDiagnosticEvent(value: unknown): value is StartupDiagnosticEve
     Number.isFinite(event.durationMs) &&
     event.durationMs >= 0 &&
     event.durationMs <= 120_000 &&
-    (event.errorCategory === undefined ||
-      (typeof event.errorCategory === "string" && event.errorCategory.length <= 100))
+    isOptionalBoundedString(event.errorCategory) &&
+    isOptionalPositiveInteger(event.attemptId) &&
+    isOptionalPositiveInteger(event.operationId) &&
+    isOptionalBoundedString(event.callSite) &&
+    (event.transport === undefined || STARTUP_TRANSPORTS.has(String(event.transport))) &&
+    isOptionalBoundedString(event.destinationHostname, 253) &&
+    isOptionalBoundedString(event.endpointCategory) &&
+    isOptionalBoundedString(event.cancellationReason)
   );
 }

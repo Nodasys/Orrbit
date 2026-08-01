@@ -19,6 +19,7 @@ export function ConnectionErrorView() {
     phase,
     failedStage,
     errorCode,
+    probing,
   } = useStartupStore();
 
   const title =
@@ -66,7 +67,7 @@ export function ConnectionErrorView() {
             })}
           </p>
         )}
-        <Button className="w-full" onClick={() => void retryDetection()}>
+        <Button className="w-full" loading={probing} onClick={() => void retryDetection()}>
           {t("startup.actions.retryConnection")}
         </Button>
         <Button className="w-full" variant="subtle" onClick={() => void switchInstance()}>

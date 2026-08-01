@@ -18,15 +18,25 @@ restoration result, pending validated deep link, startup phase, and resulting
 route. Duplicate initialization calls share one in-flight operation. The route is
 derived from authoritative backend state rather than renderer local storage.
 
+The startup coordinator assigns a monotonic attempt ID and operation ID, cancels
+replaced attempts, and ignores stale completion handlers. Each bounded operation
+records a privacy-safe call site, transport, destination hostname, endpoint
+category, outcome, duration, timeout, or cancellation reason. Local retry
+eligibility is derived from the normalized instance hostname rather than trusting
+legacy `isLocal` profile metadata.
+
 Packaged startup records privacy-safe stage events for configuration loading,
-instance connection, compatibility, session restoration, account loading, local
-data preparation, workspace loading, and shell mount. IPC stages are bounded to
-5 seconds, account/session network work to 20–25 seconds, and instance detection
-to a 45-second overall deadline. A timeout or exception invalidates the active
-attempt and opens the recovery view; it can never leave the loading route active
-indefinitely. The recovery view reuses the existing rotating diagnostics,
-safe-mode restart, and disposable-cache repair paths and never clears sessions,
-drafts, the outbox, or account data implicitly.
+server checking, compatibility, session restoration, account loading, local data
+preparation, workspace loading, real-time connection, synchronization, and shell
+mount. IPC stages are bounded to 5 seconds, account/session network work to 20–25
+seconds, and local instance detection to a 45-second overall deadline. Socket.IO
+starts only after the authenticated shell is available; a delayed real-time
+connection degrades and retries independently instead of blocking the HTTP-ready
+interface. A timeout or exception invalidates the active attempt and opens the
+recovery view; it can never leave the loading route active indefinitely. The
+recovery view reuses the existing rotating diagnostics, safe-mode restart, and
+disposable-cache repair paths and never clears sessions, drafts, the outbox, or
+account data implicitly.
 
 ```mermaid
 flowchart LR

@@ -9,6 +9,7 @@ import type {
 import { config, setRuntimeEndpoints } from "../lib/config.js";
 import {
   localDiscoveryCandidates,
+  isLocalInstanceAddress,
   normalizeInstanceAddress,
   probeInstance,
   type InstanceProbeResult,
@@ -26,9 +27,14 @@ import { useAuthStore } from "./auth.js";
 import {
   StartupTimeoutError,
   startupErrorCategory,
-  withStartupTimeout,
   type StartupStage,
 } from "../lib/startup-control.js";
+import {
+  type StartupAttempt,
+  StartupCancelledError,
+  StartupCoordinator,
+  type StartupOperationEvent,
+} from "../lib/startup-coordinator.js";
 
 interface DiscoveredInstance {
   baseUrl: string;
@@ -73,59 +79,40 @@ interface StartupState {
 }
 
 const LOCAL_WAIT_ATTEMPTS = 12;
-const LOCAL_WAIT_INTERVAL_MS = 2_500;
 const STARTUP_DEADLINE_MS = 45_000;
 const IPC_TIMEOUT_MS = 5_000;
-let initializationInFlight: Promise<void> | null = null;
-let detectionInFlight: Promise<void> | null = null;
-let startupGeneration = 0;
-
-function logStartup(
-  stage: StartupDiagnosticStage,
-  outcome: "started" | "succeeded" | "failed" | "timed_out",
-  durationMs: number,
-  errorCategory?: string,
-): void {
+const startupCoordinator = new StartupCoordinator((event: StartupOperationEvent) => {
   void window.orrbit.diagnostics
-    .logStartup({ process: "renderer", stage, outcome, durationMs, errorCategory })
+    .logStartup({ process: "renderer", ...event })
     .catch(() => undefined);
-}
+});
 
 function transitionStartup(stage: StartupDiagnosticStage): void {
-  const previous = useStartupStore.getState();
-  if (previous.stage !== "failed" && previous.stage !== stage) {
-    logStartup(previous.stage, "succeeded", Date.now() - previous.stageStartedAt);
-  }
   useStartupStore.setState({
     stage,
     stageStartedAt: Date.now(),
     failedStage: null,
     errorCode: null,
   });
-  logStartup(stage, "started", 0);
 }
 
-function finishStartup(): void {
-  const previous = useStartupStore.getState();
-  if (previous.stage !== "failed" && previous.stage !== "ready") {
-    logStartup(previous.stage, "succeeded", Date.now() - previous.stageStartedAt);
-  }
+function finishStartup(attempt: StartupAttempt): void {
+  if (!attempt.isActive()) return;
   useStartupStore.setState({ stage: "ready", stageStartedAt: Date.now() });
-  logStartup("ready", "succeeded", 0);
+  void window.orrbit.diagnostics.logStartup({
+    process: "renderer",
+    stage: "ready",
+    outcome: "succeeded",
+    durationMs: 0,
+    attemptId: attempt.id,
+  });
 }
 
-function failStartup(error: unknown, fallbackMessage: string): void {
+function failStartup(attempt: StartupAttempt, error: unknown, fallbackMessage: string): void {
+  if (!attempt.isActive() || error instanceof StartupCancelledError) return;
   const state = useStartupStore.getState();
   const failedStage = state.stage === "failed" ? state.failedStage : state.stage;
   const errorCode = startupErrorCategory(error);
-  if (failedStage) {
-    logStartup(
-      failedStage,
-      error instanceof StartupTimeoutError ? "timed_out" : "failed",
-      Date.now() - state.stageStartedAt,
-      errorCode,
-    );
-  }
   useStartupStore.setState({
     phase: "error",
     route: "error",
@@ -138,6 +125,35 @@ function failStartup(error: unknown, fallbackMessage: string): void {
         : fallbackMessage,
     probing: false,
   });
+}
+
+function hostnameOf(address: string): string | undefined {
+  try {
+    return new URL(address).hostname;
+  } catch {
+    return undefined;
+  }
+}
+
+function abortableDelay(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(resolve, ms);
+    signal.addEventListener(
+      "abort",
+      () => {
+        window.clearTimeout(timer);
+        reject(new StartupCancelledError(String(signal.reason ?? "cancelled")));
+      },
+      { once: true },
+    );
+  });
+}
+
+class InstanceProbeFailure extends Error {
+  constructor(readonly result: Extract<InstanceProbeResult, { ok: false }>) {
+    super(result.message);
+    this.name = "InstanceProbeFailure";
+  }
 }
 
 function activeConnectionFrom(
@@ -158,7 +174,7 @@ async function migrateDefaultConnectionIfNeeded(
     baseUrl: parsed.baseUrl,
     apiBaseUrl: parsed.apiBaseUrl,
     instanceName: null,
-    isLocal: config.backend === "local",
+    isLocal: isLocalInstanceAddress(parsed.baseUrl),
     lastConnectedAt: null,
   };
   const next = {
@@ -184,447 +200,487 @@ function mapProbeFailure(result: Extract<InstanceProbeResult, { ok: false }>): S
   }
 }
 
-export const useStartupStore = create<StartupState>((set, get) => ({
-  phase: "initializing",
-  stage: "renderer_startup",
-  failedStage: null,
-  errorCode: null,
-  stageStartedAt: Date.now(),
-  route: "loading",
-  bootstrap: null,
-  connectionSettings: null,
-  activeConnection: null,
-  errorMessage: null,
-  userRequestedConnect: false,
-  explicitRoute: null,
-  pendingDeepLink: null,
-  discoveredInstances: [],
-  probing: false,
+export const useStartupStore = create<StartupState>((set, get) => {
+  async function restoreAuthentication(
+    attempt: StartupAttempt,
+    destinationHostname?: string,
+  ): Promise<"authenticated" | "unauthenticated" | "unreachable"> {
+    transitionStartup("restoring_session");
+    const restored = await attempt.operation(
+      {
+        callSite: "startup.restoreSessionVault",
+        stage: "restoring_session",
+        transport: "ipc",
+        destinationHostname,
+        endpointCategory: "secure_session_restore_and_refresh",
+        timeoutMs: 25_000,
+      },
+      (signal) => useAuthStore.getState().restoreSessionVault(signal),
+    );
+    if (restored !== "account_required") return restored;
 
-  async initialize() {
-    if (initializationInFlight) return initializationInFlight;
-    const generation = ++startupGeneration;
-    initializationInFlight = (async () => {
-      set({
-        phase: "initializing",
-        route: "loading",
-        errorMessage: null,
-        errorCode: null,
-        failedStage: null,
-        explicitRoute: null,
-        userRequestedConnect: false,
-      });
+    transitionStartup("loading_account");
+    return attempt.operation(
+      {
+        callSite: "startup.loadRestoredAccount",
+        stage: "loading_account",
+        transport: "http",
+        destinationHostname,
+        endpointCategory: "current_account",
+        timeoutMs: 20_000,
+      },
+      (signal) => useAuthStore.getState().loadRestoredAccount(signal),
+    );
+  }
+
+  async function detectInstance(attempt: StartupAttempt): Promise<void> {
+    const active = get().activeConnection;
+    if (!active) {
+      set({ phase: "not_connected", route: "welcome", bootstrap: null });
+      finishStartup(attempt);
+      return;
+    }
+
+    set({ phase: "detecting_instance", route: "loading", errorMessage: null });
+    setRuntimeEndpoints(active.baseUrl);
+    const destinationHostname = hostnameOf(active.baseUrl);
+    const local = isLocalInstanceAddress(active.baseUrl);
+    const attempts = local ? LOCAL_WAIT_ATTEMPTS : 1;
+    const deadline = Date.now() + STARTUP_DEADLINE_MS;
+    let lastFailure: Extract<InstanceProbeResult, { ok: false }> | null = null;
+
+    for (let index = 0; index < attempts; index += 1) {
+      if (index > 0) {
+        set({ phase: "waiting_for_instance", route: "waiting" });
+        const delay = Math.min(1_000 * 2 ** (index - 1), 5_000, deadline - Date.now());
+        if (delay <= 0) throw new StartupTimeoutError("checking_instance", STARTUP_DEADLINE_MS);
+        await abortableDelay(delay, attempt.signal);
+      }
+
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) {
+        throw new StartupTimeoutError("checking_instance", STARTUP_DEADLINE_MS);
+      }
+      transitionStartup("checking_instance");
       try {
-        transitionStartup("loading_configuration");
-        let settings = await withStartupTimeout(
-          window.orrbit.instance.getConnection(),
-          IPC_TIMEOUT_MS,
-          "loading_configuration",
+        const probe = await attempt.operation(
+          {
+            callSite: "startup.probeInstance",
+            stage: "checking_instance",
+            transport: "http",
+            destinationHostname,
+            endpointCategory: "instance_bootstrap",
+            timeoutMs: Math.min(10_000, remaining),
+          },
+          async (signal) => {
+            const result = await probeInstance(
+              active.apiBaseUrl,
+              Math.min(10_000, remaining),
+              signal,
+            );
+            if (!result.ok) throw new InstanceProbeFailure(result);
+            return result;
+          },
         );
-        if (generation !== startupGeneration) return;
-        settings = await withStartupTimeout(
-          migrateDefaultConnectionIfNeeded(settings),
-          IPC_TIMEOUT_MS,
-          "loading_configuration",
+
+        transitionStartup("checking_compatibility");
+        const updated: SavedInstanceConnection = {
+          ...active,
+          instanceName: probe.bootstrap.instanceName,
+          isLocal: local,
+          lastConnectedAt: new Date().toISOString(),
+        };
+        const settings = await attempt.operation(
+          {
+            callSite: "startup.persistCompatibleInstance",
+            stage: "checking_compatibility",
+            transport: "ipc",
+            destinationHostname,
+            endpointCategory: "instance_connection_settings",
+            timeoutMs: IPC_TIMEOUT_MS,
+          },
+          () => window.orrbit.instance.add(updated),
         );
-        if (generation !== startupGeneration) return;
-        const active = activeConnectionFrom(settings);
-        set({ connectionSettings: settings, activeConnection: active });
+        if (!attempt.isActive()) return;
+        set({
+          connectionSettings: settings,
+          activeConnection: activeConnectionFrom(settings),
+          bootstrap: probe.bootstrap,
+        });
 
-        if (!active) {
-          set({ phase: "not_connected", route: "welcome", bootstrap: null });
-          finishStartup();
-          return;
-        }
-
-        setRuntimeEndpoints(active.baseUrl);
-        api.setTokens(null);
-        await get().retryDetection();
-      } catch (error) {
-        if (generation === startupGeneration) failStartup(error, "Orrbit could not start.");
-      }
-    })();
-    try {
-      const initialization = initializationInFlight;
-      // biome-ignore lint/nursery/noFloatingPromises: Biome 2.5.6 misclassifies this awaited nullable promise.
-      if (initialization) await initialization;
-    } finally {
-      initializationInFlight = null;
-    }
-  },
-
-  async retryDetection() {
-    if (detectionInFlight) return detectionInFlight;
-    const generation = ++startupGeneration;
-    detectionInFlight = (async () => {
-      const active = get().activeConnection;
-      if (!active) {
-        set({ phase: "not_connected", route: "welcome", bootstrap: null });
-        finishStartup();
+        const authResult = await restoreAuthentication(attempt, destinationHostname);
+        if (!attempt.isActive()) return;
+        const phase: StartupPhase = !probe.bootstrap.configured
+          ? "instance_not_configured"
+          : authResult === "unauthenticated"
+            ? "unauthenticated"
+            : "authenticated";
+        set({
+          phase,
+          route:
+            get().pendingDeepLink && probe.bootstrap.configured
+              ? resolveDeepLinkRoute({
+                  action: get().pendingDeepLink!.action,
+                  hasActiveConnection: true,
+                  bootstrap: probe.bootstrap,
+                  currentRoute: get().route,
+                })
+              : resolveStartupRoute({
+                  phase,
+                  hasActiveConnection: true,
+                  bootstrap: probe.bootstrap,
+                  authStatus:
+                    authResult === "unauthenticated" ? "unauthenticated" : "authenticated",
+                  userRequestedConnect: get().userRequestedConnect,
+                }),
+          explicitRoute: null,
+          errorMessage: null,
+        });
+        finishStartup(attempt);
         return;
+      } catch (error) {
+        if (!(error instanceof InstanceProbeFailure)) throw error;
+        lastFailure = error.result;
       }
 
-      set({ phase: "detecting_instance", route: "loading", errorMessage: null });
-      transitionStartup("connecting_to_instance");
-      setRuntimeEndpoints(active.baseUrl);
-
-      const attempts = active.isLocal ? LOCAL_WAIT_ATTEMPTS : 1;
-      const deadline = Date.now() + STARTUP_DEADLINE_MS;
-      let lastFailure: Extract<InstanceProbeResult, { ok: false }> | null = null;
-
-      for (let attempt = 0; attempt < attempts; attempt += 1) {
-        if (generation !== startupGeneration) return;
-        if (active.isLocal && attempt > 0) {
-          set({ phase: "waiting_for_instance", route: "waiting" });
-          await new Promise((resolve) =>
-            window.setTimeout(resolve, Math.min(LOCAL_WAIT_INTERVAL_MS, deadline - Date.now())),
-          );
-        }
-
-        const remaining = deadline - Date.now();
-        if (remaining <= 0) {
-          throw new StartupTimeoutError("connecting_to_instance", STARTUP_DEADLINE_MS);
-        }
-        const probe = await probeInstance(active.apiBaseUrl, Math.min(8_000, remaining));
-        if (generation !== startupGeneration) return;
-        if (probe.ok) {
-          transitionStartup("checking_compatibility");
-          const updated: SavedInstanceConnection = {
-            ...active,
-            instanceName: probe.bootstrap.instanceName,
-            lastConnectedAt: new Date().toISOString(),
-          };
-          const settings = await withStartupTimeout(
-            window.orrbit.instance.add(updated),
-            IPC_TIMEOUT_MS,
-            "checking_compatibility",
-          );
-          if (generation !== startupGeneration) return;
+      if (index === 0 && ["timeout", "network", "server_error"].includes(lastFailure.code)) {
+        const restored = await restoreAuthentication(attempt, destinationHostname);
+        if (restored === "authenticated" || restored === "unreachable") {
           set({
-            connectionSettings: settings,
-            activeConnection: activeConnectionFrom(settings),
-            bootstrap: probe.bootstrap,
-          });
-
-          transitionStartup("restoring_session");
-          const authResult = await useAuthStore
-            .getState()
-            .tryRestoreSession(() => transitionStartup("loading_account"));
-          if (generation !== startupGeneration) return;
-          const phase: StartupPhase = !probe.bootstrap.configured
-            ? "instance_not_configured"
-            : authResult === "unauthenticated"
-              ? "unauthenticated"
-              : "authenticated";
-
-          set({
-            phase,
-            route:
-              get().pendingDeepLink && probe.bootstrap.configured
-                ? resolveDeepLinkRoute({
-                    action: get().pendingDeepLink!.action,
-                    hasActiveConnection: true,
-                    bootstrap: probe.bootstrap,
-                    currentRoute: get().route,
-                  })
-                : resolveStartupRoute({
-                    phase,
-                    hasActiveConnection: true,
-                    bootstrap: probe.bootstrap,
-                    authStatus:
-                      authResult === "unauthenticated" ? "unauthenticated" : "authenticated",
-                    userRequestedConnect: get().userRequestedConnect,
-                  }),
-            explicitRoute: null,
+            phase: "authenticated",
+            route: "app",
             errorMessage: null,
+            explicitRoute: null,
           });
-          finishStartup();
+          finishStartup(attempt);
           return;
         }
-
-        lastFailure = probe;
-        if (attempt === 0 && ["timeout", "network", "server_error"].includes(probe.code)) {
-          transitionStartup("restoring_session");
-          const restored = await useAuthStore
-            .getState()
-            .tryRestoreSession(() => transitionStartup("loading_account"));
-          if (generation !== startupGeneration) return;
-          if (restored === "authenticated" || restored === "unreachable") {
-            set({
-              phase: "authenticated",
-              route: "app",
-              errorMessage: null,
-              explicitRoute: null,
-            });
-            finishStartup();
-            return;
-          }
-          transitionStartup("connecting_to_instance");
-        }
-        if (!active.isLocal) break;
       }
-
-      const phase = lastFailure ? mapProbeFailure(lastFailure) : "unreachable";
-      set({
-        phase,
-        bootstrap: null,
-        route: phase === "unreachable" ? "unreachable" : "error",
-        errorMessage: lastFailure?.message ?? "Orrbit could not reach this instance.",
-        explicitRoute: null,
-      });
-      if (phase === "unreachable") {
-        const category =
-          lastFailure?.code === "timeout" ? "STARTUP_NETWORK_TIMEOUT" : "STARTUP_NETWORK_ERROR";
-        logStartup(
-          "connecting_to_instance",
-          lastFailure?.code === "timeout" ? "timed_out" : "failed",
-          Date.now() - get().stageStartedAt,
-          category,
-        );
-        set({ stage: "failed", failedStage: "connecting_to_instance", errorCode: category });
-      }
-    })();
-    try {
-      // biome-ignore lint/nursery/noFloatingPromises: this shared probe promise is awaited exactly once here.
-      await detectionInFlight;
-    } catch (error) {
-      if (generation === startupGeneration)
-        failStartup(error, "Orrbit could not reach this instance.");
-    } finally {
-      if (generation === startupGeneration) set({ probing: false });
-      detectionInFlight = null;
+      if (!local) break;
     }
-  },
 
-  openConnect() {
-    set({ userRequestedConnect: true, explicitRoute: "connect", route: "connect" });
-  },
-
-  openWelcome() {
-    set({ userRequestedConnect: false, explicitRoute: "welcome", route: "welcome" });
-  },
-
-  openLogin() {
-    const route = get().guardRoute("login");
-    set({ explicitRoute: route, route });
-  },
-
-  openRegister() {
-    const policy = get().bootstrap?.registrationPolicy;
-    const hasInvitation = get().pendingDeepLink?.action === "invitation";
-    const route: StartupRoute =
-      policy === "open" || policy === "approval_required" || hasInvitation ? "register" : "login";
-    set({ explicitRoute: route, route });
-  },
-
-  openRecovery() {
-    const route: StartupRoute = get().bootstrap?.passwordRecoveryAvailable ? "recovery" : "login";
-    set({ explicitRoute: route, route });
-  },
-
-  openSetup() {
-    const route = get().guardRoute("setup");
-    set({ explicitRoute: route, route });
-  },
-
-  handleDeepLink(payload) {
-    const { activeConnection, bootstrap, route: currentRoute } = get();
-    const route = resolveDeepLinkRoute({
-      action: payload.action,
-      hasActiveConnection: Boolean(activeConnection),
-      bootstrap,
-      currentRoute,
-    });
+    const phase = lastFailure ? mapProbeFailure(lastFailure) : "unreachable";
+    const category =
+      lastFailure?.code === "timeout" ? "STARTUP_NETWORK_TIMEOUT" : "STARTUP_NETWORK_ERROR";
     set({
-      pendingDeepLink: payload,
-      explicitRoute: bootstrap?.configured || !activeConnection ? route : null,
-      route,
-    });
-  },
-
-  clearDeepLink() {
-    set({ pendingDeepLink: null });
-  },
-
-  async connectToAddress(address: string) {
-    const parsed = normalizeInstanceAddress(address);
-    if (!parsed) {
-      set({
-        phase: "invalid_instance",
-        route: "error",
-        errorMessage: "This address does not appear to be an Orrbit instance.",
-      });
-      return false;
-    }
-
-    set({ probing: true, errorMessage: null });
-    const probe = await probeInstance(parsed.apiBaseUrl);
-    set({ probing: false });
-
-    if (!probe.ok) {
-      set({
-        phase: mapProbeFailure(probe),
-        route:
-          probe.code === "incompatible" || probe.code === "not_orrbit" ? "error" : "unreachable",
-        errorMessage: probe.message,
-      });
-      return false;
-    }
-
-    const saved: SavedInstanceConnection = {
-      id: probe.bootstrap.instanceId,
-      baseUrl: parsed.baseUrl,
-      apiBaseUrl: parsed.apiBaseUrl,
-      instanceName: probe.bootstrap.instanceName,
-      isLocal: parsed.baseUrl.includes("localhost") || parsed.baseUrl.includes("127.0.0.1"),
-      lastConnectedAt: new Date().toISOString(),
-    };
-
-    await window.orrbit.session.clear();
-    api.setTokens(null);
-    useAuthStore.setState({
-      status: "unauthenticated",
-      user: null,
-      sessionId: null,
-      error: null,
-    });
-
-    const settings = await window.orrbit.instance.add(saved);
-    const active = activeConnectionFrom(settings);
-    set({
-      connectionSettings: settings,
-      activeConnection: active,
-      bootstrap: probe.bootstrap,
-      userRequestedConnect: false,
+      phase,
+      bootstrap: null,
+      route: phase === "unreachable" ? "unreachable" : "error",
+      stage: "failed",
+      failedStage: "checking_instance",
+      errorCode: category,
+      errorMessage: lastFailure?.message ?? "Orrbit could not reach this instance.",
       explicitRoute: null,
     });
+  }
 
-    setRuntimeEndpoints(saved.baseUrl);
-
-    const phase: StartupPhase = probe.bootstrap.configured
-      ? "unauthenticated"
-      : "instance_not_configured";
-    set({
-      phase,
-      route:
-        get().pendingDeepLink && probe.bootstrap.configured
-          ? resolveDeepLinkRoute({
-              action: get().pendingDeepLink!.action,
-              hasActiveConnection: true,
-              bootstrap: probe.bootstrap,
-              currentRoute: get().route,
-            })
-          : resolveStartupRoute({
-              phase,
-              hasActiveConnection: true,
-              bootstrap: probe.bootstrap,
-              authStatus: "unauthenticated",
-              userRequestedConnect: false,
-            }),
-    });
-    return true;
-  },
-
-  async selectDiscoveredInstance(apiBaseUrl: string) {
-    const match = get().discoveredInstances.find((item) => item.apiBaseUrl === apiBaseUrl);
-    if (!match) return false;
-    return get().connectToAddress(match.baseUrl);
-  },
-
-  async discoverLocalInstances() {
-    set({ probing: true, errorMessage: null });
-    const candidates = localDiscoveryCandidates(
-      config.backend === "remote" ? "" : config.defaultApiUrl,
+  function runStartup(replace: boolean, loadConfiguration: boolean): Promise<void> {
+    return startupCoordinator.start(
+      "application-startup",
+      async (attempt) => {
+        set({
+          phase: "initializing",
+          route: "loading",
+          probing: true,
+          errorMessage: null,
+          errorCode: null,
+          failedStage: null,
+          explicitRoute: null,
+          userRequestedConnect: false,
+        });
+        try {
+          if (loadConfiguration) {
+            transitionStartup("loading_configuration");
+            const settings = await attempt.operation(
+              {
+                callSite: "startup.loadInstanceConfiguration",
+                stage: "loading_configuration",
+                transport: "ipc",
+                endpointCategory: "instance_connection_settings",
+                timeoutMs: IPC_TIMEOUT_MS,
+              },
+              async () =>
+                migrateDefaultConnectionIfNeeded(await window.orrbit.instance.getConnection()),
+            );
+            if (!attempt.isActive()) return;
+            const active = activeConnectionFrom(settings);
+            set({ connectionSettings: settings, activeConnection: active });
+            if (!active) {
+              set({ phase: "not_connected", route: "welcome", bootstrap: null });
+              finishStartup(attempt);
+              return;
+            }
+            setRuntimeEndpoints(active.baseUrl);
+            api.setTokens(null);
+          }
+          await detectInstance(attempt);
+        } catch (error) {
+          failStartup(attempt, error, "Orrbit could not start.");
+        } finally {
+          if (attempt.isActive()) set({ probing: false });
+        }
+      },
+      replace,
     );
-    const discovered: DiscoveredInstance[] = [];
-    const seenInstanceIds = new Set<string>();
+  }
 
-    for (const candidate of candidates) {
-      const probe = await probeInstance(candidate.apiBaseUrl, 4_000);
-      if (!probe.ok) continue;
-      if (seenInstanceIds.has(probe.bootstrap.instanceId)) continue;
-      seenInstanceIds.add(probe.bootstrap.instanceId);
+  return {
+    phase: "initializing",
+    stage: "renderer_startup",
+    failedStage: null,
+    errorCode: null,
+    stageStartedAt: Date.now(),
+    route: "loading",
+    bootstrap: null,
+    connectionSettings: null,
+    activeConnection: null,
+    errorMessage: null,
+    userRequestedConnect: false,
+    explicitRoute: null,
+    pendingDeepLink: null,
+    discoveredInstances: [],
+    probing: false,
 
-      discovered.push({
-        baseUrl: candidate.baseUrl,
-        apiBaseUrl: candidate.apiBaseUrl,
-        bootstrap: probe.bootstrap,
-        label: probe.bootstrap.instanceName ?? candidate.baseUrl,
-        isLocal: true,
+    initialize() {
+      return runStartup(false, true);
+    },
+
+    retryDetection() {
+      return runStartup(true, false);
+    },
+
+    openConnect() {
+      set({ userRequestedConnect: true, explicitRoute: "connect", route: "connect" });
+    },
+
+    openWelcome() {
+      set({ userRequestedConnect: false, explicitRoute: "welcome", route: "welcome" });
+    },
+
+    openLogin() {
+      const route = get().guardRoute("login");
+      set({ explicitRoute: route, route });
+    },
+
+    openRegister() {
+      const policy = get().bootstrap?.registrationPolicy;
+      const hasInvitation = get().pendingDeepLink?.action === "invitation";
+      const route: StartupRoute =
+        policy === "open" || policy === "approval_required" || hasInvitation ? "register" : "login";
+      set({ explicitRoute: route, route });
+    },
+
+    openRecovery() {
+      const route: StartupRoute = get().bootstrap?.passwordRecoveryAvailable ? "recovery" : "login";
+      set({ explicitRoute: route, route });
+    },
+
+    openSetup() {
+      const route = get().guardRoute("setup");
+      set({ explicitRoute: route, route });
+    },
+
+    handleDeepLink(payload) {
+      const { activeConnection, bootstrap, route: currentRoute } = get();
+      const route = resolveDeepLinkRoute({
+        action: payload.action,
+        hasActiveConnection: Boolean(activeConnection),
+        bootstrap,
+        currentRoute,
       });
-    }
+      set({
+        pendingDeepLink: payload,
+        explicitRoute: bootstrap?.configured || !activeConnection ? route : null,
+        route,
+      });
+    },
 
-    set({ discoveredInstances: discovered, probing: false });
-  },
+    clearDeepLink() {
+      set({ pendingDeepLink: null });
+    },
 
-  async useAnotherInstance() {
-    await window.orrbit.session.clear();
-    api.setTokens(null);
-    useAuthStore.setState({
-      status: "unauthenticated",
-      user: null,
-      sessionId: null,
-      error: null,
-    });
-    const settings = await window.orrbit.instance.setActive(null);
-    set({
-      phase: "not_connected",
-      bootstrap: null,
-      activeConnection: null,
-      connectionSettings: settings,
-      explicitRoute: "connect",
-      route: "connect",
-      userRequestedConnect: true,
-      errorMessage: null,
-    });
-  },
+    async connectToAddress(address: string) {
+      startupCoordinator.cancel("instance_switch");
+      const parsed = normalizeInstanceAddress(address);
+      if (!parsed) {
+        set({
+          phase: "invalid_instance",
+          route: "error",
+          errorMessage: "This address does not appear to be an Orrbit instance.",
+        });
+        return false;
+      }
 
-  async completeSetup() {
-    await get().retryDetection();
-  },
+      set({ probing: true, errorMessage: null });
+      const probe = await probeInstance(parsed.apiBaseUrl);
+      set({ probing: false });
 
-  guardRoute(requested: StartupRoute): StartupRoute {
-    const { phase, bootstrap, activeConnection, explicitRoute } = get();
-    if (explicitRoute && requested === explicitRoute) return explicitRoute;
+      if (!probe.ok) {
+        set({
+          phase: mapProbeFailure(probe),
+          route:
+            probe.code === "incompatible" || probe.code === "not_orrbit" ? "error" : "unreachable",
+          errorMessage: probe.message,
+        });
+        return false;
+      }
 
-    if (requested === "setup") {
-      return canOpenSetupRoute({
-        bootstrap,
-        hasActiveConnection: Boolean(activeConnection),
+      const saved: SavedInstanceConnection = {
+        id: probe.bootstrap.instanceId,
+        baseUrl: parsed.baseUrl,
+        apiBaseUrl: parsed.apiBaseUrl,
+        instanceName: probe.bootstrap.instanceName,
+        isLocal: isLocalInstanceAddress(parsed.baseUrl),
+        lastConnectedAt: new Date().toISOString(),
+      };
+
+      await window.orrbit.session.clear();
+      api.setTokens(null);
+      useAuthStore.setState({
+        status: "unauthenticated",
+        user: null,
+        sessionId: null,
+        error: null,
+      });
+
+      const settings = await window.orrbit.instance.add(saved);
+      const active = activeConnectionFrom(settings);
+      set({
+        connectionSettings: settings,
+        activeConnection: active,
+        bootstrap: probe.bootstrap,
+        userRequestedConnect: false,
+        explicitRoute: null,
+      });
+
+      setRuntimeEndpoints(saved.baseUrl);
+
+      const phase: StartupPhase = probe.bootstrap.configured
+        ? "unauthenticated"
+        : "instance_not_configured";
+      set({
         phase,
-      })
-        ? "setup"
-        : canOpenLoginRoute({ bootstrap, hasActiveConnection: Boolean(activeConnection), phase })
+        route:
+          get().pendingDeepLink && probe.bootstrap.configured
+            ? resolveDeepLinkRoute({
+                action: get().pendingDeepLink!.action,
+                hasActiveConnection: true,
+                bootstrap: probe.bootstrap,
+                currentRoute: get().route,
+              })
+            : resolveStartupRoute({
+                phase,
+                hasActiveConnection: true,
+                bootstrap: probe.bootstrap,
+                authStatus: "unauthenticated",
+                userRequestedConnect: false,
+              }),
+      });
+      return true;
+    },
+
+    async selectDiscoveredInstance(apiBaseUrl: string) {
+      const match = get().discoveredInstances.find((item) => item.apiBaseUrl === apiBaseUrl);
+      if (!match) return false;
+      return get().connectToAddress(match.baseUrl);
+    },
+
+    async discoverLocalInstances() {
+      set({ probing: true, errorMessage: null });
+      const candidates = localDiscoveryCandidates(
+        config.backend === "remote" ? "" : config.defaultApiUrl,
+      );
+      const discovered: DiscoveredInstance[] = [];
+      const seenInstanceIds = new Set<string>();
+
+      for (const candidate of candidates) {
+        const probe = await probeInstance(candidate.apiBaseUrl, 4_000);
+        if (!probe.ok) continue;
+        if (seenInstanceIds.has(probe.bootstrap.instanceId)) continue;
+        seenInstanceIds.add(probe.bootstrap.instanceId);
+
+        discovered.push({
+          baseUrl: candidate.baseUrl,
+          apiBaseUrl: candidate.apiBaseUrl,
+          bootstrap: probe.bootstrap,
+          label: probe.bootstrap.instanceName ?? candidate.baseUrl,
+          isLocal: true,
+        });
+      }
+
+      set({ discoveredInstances: discovered, probing: false });
+    },
+
+    async useAnotherInstance() {
+      startupCoordinator.cancel("instance_switch");
+      await window.orrbit.session.clear();
+      api.setTokens(null);
+      useAuthStore.setState({
+        status: "unauthenticated",
+        user: null,
+        sessionId: null,
+        error: null,
+      });
+      const settings = await window.orrbit.instance.setActive(null);
+      set({
+        phase: "not_connected",
+        bootstrap: null,
+        activeConnection: null,
+        connectionSettings: settings,
+        explicitRoute: "connect",
+        route: "connect",
+        userRequestedConnect: true,
+        errorMessage: null,
+      });
+    },
+
+    async completeSetup() {
+      await get().retryDetection();
+    },
+
+    guardRoute(requested: StartupRoute): StartupRoute {
+      const { phase, bootstrap, activeConnection, explicitRoute } = get();
+      if (explicitRoute && requested === explicitRoute) return explicitRoute;
+
+      if (requested === "setup") {
+        return canOpenSetupRoute({
+          bootstrap,
+          hasActiveConnection: Boolean(activeConnection),
+          phase,
+        })
+          ? "setup"
+          : canOpenLoginRoute({ bootstrap, hasActiveConnection: Boolean(activeConnection), phase })
+            ? "login"
+            : activeConnection
+              ? phase === "unreachable"
+                ? "unreachable"
+                : "unconfigured"
+              : "connect";
+      }
+
+      if (requested === "login") {
+        return canOpenLoginRoute({
+          bootstrap,
+          hasActiveConnection: Boolean(activeConnection),
+          phase,
+        })
           ? "login"
-          : activeConnection
-            ? phase === "unreachable"
-              ? "unreachable"
-              : "unconfigured"
-            : "connect";
-    }
+          : canOpenSetupRoute({ bootstrap, hasActiveConnection: Boolean(activeConnection), phase })
+            ? "unconfigured"
+            : activeConnection
+              ? phase === "unreachable"
+                ? "unreachable"
+                : "welcome"
+              : "connect";
+      }
 
-    if (requested === "login") {
-      return canOpenLoginRoute({
-        bootstrap,
-        hasActiveConnection: Boolean(activeConnection),
+      return resolveStartupRoute({
         phase,
-      })
-        ? "login"
-        : canOpenSetupRoute({ bootstrap, hasActiveConnection: Boolean(activeConnection), phase })
-          ? "unconfigured"
-          : activeConnection
-            ? phase === "unreachable"
-              ? "unreachable"
-              : "welcome"
-            : "connect";
-    }
-
-    return resolveStartupRoute({
-      phase,
-      hasActiveConnection: Boolean(activeConnection),
-      bootstrap,
-      authStatus: useAuthStore.getState().status,
-      userRequestedConnect: get().userRequestedConnect,
-    });
-  },
-}));
+        hasActiveConnection: Boolean(activeConnection),
+        bootstrap,
+        authStatus: useAuthStore.getState().status,
+        userRequestedConnect: get().userRequestedConnect,
+      });
+    },
+  };
+});
