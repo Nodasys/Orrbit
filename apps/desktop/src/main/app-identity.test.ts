@@ -4,7 +4,19 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 
+import { resolveUserDataDirectoryName } from "./user-data-path.js";
+
 const desktopRoot = join(dirname(fileURLToPath(import.meta.url)), "../..");
+
+describe("userData isolation", () => {
+  it("gives development builds their own userData directory", () => {
+    // Regression: dev sessions sharing %APPDATA%/Orrbit persisted a localhost
+    // instance into the packaged app's configuration (0.1.4 startup loop).
+    assert.equal(resolveUserDataDirectoryName(true), "Orrbit");
+    assert.equal(resolveUserDataDirectoryName(false), "Orrbit-Dev");
+    assert.notEqual(resolveUserDataDirectoryName(false), resolveUserDataDirectoryName(true));
+  });
+});
 
 describe("app identity packaging", () => {
   it("declares Orrbit product metadata for Windows packaging", () => {

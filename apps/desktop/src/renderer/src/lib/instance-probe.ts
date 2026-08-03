@@ -125,6 +125,15 @@ export async function probeInstance(
   }
 }
 
+export function isLoopbackInstanceAddress(address: string): boolean {
+  try {
+    const hostname = new URL(address).hostname.toLowerCase();
+    return ["localhost", "::1", "[::1]"].includes(hostname) || /^127\./.test(hostname);
+  } catch {
+    return false;
+  }
+}
+
 export function isLocalInstanceAddress(address: string): boolean {
   try {
     const hostname = new URL(address).hostname.toLowerCase();
