@@ -42,7 +42,13 @@ if (files.length === 0) {
   );
   const result = spawnSync(
     process.execPath,
-    [launcher, "format", ...(mode === "write" ? ["--write"] : []), ...files],
+    [
+      launcher,
+      "format",
+      "--no-errors-on-unmatched",
+      ...(mode === "write" ? ["--write"] : []),
+      ...files,
+    ],
     { stdio: "inherit" },
   );
   process.exitCode = result.status ?? 1;
