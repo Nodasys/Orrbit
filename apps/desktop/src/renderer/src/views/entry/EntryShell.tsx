@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { OrrbitLogo } from "../../components/ui/OrrbitLogo.js";
 
@@ -23,7 +23,7 @@ export function EntryShell({
   useLayoutEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
     headingRef.current?.focus({ preventScroll: true });
-  }, [focusKey]);
+  }, []);
   return (
     <main
       ref={mainRef}

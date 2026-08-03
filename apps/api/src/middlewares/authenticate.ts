@@ -1,16 +1,13 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { UnauthorizedError } from "../lib/errors.js";
-import { verifyAccessToken } from "../lib/tokens.js";
 import { prisma } from "../lib/prisma.js";
+import { verifyAccessToken } from "../lib/tokens.js";
 
 /**
  * Fastify preHandler that requires a valid Bearer access token and attaches the
  * authenticated user to the request.
  */
-export async function authenticate(
-  request: FastifyRequest,
-  _reply: FastifyReply,
-): Promise<void> {
+export async function authenticate(request: FastifyRequest, _reply: FastifyReply): Promise<void> {
   const header = request.headers.authorization;
   if (!header || !header.startsWith("Bearer ")) {
     throw new UnauthorizedError("Missing or malformed Authorization header");
@@ -40,12 +37,7 @@ export async function authenticate(
         })
       )?.user
     : await prisma.user.findUnique({ where: { id: payload.sub } });
-  if (
-    !user ||
-    user.deletedAt ||
-    user.disabledAt ||
-    user.accountState !== "active"
-  ) {
+  if (!user || user.deletedAt || user.disabledAt || user.accountState !== "active") {
     throw new UnauthorizedError("Session is no longer valid");
   }
   request.authUser = {

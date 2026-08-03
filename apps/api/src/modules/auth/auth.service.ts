@@ -1,5 +1,4 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { User } from "@prisma/client";
 import type {
   AuthResultDTO,
   AuthTokensDTO,
@@ -8,26 +7,31 @@ import type {
   RegisterInput,
   UserDTO,
 } from "@orrbit/shared";
-import { normalizeUsernameForLookup, validateUsernameFormat } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
+import {
+  AUTH_ERROR_CODES,
+  BUILTIN_INSTANCE_ROLE_KEYS,
+  normalizeUsernameForLookup,
+  validateUsernameFormat,
+} from "@orrbit/shared";
+import type { User } from "@prisma/client";
+import { smtpConfigured } from "../../config/env.js";
+import { AppError, ConflictError, NotFoundError, UnauthorizedError } from "../../lib/errors.js";
+import { toUserDTO } from "../../lib/mappers.js";
 import { hashPassword, verifyPassword } from "../../lib/password.js";
+import { prisma } from "../../lib/prisma.js";
+import { isPrismaUniqueViolation, mapPrismaUniqueViolation } from "../../lib/prisma-errors.js";
+import { enforceRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
+import { recordSecurityAudit } from "../../lib/security-audit.js";
 import {
   generateRefreshToken,
   hashRefreshToken,
   refreshTokenExpiry,
   signAccessToken,
 } from "../../lib/tokens.js";
-import { AppError, ConflictError, NotFoundError, UnauthorizedError } from "../../lib/errors.js";
-import { toUserDTO } from "../../lib/mappers.js";
-import { enforceRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
-import { recordSecurityAudit } from "../../lib/security-audit.js";
+import { getBuiltinRoleId } from "../instance-admin/instance-roles.seed.js";
+import { hashInviteToken } from "../workspaces/invite.service.js";
 import * as emailVerification from "./email-verification.service.js";
 import * as twoFactor from "./two-factor.service.js";
-import { isPrismaUniqueViolation, mapPrismaUniqueViolation } from "../../lib/prisma-errors.js";
-import { getBuiltinRoleId } from "../instance-admin/instance-roles.seed.js";
-import { AUTH_ERROR_CODES, BUILTIN_INSTANCE_ROLE_KEYS } from "@orrbit/shared";
-import { smtpConfigured } from "../../config/env.js";
-import { hashInviteToken } from "../workspaces/invite.service.js";
 
 export interface SessionMetadata {
   name: string;

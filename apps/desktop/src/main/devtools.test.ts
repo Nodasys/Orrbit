@@ -33,18 +33,12 @@ describe("devtools policy", () => {
   });
 
   test("reload shortcuts are classified", () => {
-    assert.equal(
-      classifyReloadShortcut({ type: "keyDown", key: "r", control: true }),
-      "reload",
-    );
+    assert.equal(classifyReloadShortcut({ type: "keyDown", key: "r", control: true }), "reload");
     assert.equal(
       classifyReloadShortcut({ type: "keyDown", key: "R", control: true, shift: true }),
       "force-reload",
     );
-    assert.equal(
-      classifyReloadShortcut({ type: "keyDown", key: "r", meta: true }),
-      "reload",
-    );
+    assert.equal(classifyReloadShortcut({ type: "keyDown", key: "r", meta: true }), "reload");
     assert.equal(classifyReloadShortcut({ type: "keyDown", key: "F5" }), "reload");
     assert.equal(
       classifyReloadShortcut({ type: "keyDown", key: "F5", control: true }),

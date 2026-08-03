@@ -1,11 +1,11 @@
-import { useTranslation } from "react-i18next";
 import type { DmMessageDTO } from "@orrbit/shared";
-import { useDmStore } from "../../store/dm.js";
+import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../../store/auth.js";
-import { DmMessageItem } from "./DmMessageItem.js";
-import { DmComposer } from "./DmComposer.js";
-import { Spinner } from "../ui/Spinner.js";
+import { useDmStore } from "../../store/dm.js";
 import { Icon } from "../ui/Icons.js";
+import { Spinner } from "../ui/Spinner.js";
+import { DmComposer } from "./DmComposer.js";
+import { DmMessageItem } from "./DmMessageItem.js";
 
 const EMPTY_REPLIES: DmMessageDTO[] = [];
 

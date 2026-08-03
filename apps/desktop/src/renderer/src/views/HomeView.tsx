@@ -1,21 +1,21 @@
+import type { ContactDTO, DmUserSummaryDTO } from "@orrbit/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ContactDTO, DmUserSummaryDTO, NotificationDTO } from "@orrbit/shared";
+import { TopBarActions } from "../components/layout/TopBarActions.js";
+import { GlobalSearchBar } from "../components/search/GlobalSearchBar.js";
+import { Avatar } from "../components/ui/Avatar.js";
+import { Button } from "../components/ui/Button.js";
+import { Icon } from "../components/ui/Icons.js";
 import { api } from "../lib/api.js";
+import { cn } from "../lib/cn.js";
+import { visibleDmPresence } from "../lib/dm-presence.js";
 import { outbox } from "../lib/outbox.js";
+import { useAuthStore } from "../store/auth.js";
 import { dmConversationTitle, useDmStore } from "../store/dm.js";
 import { useNotificationStore } from "../store/notifications.js";
 import { useToastStore } from "../store/toast.js";
 import { useUiStore } from "../store/ui.js";
 import { useUserProfileStore } from "../store/userProfile.js";
-import { useAuthStore } from "../store/auth.js";
-import { cn } from "../lib/cn.js";
-import { visibleDmPresence } from "../lib/dm-presence.js";
-import { Avatar } from "../components/ui/Avatar.js";
-import { Button } from "../components/ui/Button.js";
-import { Icon } from "../components/ui/Icons.js";
-import { GlobalSearchBar } from "../components/search/GlobalSearchBar.js";
-import { TopBarActions } from "../components/layout/TopBarActions.js";
 
 type PeopleFilter = "online" | "all" | "pending" | "blocked";
 type MessageFilter = "all" | "unread" | "drafts" | "requests";
@@ -97,9 +97,7 @@ export function HomeView() {
   }, [loadConversations, refreshPeople]);
 
   const onlineContactsCount = useMemo(() => {
-    return contacts.filter(
-      (c) => visibleDmPresence(c.user.presenceStatus) === "online",
-    ).length;
+    return contacts.filter((c) => visibleDmPresence(c.user.presenceStatus) === "online").length;
   }, [contacts]);
 
   const people = useMemo(() => {
@@ -206,7 +204,10 @@ export function HomeView() {
               <div className="flex items-center gap-4">
                 <button
                   type="button"
-                  onClick={() => currentUser?.id && useUserProfileStore.getState().openFullProfile(currentUser.id)}
+                  onClick={() =>
+                    currentUser?.id &&
+                    useUserProfileStore.getState().openFullProfile(currentUser.id)
+                  }
                   className="group relative transition-transform hover:scale-105"
                   aria-label={t("home.openProfile", { name: userName })}
                 >
@@ -228,9 +229,7 @@ export function HomeView() {
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 text-xs md:text-sm text-content-muted">
-                    {t("home.subtitle")}
-                  </p>
+                  <p className="mt-1 text-xs md:text-sm text-content-muted">{t("home.subtitle")}</p>
                 </div>
               </div>
 
@@ -280,7 +279,10 @@ export function HomeView() {
           </div>
 
           {/* Metric Overview Grid */}
-          <section aria-label={t("home.activity")} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <section
+            aria-label={t("home.activity")}
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+          >
             {/* Metric 1: Unread Messages */}
             <button
               type="button"
@@ -301,9 +303,7 @@ export function HomeView() {
                 </div>
               </div>
               <div className="mt-3 flex items-baseline justify-between">
-                <span className="text-2xl font-bold tracking-tight text-content">
-                  {unreadDms}
-                </span>
+                <span className="text-2xl font-bold tracking-tight text-content">{unreadDms}</span>
                 {unreadDms > 0 && (
                   <span className="inline-flex items-center rounded-full bg-brand/20 px-2 py-0.5 text-[10px] font-bold text-brand uppercase tracking-wider">
                     {t("home.filterUnread")}
@@ -490,9 +490,18 @@ export function HomeView() {
                     {(
                       [
                         ["all", t("home.filterAll")],
-                        ["unread", `${t("home.filterUnread")}${unreadDms > 0 ? ` (${unreadDms})` : ""}`],
-                        ["drafts", `${t("home.filterDrafts")}${draftCount > 0 ? ` (${draftCount})` : ""}`],
-                        ["requests", `${t("home.filterRequests")}${requestCount > 0 ? ` (${requestCount})` : ""}`],
+                        [
+                          "unread",
+                          `${t("home.filterUnread")}${unreadDms > 0 ? ` (${unreadDms})` : ""}`,
+                        ],
+                        [
+                          "drafts",
+                          `${t("home.filterDrafts")}${draftCount > 0 ? ` (${draftCount})` : ""}`,
+                        ],
+                        [
+                          "requests",
+                          `${t("home.filterRequests")}${requestCount > 0 ? ` (${requestCount})` : ""}`,
+                        ],
                       ] as const
                     ).map(([value, label]) => (
                       <button
@@ -512,7 +521,11 @@ export function HomeView() {
                   </div>
 
                   <div className="relative shrink-0 sm:w-44">
-                    <Icon name="search" size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-content-faint" />
+                    <Icon
+                      name="search"
+                      size={13}
+                      className="absolute left-2.5 top-1/2 -translate-y-1/2 text-content-faint"
+                    />
                     <input
                       type="text"
                       value={searchMsgQuery}
@@ -540,7 +553,9 @@ export function HomeView() {
                     {filteredConversations.map((conversation) => {
                       const title = dmConversationTitle(conversation);
                       const status = visibleDmPresence(conversation.peer?.presenceStatus ?? null);
-                      const timeStr = formatRelativeTime(conversation.lastMessage?.createdAt || conversation.updatedAt);
+                      const timeStr = formatRelativeTime(
+                        conversation.lastMessage?.createdAt || conversation.updatedAt,
+                      );
                       return (
                         <button
                           type="button"
@@ -561,10 +576,14 @@ export function HomeView() {
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2 min-w-0">
-                                <span className={cn(
-                                  "truncate text-sm font-semibold",
-                                  conversation.unreadCount > 0 ? "text-content" : "text-content/90",
-                                )}>
+                                <span
+                                  className={cn(
+                                    "truncate text-sm font-semibold",
+                                    conversation.unreadCount > 0
+                                      ? "text-content"
+                                      : "text-content/90",
+                                  )}
+                                >
                                   {title}
                                 </span>
                                 {conversation.isRequest && (
@@ -633,7 +652,10 @@ export function HomeView() {
                     [
                       ["online", `${t("home.filters.online")} (${onlineContactsCount})`],
                       ["all", `${t("home.filters.all")} (${contacts.length})`],
-                      ["pending", `${t("home.filters.pending")} (${incoming.length + outgoing.length})`],
+                      [
+                        "pending",
+                        `${t("home.filters.pending")} (${incoming.length + outgoing.length})`,
+                      ],
                       ["blocked", `${t("home.filters.blocked")} (${blocked.length})`],
                     ] as const
                   ).map(([value, label]) => (
@@ -655,7 +677,11 @@ export function HomeView() {
 
                 {/* Search Input */}
                 <div className="relative">
-                  <Icon name="search" size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-content-faint" />
+                  <Icon
+                    name="search"
+                    size={13}
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-content-faint"
+                  />
                   <input
                     type="text"
                     value={searchPeopleQuery}
@@ -708,7 +734,9 @@ export function HomeView() {
                           <div className="min-w-0 flex-1">
                             <button
                               type="button"
-                              onClick={() => useUserProfileStore.getState().openFullProfile(user.id)}
+                              onClick={() =>
+                                useUserProfileStore.getState().openFullProfile(user.id)
+                              }
                               className="block truncate text-left text-xs font-semibold text-content hover:underline"
                             >
                               {displayName(user)}
@@ -836,9 +864,7 @@ export function HomeView() {
                         {formatRelativeTime(item.createdAt)}
                       </span>
                     </div>
-                    <p className="line-clamp-2 text-[11px] text-content-muted">
-                      {item.body}
-                    </p>
+                    <p className="line-clamp-2 text-[11px] text-content-muted">{item.body}</p>
                   </button>
                 ))}
               </div>

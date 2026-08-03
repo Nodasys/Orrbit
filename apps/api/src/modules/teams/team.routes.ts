@@ -1,8 +1,5 @@
+import { createTeamSchema, workspaceResourceParamsSchema } from "@orrbit/shared";
 import type { FastifyInstance } from "fastify";
-import {
-  createTeamSchema,
-  workspaceResourceParamsSchema,
-} from "@orrbit/shared";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import * as teamService from "./team.service.js";
 

@@ -92,14 +92,8 @@ describe("dm privacy resolver", () => {
 
   test("read receipts default true and respect sendReadReceipts", () => {
     assert.equal(parseDmPrivacy({ privacy: {} }).sendReadReceipts, true);
-    assert.equal(
-      parseDmPrivacy({ privacy: { sendReadReceipts: false } }).sendReadReceipts,
-      false,
-    );
-    assert.equal(
-      parseDmPrivacy({ privacy: { readReceipts: false } }).sendReadReceipts,
-      false,
-    );
+    assert.equal(parseDmPrivacy({ privacy: { sendReadReceipts: false } }).sendReadReceipts, false);
+    assert.equal(parseDmPrivacy({ privacy: { readReceipts: false } }).sendReadReceipts, false);
   });
 
   test("typing indicators respect legacy and new keys", () => {

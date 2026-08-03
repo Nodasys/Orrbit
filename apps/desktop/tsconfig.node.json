@@ -8,10 +8,5 @@
     "lib": ["ES2022"],
     "noEmit": true
   },
-  "include": [
-    "src/main/**/*",
-    "src/preload/**/*",
-    "src/ipc-channels.ts",
-    "electron.vite.config.ts"
-  ]
+  "include": ["src/main/**/*", "src/preload/**/*", "src/ipc-channels.ts", "electron.vite.config.ts"]
 }

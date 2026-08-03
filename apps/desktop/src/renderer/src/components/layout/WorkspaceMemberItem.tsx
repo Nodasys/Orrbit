@@ -1,10 +1,10 @@
-import { useTranslation } from "react-i18next";
 import type { WorkspaceMemberDTO } from "@orrbit/shared";
 import { resolveWorkspaceMemberName } from "@orrbit/shared";
-import { Avatar } from "../ui/Avatar.js";
+import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
+import { profileAnchorFromEvent, useUserProfileStore } from "../../store/userProfile.js";
 import { presenceLabelKey } from "../presence/PresenceDot.js";
-import { useUserProfileStore, profileAnchorFromEvent } from "../../store/userProfile.js";
+import { Avatar } from "../ui/Avatar.js";
 
 interface WorkspaceMemberItemProps {
   member: WorkspaceMemberDTO;

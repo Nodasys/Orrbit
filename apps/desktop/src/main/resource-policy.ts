@@ -43,9 +43,7 @@ export function deriveResourcePolicy(input: ResourcePolicyInput): ResourcePolicy
     offline: input.offline,
     safeMode: input.safeMode,
     allowAnimations:
-      !input.safeMode &&
-      !(background && input.pauseBackgroundAnimation) &&
-      !batterySaving,
+      !input.safeMode && !(background && input.pauseBackgroundAnimation) && !batterySaving,
     allowMediaPreload: !background && !restricted,
     allowAutomaticDownloads: !background && !restricted,
     allowBackgroundPreviews: !background && !restricted,

@@ -1,8 +1,8 @@
 import { createWriteStream } from "node:fs";
 import { mkdir, stat, unlink } from "node:fs/promises";
 import { dirname } from "node:path";
-import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { logger } from "../logger.js";
 
 export interface DownloadProgress {
@@ -54,9 +54,7 @@ export async function downloadPackage(options: DownloadOptions): Promise<void> {
     }
   }
 
-  throw lastError instanceof Error
-    ? lastError
-    : new DownloadError("Download failed after retries");
+  throw lastError instanceof Error ? lastError : new DownloadError("Download failed after retries");
 }
 
 async function downloadOnce(options: DownloadOptions): Promise<void> {

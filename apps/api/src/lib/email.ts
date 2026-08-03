@@ -1,5 +1,5 @@
-import nodemailer from "nodemailer";
 import { redactText } from "@orrbit/shared";
+import nodemailer from "nodemailer";
 import { env, isProd, smtpConfigured } from "../config/env.js";
 
 let transporter: nodemailer.Transporter | null = null;
@@ -12,9 +12,7 @@ function getTransporter(): nodemailer.Transporter | null {
       port: env.SMTP_PORT,
       secure: env.SMTP_PORT === 465,
       auth:
-        env.SMTP_USER && env.SMTP_PASS
-          ? { user: env.SMTP_USER, pass: env.SMTP_PASS }
-          : undefined,
+        env.SMTP_USER && env.SMTP_PASS ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
     });
   }
   return transporter;

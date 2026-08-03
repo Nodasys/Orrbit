@@ -1,13 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
 
-export function DropOverlay({
-  active,
-  targetLabel,
-}: {
-  active: boolean;
-  targetLabel: string;
-}) {
+export function DropOverlay({ active, targetLabel }: { active: boolean; targetLabel: string }) {
   const { t } = useTranslation();
   if (!active) return null;
 

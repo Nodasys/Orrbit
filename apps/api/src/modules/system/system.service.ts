@@ -1,12 +1,12 @@
 import { existsSync } from "node:fs";
-import { resolve, dirname } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { InstalledVersionDTO, SystemHealthDTO } from "@orrbit/shared";
 import { env } from "../../config/env.js";
 import { prisma } from "../../lib/prisma.js";
 import { redis } from "../../lib/redis.js";
+import { UpdaterClientError, updaterClient } from "../../lib/updater-client.js";
 import { getBuildNumber, getInstalledVersion } from "../../lib/version.js";
-import { updaterClient, UpdaterClientError } from "../../lib/updater-client.js";
 
 const apiRoot = dirname(fileURLToPath(import.meta.url));
 

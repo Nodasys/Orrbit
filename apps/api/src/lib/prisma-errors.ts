@@ -62,6 +62,8 @@ export function mapPrismaUniqueViolation(
   return null;
 }
 
-export function isPrismaUniqueViolation(error: unknown): error is Prisma.PrismaClientKnownRequestError {
+export function isPrismaUniqueViolation(
+  error: unknown,
+): error is Prisma.PrismaClientKnownRequestError {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 }

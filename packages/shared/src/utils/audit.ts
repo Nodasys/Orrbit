@@ -197,9 +197,7 @@ export function formatAuditEvent(input: AuditFormatInput): FormattedAuditEvent {
 
   const descriptionParams: Record<string, string> = { actor: actorName };
   if (channelName) {
-    descriptionParams.channel = channelName.startsWith("#")
-      ? channelName
-      : `#${channelName}`;
+    descriptionParams.channel = channelName.startsWith("#") ? channelName : `#${channelName}`;
   }
   if (roleName) descriptionParams.role = roleName;
   if (memberName) descriptionParams.member = memberName;

@@ -4,12 +4,7 @@ import { cn } from "../../lib/cn.js";
 import { Icon } from "../ui/Icons.js";
 
 function pickMimeType(): string | undefined {
-  const candidates = [
-    "audio/webm;codecs=opus",
-    "audio/webm",
-    "audio/ogg;codecs=opus",
-    "audio/mp4",
-  ];
+  const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
   if (typeof MediaRecorder === "undefined") return undefined;
   return candidates.find((type) => MediaRecorder.isTypeSupported(type));
 }
@@ -85,7 +80,7 @@ export function VoiceRecorder({
       if (timerRef.current) clearInterval(timerRef.current);
       if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
-  }, [previewUrl]);
+  }, [previewUrl, stopTracks]);
 
   const stopTracks = () => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -269,7 +264,11 @@ export function VoiceRecorder({
                 : t("composer.play", { defaultValue: "Play" })
             }
           >
-            <Icon name={previewPlaying ? "pause" : "play"} size={16} className={previewPlaying ? undefined : "translate-x-px"} />
+            <Icon
+              name={previewPlaying ? "pause" : "play"}
+              size={16}
+              className={previewPlaying ? undefined : "translate-x-px"}
+            />
           </button>
           <div className="flex h-8 min-w-0 flex-1 items-center gap-[2px]">
             {Array.from({ length: 28 }, (_, i) => {
@@ -278,7 +277,9 @@ export function VoiceRecorder({
                 <span
                   key={i}
                   className="w-[3px] shrink-0 rounded-full bg-brand/70"
-                  style={{ height: `${Math.round(4 + envelope * (0.4 + ((i * 7) % 10) / 10) * 22)}px` }}
+                  style={{
+                    height: `${Math.round(4 + envelope * (0.4 + ((i * 7) % 10) / 10) * 22)}px`,
+                  }}
                 />
               );
             })}

@@ -1,8 +1,5 @@
+import { createLabelSchema, workspaceResourceParamsSchema } from "@orrbit/shared";
 import type { FastifyInstance } from "fastify";
-import {
-  createLabelSchema,
-  workspaceResourceParamsSchema,
-} from "@orrbit/shared";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import * as labelService from "./label.service.js";
 

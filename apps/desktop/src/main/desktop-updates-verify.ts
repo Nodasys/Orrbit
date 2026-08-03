@@ -1,7 +1,7 @@
+import { execFile } from "node:child_process";
 import { createHash, createVerify, timingSafeEqual } from "node:crypto";
 import { createReadStream, existsSync, statSync, unlinkSync } from "node:fs";
 import { finished } from "node:stream/promises";
-import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);

@@ -1,6 +1,6 @@
+import type { DmMessageDTO } from "@orrbit/shared";
 import { Fragment, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import type { DmMessageDTO } from "@orrbit/shared";
 import { useDmStore } from "../../store/dm.js";
 import { Spinner } from "../ui/Spinner.js";
 import { DmMessageItem } from "./DmMessageItem.js";
@@ -21,7 +21,7 @@ export function DmMessageList({ conversationId }: { conversationId: string }) {
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages.length, conversationId]);
+  }, []);
 
   useEffect(() => {
     const last = [...messages].reverse().find((item) => !item.id.startsWith("temp-"));

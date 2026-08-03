@@ -1,12 +1,12 @@
 import {
   CLIENT_CAPABILITIES,
-  ORRBIT_API_COMPATIBILITY_VERSION,
-  ORRBIT_LOCAL_DATA_SCHEMA_VERSION,
-  ORRBIT_MIN_API_COMPATIBILITY_VERSION,
-  compareSemVerStrings,
   type ClientCapability,
   type ClientCompatibilityDescriptor,
   type CompatibilityDTO,
+  compareSemVerStrings,
+  ORRBIT_API_COMPATIBILITY_VERSION,
+  ORRBIT_LOCAL_DATA_SCHEMA_VERSION,
+  ORRBIT_MIN_API_COMPATIBILITY_VERSION,
 } from "@orrbit/shared";
 import { env } from "../../config/env.js";
 import { AppError, ForbiddenError } from "../../lib/errors.js";
@@ -26,12 +26,12 @@ function first(value: HeaderValue): string | undefined {
 
 function boundedInteger(value: string | undefined, fallback: number): number {
   const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed > 0 && parsed <= 10_000
-    ? parsed
-    : fallback;
+  return Number.isInteger(parsed) && parsed > 0 && parsed <= 10_000 ? parsed : fallback;
 }
 
-export function clientDescriptorFromHeaders(headers: Record<string, HeaderValue>): ClientCompatibilityDescriptor {
+export function clientDescriptorFromHeaders(
+  headers: Record<string, HeaderValue>,
+): ClientCompatibilityDescriptor {
   const known = new Set(Object.values(CLIENT_CAPABILITIES));
   const capabilities = (first(headers["x-client-capabilities"]) ?? "")
     .split(",")
@@ -41,8 +41,7 @@ export function clientDescriptorFromHeaders(headers: Record<string, HeaderValue>
   return {
     clientVersion: (first(headers["x-client-version"]) ?? "0.0.0").slice(0, 40),
     platform: (first(headers["x-client-platform"]) ?? "unknown").slice(0, 40),
-    channel:
-      channel === "beta" || channel === "internal" ? channel : "stable",
+    channel: channel === "beta" || channel === "internal" ? channel : "stable",
     apiContractVersion: boundedInteger(
       first(headers["x-api-contract-version"]),
       ORRBIT_API_COMPATIBILITY_VERSION,
@@ -82,10 +81,7 @@ export async function evaluateCompatibility(
     clientVersion: descriptor.clientVersion,
     capabilities: descriptor.capabilities,
   });
-  if (
-    !backendAvailable ||
-    descriptor.apiContractVersion > ORRBIT_API_COMPATIBILITY_VERSION
-  ) {
+  if (!backendAvailable || descriptor.apiContractVersion > ORRBIT_API_COMPATIBILITY_VERSION) {
     return {
       ...base,
       status: "backend_temporarily_incompatible",
@@ -96,10 +92,7 @@ export async function evaluateCompatibility(
   }
   if (
     descriptor.apiContractVersion < ORRBIT_MIN_API_COMPATIBILITY_VERSION ||
-    (compareSemVerStrings(
-      descriptor.clientVersion,
-      env.MIN_SUPPORTED_CLIENT_VERSION,
-    ) ?? -1) < 0
+    (compareSemVerStrings(descriptor.clientVersion, env.MIN_SUPPORTED_CLIENT_VERSION) ?? -1) < 0
   ) {
     return {
       ...base,
@@ -118,12 +111,7 @@ export async function evaluateCompatibility(
       restrictions: missingCapabilities.map((item) => `capability:${item}`),
     };
   }
-  if (
-    (compareSemVerStrings(
-      descriptor.clientVersion,
-      env.RECOMMENDED_CLIENT_VERSION,
-    ) ?? -1) < 0
-  ) {
+  if ((compareSemVerStrings(descriptor.clientVersion, env.RECOMMENDED_CLIENT_VERSION) ?? -1) < 0) {
     return {
       ...base,
       status: "upgrade_recommended",
@@ -162,10 +150,7 @@ export function assertClientCapability(
   capability: ClientCapability,
 ): void {
   const descriptor = clientDescriptorFromHeaders(headers);
-  if (
-    first(headers["x-client-version"]) &&
-    !descriptor.capabilities.includes(capability)
-  ) {
+  if (first(headers["x-client-version"]) && !descriptor.capabilities.includes(capability)) {
     throw new ForbiddenError(`Client capability required: ${capability}`);
   }
 }
@@ -186,8 +171,6 @@ export function assertExplicitClientCapabilities(
     (capability) => !descriptor.capabilities.includes(capability),
   );
   if (missing.length > 0) {
-    throw new ForbiddenError(
-      `Client capabilities required: ${missing.join(", ")}`,
-    );
+    throw new ForbiddenError(`Client capabilities required: ${missing.join(", ")}`);
   }
 }

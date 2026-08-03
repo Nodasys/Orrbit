@@ -107,9 +107,7 @@ export function sanitizeZipPath(name: string): string {
 }
 
 /** Minimal ZIP (store method) writer for bulk archives. */
-export function buildStoreZip(
-  files: Array<{ path: string; data: Buffer }>,
-): Buffer {
+export function buildStoreZip(files: Array<{ path: string; data: Buffer }>): Buffer {
   const localParts: Buffer[] = [];
   const centralParts: Buffer[] = [];
   let offset = 0;

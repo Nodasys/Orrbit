@@ -1,8 +1,5 @@
 import type { ImageEditorPreset, ImageValidationErrorCode } from "@orrbit/shared";
-import {
-  validateImageDimensions,
-  validateImageFileSelection,
-} from "@orrbit/shared";
+import { validateImageDimensions, validateImageFileSelection } from "@orrbit/shared";
 import { loadImageSource } from "./process-image.js";
 
 export type ImageEditorOpenResult =

@@ -1,10 +1,10 @@
-import type { Notification, NotificationPriority } from "@prisma/client";
 import {
   NOTIFICATION_TYPE_REGISTRY,
-  redactSpoilers,
   type NotificationDTO,
   type NotificationType,
+  redactSpoilers,
 } from "@orrbit/shared";
+import type { Notification, NotificationPriority } from "@prisma/client";
 
 export function toNotificationDTO(row: Notification): NotificationDTO {
   const type = row.type as NotificationType;

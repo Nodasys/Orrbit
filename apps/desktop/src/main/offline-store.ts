@@ -1,29 +1,29 @@
-import { mkdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
+import { mkdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
-import { app, safeStorage, type IpcMain } from "electron";
+import { app, type IpcMain, safeStorage } from "electron";
 import { OFFLINE_CHANNELS } from "../ipc-channels.js";
 import {
-  OFFLINE_ACCOUNT_LIMIT,
+  clearOfflineAccount,
+  emptyOfflineAccount,
   OFFLINE_ACCOUNT_BYTES,
+  OFFLINE_ACCOUNT_LIMIT,
   OFFLINE_ATTACHMENT_LIMIT,
   OFFLINE_CACHE_LIMIT,
   OFFLINE_DRAFT_LIMIT,
   OFFLINE_OUTBOX_LIMIT,
-  emptyOfflineAccount,
-  recoverOfflineStore,
-  clearOfflineAccount,
-  validateAccountId,
-  validateAttachment,
-  validateCache,
-  validateDraft,
-  validateOutbox,
   type OfflineAccountState,
   type OfflineAttachmentRecord,
   type OfflineCacheRecord,
   type OfflineDraftRecord,
   type OfflineOutboxRecord,
   type OfflineStoreState,
+  recoverOfflineStore,
+  validateAccountId,
+  validateAttachment,
+  validateCache,
+  validateDraft,
+  validateOutbox,
 } from "./offline-store-core.js";
 
 const FILE = () => join(app.getPath("userData"), "offline-state.bin");
@@ -64,19 +64,18 @@ async function writeState(state: OfflineStoreState): Promise<void> {
 }
 
 function mutate(update: (state: OfflineStoreState) => void): Promise<void> {
-  writes = writes.catch(() => undefined).then(async () => {
-    const state = await readState();
-    update(state);
-    await writeState(state);
-  });
+  writes = writes
+    .catch(() => undefined)
+    .then(async () => {
+      const state = await readState();
+      update(state);
+      await writeState(state);
+    });
   return writes;
 }
 
 function account(state: OfflineStoreState, accountId: string): OfflineAccountState {
-  if (
-    !state.accounts[accountId] &&
-    Object.keys(state.accounts).length >= OFFLINE_ACCOUNT_LIMIT
-  ) {
+  if (!state.accounts[accountId] && Object.keys(state.accounts).length >= OFFLINE_ACCOUNT_LIMIT) {
     throw new Error("Offline account storage limit exceeded");
   }
   return (state.accounts[accountId] ??= emptyOfflineAccount());
@@ -99,7 +98,9 @@ export function registerOfflineStoreHandlers(ipcMain: IpcMain): void {
       attachments: await Promise.all(
         current.attachments.map(async ({ sourcePath, ...item }) => ({
           ...item,
-          missing: !(await stat(sourcePath).then((value) => value.isFile()).catch(() => false)),
+          missing: !(await stat(sourcePath)
+            .then((value) => value.isFile())
+            .catch(() => false)),
         })),
       ),
     };
@@ -108,10 +109,9 @@ export function registerOfflineStoreHandlers(ipcMain: IpcMain): void {
     validateDraft(value);
     return mutate((state) => {
       const current = account(state, value.accountId);
-      current.drafts = [
-        ...current.drafts.filter((item) => item.key !== value.key),
-        value,
-      ].slice(-OFFLINE_DRAFT_LIMIT);
+      current.drafts = [...current.drafts.filter((item) => item.key !== value.key), value].slice(
+        -OFFLINE_DRAFT_LIMIT,
+      );
       assertAccountSize(current);
     });
   });
@@ -140,9 +140,7 @@ export function registerOfflineStoreHandlers(ipcMain: IpcMain): void {
         throw new Error("Offline outbox limit exceeded");
       }
       current.outbox = [
-        ...current.outbox.filter(
-          (item) => item.clientMessageId !== value.clientMessageId,
-        ),
+        ...current.outbox.filter((item) => item.clientMessageId !== value.clientMessageId),
         value,
       ].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
       assertAccountSize(current);
@@ -171,10 +169,10 @@ export function registerOfflineStoreHandlers(ipcMain: IpcMain): void {
     validateCache(value);
     return mutate((state) => {
       const current = account(state, value.accountId);
-      current.cache = [
-        value,
-        ...current.cache.filter((item) => item.key !== value.key),
-      ].slice(0, OFFLINE_CACHE_LIMIT);
+      current.cache = [value, ...current.cache.filter((item) => item.key !== value.key)].slice(
+        0,
+        OFFLINE_CACHE_LIMIT,
+      );
       assertAccountSize(current);
     });
   });
@@ -268,9 +266,7 @@ export function registerOfflineStoreHandlers(ipcMain: IpcMain): void {
       }
       return mutate((state) => {
         const current = account(state, accountId);
-        current.attachments = current.attachments.filter(
-          (item) => item.id !== value.id,
-        );
+        current.attachments = current.attachments.filter((item) => item.id !== value.id);
       });
     },
   );
@@ -285,9 +281,4 @@ export async function clearOfflineStoreForTests(): Promise<void> {
   await unlink(FILE()).catch(() => undefined);
 }
 
-export type {
-  OfflineAccountState,
-  OfflineCacheRecord,
-  OfflineDraftRecord,
-  OfflineOutboxRecord,
-};
+export type { OfflineAccountState, OfflineCacheRecord, OfflineDraftRecord, OfflineOutboxRecord };

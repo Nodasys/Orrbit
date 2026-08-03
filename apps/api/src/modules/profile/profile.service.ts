@@ -9,31 +9,31 @@ import type {
   ProfileRoleChipDTO,
 } from "@orrbit/shared";
 import {
-  PROFILE_BADGES,
   computeEffectivePresence,
   decodeProfileBanner,
   directParticipantKey,
   normalizeManualPresence,
+  PROFILE_BADGES,
 } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
 import { NotFoundError } from "../../lib/errors.js";
+import { prisma } from "../../lib/prisma.js";
 import * as redisPresence from "../../websocket/presence.js";
+import { getBlockState } from "../dm/dm-access.js";
 import {
   areContacts,
   canDiscoverUser,
   canMessageDirectly,
-  canSendContactRequest,
   canSeeBiography,
   canSeeJoinedAt,
   canSeeLastActive,
   canSeeLinks,
   canSeePresence,
+  canSendContactRequest,
   listSharedWorkspaces,
   loadDmPrivacy,
   resolveVisibleEmail,
   shareWorkspace,
 } from "../dm/privacy.resolver.js";
-import { getBlockState } from "../dm/dm-access.js";
 
 function parseCustomStatus(
   text: string | null,
@@ -42,9 +42,10 @@ function parseCustomStatus(
   if (!text?.trim()) return null;
   if (expiresAt && expiresAt.getTime() <= Date.now()) return null;
   const trimmed = text.trim();
-  const emojiMatch = /^(\p{Extended_Pictographic}\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*)\s*/u.exec(
-    trimmed,
-  );
+  const emojiMatch =
+    /^(\p{Extended_Pictographic}\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*)\s*/u.exec(
+      trimmed,
+    );
   if (emojiMatch) {
     return {
       emoji: emojiMatch[1] ?? null,
@@ -249,9 +250,7 @@ export async function getCompactProfile(
     contactAllowed,
   ] = await Promise.all([
     resolveRelationship(viewerId, subjectId),
-    mayResolveEmail
-      ? resolveVisibleEmail(viewerId, subjectId, user.email)
-      : Promise.resolve(""),
+    mayResolveEmail ? resolveVisibleEmail(viewerId, subjectId, user.email) : Promise.resolve(""),
     canSeeJoinedAt(viewerId, subjectId),
     canSeePresence(viewerId, subjectId),
     canSeeBiography(viewerId, subjectId),
@@ -267,9 +266,7 @@ export async function getCompactProfile(
   const isConnected = showPresence ? await redisPresence.isConnected(subjectId) : false;
   const manualStatus = normalizeManualPresence(user.presenceStatus);
   const activityState =
-    showPresence && isConnected
-      ? await redisPresence.getActivityState(subjectId)
-      : "disconnected";
+    showPresence && isConnected ? await redisPresence.getActivityState(subjectId) : "disconnected";
   const presence = showPresence
     ? computeEffectivePresence({ manualStatus, activityState, isConnected })
     : null;
@@ -279,7 +276,8 @@ export async function getCompactProfile(
     roles.push({
       id: `builtin:${membership.role}`,
       name: membership.role,
-      color: membership.role === "owner" ? "#f59e0b" : membership.role === "admin" ? "#3b82f6" : null,
+      color:
+        membership.role === "owner" ? "#f59e0b" : membership.role === "admin" ? "#3b82f6" : null,
       description: null,
       kind: "builtin",
     });
@@ -322,9 +320,7 @@ export async function getCompactProfile(
     avatarUrl: user.avatarUrl,
     banner: decodeProfileBanner(user.profileBannerUrl),
     presence,
-    customStatus: showPresence
-      ? parseCustomStatus(user.customStatus, user.statusExpiresAt)
-      : null,
+    customStatus: showPresence ? parseCustomStatus(user.customStatus, user.statusExpiresAt) : null,
     biographyPreview: bio ? bio.slice(0, 160) : null,
     badges: buildBadges({
       isInstanceOwner: user.isInstanceOwner,
@@ -341,8 +337,7 @@ export async function getCompactProfile(
       messagingReason: messagingUnavailableReason,
     }),
     email: email || null,
-    joinedWorkspaceAt:
-      showJoined && membership ? membership.createdAt.toISOString() : null,
+    joinedWorkspaceAt: showJoined && membership ? membership.createdAt.toISOString() : null,
     accountType: "user",
     isSelf,
     messagingUnavailableReason,
@@ -368,9 +363,7 @@ export async function getFullProfile(
   ]);
 
   const subjectPrivacy = await loadDmPrivacy(subjectId);
-  const showAccountCreated =
-    viewerId === subjectId ||
-    (await canSeeJoinedAt(viewerId, subjectId)); // reuse joined visibility for account age for now
+  const showAccountCreated = viewerId === subjectId || (await canSeeJoinedAt(viewerId, subjectId)); // reuse joined visibility for account age for now
 
   const mutualWorkspaces: ProfileMutualWorkspaceDTO[] = mutual.map((ws) => ({
     id: ws.id,
@@ -398,6 +391,6 @@ export async function getFullProfile(
     jobTitle: showBio ? user.jobTitle : null,
     company: showBio ? user.company : null,
     memberSinceOrrbit: showAccountCreated ? user.createdAt.toISOString() : null,
-    lastActiveAt: showLastActive ? user.lastSeenAt?.toISOString() ?? null : null,
+    lastActiveAt: showLastActive ? (user.lastSeenAt?.toISOString() ?? null) : null,
   };
 }

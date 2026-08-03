@@ -1,10 +1,10 @@
 import type { MessageRevisionDTO } from "@orrbit/shared";
 import type { Prisma } from "@prisma/client";
 import { env } from "../../config/env.js";
-import { decryptMessageContent } from "../../lib/message-crypto.js";
 import { ForbiddenError, NotFoundError } from "../../lib/errors.js";
-import { prisma } from "../../lib/prisma.js";
+import { decryptMessageContent } from "../../lib/message-crypto.js";
 import { requireChannelAccess } from "../../lib/permissions.js";
+import { prisma } from "../../lib/prisma.js";
 
 export async function listRevisions(
   userId: string,

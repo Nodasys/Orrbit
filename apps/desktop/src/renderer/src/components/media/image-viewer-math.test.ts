@@ -28,10 +28,7 @@ describe("image viewer math", () => {
   });
 
   test("pan is centered when at fit scale", () => {
-    assert.deepEqual(
-      clampPan({ x: 40, y: -20 }, 0.5, 0.5, 1000, 800, 500, 400),
-      { x: 0, y: 0 },
-    );
+    assert.deepEqual(clampPan({ x: 40, y: -20 }, 0.5, 0.5, 1000, 800, 500, 400), { x: 0, y: 0 });
   });
 
   test("zoom percent is relative to fit", () => {

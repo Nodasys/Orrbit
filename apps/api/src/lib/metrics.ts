@@ -45,7 +45,10 @@ function parseMetricKey(metric: string): { name: string; labels: string } {
         .split(",")
         .map((part) => {
           const index = part.indexOf("=");
-          return `${part.slice(0, index)}="${part.slice(index + 1).replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
+          return `${part.slice(0, index)}="${part
+            .slice(index + 1)
+            .replaceAll("\\", "\\\\")
+            .replaceAll('"', '\\"')}"`;
         })
         .join(",")}}`
     : "";
@@ -65,9 +68,7 @@ export function renderPrometheus(): string {
   for (const [metric, value] of histograms) {
     const { name, labels } = parseMetricKey(metric);
     LATENCY_BUCKETS.forEach((limit, index) => {
-      const bucketLabels = labels
-        ? `${labels.slice(0, -1)},le="${limit}"}`
-        : `{le="${limit}"}`;
+      const bucketLabels = labels ? `${labels.slice(0, -1)},le="${limit}"}` : `{le="${limit}"}`;
       lines.push(`${name}_bucket${bucketLabels} ${value.buckets[index]}`);
     });
     const infLabels = labels ? `${labels.slice(0, -1)},le="+Inf"}` : '{le="+Inf"}';

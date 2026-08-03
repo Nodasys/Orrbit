@@ -12,13 +12,18 @@ export function MessageBubble({
   const note = message.type === "private_note";
   return (
     <article
-      className={cn("group flex items-end gap-2", outgoing && !note ? "flex-row-reverse" : "flex-row")}
+      className={cn(
+        "group flex items-end gap-2",
+        outgoing && !note ? "flex-row-reverse" : "flex-row",
+      )}
       aria-label={`${note ? "Private note" : outgoing ? "Outgoing reply" : "Incoming reply"} from ${message.author.displayName}`}
     >
       <Avatar name={message.author.displayName} avatarUrl={message.author.avatarUrl} size={26} />
       <div className={cn("max-w-[78%]", outgoing && !note && "text-right")}>
         <div className={cn("mb-1 flex items-center gap-1.5", outgoing && !note && "justify-end")}>
-          <span className="text-[10px] font-semibold text-content">{message.author.displayName}</span>
+          <span className="text-[10px] font-semibold text-content">
+            {message.author.displayName}
+          </span>
           <time dateTime={message.createdAt} className="text-[9px] text-content-faint">
             {new Date(message.createdAt).toLocaleString([], {
               month: "short",

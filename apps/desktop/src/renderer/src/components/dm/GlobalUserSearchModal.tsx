@@ -1,11 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { type GlobalUserSearchResultDTO, SOCKET_EVENTS } from "@orrbit/shared";
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import {
-  SOCKET_EVENTS,
-  type GlobalUserSearchResultDTO,
-} from "@orrbit/shared";
-import { api, ApiError } from "../../lib/api.js";
+import { ApiError, api } from "../../lib/api.js";
 import { socketManager } from "../../lib/socket.js";
 import { useDmStore } from "../../store/dm.js";
 import { useUserProfileStore } from "../../store/userProfile.js";
@@ -42,11 +39,9 @@ function UserSearchMoreMenu({
     const below = anchor.bottom + 4;
     const above = anchor.top - menu.height - 4;
     const top =
-      below + menu.height + margin <= window.innerHeight
-        ? below
-        : Math.max(margin, above);
+      below + menu.height + margin <= window.innerHeight ? below : Math.max(margin, above);
     setPos({ top, left });
-  }, [open, anchorRef, items.length]);
+  }, [open, anchorRef]);
 
   useEffect(() => {
     if (!open) return;
@@ -135,9 +130,7 @@ function UserSearchResultActions({
             size="sm"
             loading={actingOn === user.id}
             onClick={() =>
-              void onAct(user.id, async () =>
-                api.acceptDmContact(await requestFor("incoming")),
-              )
+              void onAct(user.id, async () => api.acceptDmContact(await requestFor("incoming")))
             }
           >
             {t("dm.userSearch.accept")}
@@ -146,9 +139,7 @@ function UserSearchResultActions({
             size="sm"
             variant="ghost"
             onClick={() =>
-              void onAct(user.id, async () =>
-                api.declineDmContact(await requestFor("incoming")),
-              )
+              void onAct(user.id, async () => api.declineDmContact(await requestFor("incoming")))
             }
           >
             {t("dm.userSearch.decline")}
@@ -160,9 +151,7 @@ function UserSearchResultActions({
           variant="ghost"
           loading={actingOn === user.id}
           onClick={() =>
-            void onAct(user.id, async () =>
-              api.cancelDmContact(await requestFor("outgoing")),
-            )
+            void onAct(user.id, async () => api.cancelDmContact(await requestFor("outgoing")))
           }
         >
           {t("dm.userSearch.cancelRequest")}
@@ -179,27 +168,19 @@ function UserSearchResultActions({
       ) : user.relationship === "contact" ||
         user.canOpenConversation ||
         user.canSendMessageRequest ? (
-        <Button
-          size="sm"
-          onClick={() => onMessage(user.id)}
-          loading={actingOn === user.id}
-        >
+        <Button size="sm" onClick={() => onMessage(user.id)} loading={actingOn === user.id}>
           {t("dm.userSearch.message")}
         </Button>
       ) : user.canSendContactRequest ? (
         <Button
           size="sm"
           loading={actingOn === user.id}
-          onClick={() =>
-            void onAct(user.id, () => api.sendDmContactRequest(user.id))
-          }
+          onClick={() => void onAct(user.id, () => api.sendDmContactRequest(user.id))}
         >
           {t("dm.userSearch.addContact")}
         </Button>
       ) : (
-        <span className="px-2 text-xs text-content-faint">
-          {t("dm.userSearch.unavailable")}
-        </span>
+        <span className="px-2 text-xs text-content-faint">{t("dm.userSearch.unavailable")}</span>
       )}
       {user.relationship !== "blocked_by_me" && (
         <>
@@ -260,35 +241,40 @@ export function GlobalUserSearchModal({ onClose }: { onClose: () => void }) {
   const requestId = useRef(0);
   const abort = useRef<AbortController | null>(null);
 
-  const search = useCallback(async (cursor?: string, append = false) => {
-    const q = query.trim();
-    if (q.length < 3) {
-      setUsers([]);
-      setNextCursor(null);
-      setState("idle");
-      return;
-    }
-    abort.current?.abort();
-    const controller = new AbortController();
-    abort.current = controller;
-    const currentRequest = ++requestId.current;
-    setState("loading");
-    setError(null);
-    try {
-      const page = await api.searchOrrbitUsers({ q, cursor, limit: 20 }, controller.signal);
-      if (currentRequest !== requestId.current) return;
-      setUsers((current) => append ? [...current, ...page.users] : page.users);
-      setNextCursor(page.nextCursor);
-      setState(page.users.length === 0 && !append ? "empty" : "results");
-    } catch (cause) {
-      if (controller.signal.aborted || currentRequest !== requestId.current) return;
-      const code = cause instanceof ApiError ? cause.code : "SEARCH_UNAVAILABLE";
-      setError(t(`dm.userSearch.errors.${code}`, {
-        defaultValue: cause instanceof Error ? cause.message : t("dm.userSearch.unavailable"),
-      }));
-      setState("error");
-    }
-  }, [query, t]);
+  const search = useCallback(
+    async (cursor?: string, append = false) => {
+      const q = query.trim();
+      if (q.length < 3) {
+        setUsers([]);
+        setNextCursor(null);
+        setState("idle");
+        return;
+      }
+      abort.current?.abort();
+      const controller = new AbortController();
+      abort.current = controller;
+      const currentRequest = ++requestId.current;
+      setState("loading");
+      setError(null);
+      try {
+        const page = await api.searchOrrbitUsers({ q, cursor, limit: 20 }, controller.signal);
+        if (currentRequest !== requestId.current) return;
+        setUsers((current) => (append ? [...current, ...page.users] : page.users));
+        setNextCursor(page.nextCursor);
+        setState(page.users.length === 0 && !append ? "empty" : "results");
+      } catch (cause) {
+        if (controller.signal.aborted || currentRequest !== requestId.current) return;
+        const code = cause instanceof ApiError ? cause.code : "SEARCH_UNAVAILABLE";
+        setError(
+          t(`dm.userSearch.errors.${code}`, {
+            defaultValue: cause instanceof Error ? cause.message : t("dm.userSearch.unavailable"),
+          }),
+        );
+        setState("error");
+      }
+    },
+    [query, t],
+  );
 
   useEffect(() => {
     const q = query.trim();
@@ -334,11 +320,7 @@ export function GlobalUserSearchModal({ onClose }: { onClose: () => void }) {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
-  const act = async (
-    userId: string,
-    action: () => Promise<unknown>,
-    closeAfter = false,
-  ) => {
+  const act = async (userId: string, action: () => Promise<unknown>, closeAfter = false) => {
     setActingOn(userId);
     setError(null);
     try {
@@ -347,9 +329,11 @@ export function GlobalUserSearchModal({ onClose }: { onClose: () => void }) {
       else await search();
     } catch (cause) {
       const code = cause instanceof ApiError ? cause.code : "ACTION_FAILED";
-      setError(t(`dm.userSearch.errors.${code}`, {
-        defaultValue: t("dm.userSearch.actionFailed"),
-      }));
+      setError(
+        t(`dm.userSearch.errors.${code}`, {
+          defaultValue: t("dm.userSearch.actionFailed"),
+        }),
+      );
     } finally {
       setActingOn(null);
     }
@@ -443,9 +427,7 @@ export function GlobalUserSearchModal({ onClose }: { onClose: () => void }) {
           ) : state === "empty" ? (
             <div className="px-4 py-10 text-center">
               <p className="text-sm text-content-muted">{t("dm.userSearch.noResults")}</p>
-              <p className="mt-1 text-xs text-content-faint">
-                {t("dm.userSearch.privacyHint")}
-              </p>
+              <p className="mt-1 text-xs text-content-faint">{t("dm.userSearch.privacyHint")}</p>
             </div>
           ) : (
             <ul className="space-y-1">
@@ -454,11 +436,7 @@ export function GlobalUserSearchModal({ onClose }: { onClose: () => void }) {
                   key={user.id}
                   className="flex min-w-0 flex-wrap items-center gap-3 rounded-lg border border-border-subtle bg-bg px-3 py-2.5"
                 >
-                  <Avatar
-                    name={user.displayName}
-                    avatarUrl={user.avatarUrl}
-                    size={36}
-                  />
+                  <Avatar name={user.displayName} avatarUrl={user.avatarUrl} size={36} />
                   <button
                     type="button"
                     className="min-w-[9rem] flex-1 text-left"
@@ -494,7 +472,9 @@ export function GlobalUserSearchModal({ onClose }: { onClose: () => void }) {
 
         {(error || nextCursor) && (
           <footer className="flex items-center justify-between gap-3 border-t border-border px-3 py-2">
-            <p className="text-xs text-danger" role="alert">{error}</p>
+            <p className="text-xs text-danger" role="alert">
+              {error}
+            </p>
             {nextCursor && (
               <Button
                 size="sm"

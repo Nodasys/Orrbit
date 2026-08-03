@@ -1,7 +1,7 @@
-import { open, readFile, unlink, writeFile, mkdir } from "node:fs/promises";
+import { mkdir, open, readFile, unlink, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { paths } from "../paths.js";
 import { logger } from "../logger.js";
+import { paths } from "../paths.js";
 
 const STALE_LOCK_MS = 30 * 60 * 1000;
 

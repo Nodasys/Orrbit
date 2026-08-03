@@ -1,21 +1,16 @@
 import type { MultipartFile } from "@fastify/multipart";
-import { Prisma, type MediaUploadSession } from "@prisma/client";
 import {
+  type CreateMediaUploadSessionInput,
   MEDIA_INLINE_SAFE_MIME,
   MEDIA_LIMITS,
-  type CreateMediaUploadSessionInput,
   type MediaUploadSessionDTO,
 } from "@orrbit/shared";
+import { type MediaUploadSession, Prisma } from "@prisma/client";
 import { env } from "../../config/env.js";
-import {
-  BadRequestError,
-  ConflictError,
-  ForbiddenError,
-  NotFoundError,
-} from "../../lib/errors.js";
-import { prisma } from "../../lib/prisma.js";
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { increment } from "../../lib/metrics.js";
 import { requireChannelAccess } from "../../lib/permissions.js";
+import { prisma } from "../../lib/prisma.js";
 import { requireActiveDmMember } from "../dm/dm-access.js";
 import { scanBufferForMalware, shouldQuarantineScan } from "./antivirus.js";
 import { newPublicId, releaseBlob, sha256Hex, storeBlob } from "./blob.service.js";
@@ -145,7 +140,7 @@ export async function createUploadSession(
   }
 
   const chunkSize = input.chunked
-    ? input.chunkSizeBytes ?? MEDIA_LIMITS.MAX_CHUNK_SIZE_BYTES
+    ? (input.chunkSizeBytes ?? MEDIA_LIMITS.MAX_CHUNK_SIZE_BYTES)
     : null;
   const totalChunks = chunkSize ? Math.ceil(input.sizeBytes / chunkSize) : null;
   const expiresAt = new Date(Date.now() + env.ATTACHMENTS_TEMP_RETENTION_HOURS * 3_600_000);
@@ -210,7 +205,8 @@ export async function uploadSimpleFile(
 
   const expected = Number(session.expectedSizeBytes);
   const buffer = await readUploadBuffer(file, expected);
-  if (buffer.length !== expected) throw new BadRequestError("Uploaded size does not match declared size");
+  if (buffer.length !== expected)
+    throw new BadRequestError("Uploaded size does not match declared size");
 
   await claimAndFinalize(session, buffer);
   return toSessionDTO(await getOwnedSession(userId, sessionId));
@@ -345,10 +341,7 @@ export async function cancelUploadSession(userId: string, sessionId: string): Pr
   await prisma.mediaUploadChunk.deleteMany({ where: { uploadSessionId: session.id } });
 }
 
-async function claimAndFinalize(
-  session: SessionWithRelations,
-  buffer: Buffer,
-): Promise<boolean> {
+async function claimAndFinalize(session: SessionWithRelations, buffer: Buffer): Promise<boolean> {
   const claimed = await prisma.mediaUploadSession.updateMany({
     where: { id: session.id, status: "uploading", mediaAttachmentId: null },
     data: { status: "processing" },
@@ -371,7 +364,10 @@ async function claimAndFinalize(
   return true;
 }
 
-async function finalizeUploadedBuffer(session: SessionWithRelations, buffer: Buffer): Promise<void> {
+async function finalizeUploadedBuffer(
+  session: SessionWithRelations,
+  buffer: Buffer,
+): Promise<void> {
   const sanitized = sanitizeFilename(session.clientFilename);
   const clientExt = extensionOf(sanitized);
   const detected = await detectMimeFromBuffer(buffer, clientExt);
@@ -393,16 +389,13 @@ async function finalizeUploadedBuffer(session: SessionWithRelations, buffer: Buf
     throw new BadRequestError("Executable files are not allowed");
   }
 
-  const category = coerceVoiceCategory(
-    categoryFromMimeOrExt(detected.mime, detected.ext),
-    {
-      isVoiceMessage: session.isVoiceMessage,
-      filename: sanitized,
-      clientMimeType: session.clientMimeType,
-      detectedMime: detected.mime,
-      detectedExt: detected.ext,
-    },
-  );
+  const category = coerceVoiceCategory(categoryFromMimeOrExt(detected.mime, detected.ext), {
+    isVoiceMessage: session.isVoiceMessage,
+    filename: sanitized,
+    clientMimeType: session.clientMimeType,
+    detectedMime: detected.mime,
+    detectedExt: detected.ext,
+  });
   if (buffer.length > maxBytesForCategory(category)) {
     throw new BadRequestError("File exceeds category size limit");
   }
@@ -462,7 +455,7 @@ async function finalizeUploadedBuffer(session: SessionWithRelations, buffer: Buf
           checksumSha256: checksum,
           status,
           progress: quarantined ? 0 : availableImmediately ? 100 : 0,
-          processingError: quarantined ? scan.reason ?? "File quarantined" : null,
+          processingError: quarantined ? (scan.reason ?? "File quarantined") : null,
           scanStatus: scan.status,
           scannedAt: scan.status === "unavailable" ? null : new Date(),
           scanError: scan.status === "unavailable" ? scan.reason?.slice(0, 500) : null,

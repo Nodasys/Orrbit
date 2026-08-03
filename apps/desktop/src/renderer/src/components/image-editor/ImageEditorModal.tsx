@@ -1,20 +1,20 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
 import Cropper, { type Area, type MediaSize } from "react-easy-crop";
+import { useTranslation } from "react-i18next";
 import "react-easy-crop/react-easy-crop.css";
 import {
   applyZoomDelta,
-  isIdentityTransform,
-  zoomToPercent,
   type ImageEditorPreset,
   type ImagePreviewShape,
+  isIdentityTransform,
+  zoomToPercent,
 } from "@orrbit/shared";
 import { cn } from "../../lib/cn.js";
+import { processCroppedImage, revokeImageSource } from "../../lib/image-editor/process-image.js";
+import { Avatar } from "../ui/Avatar.js";
 import { Button } from "../ui/Button.js";
 import { Icon } from "../ui/Icons.js";
 import { Spinner } from "../ui/Spinner.js";
-import { Avatar } from "../ui/Avatar.js";
-import { processCroppedImage, revokeImageSource } from "../../lib/image-editor/process-image.js";
 
 interface ImageEditorModalProps {
   open: boolean;
@@ -368,7 +368,8 @@ export function ImageEditorModal({
                   }}
                   classes={{
                     containerClassName: "cursor-grab active:cursor-grabbing",
-                    cropAreaClassName: "shadow-[0_0_0_9999px_rgba(0,0,0,0.62)] border-2 border-white/70",
+                    cropAreaClassName:
+                      "shadow-[0_0_0_9999px_rgba(0,0,0,0.62)] border-2 border-white/70",
                   }}
                   style={{
                     containerStyle: { backgroundColor: "transparent" },
@@ -383,7 +384,11 @@ export function ImageEditorModal({
                     className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-content-muted hover:bg-bg-hover hover:text-content disabled:opacity-40"
                     aria-label={t("imageEditor.zoomOut")}
                     disabled={uploading || zoom <= preset.minZoom}
-                    onClick={() => setZoomClamped(applyZoomDelta(zoom, -ZOOM_STEP, preset.minZoom, preset.maxZoom))}
+                    onClick={() =>
+                      setZoomClamped(
+                        applyZoomDelta(zoom, -ZOOM_STEP, preset.minZoom, preset.maxZoom),
+                      )
+                    }
                   >
                     <Icon name="zoomOut" size={16} />
                   </button>
@@ -415,7 +420,11 @@ export function ImageEditorModal({
                     className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-content-muted hover:bg-bg-hover hover:text-content disabled:opacity-40"
                     aria-label={t("imageEditor.zoomIn")}
                     disabled={uploading || zoom >= preset.maxZoom}
-                    onClick={() => setZoomClamped(applyZoomDelta(zoom, ZOOM_STEP, preset.minZoom, preset.maxZoom))}
+                    onClick={() =>
+                      setZoomClamped(
+                        applyZoomDelta(zoom, ZOOM_STEP, preset.minZoom, preset.maxZoom),
+                      )
+                    }
                   >
                     <Icon name="zoomIn" size={16} />
                   </button>

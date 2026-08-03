@@ -42,8 +42,7 @@ export const NOTIFICATION_TYPES = {
   BACKUP_FAILED: "BACKUP_FAILED",
 } as const;
 
-export type NotificationType =
-  (typeof NOTIFICATION_TYPES)[keyof typeof NOTIFICATION_TYPES];
+export type NotificationType = (typeof NOTIFICATION_TYPES)[keyof typeof NOTIFICATION_TYPES];
 
 /** @deprecated Prefer NOTIFICATION_TYPES */
 export const NOTIFICATION_EVENT_TYPES = {
@@ -67,10 +66,7 @@ export interface NotificationTypeDefinition {
   implemented: boolean;
 }
 
-export const NOTIFICATION_TYPE_REGISTRY: Record<
-  NotificationType,
-  NotificationTypeDefinition
-> = {
+export const NOTIFICATION_TYPE_REGISTRY: Record<NotificationType, NotificationTypeDefinition> = {
   CHANNEL_MESSAGE: {
     type: "CHANNEL_MESSAGE",
     category: "messaging",
@@ -280,20 +276,10 @@ export const NOTIFICATION_TYPE_PRECEDENCE: NotificationType[] = [
   "CHANNEL_MESSAGE",
 ];
 
-export const CHANNEL_NOTIFY_MODES = [
-  "all",
-  "mentions",
-  "nothing",
-  "inherit",
-] as const;
+export const CHANNEL_NOTIFY_MODES = ["all", "mentions", "nothing", "inherit"] as const;
 export type ChannelNotifyMode = (typeof CHANNEL_NOTIFY_MODES)[number];
 
-export const WORKSPACE_NOTIFY_MODES = [
-  "all",
-  "mentions",
-  "nothing",
-  "inherit",
-] as const;
+export const WORKSPACE_NOTIFY_MODES = ["all", "mentions", "nothing", "inherit"] as const;
 export type WorkspaceNotifyMode = (typeof WORKSPACE_NOTIFY_MODES)[number];
 
 export const MUTE_DURATIONS_MINUTES = [15, 60, 180, 480, 1440] as const;
@@ -306,9 +292,7 @@ export function formatImportantBadgeCount(count: number): string | null {
   return String(count);
 }
 
-export function pickHighestPriorityType(
-  types: NotificationType[],
-): NotificationType | null {
+export function pickHighestPriorityType(types: NotificationType[]): NotificationType | null {
   for (const candidate of NOTIFICATION_TYPE_PRECEDENCE) {
     if (types.includes(candidate)) return candidate;
   }

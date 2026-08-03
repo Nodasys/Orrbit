@@ -1,22 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { pushDismissHandler } from "../commands/dismiss.js";
+import { renderSettingsSection } from "../components/settings/SettingsSectionContent.js";
+import { Avatar } from "../components/ui/Avatar.js";
+import { Button } from "../components/ui/Button.js";
+import { Icon } from "../components/ui/Icons.js";
+import { api } from "../lib/api.js";
+import { cn } from "../lib/cn.js";
 import {
-  SETTINGS_CATEGORIES,
   filterSettingsNav,
   findSettingsNavItem,
   isNavItemInteractive,
   resolveSettingsSectionId,
+  SETTINGS_CATEGORIES,
 } from "../settings/navigation.js";
-import { api } from "../lib/api.js";
 import { useAuthStore } from "../store/auth.js";
 import { useSettingsStore } from "../store/settings.js";
 import { useUiStore } from "../store/ui.js";
-import { cn } from "../lib/cn.js";
-import { Avatar } from "../components/ui/Avatar.js";
-import { Button } from "../components/ui/Button.js";
-import { Icon } from "../components/ui/Icons.js";
-import { renderSettingsSection } from "../components/settings/SettingsSectionContent.js";
-import { pushDismissHandler } from "../commands/dismiss.js";
 
 export function SettingsPage() {
   const { t } = useTranslation();
@@ -90,9 +90,7 @@ export function SettingsPage() {
           <button
             type="button"
             className="app-no-drag rounded-md p-1.5 text-content-muted hover:bg-bg-hover hover:text-content md:hidden"
-            onClick={() =>
-              showContent ? setSettingsMobilePane("nav") : closeSettings()
-            }
+            onClick={() => (showContent ? setSettingsMobilePane("nav") : closeSettings())}
             aria-label={showContent ? t("settings.backToNav") : t("settings.closeSettings")}
           >
             <Icon name="chevron" size={18} className={showNav ? "-scale-x-100" : ""} />
@@ -175,35 +173,35 @@ export function SettingsPage() {
                     {items.map((item) => {
                       const interactive = isNavItemInteractive(item);
                       return (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          onClick={() => selectSection(item.id)}
-                          className={cn(
-                            "flex w-full flex-col rounded-md px-2 py-2 text-left transition-colors",
-                            "hover:bg-bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/60",
-                            resolvedSection === item.id && "bg-brand/10 text-content",
-                            !interactive && "opacity-70",
-                          )}
-                          aria-current={resolvedSection === item.id ? "page" : undefined}
-                        >
-                          <span className="flex items-center gap-2 text-sm font-medium">
-                            {t(item.labelKey, {
-                              defaultValue: item.id.split(".").pop() ?? item.id,
-                            })}
-                            {!interactive && (
-                              <span className="rounded border border-border px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-content-faint">
-                                Later
+                        <li key={item.id}>
+                          <button
+                            type="button"
+                            onClick={() => selectSection(item.id)}
+                            className={cn(
+                              "flex w-full flex-col rounded-md px-2 py-2 text-left transition-colors",
+                              "hover:bg-bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/60",
+                              resolvedSection === item.id && "bg-brand/10 text-content",
+                              !interactive && "opacity-70",
+                            )}
+                            aria-current={resolvedSection === item.id ? "page" : undefined}
+                          >
+                            <span className="flex items-center gap-2 text-sm font-medium">
+                              {t(item.labelKey, {
+                                defaultValue: item.id.split(".").pop() ?? item.id,
+                              })}
+                              {!interactive && (
+                                <span className="rounded border border-border px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-content-faint">
+                                  Later
+                                </span>
+                              )}
+                            </span>
+                            {item.descriptionKey && (
+                              <span className="text-xs text-content-muted">
+                                {t(item.descriptionKey)}
                               </span>
                             )}
-                          </span>
-                          {item.descriptionKey && (
-                            <span className="text-xs text-content-muted">
-                              {t(item.descriptionKey)}
-                            </span>
-                          )}
-                        </button>
-                      </li>
+                          </button>
+                        </li>
                       );
                     })}
                   </ul>

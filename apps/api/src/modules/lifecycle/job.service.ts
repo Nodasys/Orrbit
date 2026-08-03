@@ -1,6 +1,6 @@
 import { hostname } from "node:os";
-import type { LifecycleJob, LifecycleJobType, Prisma } from "@prisma/client";
 import type { LifecycleJobDTO } from "@orrbit/shared";
+import type { LifecycleJob, LifecycleJobType, Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 
 export const LIFECYCLE_HANDLER_VERSION = 1;

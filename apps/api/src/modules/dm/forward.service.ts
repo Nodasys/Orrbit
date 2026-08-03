@@ -1,11 +1,11 @@
 import { type DmMessageDTO, type ForwardDmMessagesInput, redactSpoilers } from "@orrbit/shared";
 import { env } from "../../config/env.js";
-import { decryptMessageContent, toEncryptedMessageFields } from "../../lib/message-crypto.js";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { decryptMessageContent, toEncryptedMessageFields } from "../../lib/message-crypto.js";
 import { prisma } from "../../lib/prisma.js";
 import { requireActiveDmMember, requireDmMessageAccess } from "./dm-access.js";
-import { toDmMessageDTO } from "./dm-mapper.js";
 import { emitDmMessageCreated } from "./dm-emitter.js";
+import { toDmMessageDTO } from "./dm-mapper.js";
 import { notifyDmRecipients } from "./dm-notification.service.js";
 import { bumpDmUnread, markDmDelivered } from "./read.service.js";
 

@@ -1,18 +1,18 @@
+import type { GlobalUserSearchResultDTO } from "@orrbit/shared";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { formatChord, detectPlatform } from "./keys.js";
+import { api } from "../lib/api.js";
+import { type FeatureFlagId, isFeatureEnabled } from "../lib/feature-flags.js";
+import { useChatStore } from "../store/chat.js";
+import { useDmStore } from "../store/dm.js";
+import { useSettingsStore } from "../store/settings.js";
 import { effectiveChord } from "./bindings.js";
 import { useCommandBindingsStore } from "./bindings-store.js";
-import { listCommands, getCommand } from "./registry.js";
-import { runCommand, isCommandRunnable } from "./listener.js";
-import type { CommandDefinition } from "./types.js";
-import { useChatStore } from "../store/chat.js";
-import { isFeatureEnabled, type FeatureFlagId } from "../lib/feature-flags.js";
-import { useSettingsStore } from "../store/settings.js";
 import { fuzzyScore } from "./fuzzy.js";
-import { useDmStore } from "../store/dm.js";
-import { api } from "../lib/api.js";
-import type { GlobalUserSearchResultDTO } from "@orrbit/shared";
+import { detectPlatform, formatChord } from "./keys.js";
+import { isCommandRunnable, runCommand } from "./listener.js";
+import { getCommand, listCommands } from "./registry.js";
+import type { CommandDefinition } from "./types.js";
 
 export { fuzzyScore } from "./fuzzy.js";
 

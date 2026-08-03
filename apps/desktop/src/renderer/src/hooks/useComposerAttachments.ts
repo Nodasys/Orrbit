@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  MEDIA_LIMITS,
   type ComposerCapabilitiesDTO,
+  MEDIA_LIMITS,
   type MediaAttachmentDTO,
   type TemporaryPolicyInput,
 } from "@orrbit/shared";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../lib/api.js";
 
 export type PendingAttachmentStatus =
@@ -47,8 +47,7 @@ export function useComposerAttachments(
   const pendingCountRef = useRef(0);
   const taskbarIdsRef = useRef(new Set<string>());
   const blocked = options?.blocked ?? false;
-  const maxFiles =
-    options?.capabilities?.maxFilesPerMessage ?? MEDIA_LIMITS.MAX_FILES_PER_MESSAGE;
+  const maxFiles = options?.capabilities?.maxFilesPerMessage ?? MEDIA_LIMITS.MAX_FILES_PER_MESSAGE;
 
   useEffect(() => {
     pendingCountRef.current = pending.length;
@@ -97,7 +96,7 @@ export function useComposerAttachments(
 
   useEffect(() => {
     clearPending();
-  }, [target.channelId, target.dmConversationId, clearPending]);
+  }, [clearPending]);
 
   const uploadFiles = useCallback(
     async (
@@ -112,9 +111,7 @@ export function useComposerAttachments(
 
       for (const file of slice) {
         const localId = crypto.randomUUID();
-        const previewUrl = file.type.startsWith("image/")
-          ? URL.createObjectURL(file)
-          : undefined;
+        const previewUrl = file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined;
         const sendAsDocument = opts?.sendAsDocument ?? false;
         const isVoiceMessage = opts?.isVoiceMessage ?? false;
         const spoiler = opts?.spoiler ?? false;
@@ -154,15 +151,21 @@ export function useComposerAttachments(
                 file.size > MEDIA_LIMITS.MAX_CHUNK_SIZE_BYTES,
             ),
           });
-          const completed = await api.uploadMediaFile(session.id, file, (ratio) => {
-            setPending((list) =>
-              list.map((item) =>
-                item.localId === localId
-                  ? { ...item, progress: ratio, sessionId: session.id, status: "uploading" }
-                  : item,
-              ),
-            );
-          }, undefined, session);
+          const completed = await api.uploadMediaFile(
+            session.id,
+            file,
+            (ratio) => {
+              setPending((list) =>
+                list.map((item) =>
+                  item.localId === localId
+                    ? { ...item, progress: ratio, sessionId: session.id, status: "uploading" }
+                    : item,
+                ),
+              );
+            },
+            undefined,
+            session,
+          );
           if (!completed.attachment) throw new Error("Upload produced no attachment");
           const ready =
             completed.attachment.status === "ready" ||
@@ -183,7 +186,7 @@ export function useComposerAttachments(
                           : "failed",
                     error: ready
                       ? undefined
-                      : completed.attachment!.processingError ?? "File is unavailable",
+                      : (completed.attachment!.processingError ?? "File is unavailable"),
                     attachment: completed.attachment!,
                     sessionId: session.id,
                   }
@@ -208,7 +211,13 @@ export function useComposerAttachments(
         }
       }
     },
-    [blocked, maxFiles, options?.capabilities?.chunkedUploadsEnabled, target.channelId, target.dmConversationId],
+    [
+      blocked,
+      maxFiles,
+      options?.capabilities?.chunkedUploadsEnabled,
+      target.channelId,
+      target.dmConversationId,
+    ],
   );
 
   const remove = useCallback((localId: string) => {
@@ -257,7 +266,10 @@ export function useComposerAttachments(
   }, []);
 
   const updateItem = useCallback(
-    (localId: string, patch: Partial<Pick<PendingAttachment, "spoiler" | "sendAsDocument" | "caption">>) => {
+    (
+      localId: string,
+      patch: Partial<Pick<PendingAttachment, "spoiler" | "sendAsDocument" | "caption">>,
+    ) => {
       setPending((list) =>
         list.map((item) => (item.localId === localId ? { ...item, ...patch } : item)),
       );

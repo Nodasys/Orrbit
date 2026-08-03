@@ -1,15 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
 import {
   INCIDENT_LIFECYCLE,
-  STATUS_CAPABILITIES,
-  STATUS_CAPABILITY_LABEL_KEYS,
   type IncidentLifecycle,
   type MaintenanceLifecycle,
   type PublicStatusDTO,
+  STATUS_CAPABILITIES,
+  STATUS_CAPABILITY_LABEL_KEYS,
   type StatusCapabilityId,
   type StatusManagementAccessDTO,
 } from "@orrbit/shared";
+import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { api } from "../../lib/api.js";
 import { Button } from "../ui/Button.js";
 
@@ -59,9 +59,16 @@ export function StatusManagementPanel({
     };
   }, []);
 
-  const toggleCap = useCallback((id: StatusCapabilityId, list: StatusCapabilityId[], set: (v: StatusCapabilityId[]) => void) => {
-    set(list.includes(id) ? list.filter((c) => c !== id) : [...list, id]);
-  }, []);
+  const toggleCap = useCallback(
+    (
+      id: StatusCapabilityId,
+      list: StatusCapabilityId[],
+      set: (v: StatusCapabilityId[]) => void,
+    ) => {
+      set(list.includes(id) ? list.filter((c) => c !== id) : [...list, id]);
+    },
+    [],
+  );
 
   if (!access?.canViewManagement) return null;
 
@@ -111,7 +118,10 @@ export function StatusManagementPanel({
           />
           <div className="flex flex-wrap gap-2">
             {STATUS_CAPABILITIES.map((id) => (
-              <label key={id} className="inline-flex items-center gap-1.5 text-xs text-content-muted">
+              <label
+                key={id}
+                className="inline-flex items-center gap-1.5 text-xs text-content-muted"
+              >
                 <input
                   type="checkbox"
                   checked={caps.includes(id)}
@@ -239,7 +249,10 @@ export function StatusManagementPanel({
           </div>
           <div className="flex flex-wrap gap-2">
             {STATUS_CAPABILITIES.map((id) => (
-              <label key={id} className="inline-flex items-center gap-1.5 text-xs text-content-muted">
+              <label
+                key={id}
+                className="inline-flex items-center gap-1.5 text-xs text-content-muted"
+              >
                 <input
                   type="checkbox"
                   checked={maintCaps.includes(id)}

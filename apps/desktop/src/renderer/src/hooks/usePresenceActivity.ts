@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
 import type { ActivityState } from "@orrbit/shared";
+import { useEffect, useRef } from "react";
 import { allowsNonessentialPolling } from "../lib/app-activity.js";
 import { socketManager } from "../lib/socket.js";
 import { useAppActivityStore } from "../store/app-activity.js";
@@ -42,8 +42,7 @@ export function usePresenceActivity(): void {
 
       const localIdleSeconds = (Date.now() - lastLocalActivityRef.current) / 1000;
       const isIdle =
-        systemIdleSeconds >= IDLE_THRESHOLD_SECONDS ||
-        localIdleSeconds >= IDLE_THRESHOLD_SECONDS;
+        systemIdleSeconds >= IDLE_THRESHOLD_SECONDS || localIdleSeconds >= IDLE_THRESHOLD_SECONDS;
 
       emitActivity(isIdle ? "idle" : "active");
     };

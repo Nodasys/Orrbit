@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { pushDismissHandler } from "../../commands/dismiss.js";
 import { cn } from "../../lib/cn.js";
 import { selectFieldClass } from "../../lib/fieldStyles.js";
-import { pushDismissHandler } from "../../commands/dismiss.js";
 import { Icon } from "../ui/Icons.js";
 import { FlagIcon } from "./FlagIcon.js";
 
@@ -29,9 +29,10 @@ export function LanguageSelect({
   const listId = `${id}-list`;
   const rootRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const selected =
-    LANGUAGES.find((language) => language.value === value) ??
-    { value: "en" as const, labelKey: "settings.english" };
+  const selected = LANGUAGES.find((language) => language.value === value) ?? {
+    value: "en" as const,
+    labelKey: "settings.english",
+  };
 
   useEffect(() => {
     if (!open) return;

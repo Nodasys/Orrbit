@@ -1,9 +1,8 @@
-import type { LifecycleJob } from "@prisma/client";
 import type {
   RequestWorkspaceDeletionInput,
   TransferWorkspaceOwnershipInput,
 } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
+import type { LifecycleJob } from "@prisma/client";
 import {
   ConflictError,
   ForbiddenError,
@@ -11,8 +10,10 @@ import {
   UnauthorizedError,
 } from "../../lib/errors.js";
 import { verifyPassword } from "../../lib/password.js";
-import { recordAuditEvent } from "../settings/audit.service.js";
+import { prisma } from "../../lib/prisma.js";
+import { deleteLegacyAttachmentPermanently } from "../attachments/attachment.service.js";
 import { createNotification } from "../notifications/notification.service.js";
+import { recordAuditEvent } from "../settings/audit.service.js";
 import {
   cancelLifecycleJobs,
   completeLifecycleJob,
@@ -20,16 +21,11 @@ import {
   toLifecycleJobDTO,
   updateLifecycleProgress,
 } from "./job.service.js";
-import { deleteLegacyAttachmentPermanently } from "../attachments/attachment.service.js";
 
 const DEFAULT_COOLING_OFF_DAYS = 7;
 const BATCH = 200;
 
-async function requireOwnerWithPassword(
-  actorId: string,
-  workspaceId: string,
-  password: string,
-) {
+async function requireOwnerWithPassword(actorId: string, workspaceId: string, password: string) {
   const [workspace, actor] = await Promise.all([
     prisma.workspace.findUnique({ where: { id: workspaceId } }),
     prisma.user.findUnique({ where: { id: actorId } }),
@@ -152,8 +148,7 @@ export async function requestWorkspaceDeletion(
   }
   const now = new Date();
   const scheduledAt = new Date(
-    now.getTime() +
-      (input.coolingOffDays ?? DEFAULT_COOLING_OFF_DAYS) * 86_400_000,
+    now.getTime() + (input.coolingOffDays ?? DEFAULT_COOLING_OFF_DAYS) * 86_400_000,
   );
   const job = await prisma.$transaction(async (tx) => {
     await tx.workspace.update({
@@ -407,8 +402,7 @@ export async function processWorkspaceDeletionPhase(job: LifecycleJob): Promise<
       invitations: "revoked when deletion was requested",
       memberships: "removed",
       auditRecords: "retained on the workspace record",
-      backups:
-        "Existing backups are not rewritten and expire through configured backup retention.",
+      backups: "Existing backups are not rewritten and expire through configured backup retention.",
     });
   }
 }

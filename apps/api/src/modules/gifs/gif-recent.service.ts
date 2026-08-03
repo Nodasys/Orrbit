@@ -1,13 +1,10 @@
 import type { GifRecentDTO } from "@orrbit/shared";
 import { WORKSPACE_PERMISSIONS } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
 import { requireWorkspacePermission } from "../../lib/permissions.js";
+import { prisma } from "../../lib/prisma.js";
 import { gifItemFromFavorite } from "./gif-settings.service.js";
 
-export async function listRecentGifs(
-  userId: string,
-  workspaceId: string,
-): Promise<GifRecentDTO[]> {
+export async function listRecentGifs(userId: string, workspaceId: string): Promise<GifRecentDTO[]> {
   await requireWorkspacePermission(userId, workspaceId, WORKSPACE_PERMISSIONS.USE_GIFS);
   const rows = await prisma.userRecentGif.findMany({
     where: { userId, workspaceId },

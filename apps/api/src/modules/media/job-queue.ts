@@ -1,10 +1,10 @@
 import { randomBytes } from "node:crypto";
-import type { MediaJobType, MediaProcessingStatus, Prisma } from "@prisma/client";
 import { REDIS_MEDIA_QUEUE_KEY } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
-import { redis } from "../../lib/redis.js";
+import type { MediaJobType, MediaProcessingStatus, Prisma } from "@prisma/client";
 import { env } from "../../config/env.js";
 import { increment } from "../../lib/metrics.js";
+import { prisma } from "../../lib/prisma.js";
+import { redis } from "../../lib/redis.js";
 
 export async function enqueueMediaJob(params: {
   mediaAttachmentId: string;
@@ -77,9 +77,7 @@ export async function updateJobProgress(jobId: string, progress: number): Promis
   const keepReady = job.mediaAttachment.status === "ready";
   await prisma.mediaAttachment.update({
     where: { id: job.mediaAttachmentId },
-    data: keepReady
-      ? { progress: clamped }
-      : { progress: clamped, status: "processing" },
+    data: keepReady ? { progress: clamped } : { progress: clamped, status: "processing" },
   });
 }
 
@@ -97,11 +95,7 @@ export async function completeJob(jobId: string): Promise<void> {
   increment("orrbit_media_jobs_completed_total");
 }
 
-export async function deferJob(
-  jobId: string,
-  reason: string,
-  delayMs = 60_000,
-): Promise<void> {
+export async function deferJob(jobId: string, reason: string, delayMs = 60_000): Promise<void> {
   await prisma.mediaProcessingJob.update({
     where: { id: jobId },
     data: {

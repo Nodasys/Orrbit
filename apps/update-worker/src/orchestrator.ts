@@ -1,24 +1,23 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import {
-  isNewerVersion,
-  satisfiesMinimum,
-  type UpdateChannel,
-  type UpdateManifest,
-} from "@orrbit/shared";
 import type {
   InstalledVersionDTO,
   UpdateAvailabilityDTO,
   UpdateHistoryEntryDTO,
   UpdateProgressDTO,
 } from "@orrbit/shared";
-import { config } from "./config.js";
-import { logger } from "./logger.js";
+import {
+  isNewerVersion,
+  satisfiesMinimum,
+  type UpdateChannel,
+  type UpdateManifest,
+} from "@orrbit/shared";
 import {
   assertSufficientDiskSpace,
   createBackup,
   estimateBackupSize,
 } from "./backup/backup-manager.js";
+import { config } from "./config.js";
 import { cleanupDownload, downloadPackage } from "./download/downloader.js";
 import { extractTarGzSafely, removeDirectory } from "./extract/safe-tar.js";
 import { validateServiceHealth } from "./health/health-validator.js";
@@ -28,26 +27,18 @@ import {
   switchCurrentPointer,
   validatePackageStructure,
 } from "./install/staged-install.js";
+import { logger } from "./logger.js";
 import { HttpManifestProvider } from "./manifest/http-provider.js";
 import { LocalManifestProvider } from "./manifest/local-provider.js";
 import type { ManifestProvider } from "./manifest/provider.js";
-import {
-  downloadPathFor,
-  paths,
-  stagingPathFor,
-} from "./paths.js";
+import { downloadPathFor, paths, stagingPathFor } from "./paths.js";
 import { performRollback } from "./rollback/rollback-manager.js";
 import { fileStore } from "./state/file-store.js";
-import { updateLock, UpdateLockError } from "./state/lock.js";
+import { UpdateLockError, updateLock } from "./state/lock.js";
 import { verifySha256 } from "./verify/checksum.js";
 import { verifyPackageSignature } from "./verify/signature.js";
 
-const CANCELLABLE_STATES = new Set([
-  "preparing",
-  "creating_backup",
-  "downloading",
-  "verifying",
-]);
+const CANCELLABLE_STATES = new Set(["preparing", "creating_backup", "downloading", "verifying"]);
 
 const IN_PROGRESS_STATES = new Set([
   "preparing",
@@ -133,7 +124,11 @@ export class UpdateOrchestrator {
 
     const workerConfig = await fileStore.loadConfig();
     const channel = workerConfig.channel;
-    await fileStore.updateOperation({ channel, state: "checking", message: "Checking for updates" });
+    await fileStore.updateOperation({
+      channel,
+      state: "checking",
+      message: "Checking for updates",
+    });
 
     try {
       const installed = await this.getInstalledVersion();
@@ -161,9 +156,7 @@ export class UpdateOrchestrator {
       }
 
       if (!manifest.supportedArchitectures.includes(config.architecture)) {
-        throw new Error(
-          `Manifest does not support architecture ${config.architecture}`,
-        );
+        throw new Error(`Manifest does not support architecture ${config.architecture}`);
       }
 
       if (!satisfiesMinimum(installed.version, manifest.minimumSupportedVersion)) {
@@ -172,8 +165,7 @@ export class UpdateOrchestrator {
         );
       }
 
-      const updateAvailable =
-        force || isNewerVersion(manifest.version, installed.version);
+      const updateAvailable = force || isNewerVersion(manifest.version, installed.version);
 
       this.activeManifest = updateAvailable ? manifest : null;
 
@@ -192,9 +184,7 @@ export class UpdateOrchestrator {
       await fileStore.updateOperation({
         state: updateAvailable ? "update_available" : "no_update_available",
         manifestVersion: manifest.version,
-        message: updateAvailable
-          ? `Update available: ${manifest.version}`
-          : "System is up to date",
+        message: updateAvailable ? `Update available: ${manifest.version}` : "System is up to date",
         lastAvailability: availability,
       });
 
@@ -390,16 +380,18 @@ export class UpdateOrchestrator {
       await switchCurrentPointer(manifest.version, operation.previousVersion);
       await fileStore.updateOperation({ releasePath });
 
-      await fileStore.setStep("restarting", "Restarting services", "Waiting for services to restart");
+      await fileStore.setStep(
+        "restarting",
+        "Restarting services",
+        "Waiting for services to restart",
+      );
       await fileStore.updateOperation({ state: "restarting", canCancel: false });
       await this.signalRestart(manifest);
 
       await fileStore.setStep("validating", "Validating system", "Validating system health");
       await fileStore.updateOperation({ state: "validating" });
 
-      const health = await validateServiceHealth(
-        workerConfig.validationTimeoutSeconds * 1000,
-      );
+      const health = await validateServiceHealth(workerConfig.validationTimeoutSeconds * 1000);
       if (!health.healthy) {
         throw new Error("Post-update health validation failed");
       }

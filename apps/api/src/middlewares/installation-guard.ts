@@ -45,7 +45,11 @@ export async function installationSetupGuard(
   const configured = await isInstallationConfigured();
 
   if (!configured) {
-    if (path.startsWith("/api/") && !ALLOWED_DURING_SETUP.has(path) && !path.startsWith(INSTALLATION_PREFIX)) {
+    if (
+      path.startsWith("/api/") &&
+      !ALLOWED_DURING_SETUP.has(path) &&
+      !path.startsWith(INSTALLATION_PREFIX)
+    ) {
       throw new ForbiddenError("Complete the installation wizard before using Orrbit");
     }
     if (BLOCKED_DURING_SETUP.has(path)) {
@@ -54,7 +58,11 @@ export async function installationSetupGuard(
     return;
   }
 
-  if (path.startsWith(INSTALLATION_PREFIX) && path !== `${INSTALLATION_PREFIX}/status` && path !== `${INSTALLATION_PREFIX}/reset`) {
+  if (
+    path.startsWith(INSTALLATION_PREFIX) &&
+    path !== `${INSTALLATION_PREFIX}/status` &&
+    path !== `${INSTALLATION_PREFIX}/reset`
+  ) {
     return reply.status(404).send({
       error: { code: "NOT_FOUND", message: "Installation is already complete" },
     });

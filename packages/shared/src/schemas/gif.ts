@@ -18,9 +18,7 @@ export const updateWorkspaceGifSettingsSchema = z.object({
   internalStorageLimitBytes: z.coerce.number().int().min(1_048_576).max(10_737_418_240).optional(),
 });
 
-export type UpdateWorkspaceGifSettingsInput = z.infer<
-  typeof updateWorkspaceGifSettingsSchema
->;
+export type UpdateWorkspaceGifSettingsInput = z.infer<typeof updateWorkspaceGifSettingsSchema>;
 
 export const workspaceGifQuerySchema = z.object({
   q: z.string().trim().max(100).optional(),

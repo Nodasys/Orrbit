@@ -1,4 +1,4 @@
-import { readFile, readdir } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -14,9 +14,7 @@ const forbidden = [
   /\bZero[- ]knowledge\b/i,
   /\bFully encrypted\b/i,
 ];
-const allowed = registry.allowedLinePatterns.map(
-  (pattern) => new RegExp(pattern, "i"),
-);
+const allowed = registry.allowedLinePatterns.map((pattern) => new RegExp(pattern, "i"));
 const extensions = /\.(?:md|json|ts|tsx)$/i;
 
 async function filesUnder(path) {
@@ -28,10 +26,7 @@ async function filesUnder(path) {
       if (!["node_modules", "dist", "out", "release"].includes(entry.name)) {
         files.push(...(await filesUnder(target)));
       }
-    } else if (
-      extensions.test(entry.name) &&
-      !/\.(?:test|spec)\.[^.]+$/i.test(entry.name)
-    ) {
+    } else if (extensions.test(entry.name) && !/\.(?:test|spec)\.[^.]+$/i.test(entry.name)) {
       files.push(target);
     }
   }

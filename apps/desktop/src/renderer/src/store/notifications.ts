@@ -1,21 +1,21 @@
-import { create } from "zustand";
 import {
-  SOCKET_EVENTS,
   formatImportantBadgeCount,
   type NotificationDTO,
+  SOCKET_EVENTS,
   type UnreadSummaryDTO,
 } from "@orrbit/shared";
+import { create } from "zustand";
+import type { DeepLinkCommand } from "../../../preload/bridge-types.js";
 import { api } from "../lib/api.js";
+import { nativeNotificationText } from "../lib/notification-presentation.js";
 import { socketManager } from "../lib/socket.js";
+import { getResourcePolicy } from "./app-activity.js";
 import { useChatStore } from "./chat.js";
 import { useDmStore } from "./dm.js";
+import { useMessageUiStore } from "./messageUi.js";
 import { useSettingsStore } from "./settings.js";
 import { useUiStore } from "./ui.js";
-import { useMessageUiStore } from "./messageUi.js";
 import { useUserProfileStore } from "./userProfile.js";
-import type { DeepLinkCommand } from "../../../preload/bridge-types.js";
-import { nativeNotificationText } from "../lib/notification-presentation.js";
-import { getResourcePolicy } from "./app-activity.js";
 
 const emptySummary = (): UnreadSummaryDTO => ({
   global: { hasUnread: false, importantCount: 0 },

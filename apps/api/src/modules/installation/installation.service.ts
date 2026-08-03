@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { Prisma } from "@prisma/client";
 import type {
+  InstallationAdministratorResultDTO,
   InstallationCompleteDTO,
   InstallationProgressDTO,
   InstallationReviewDTO,
   InstallationStatusDTO,
-  InstallationAdministratorResultDTO,
   InstallationWizardStep,
 } from "@orrbit/shared";
 import {
+  BUILTIN_INSTANCE_ROLE_KEYS,
   installationAccountSchema,
   installationBackupSchema,
   installationInstanceSchema,
@@ -18,29 +18,38 @@ import {
   installationStartupSchema,
   installationStorageSchema,
   validateUsernameFormat,
-  BUILTIN_INSTANCE_ROLE_KEYS,
 } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
+import { Prisma } from "@prisma/client";
+import { BadRequestError, ConflictError, ForbiddenError } from "../../lib/errors.js";
 import { hashPassword, verifyPassword } from "../../lib/password.js";
-import { ConflictError, BadRequestError, ForbiddenError } from "../../lib/errors.js";
+import { prisma } from "../../lib/prisma.js";
+import { isPrismaUniqueViolation, mapPrismaUniqueViolation } from "../../lib/prisma-errors.js";
 import { enforceRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
+import { recordSecurityAudit } from "../../lib/security-audit.js";
 import { getInstalledVersion } from "../../lib/version.js";
 import * as authService from "../auth/auth.service.js";
-import { recordSecurityAudit } from "../../lib/security-audit.js";
-import { logInstallation } from "./installation-audit.js";
+import { getBuiltinRoleId } from "../instance-admin/instance-roles.seed.js";
+import { getSystemHealth } from "../system/system.service.js";
 import {
   applyBackupConfig,
   applyInstancePreferences,
   applyStartupConfig,
-  runTestBackup,
   readBackupSchedule,
+  runTestBackup,
 } from "./installation-apply.js";
+import { logInstallation } from "./installation-audit.js";
 import {
   applyNetworkConfig,
   getNetworkOptions,
   testNetwork,
   verifyNetworkConfig,
 } from "./installation-network.js";
+import {
+  createInstallationSession,
+  invalidateInstallationSessions,
+  validateInstallationSession,
+} from "./installation-session.js";
+import { previousWizardState, stateIndex, wizardMeta } from "./installation-state.js";
 import {
   applyStorageConfig,
   listStorageOptions,
@@ -49,19 +58,10 @@ import {
   verifyStorageAccessible,
 } from "./installation-storage.js";
 import {
-  createInstallationSession,
-  invalidateInstallationSessions,
-  validateInstallationSession,
-} from "./installation-session.js";
-import { previousWizardState, stateIndex, wizardMeta } from "./installation-state.js";
-import {
   findUsernameTaken,
   reconcileInstallationState,
   validateInstallationReady,
 } from "./installation-validation.js";
-import { isPrismaUniqueViolation, mapPrismaUniqueViolation } from "../../lib/prisma-errors.js";
-import { getBuiltinRoleId } from "../instance-admin/instance-roles.seed.js";
-import { getSystemHealth } from "../system/system.service.js";
 
 const DEFAULT_INSTANCE = {
   instanceName: "My Orrbit",

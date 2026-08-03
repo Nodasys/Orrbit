@@ -1,8 +1,6 @@
 import { isSafeExternalUrl } from "@orrbit/shared";
 
-function resolveOpenExternal():
-  | ((url: string) => Promise<{ ok: boolean }>)
-  | null {
+function resolveOpenExternal(): ((url: string) => Promise<{ ok: boolean }>) | null {
   const bridge = window.orrbit;
   if (!bridge) return null;
   if ("openExternalUrl" in bridge && typeof bridge.openExternalUrl === "function") {

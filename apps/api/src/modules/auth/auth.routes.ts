@@ -1,39 +1,39 @@
-import type { FastifyInstance } from "fastify";
 import {
+  cancelAccountDeletionSchema,
+  changeUsernameSchema,
+  completeOnboardingSchema,
   emailChangeConfirmSchema,
   emailChangeRequestSchema,
   emailVerifySchema,
+  exportDownloadTokenSchema,
   login2faSchema,
   loginSchema,
   logoutSchema,
   passwordResetConfirmSchema,
   passwordResetRequestSchema,
   refreshSchema,
-  registerSchema,
   regenerateRecoveryCodesSchema,
+  registerSchema,
   resendEmailVerificationSchema,
   twoFactorDisableSchema,
   twoFactorSetupSchema,
   twoFactorVerifySchema,
   usernameCheckQuerySchema,
-  changeUsernameSchema,
-  completeOnboardingSchema,
-  cancelAccountDeletionSchema,
-  exportDownloadTokenSchema,
 } from "@orrbit/shared";
-import { authenticate, requireUser } from "../../middlewares/authenticate.js";
+import type { FastifyInstance } from "fastify";
 import { enforceRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
-import * as authService from "./auth.service.js";
-import * as emailVerification from "./email-verification.service.js";
-import * as twoFactor from "./two-factor.service.js";
-import * as usernameService from "./username.service.js";
-import * as passwordRecovery from "./password-recovery.service.js";
-import * as inviteService from "../workspaces/invite.service.js";
+import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import { compatibilityFromHeaders } from "../compatibility/compatibility.service.js";
 import {
   cancelAccountDeletion,
   getAccountDeletionStatus,
 } from "../lifecycle/account-lifecycle.service.js";
+import * as inviteService from "../workspaces/invite.service.js";
+import * as authService from "./auth.service.js";
+import * as emailVerification from "./email-verification.service.js";
+import * as passwordRecovery from "./password-recovery.service.js";
+import * as twoFactor from "./two-factor.service.js";
+import * as usernameService from "./username.service.js";
 
 async function authResponse<T extends object>(
   request: { headers: Record<string, string | string[] | undefined> },
@@ -60,7 +60,10 @@ function sessionMetadata(request: {
   };
 }
 
-function auditContext(request: { ip: string; headers: Record<string, string | string[] | undefined> }) {
+function auditContext(request: {
+  ip: string;
+  headers: Record<string, string | string[] | undefined>;
+}) {
   const userAgent = request.headers["user-agent"];
   return {
     ipAddress: request.ip,
@@ -92,11 +95,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
 
   app.get("/auth/username/check", async (request, reply) => {
     const { username } = usernameCheckQuerySchema.parse(request.query);
-    await enforceRateLimit(
-      rateLimitKey("username-check", request.ip),
-      30,
-      60,
-    );
+    await enforceRateLimit(rateLimitKey("username-check", request.ip), 30, 60);
     const result = await usernameService.checkUsernameAvailability(username);
     return reply.send(result);
   });
@@ -115,10 +114,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
 
   app.post("/auth/login/2fa", async (request, reply) => {
     const input = login2faSchema.parse(request.body);
-    const result = await authService.completeLogin2fa(
-      input,
-      sessionMetadata(request),
-    );
+    const result = await authService.completeLogin2fa(input, sessionMetadata(request));
     return reply.send(await authResponse(request, result));
   });
 
@@ -169,11 +165,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   app.post("/auth/password-reset/confirm", async (request, reply) => {
     const input = passwordResetConfirmSchema.parse(request.body);
     await enforceRateLimit(rateLimitKey("password-reset-confirm", request.ip), 10, 3600);
-    await passwordRecovery.confirmPasswordReset(
-      input.token,
-      input.password,
-      auditContext(request),
-    );
+    await passwordRecovery.confirmPasswordReset(input.token, input.password, auditContext(request));
     return reply.status(204).send();
   });
 
@@ -222,19 +214,15 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     },
   );
 
-  app.patch(
-    "/settings/profile/username",
-    { preHandler: authenticate },
-    async (request, reply) => {
-      const input = changeUsernameSchema.parse(request.body);
-      const user = await usernameService.changeUsername(
-        requireUser(request).id,
-        input,
-        auditContext(request),
-      );
-      return reply.send({ user });
-    },
-  );
+  app.patch("/settings/profile/username", { preHandler: authenticate }, async (request, reply) => {
+    const input = changeUsernameSchema.parse(request.body);
+    const user = await usernameService.changeUsername(
+      requireUser(request).id,
+      input,
+      auditContext(request),
+    );
+    return reply.send({ user });
+  });
 
   app.post(
     "/settings/email/change-request",
@@ -253,10 +241,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
 
   app.post("/settings/email/confirm", async (request, reply) => {
     const { token } = emailChangeConfirmSchema.parse(request.body);
-    const user = await emailVerification.confirmEmailChange(
-      token,
-      auditContext(request),
-    );
+    const user = await emailVerification.confirmEmailChange(token, auditContext(request));
     return reply.send({ user });
   });
 }

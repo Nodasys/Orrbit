@@ -1,5 +1,5 @@
-import type { FastifyInstance } from "fastify";
 import { linkPreviewBodySchema } from "@orrbit/shared";
+import type { FastifyInstance } from "fastify";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import { getOrFetchLinkPreview } from "./link-preview.service.js";
 

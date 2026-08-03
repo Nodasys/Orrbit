@@ -31,11 +31,7 @@ for (const path of await files(root)) {
   }
   if (!/\.(asar|js|cjs|mjs|json)$/i.test(path)) continue;
   const content = await readFile(path);
-  if (
-    forbidden.some((marker) =>
-      content.includes(Buffer.from(marker)),
-    )
-  ) {
+  if (forbidden.some((marker) => content.includes(Buffer.from(marker)))) {
     throw new Error(`Protocol spike marker found in package: ${path}`);
   }
 }

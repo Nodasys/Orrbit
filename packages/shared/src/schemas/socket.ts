@@ -1,10 +1,7 @@
 import { z } from "zod";
+import { CONVERSATION_MESSAGE_TYPES, CONVERSATION_STATUSES } from "../constants/conversations.js";
 import { LIMITS } from "../constants/limits.js";
 import { USER_PRESENCE_STATUSES } from "../constants/presence.js";
-import {
-  CONVERSATION_MESSAGE_TYPES,
-  CONVERSATION_STATUSES,
-} from "../constants/conversations.js";
 
 /** Payloads for client -> server socket events. Validated server-side. */
 export const workspaceJoinPayloadSchema = z.object({
@@ -98,29 +95,24 @@ export const conversationRoomPayloadSchema = z.object({
   conversationId: z.string().uuid(),
 });
 
-export const conversationMessageSendPayloadSchema =
-  conversationRoomPayloadSchema.extend({
-    content: z.string().trim().min(1).max(LIMITS.MESSAGE_MAX_LENGTH),
-    type: z.enum(CONVERSATION_MESSAGE_TYPES).default("reply"),
-    mentionedUserIds: z.array(z.string().uuid()).max(50).optional(),
-  });
+export const conversationMessageSendPayloadSchema = conversationRoomPayloadSchema.extend({
+  content: z.string().trim().min(1).max(LIMITS.MESSAGE_MAX_LENGTH),
+  type: z.enum(CONVERSATION_MESSAGE_TYPES).default("reply"),
+  mentionedUserIds: z.array(z.string().uuid()).max(50).optional(),
+});
 
-export const conversationStatusUpdatePayloadSchema =
-  conversationRoomPayloadSchema.extend({
-    status: z.enum(CONVERSATION_STATUSES),
-  });
+export const conversationStatusUpdatePayloadSchema = conversationRoomPayloadSchema.extend({
+  status: z.enum(CONVERSATION_STATUSES),
+});
 
-export const conversationAssignmentUpdatePayloadSchema =
-  conversationRoomPayloadSchema
-    .extend({
-      assignedUserId: z.string().uuid().nullable().optional(),
-      assignedTeamId: z.string().uuid().nullable().optional(),
-    })
-    .refine(
-      (data) =>
-        data.assignedUserId !== undefined || data.assignedTeamId !== undefined,
-      { message: "At least one assignment field must be provided" },
-    );
+export const conversationAssignmentUpdatePayloadSchema = conversationRoomPayloadSchema
+  .extend({
+    assignedUserId: z.string().uuid().nullable().optional(),
+    assignedTeamId: z.string().uuid().nullable().optional(),
+  })
+  .refine((data) => data.assignedUserId !== undefined || data.assignedTeamId !== undefined, {
+    message: "At least one assignment field must be provided",
+  });
 
 export type WorkspaceJoinPayload = z.infer<typeof workspaceJoinPayloadSchema>;
 export type ChannelJoinPayload = z.infer<typeof channelJoinPayloadSchema>;
@@ -129,15 +121,9 @@ export type TypingPayload = z.infer<typeof typingPayloadSchema>;
 export type PresenceUpdatePayload = z.infer<typeof presenceUpdatePayloadSchema>;
 export type PresenceManualUpdatePayload = z.infer<typeof presenceManualUpdatePayloadSchema>;
 export type PresenceActivityUpdatePayload = z.infer<typeof presenceActivityUpdatePayloadSchema>;
-export type ConversationRoomPayload = z.infer<
-  typeof conversationRoomPayloadSchema
->;
-export type ConversationMessageSendPayload = z.infer<
-  typeof conversationMessageSendPayloadSchema
->;
-export type ConversationStatusUpdatePayload = z.infer<
-  typeof conversationStatusUpdatePayloadSchema
->;
+export type ConversationRoomPayload = z.infer<typeof conversationRoomPayloadSchema>;
+export type ConversationMessageSendPayload = z.infer<typeof conversationMessageSendPayloadSchema>;
+export type ConversationStatusUpdatePayload = z.infer<typeof conversationStatusUpdatePayloadSchema>;
 export type ConversationAssignmentUpdatePayload = z.infer<
   typeof conversationAssignmentUpdatePayloadSchema
 >;

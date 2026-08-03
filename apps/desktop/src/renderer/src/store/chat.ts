@@ -1,22 +1,22 @@
-import { create } from "zustand";
 import {
-  LIMITS,
-  SOCKET_EVENTS,
-  resolveWorkspaceMemberName,
   type ChannelDTO,
   type CreateChannelInput,
   type DisplayPresenceStatus,
+  LIMITS,
   type MessageDTO,
-  type SyncEventDTO,
   type ReactionUpdatedDTO,
+  resolveWorkspaceMemberName,
+  SOCKET_EVENTS,
+  type SyncEventDTO,
   type ThreadSummaryUpdateDTO,
   type TypingUpdateDTO,
   type WorkspaceDTO,
   type WorkspaceMemberDTO,
 } from "@orrbit/shared";
+import { create } from "zustand";
 import { api } from "../lib/api.js";
-import { outbox, type OutboxEvent } from "../lib/outbox.js";
 import { offlineAccountId } from "../lib/offline-account.js";
+import { type OutboxEvent, outbox } from "../lib/outbox.js";
 import { socketManager } from "../lib/socket.js";
 import { useAuthStore } from "./auth.js";
 

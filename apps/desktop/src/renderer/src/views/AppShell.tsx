@@ -1,45 +1,45 @@
 import { useEffect, useState } from "react";
+import { AccessibilityAnnouncer } from "../components/AccessibilityAnnouncer.js";
+import { ContextMenuRoot } from "../components/context-menu/ContextMenu.js";
+import { ConversationList } from "../components/conversation/ConversationList.js";
+import { ConversationView } from "../components/conversation/ConversationView.js";
+import { DmShell } from "../components/dm/DmShell.js";
+import { CollapsiblePanelToggle } from "../components/layout/CollapsiblePanelToggle.js";
+import { ConnectionBanner } from "../components/layout/ConnectionBanner.js";
+import { LayoutOverlays } from "../components/layout/LayoutOverlays.js";
+import { LayoutPanelControls } from "../components/layout/LayoutPanelControls.js";
+import { NavigationSidebar } from "../components/layout/NavigationSidebar.js";
+import { RightContextPanel } from "../components/layout/RightContextPanel.js";
+import { TopBarActions } from "../components/layout/TopBarActions.js";
+import { WorkspaceMembersPanel } from "../components/layout/WorkspaceMembersPanel.js";
+import { WorkspaceRail } from "../components/layout/WorkspaceRail.js";
+import { CreateWorkspaceModal } from "../components/modals/CreateWorkspaceModal.js";
+import { GlobalSearchBar } from "../components/search/GlobalSearchBar.js";
+import { ThreadPanel } from "../components/thread/ThreadPanel.js";
+import { Button } from "../components/ui/Button.js";
+import { Icon } from "../components/ui/Icons.js";
+import { CenteredSpinner } from "../components/ui/Spinner.js";
+import { ToastHost } from "../components/ui/ToastHost.js";
+import { usePresenceActivity } from "../hooks/usePresenceActivity.js";
+import { usePreventWindowFileNavigation } from "../hooks/usePreventWindowFileNavigation.js";
+import {
+  hasFeatureFlagSnapshot,
+  hydrateFeatureFlags,
+  isFeatureEnabled,
+  subscribeFeatureFlags,
+} from "../lib/feature-flags.js";
+import { offlineAccountId } from "../lib/offline-account.js";
+import { outbox } from "../lib/outbox.js";
+import { syncManager } from "../lib/sync-manager.js";
 import { useAuthStore } from "../store/auth.js";
 import { useChatStore } from "../store/chat.js";
 import { useConversationStore } from "../store/conversations.js";
 import { useDmStore } from "../store/dm.js";
-import { useSettingsStore } from "../store/settings.js";
-import { useUiStore } from "../store/ui.js";
-import { outbox } from "../lib/outbox.js";
-import { offlineAccountId } from "../lib/offline-account.js";
-import { WorkspaceRail } from "../components/layout/WorkspaceRail.js";
-import { NavigationSidebar } from "../components/layout/NavigationSidebar.js";
-import { ConversationList } from "../components/conversation/ConversationList.js";
-import { ConversationView } from "../components/conversation/ConversationView.js";
-import { DmShell } from "../components/dm/DmShell.js";
-import { HomeView } from "./HomeView.js";
-import { RightContextPanel } from "../components/layout/RightContextPanel.js";
-import { WorkspaceMembersPanel } from "../components/layout/WorkspaceMembersPanel.js";
-import { ThreadPanel } from "../components/thread/ThreadPanel.js";
-import { useThreadStore } from "../store/thread.js";
-import { CollapsiblePanelToggle } from "../components/layout/CollapsiblePanelToggle.js";
-import { CenteredSpinner } from "../components/ui/Spinner.js";
-import { Button } from "../components/ui/Button.js";
-import { Icon } from "../components/ui/Icons.js";
-import { CreateWorkspaceModal } from "../components/modals/CreateWorkspaceModal.js";
-import { ContextMenuRoot } from "../components/context-menu/ContextMenu.js";
-import { AccessibilityAnnouncer } from "../components/AccessibilityAnnouncer.js";
-import { LayoutOverlays } from "../components/layout/LayoutOverlays.js";
-import { ConnectionBanner } from "../components/layout/ConnectionBanner.js";
-import { LayoutPanelControls } from "../components/layout/LayoutPanelControls.js";
-import { GlobalSearchBar } from "../components/search/GlobalSearchBar.js";
-import { TopBarActions } from "../components/layout/TopBarActions.js";
-import { ToastHost } from "../components/ui/ToastHost.js";
-import { usePresenceActivity } from "../hooks/usePresenceActivity.js";
-import { usePreventWindowFileNavigation } from "../hooks/usePreventWindowFileNavigation.js";
 import { useNotificationStore } from "../store/notifications.js";
-import { syncManager } from "../lib/sync-manager.js";
-import {
-  hydrateFeatureFlags,
-  hasFeatureFlagSnapshot,
-  isFeatureEnabled,
-  subscribeFeatureFlags,
-} from "../lib/feature-flags.js";
+import { useSettingsStore } from "../store/settings.js";
+import { useThreadStore } from "../store/thread.js";
+import { useUiStore } from "../store/ui.js";
+import { HomeView } from "./HomeView.js";
 
 export function AppShell() {
   const accountId = useAuthStore((s) => (s.user ? offlineAccountId(s.user.id) : null));

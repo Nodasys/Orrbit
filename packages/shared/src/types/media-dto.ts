@@ -1,5 +1,5 @@
-import type { MediaCategory, MediaProcessingStatus, MediaVariantKind } from "../constants/media.js";
 import type { DocumentTaskStatus } from "../constants/discovery.js";
+import type { MediaCategory, MediaProcessingStatus, MediaVariantKind } from "../constants/media.js";
 
 export interface MediaAttachmentDTO {
   id: string;

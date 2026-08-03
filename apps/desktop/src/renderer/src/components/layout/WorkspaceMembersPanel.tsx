@@ -1,26 +1,21 @@
-import { useMemo } from "react";
-import { useTranslation } from "react-i18next";
 import {
   DISPLAY_PRESENCE_SORT_ORDER,
+  type DisplayPresenceStatus,
   normalizeDisplayPresence,
   resolveWorkspaceMemberName,
-  type DisplayPresenceStatus,
   type WorkspaceMemberDTO,
 } from "@orrbit/shared";
+import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
+import { buildMemberContextMenu } from "../../lib/contextMenus.js";
 import { useChatStore } from "../../store/chat.js";
 import { useSettingsStore } from "../../store/settings.js";
-import { Spinner } from "../ui/Spinner.js";
-import { Icon } from "../ui/Icons.js";
-import { WorkspaceMemberItem } from "./WorkspaceMemberItem.js";
 import { openContextMenu } from "../context-menu/ContextMenu.js";
-import { buildMemberContextMenu } from "../../lib/contextMenus.js";
+import { Icon } from "../ui/Icons.js";
+import { Spinner } from "../ui/Spinner.js";
+import { WorkspaceMemberItem } from "./WorkspaceMemberItem.js";
 
-const groupOrder: DisplayPresenceStatus[] = [
-  "online",
-  "away",
-  "do_not_disturb",
-  "offline",
-];
+const groupOrder: DisplayPresenceStatus[] = ["online", "away", "do_not_disturb", "offline"];
 
 function normalizeMember(member: WorkspaceMemberDTO): WorkspaceMemberDTO {
   return {
@@ -38,10 +33,7 @@ export function WorkspaceMembersPanel() {
   const showMemberList = useSettingsStore((state) => state.machine?.showMemberList ?? true);
   const updateMachine = useSettingsStore((state) => state.updateMachine);
 
-  const normalizedMembers = useMemo(
-    () => members.map(normalizeMember),
-    [members],
-  );
+  const normalizedMembers = useMemo(() => members.map(normalizeMember), [members]);
 
   const grouped = useMemo(() => {
     const sorted = [...normalizedMembers].sort((a, b) => {

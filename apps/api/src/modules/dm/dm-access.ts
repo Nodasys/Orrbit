@@ -1,5 +1,5 @@
-import { prisma } from "../../lib/prisma.js";
 import { ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { prisma } from "../../lib/prisma.js";
 
 export async function requireActiveDmMember(userId: string, conversationId: string) {
   const member = await prisma.dmMember.findUnique({

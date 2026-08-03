@@ -1,8 +1,8 @@
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
-import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { io, type Socket } from "socket.io-client";
 import {
   assertSafeTarget,
@@ -11,8 +11,8 @@ import {
   persistRun,
   type ReliabilityEnvironment,
   type ReliabilityRun,
-  type ScenarioResult,
   runCommand,
+  type ScenarioResult,
 } from "./core.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");

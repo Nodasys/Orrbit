@@ -1,19 +1,19 @@
-import type { FastifyInstance } from "fastify";
 import {
   assignInstanceMemberRolesSchema,
   createInstanceRoleSchema,
   createInstanceUserSchema,
-  reorderInstanceRolesSchema,
   registrationPolicySchema,
+  reorderInstanceRolesSchema,
   transferOwnershipSchema,
   updateInstanceRoleSchema,
 } from "@orrbit/shared";
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import * as memberService from "./instance-member.service.js";
 import * as roleService from "./instance-role.service.js";
-import { transferInstanceOwnership } from "./ownership.service.js";
 import { assignRolesToUser } from "./instance-role.service.js";
-import { z } from "zod";
+import { transferInstanceOwnership } from "./ownership.service.js";
 
 const deleteMemberSchema = z
   .object({
@@ -27,9 +27,10 @@ export async function instanceAdminRoutes(app: FastifyInstance): Promise<void> {
 
   app.get("/instance/members", async (request) => {
     const user = requireUser(request);
-    const query = typeof request.query === "object" && request.query && "q" in request.query
-      ? String((request.query as { q?: string }).q ?? "")
-      : "";
+    const query =
+      typeof request.query === "object" && request.query && "q" in request.query
+        ? String((request.query as { q?: string }).q ?? "")
+        : "";
     return { members: await memberService.listInstanceMembers(user.id, query || undefined) };
   });
 

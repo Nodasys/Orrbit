@@ -3,12 +3,7 @@
  * Priority: messaging > notifications > interactions > visible media > sync > visual work.
  */
 
-export type AppActivityState =
-  | "active"
-  | "unfocused"
-  | "hidden"
-  | "minimized"
-  | "system-suspended";
+export type AppActivityState = "active" | "unfocused" | "hidden" | "minimized" | "system-suspended";
 
 /** Window is on-screen (focused or not). Real-time + notifications stay on. */
 export function isAppOccluded(state: AppActivityState): boolean {

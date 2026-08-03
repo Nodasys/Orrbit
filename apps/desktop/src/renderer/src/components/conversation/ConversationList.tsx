@@ -1,18 +1,18 @@
+import type { ConversationFilter } from "@orrbit/shared";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ConversationFilter } from "@orrbit/shared";
-import { useConversationStore } from "../../store/conversations.js";
-import { useUiStore } from "../../store/ui.js";
-import { useSettingsStore } from "../../store/settings.js";
 import { cn } from "../../lib/cn.js";
+import { useConversationStore } from "../../store/conversations.js";
+import { useSettingsStore } from "../../store/settings.js";
+import { useUiStore } from "../../store/ui.js";
+import { CollapsiblePanelToggle } from "../layout/CollapsiblePanelToggle.js";
 import { Icon } from "../ui/Icons.js";
 import { Spinner } from "../ui/Spinner.js";
-import { CollapsiblePanelToggle } from "../layout/CollapsiblePanelToggle.js";
-import { ConversationListItem } from "./ConversationListItem.js";
 import {
   ConversationFilterPanel,
   countActiveConversationFilters,
 } from "./ConversationFilterPanel.js";
+import { ConversationListItem } from "./ConversationListItem.js";
 
 const tabs: Array<{ value: ConversationFilter; labelKey: string }> = [
   { value: "mine", labelKey: "conversations.tabMine" },
@@ -70,7 +70,9 @@ export function ConversationList() {
       <header className="flex h-11 shrink-0 items-center justify-between border-b border-border px-3">
         <div>
           <h1 className="text-xs font-semibold text-content">{t("conversations.title")}</h1>
-          <p className="text-[10px] text-content-faint">{t("conversations.inView", { count: conversations.length })}</p>
+          <p className="text-[10px] text-content-faint">
+            {t("conversations.inView", { count: conversations.length })}
+          </p>
         </div>
         <div className="relative flex items-center gap-1">
           <CollapsiblePanelToggle
@@ -105,7 +107,11 @@ export function ConversationList() {
       <div className="border-b border-border p-2">
         <label className="relative block">
           <span className="sr-only">{t("conversations.searchLabel")}</span>
-          <Icon name="search" size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-content-faint" />
+          <Icon
+            name="search"
+            size={13}
+            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-content-faint"
+          />
           <input
             type="search"
             value={query}
@@ -164,14 +170,15 @@ export function ConversationList() {
               key={conversation.id}
               conversation={conversation}
               active={
-                activeSelection?.kind === "conversation" &&
-                activeSelection.id === conversation.id
+                activeSelection?.kind === "conversation" && activeSelection.id === conversation.id
               }
               onSelect={() => void chooseConversation(conversation.id)}
-              onToggleResolved={() => void (async () => {
-                await chooseConversation(conversation.id);
-                await setStatus(conversation.status === "resolved" ? "open" : "resolved");
-              })()}
+              onToggleResolved={() =>
+                void (async () => {
+                  await chooseConversation(conversation.id);
+                  await setStatus(conversation.status === "resolved" ? "open" : "resolved");
+                })()
+              }
             />
           ))}
           {hasMore && (

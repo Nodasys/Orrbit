@@ -1,8 +1,7 @@
-import type { FastifyInstance } from "fastify";
 import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { dirname } from "node:path";
+import type { FastifyInstance } from "fastify";
 import { env } from "../config/env.js";
 import { prisma } from "../lib/prisma.js";
 import { redis } from "../lib/redis.js";

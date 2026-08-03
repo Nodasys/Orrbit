@@ -1,9 +1,11 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 import {
   APP_ACTIVITY_CHANNELS,
+  type AppActivityState,
   BADGE_CHANNELS,
   DEEP_LINK_CHANNELS,
   DIAGNOSTICS_CHANNELS,
+  E2EE_CHANNELS,
   EXTERNAL_LINK_CHANNELS,
   GLOBAL_SHORTCUT_CHANNELS,
   INSTANCE_CONNECTION_CHANNELS,
@@ -12,39 +14,37 @@ import {
   PRESENCE_IDLE_CHANNELS,
   RECOVERY_CHANNELS,
   SESSION_CHANNELS,
-  E2EE_CHANNELS,
-  type AppActivityState,
 } from "../ipc-channels.js";
-import { DEVTOOLS_CHANNELS } from "../main/devtools-channels.js";
-import { DESKTOP_UPDATE_CHANNELS } from "../main/desktop-updates-channels.js";
 import { DESKTOP_INTEGRATION_CHANNELS } from "../main/desktop-integration-channels.js";
+import { DESKTOP_UPDATE_CHANNELS } from "../main/desktop-updates-channels.js";
+import { DEVTOOLS_CHANNELS } from "../main/devtools-channels.js";
 import type {
+  DeepLinkCommand,
+  DeepLinkPayload,
   DesktopInstallBehavior,
+  DesktopNativeAction,
+  DesktopRendererState,
   DesktopUpdateChannel,
   DesktopUpdateEvent,
   DesktopUpdateHistoryEntry,
   DesktopUpdatePreferences,
   DesktopUpdateStatus,
+  DiagnosticRepairAction,
+  DiagnosticReport,
+  DiagnosticsSnapshot,
+  E2eeFoundationStatus,
+  GlobalShortcutStatus,
   InstanceConnectionSettings,
-  DeepLinkPayload,
   MachineSettings,
-  SavedInstanceConnection,
-  DesktopNativeAction,
-  DesktopRendererState,
   OfflineAccountState,
   OfflineAttachmentPlaceholder,
   OfflineCacheRecord,
   OfflineDraftRecord,
   OfflineOutboxRecord,
-  DeepLinkCommand,
   RecoveryStatus,
   ResourcePolicy,
-  DiagnosticReport,
-  DiagnosticRepairAction,
-  DiagnosticsSnapshot,
+  SavedInstanceConnection,
   StartupDiagnosticEvent,
-  GlobalShortcutStatus,
-  E2eeFoundationStatus,
 } from "./bridge-types.js";
 
 /**

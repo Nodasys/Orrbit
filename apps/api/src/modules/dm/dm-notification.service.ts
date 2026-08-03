@@ -30,8 +30,7 @@ export async function notifyDmRecipients(
     if (member.userId === senderId) continue;
 
     const muted =
-      member.notificationMode === "muted" &&
-      (!member.mutedUntil || member.mutedUntil > new Date());
+      member.notificationMode === "muted" && (!member.mutedUntil || member.mutedUntil > new Date());
     if (muted) continue;
 
     const isRequestRecipient =
@@ -76,10 +75,9 @@ export async function notifyDmRecipients(
       type: NOTIFICATION_TYPES.DIRECT_MESSAGE,
       actorUserId: senderId,
       messageId,
-      preview:
-        isE2ee
-          ? null
-          : member.notificationMode === "hide_preview"
+      preview: isE2ee
+        ? null
+        : member.notificationMode === "hide_preview"
           ? "New private message"
           : `${actorName}: ${truncated}`,
       conversationSecurityMode: conversation.securityMode,

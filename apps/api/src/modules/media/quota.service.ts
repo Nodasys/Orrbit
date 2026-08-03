@@ -1,10 +1,10 @@
-import type { MediaQuotaScope, Prisma } from "@prisma/client";
-import { MEDIA_CATEGORIES } from "@orrbit/shared";
 import type { MediaQuotaDTO, MediaStorageMetricsDTO } from "@orrbit/shared";
+import { MEDIA_CATEGORIES } from "@orrbit/shared";
+import type { MediaQuotaScope, Prisma } from "@prisma/client";
 import { env } from "../../config/env.js";
 import { TooManyRequestsError } from "../../lib/errors.js";
-import { prisma } from "../../lib/prisma.js";
 import { increment } from "../../lib/metrics.js";
+import { prisma } from "../../lib/prisma.js";
 
 type Tx = Prisma.TransactionClient;
 type Scope = { scopeType: MediaQuotaScope; scopeId: string };
@@ -12,10 +12,7 @@ type Scope = { scopeType: MediaQuotaScope; scopeId: string };
 const SERVER_SCOPE: Scope = { scopeType: "server", scopeId: "global" };
 
 function quotaScopes(userId: string, workspaceId?: string | null): Scope[] {
-  const scopes: Scope[] = [
-    SERVER_SCOPE,
-    { scopeType: "user", scopeId: userId },
-  ];
+  const scopes: Scope[] = [SERVER_SCOPE, { scopeType: "user", scopeId: userId }];
   if (workspaceId) scopes.push({ scopeType: "workspace", scopeId: workspaceId });
   return scopes.sort((a, b) =>
     `${a.scopeType}:${a.scopeId}`.localeCompare(`${b.scopeType}:${b.scopeId}`),
@@ -92,10 +89,7 @@ export async function reserveUploadQuota(
     if (limit != null && row.storedBytes + row.reservedBytes + bytes > limit) {
       quotaError(scope, row.storedBytes, row.reservedBytes, limit);
     }
-    if (
-      scope.scopeType === "server"
-      && row.reservedBytes + bytes > settings.maxTemporaryBytes
-    ) {
+    if (scope.scopeType === "server" && row.reservedBytes + bytes > settings.maxTemporaryBytes) {
       quotaError(scope, row.storedBytes, row.reservedBytes, settings.maxTemporaryBytes);
     }
 
@@ -178,9 +172,9 @@ export async function recordPhysicalBytesInTransaction(tx: Tx, delta: bigint): P
   });
   const settings = await getMediaSettings(tx);
   if (
-    delta > 0n
-    && settings.maxServerStorageBytes != null
-    && row.storedBytes + delta > settings.maxServerStorageBytes
+    delta > 0n &&
+    settings.maxServerStorageBytes != null &&
+    row.storedBytes + delta > settings.maxServerStorageBytes
   ) {
     quotaError(SERVER_SCOPE, row.storedBytes, row.reservedBytes, settings.maxServerStorageBytes);
   }
@@ -263,7 +257,9 @@ export async function reconcileMediaQuotaUsage(): Promise<void> {
   });
 }
 
-export async function getMediaSettings(client: Pick<typeof prisma, "mediaStorageSettings"> = prisma) {
+export async function getMediaSettings(
+  client: Pick<typeof prisma, "mediaStorageSettings"> = prisma,
+) {
   const existing = await client.mediaStorageSettings.findFirst();
   if (existing) return existing;
   return client.mediaStorageSettings.create({ data: {} });
@@ -285,10 +281,9 @@ export async function getQuotaForUser(
     workspaceId ? usage("workspace", workspaceId) : null,
     usage("server", "global"),
   ]);
-  const byCategory = Object.fromEntries(MEDIA_CATEGORIES.map((category) => [category, 0])) as Record<
-    (typeof MEDIA_CATEGORIES)[number],
-    number
-  >;
+  const byCategory = Object.fromEntries(
+    MEDIA_CATEGORIES.map((category) => [category, 0]),
+  ) as Record<(typeof MEDIA_CATEGORIES)[number], number>;
   const grouped = await prisma.mediaAttachment.groupBy({
     by: ["mediaCategory"],
     where: { uploaderId: userId, deletedAt: null },
@@ -312,7 +307,8 @@ export async function getQuotaForUser(
   ]);
   const savedByCompressionBytes = compression.reduce(
     (sum, item) =>
-      sum + Number(
+      sum +
+      Number(
         item.optimizedSizeBytes != null && item.optimizedSizeBytes < item.originalSizeBytes
           ? item.originalSizeBytes - item.optimizedSizeBytes
           : 0n,
@@ -323,7 +319,8 @@ export async function getQuotaForUser(
   return {
     usedBytes: Number(userUsage?.storedBytes ?? 0n),
     reservedBytes: Number(userUsage?.reservedBytes ?? 0n),
-    maxUserBytes: settings.maxUserStorageBytes != null ? Number(settings.maxUserStorageBytes) : null,
+    maxUserBytes:
+      settings.maxUserStorageBytes != null ? Number(settings.maxUserStorageBytes) : null,
     workspaceUsedBytes: Number(workspaceUsage?.storedBytes ?? 0n),
     workspaceReservedBytes: Number(workspaceUsage?.reservedBytes ?? 0n),
     maxWorkspaceBytes:

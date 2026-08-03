@@ -3,6 +3,7 @@ import { z } from "zod";
 export const registrationPolicySchema = z.object({
   policy: z.enum(["open", "invitation_only", "approval_required", "disabled"]),
 });
+
 import { LIMITS } from "../constants/limits.js";
 import { usernameSchema } from "./auth.js";
 

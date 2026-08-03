@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { app, type BrowserWindow, screen, session, type IpcMain } from "electron";
 import { redactSensitive } from "@orrbit/shared";
+import { app, type BrowserWindow, type IpcMain, screen, session } from "electron";
 import { RECOVERY_CHANNELS } from "../ipc-channels.js";
 import { recoveryForLaunch, rendererRecoveryAction } from "./recovery-policy.js";
 

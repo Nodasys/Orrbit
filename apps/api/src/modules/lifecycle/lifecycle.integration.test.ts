@@ -1,22 +1,22 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import type { Prisma } from "@prisma/client";
-import { prisma } from "../../lib/prisma.js";
 import { hashPassword } from "../../lib/password.js";
+import { prisma } from "../../lib/prisma.js";
+import { listFeatureFlagAudit, updateFeatureFlag } from "../feature-flags/feature-flag.service.js";
 import {
   cancelAccountDeletion,
   getAccountDeletionStatus,
   processAccountDeletionPhase,
   requestAccountDeletion,
 } from "./account-lifecycle.service.js";
+import { processRetentionPhase } from "./retention.service.js";
 import {
   cancelWorkspaceDeletion,
   processWorkspaceDeletionPhase,
   requestWorkspaceDeletion,
   transferWorkspaceOwnership,
 } from "./workspace-lifecycle.service.js";
-import { processRetentionPhase } from "./retention.service.js";
-import { listFeatureFlagAudit, updateFeatureFlag } from "../feature-flags/feature-flag.service.js";
 
 const suffix = Date.now().toString(36);
 const password = "LifecycleTest123456!";

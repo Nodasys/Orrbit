@@ -1,11 +1,6 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  compareSemVerStrings,
-  isNewerVersion,
-  parseSemVer,
-  satisfiesMinimum,
-} from "./semver.js";
+import { test } from "node:test";
+import { compareSemVerStrings, isNewerVersion, parseSemVer, satisfiesMinimum } from "./semver.js";
 
 test("parseSemVer accepts optional v prefix", () => {
   assert.deepEqual(parseSemVer("v1.2.3"), {

@@ -1,4 +1,3 @@
-import type { FastifyInstance } from "fastify";
 import {
   attachmentSearchQuerySchema,
   conversationContentQuerySchema,
@@ -6,26 +5,27 @@ import {
   dataSaverPreferencesSchema,
   documentSearchQuerySchema,
 } from "@orrbit/shared";
-import { authenticate, requireUser } from "../../middlewares/authenticate.js";
+import type { FastifyInstance } from "fastify";
+import { env } from "../../config/env.js";
+import { BadRequestError, ForbiddenError } from "../../lib/errors.js";
+import { prisma } from "../../lib/prisma.js";
 import { enforceRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
-import { getDocumentCapabilities } from "./discovery-capabilities.service.js";
-import {
-  getAttachmentRichMeta,
-  getAttachmentTextExcerpt,
-  listConversationContent,
-} from "./conversation-browse.service.js";
-import { searchAttachments, searchInsideDocument } from "./document-search.service.js";
+import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import {
   cancelBulkDownloadJob,
   createBulkDownloadJob,
   getBulkDownloadJob,
   streamBulkArchive,
 } from "./bulk-download.service.js";
+import {
+  getAttachmentRichMeta,
+  getAttachmentTextExcerpt,
+  listConversationContent,
+} from "./conversation-browse.service.js";
 import { getDataSaverPreferences, updateDataSaverPreferences } from "./data-saver.service.js";
+import { getDocumentCapabilities } from "./discovery-capabilities.service.js";
 import { enqueueDocumentEnrichment } from "./document-extract.service.js";
-import { prisma } from "../../lib/prisma.js";
-import { BadRequestError, ForbiddenError } from "../../lib/errors.js";
-import { env } from "../../config/env.js";
+import { searchAttachments, searchInsideDocument } from "./document-search.service.js";
 
 export async function discoveryRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", authenticate);

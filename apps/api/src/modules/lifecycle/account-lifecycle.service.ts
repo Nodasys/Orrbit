@@ -1,7 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { LifecycleJob } from "@prisma/client";
 import type { RequestAccountDeletionInput } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
+import type { LifecycleJob } from "@prisma/client";
 import {
   ConflictError,
   ForbiddenError,
@@ -9,9 +8,10 @@ import {
   UnauthorizedError,
 } from "../../lib/errors.js";
 import { hashPassword, verifyPassword } from "../../lib/password.js";
+import { prisma } from "../../lib/prisma.js";
 import { recordSecurityAudit } from "../../lib/security-audit.js";
-import { recordAuditEvent } from "../settings/audit.service.js";
 import { getStorageAdapter } from "../media/storage/index.js";
+import { recordAuditEvent } from "../settings/audit.service.js";
 import {
   cancelLifecycleJobs,
   completeLifecycleJob,
@@ -34,10 +34,7 @@ async function requireDeletionCandidate(userId: string) {
   return user;
 }
 
-export async function requestAccountDeletion(
-  userId: string,
-  input: RequestAccountDeletionInput,
-) {
+export async function requestAccountDeletion(userId: string, input: RequestAccountDeletionInput) {
   const user = await requireDeletionCandidate(userId);
   if (!(await verifyPassword(user.passwordHash, input.password))) {
     throw new UnauthorizedError("Password is incorrect");
@@ -53,9 +50,7 @@ export async function requestAccountDeletion(
     select: { id: true },
   });
   if (owned) {
-    throw new ForbiddenError(
-      "Transfer ownership or complete deletion of owned workspaces first",
-    );
+    throw new ForbiddenError("Transfer ownership or complete deletion of owned workspaces first");
   }
   if (user.accountState === "deletion_pending") {
     const existing = await prisma.lifecycleJob.findFirst({
@@ -80,8 +75,7 @@ export async function requestAccountDeletion(
 
   const now = new Date();
   const scheduledAt = new Date(
-    now.getTime() +
-      (input.coolingOffDays ?? DEFAULT_COOLING_OFF_DAYS) * 86_400_000,
+    now.getTime() + (input.coolingOffDays ?? DEFAULT_COOLING_OFF_DAYS) * 86_400_000,
   );
   const trackingToken = randomBytes(32).toString("base64url");
   const job = await prisma.$transaction(async (tx) => {
@@ -153,10 +147,7 @@ export async function getAccountDeletionStatus(jobId: string, token: string) {
   return toLifecycleJobDTO(job);
 }
 
-export async function cancelAccountDeletion(
-  identifier: string,
-  password: string,
-): Promise<void> {
+export async function cancelAccountDeletion(identifier: string, password: string): Promise<void> {
   const normalized = identifier.trim().toLowerCase();
   const user = await prisma.user.findFirst({
     where: {
@@ -251,7 +242,12 @@ export async function processAccountDeletionPhase(job: LifecycleJob): Promise<vo
   if (job.phase === "scheduled_messages") {
     await deleteIdBatch(
       job,
-      () => prisma.scheduledMessage.findMany({ where: { authorId: userId }, select: { id: true }, take: BATCH }),
+      () =>
+        prisma.scheduledMessage.findMany({
+          where: { authorId: userId },
+          select: { id: true },
+          take: BATCH,
+        }),
       (ids) => prisma.scheduledMessage.deleteMany({ where: { id: { in: ids } } }),
       "notifications",
     );
@@ -269,7 +265,12 @@ export async function processAccountDeletionPhase(job: LifecycleJob): Promise<vo
   if (job.phase === "channel_saved") {
     await deleteIdBatch(
       job,
-      () => prisma.channelSavedMessage.findMany({ where: { userId }, select: { id: true }, take: BATCH }),
+      () =>
+        prisma.channelSavedMessage.findMany({
+          where: { userId },
+          select: { id: true },
+          take: BATCH,
+        }),
       (ids) => prisma.channelSavedMessage.deleteMany({ where: { id: { in: ids } } }),
       "dm_saved",
     );
@@ -278,7 +279,8 @@ export async function processAccountDeletionPhase(job: LifecycleJob): Promise<vo
   if (job.phase === "dm_saved") {
     await deleteIdBatch(
       job,
-      () => prisma.dmSavedMessage.findMany({ where: { userId }, select: { id: true }, take: BATCH }),
+      () =>
+        prisma.dmSavedMessage.findMany({ where: { userId }, select: { id: true }, take: BATCH }),
       (ids) => prisma.dmSavedMessage.deleteMany({ where: { id: { in: ids } } }),
       "channel_reactions",
     );
@@ -287,7 +289,8 @@ export async function processAccountDeletionPhase(job: LifecycleJob): Promise<vo
   if (job.phase === "channel_reactions") {
     await deleteIdBatch(
       job,
-      () => prisma.messageReaction.findMany({ where: { userId }, select: { id: true }, take: BATCH }),
+      () =>
+        prisma.messageReaction.findMany({ where: { userId }, select: { id: true }, take: BATCH }),
       (ids) => prisma.messageReaction.deleteMany({ where: { id: { in: ids } } }),
       "dm_reactions",
     );
@@ -296,7 +299,8 @@ export async function processAccountDeletionPhase(job: LifecycleJob): Promise<vo
   if (job.phase === "dm_reactions") {
     await deleteIdBatch(
       job,
-      () => prisma.dmMessageReaction.findMany({ where: { userId }, select: { id: true }, take: BATCH }),
+      () =>
+        prisma.dmMessageReaction.findMany({ where: { userId }, select: { id: true }, take: BATCH }),
       (ids) => prisma.dmMessageReaction.deleteMany({ where: { id: { in: ids } } }),
       "thread_follows",
     );
@@ -305,7 +309,8 @@ export async function processAccountDeletionPhase(job: LifecycleJob): Promise<vo
   if (job.phase === "thread_follows") {
     await deleteIdBatch(
       job,
-      () => prisma.threadParticipant.findMany({ where: { userId }, select: { id: true }, take: BATCH }),
+      () =>
+        prisma.threadParticipant.findMany({ where: { userId }, select: { id: true }, take: BATCH }),
       (ids) => prisma.threadParticipant.deleteMany({ where: { id: { in: ids } } }),
       "dm_thread_follows",
     );
@@ -314,7 +319,8 @@ export async function processAccountDeletionPhase(job: LifecycleJob): Promise<vo
   if (job.phase === "dm_thread_follows") {
     await deleteIdBatch(
       job,
-      () => prisma.dmThreadFollower.findMany({ where: { userId }, select: { id: true }, take: BATCH }),
+      () =>
+        prisma.dmThreadFollower.findMany({ where: { userId }, select: { id: true }, take: BATCH }),
       (ids) => prisma.dmThreadFollower.deleteMany({ where: { id: { in: ids } } }),
       "dm_hides",
     );
@@ -341,7 +347,8 @@ export async function processAccountDeletionPhase(job: LifecycleJob): Promise<vo
   if (job.phase === "emoji_usage") {
     await deleteIdBatch(
       job,
-      () => prisma.userEmojiUsage.findMany({ where: { userId }, select: { id: true }, take: BATCH }),
+      () =>
+        prisma.userEmojiUsage.findMany({ where: { userId }, select: { id: true }, take: BATCH }),
       (ids) => prisma.userEmojiUsage.deleteMany({ where: { id: { in: ids } } }),
       "private_notes",
     );
@@ -350,7 +357,12 @@ export async function processAccountDeletionPhase(job: LifecycleJob): Promise<vo
   if (job.phase === "private_notes") {
     await deleteIdBatch(
       job,
-      () => prisma.userPrivateNote.findMany({ where: { ownerId: userId }, select: { id: true }, take: BATCH }),
+      () =>
+        prisma.userPrivateNote.findMany({
+          where: { ownerId: userId },
+          select: { id: true },
+          take: BATCH,
+        }),
       (ids) => prisma.userPrivateNote.deleteMany({ where: { id: { in: ids } } }),
       "nicknames",
     );
@@ -359,7 +371,12 @@ export async function processAccountDeletionPhase(job: LifecycleJob): Promise<vo
   if (job.phase === "nicknames") {
     await deleteIdBatch(
       job,
-      () => prisma.userNickname.findMany({ where: { ownerId: userId }, select: { id: true }, take: BATCH }),
+      () =>
+        prisma.userNickname.findMany({
+          where: { ownerId: userId },
+          select: { id: true },
+          take: BATCH,
+        }),
       (ids) => prisma.userNickname.deleteMany({ where: { id: { in: ids } } }),
       "contacts",
     );
@@ -368,11 +385,12 @@ export async function processAccountDeletionPhase(job: LifecycleJob): Promise<vo
   if (job.phase === "contacts") {
     await deleteIdBatch(
       job,
-      () => prisma.contactRelationship.findMany({
-        where: { OR: [{ ownerId: userId }, { peerId: userId }] },
-        select: { id: true },
-        take: BATCH,
-      }),
+      () =>
+        prisma.contactRelationship.findMany({
+          where: { OR: [{ ownerId: userId }, { peerId: userId }] },
+          select: { id: true },
+          take: BATCH,
+        }),
       (ids) => prisma.contactRelationship.deleteMany({ where: { id: { in: ids } } }),
       "blocks",
     );
@@ -381,11 +399,12 @@ export async function processAccountDeletionPhase(job: LifecycleJob): Promise<vo
   if (job.phase === "blocks") {
     await deleteIdBatch(
       job,
-      () => prisma.userBlock.findMany({
-        where: { OR: [{ blockerId: userId }, { blockedId: userId }] },
-        select: { id: true },
-        take: BATCH,
-      }),
+      () =>
+        prisma.userBlock.findMany({
+          where: { OR: [{ blockerId: userId }, { blockedId: userId }] },
+          select: { id: true },
+          take: BATCH,
+        }),
       (ids) => prisma.userBlock.deleteMany({ where: { id: { in: ids } } }),
       "channel_memberships",
     );
@@ -403,7 +422,8 @@ export async function processAccountDeletionPhase(job: LifecycleJob): Promise<vo
   if (job.phase === "workspace_memberships") {
     await deleteIdBatch(
       job,
-      () => prisma.workspaceMember.findMany({ where: { userId }, select: { id: true }, take: BATCH }),
+      () =>
+        prisma.workspaceMember.findMany({ where: { userId }, select: { id: true }, take: BATCH }),
       (ids) => prisma.workspaceMember.deleteMany({ where: { id: { in: ids } } }),
       "export_jobs",
     );
@@ -419,7 +439,9 @@ export async function processAccountDeletionPhase(job: LifecycleJob): Promise<vo
       await Promise.all(
         rows.map(({ storageKey }) =>
           storageKey
-            ? getStorageAdapter().deleteObject(storageKey).catch(() => undefined)
+            ? getStorageAdapter()
+                .deleteObject(storageKey)
+                .catch(() => undefined)
             : undefined,
         ),
       );
@@ -550,8 +572,7 @@ export async function processAccountDeletionPhase(job: LifecycleJob): Promise<vo
       linkedFiles: "retained according to message/workspace policy",
       unlinkedFiles: "scheduled for media deletion",
       auditRecords: "retained without direct user association",
-      localDeviceData:
-        "must be removed or preserved explicitly by each client device",
+      localDeviceData: "must be removed or preserved explicitly by each client device",
       backups:
         "Existing encrypted backups are not rewritten. Deleted personal data remains until the configured daily, weekly, and monthly backup retention windows expire.",
     });

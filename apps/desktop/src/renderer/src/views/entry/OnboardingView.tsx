@@ -1,6 +1,6 @@
+import { LIMITS } from "@orrbit/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { LIMITS } from "@orrbit/shared";
 import { Button } from "../../components/ui/Button.js";
 import { Input } from "../../components/ui/Input.js";
 import { api } from "../../lib/api.js";

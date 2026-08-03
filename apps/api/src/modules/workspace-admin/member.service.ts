@@ -4,25 +4,29 @@ import type {
   UpdateWorkspaceMemberInput,
   WorkspaceMemberDTO,
 } from "@orrbit/shared";
-import { computeEffectivePresence, normalizeManualPresence } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
 import {
-  ConflictError,
-  ForbiddenError,
-  NotFoundError,
-} from "../../lib/errors.js";
-import { WORKSPACE_PERMISSIONS } from "@orrbit/shared";
+  computeEffectivePresence,
+  normalizeManualPresence,
+  WORKSPACE_PERMISSIONS,
+} from "@orrbit/shared";
+import { ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { toUserDTO } from "../../lib/mappers.js";
 import {
+  requireCanManageMember,
   requireWorkspaceMembership,
   requireWorkspacePermission,
-  requireCanManageMember,
 } from "../../lib/permissions.js";
-import { recordAuditEvent } from "../settings/audit.service.js";
-import * as redisPresence from "../../websocket/presence.js";
-import { resolveVisibleEmail, canSeeJoinedAt, canSeeLastActive, canSeePresence } from "../dm/privacy.resolver.js";
-import { appendSyncEvent, dispatchSyncEvent } from "../sync/sync.service.js";
+import { prisma } from "../../lib/prisma.js";
 import { revokeWorkspaceRoom } from "../../websocket/emitter.js";
+import * as redisPresence from "../../websocket/presence.js";
+import {
+  canSeeJoinedAt,
+  canSeeLastActive,
+  canSeePresence,
+  resolveVisibleEmail,
+} from "../dm/privacy.resolver.js";
+import { recordAuditEvent } from "../settings/audit.service.js";
+import { appendSyncEvent, dispatchSyncEvent } from "../sync/sync.service.js";
 
 async function toMemberDTO(
   viewerId: string,
@@ -63,7 +67,7 @@ async function toMemberDTO(
         })
       : "offline",
     isConnected,
-    lastSeenAt: showLastActive ? member.user.lastSeenAt?.toISOString() ?? null : null,
+    lastSeenAt: showLastActive ? (member.user.lastSeenAt?.toISOString() ?? null) : null,
     createdAt: showJoinedAt ? member.createdAt.toISOString() : null,
     updatedAt: member.updatedAt.toISOString(),
   };
@@ -78,11 +82,7 @@ async function validateCustomRole(workspaceId: string, customRoleId?: string | n
   if (!role) throw new NotFoundError("Custom role not found");
 }
 
-export async function listMembers(
-  userId: string,
-  workspaceId: string,
-  query: MemberListQuery,
-) {
+export async function listMembers(userId: string, workspaceId: string, query: MemberListQuery) {
   await requireWorkspaceMembership(userId, workspaceId);
   const members = await prisma.workspaceMember.findMany({
     where: {
@@ -111,7 +111,7 @@ export async function listMembers(
   const page = members.slice(0, query.limit);
   return {
     members: await Promise.all(page.map((member) => toMemberDTO(userId, member))),
-    nextCursor: hasMore ? page.at(-1)?.id ?? null : null,
+    nextCursor: hasMore ? (page.at(-1)?.id ?? null) : null,
   };
 }
 
@@ -120,11 +120,7 @@ export async function addMember(
   workspaceId: string,
   input: AddWorkspaceMemberInput,
 ): Promise<WorkspaceMemberDTO> {
-  await requireWorkspacePermission(
-    actorId,
-    workspaceId,
-    WORKSPACE_PERMISSIONS.MANAGE_MEMBERS,
-  );
+  await requireWorkspacePermission(actorId, workspaceId, WORKSPACE_PERMISSIONS.MANAGE_MEMBERS);
   if (input.role === "owner") {
     throw new ForbiddenError("Workspace ownership must be transferred explicitly");
   }
@@ -186,11 +182,7 @@ export async function updateMember(
   memberId: string,
   input: UpdateWorkspaceMemberInput,
 ): Promise<WorkspaceMemberDTO> {
-  await requireWorkspacePermission(
-    actorId,
-    workspaceId,
-    WORKSPACE_PERMISSIONS.MANAGE_MEMBERS,
-  );
+  await requireWorkspacePermission(actorId, workspaceId, WORKSPACE_PERMISSIONS.MANAGE_MEMBERS);
   const target = await prisma.workspaceMember.findFirst({
     where: { id: memberId, workspaceId },
   });
@@ -240,11 +232,7 @@ export async function removeMember(
   workspaceId: string,
   memberId: string,
 ): Promise<void> {
-  await requireWorkspacePermission(
-    actorId,
-    workspaceId,
-    WORKSPACE_PERMISSIONS.MANAGE_MEMBERS,
-  );
+  await requireWorkspacePermission(actorId, workspaceId, WORKSPACE_PERMISSIONS.MANAGE_MEMBERS);
   const target = await prisma.workspaceMember.findFirst({
     where: { id: memberId, workspaceId },
   });
@@ -260,15 +248,15 @@ export async function removeMember(
       data: { permissionVersion: { increment: 1 } },
     });
     const workspaceEvent = await appendSyncEvent(tx, {
-        scopeKind: "workspace",
-        scopeId: workspaceId,
-        workspaceId,
-        type: "member.removed",
-        entityType: "workspace_member",
-        entityId: memberId,
-        actorId,
-        payload: { userId: target.userId },
-      });
+      scopeKind: "workspace",
+      scopeId: workspaceId,
+      workspaceId,
+      type: "member.removed",
+      entityType: "workspace_member",
+      entityId: memberId,
+      actorId,
+      payload: { userId: target.userId },
+    });
     const userEvent = await appendSyncEvent(tx, {
       scopeKind: "user",
       scopeId: target.userId,
@@ -291,10 +279,7 @@ export async function removeMember(
   });
 }
 
-export async function leaveWorkspace(
-  userId: string,
-  workspaceId: string,
-): Promise<void> {
+export async function leaveWorkspace(userId: string, workspaceId: string): Promise<void> {
   const membership = await requireWorkspaceMembership(userId, workspaceId);
   if (membership.role === "owner") {
     throw new ForbiddenError("Transfer workspace ownership before leaving");

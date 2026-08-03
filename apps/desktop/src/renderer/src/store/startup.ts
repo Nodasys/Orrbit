@@ -1,20 +1,32 @@
-import { create } from "zustand";
 import type { InstanceBootstrapDTO } from "@orrbit/shared";
+import { create } from "zustand";
 import type {
   AuthDeepLinkPayload,
   InstanceConnectionSettings,
   SavedInstanceConnection,
   StartupDiagnosticStage,
 } from "../../../preload/bridge-types.js";
+import { api } from "../lib/api.js";
 import { config, setRuntimeEndpoints } from "../lib/config.js";
 import {
-  localDiscoveryCandidates,
+  type InstanceProbeResult,
   isLocalInstanceAddress,
   isLoopbackInstanceAddress,
+  localDiscoveryCandidates,
   normalizeInstanceAddress,
   probeInstance,
-  type InstanceProbeResult,
 } from "../lib/instance-probe.js";
+import {
+  type StartupStage,
+  StartupTimeoutError,
+  startupErrorCategory,
+} from "../lib/startup-control.js";
+import {
+  type StartupAttempt,
+  StartupCancelledError,
+  StartupCoordinator,
+  type StartupOperationEvent,
+} from "../lib/startup-coordinator.js";
 import {
   canOpenLoginRoute,
   canOpenSetupRoute,
@@ -23,19 +35,7 @@ import {
   type StartupPhase,
   type StartupRoute,
 } from "../lib/startup-routing.js";
-import { api } from "../lib/api.js";
 import { useAuthStore } from "./auth.js";
-import {
-  StartupTimeoutError,
-  startupErrorCategory,
-  type StartupStage,
-} from "../lib/startup-control.js";
-import {
-  type StartupAttempt,
-  StartupCancelledError,
-  StartupCoordinator,
-  type StartupOperationEvent,
-} from "../lib/startup-coordinator.js";
 
 interface DiscoveredInstance {
   baseUrl: string;

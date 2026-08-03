@@ -1,16 +1,15 @@
-import { readFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { rm } from "node:fs/promises";
-import { join, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
-import { dirname } from "node:path";
 import { randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
+import { dirname, join, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { MultipartFile } from "@fastify/multipart";
-import { env } from "../../config/env.js";
-import { prisma } from "../../lib/prisma.js";
-import { encryptBuffer, decryptBuffer } from "../../lib/encryption.js";
-import { NotFoundError, ForbiddenError } from "../../lib/errors.js";
-import { requireChannelPermission } from "../../lib/permissions.js";
 import { WORKSPACE_PERMISSIONS } from "@orrbit/shared";
+import { env } from "../../config/env.js";
+import { decryptBuffer, encryptBuffer } from "../../lib/encryption.js";
+import { ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { requireChannelPermission } from "../../lib/permissions.js";
+import { prisma } from "../../lib/prisma.js";
 
 const apiRoot = dirname(fileURLToPath(import.meta.url));
 const attachmentRoot = join(resolve(apiRoot, "../../../", env.STORAGE_LOCAL_DIR), "attachments");
@@ -47,11 +46,7 @@ export async function uploadMessageAttachment(
     },
   });
   if (!message) throw new NotFoundError("Message not found");
-  await requireChannelPermission(
-    userId,
-    message.channelId,
-    WORKSPACE_PERMISSIONS.UPLOAD_FILES,
-  );
+  await requireChannelPermission(userId, message.channelId, WORKSPACE_PERMISSIONS.UPLOAD_FILES);
 
   const buffer = await readUploadBuffer(file);
   const encrypted = encryptBuffer(buffer);
@@ -124,9 +119,7 @@ export async function getAttachmentForDownload(userId: string, attachmentId: str
   };
 }
 
-export async function deleteLegacyAttachmentPermanently(
-  attachmentId: string,
-): Promise<void> {
+export async function deleteLegacyAttachmentPermanently(attachmentId: string): Promise<void> {
   const attachment = await prisma.attachment.findUnique({
     where: { id: attachmentId },
     select: { id: true, encryptedPath: true },

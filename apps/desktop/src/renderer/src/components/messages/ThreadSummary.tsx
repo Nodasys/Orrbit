@@ -1,7 +1,7 @@
-import { useTranslation } from "react-i18next";
 import type { ThreadSummaryDTO } from "@orrbit/shared";
-import { Avatar } from "../ui/Avatar.js";
+import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
+import { Avatar } from "../ui/Avatar.js";
 
 interface ThreadSummaryProps {
   summary: ThreadSummaryDTO;

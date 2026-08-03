@@ -2,15 +2,12 @@ import { createHash, randomBytes } from "node:crypto";
 import type { DataExportJobDTO, ExportSectionsInput } from "@orrbit/shared";
 import type { LifecycleJob } from "@prisma/client";
 import { Prisma } from "@prisma/client";
-import { prisma } from "../../lib/prisma.js";
-import { decryptMessageContent } from "../../lib/message-crypto.js";
-import { NotFoundError } from "../../lib/errors.js";
 import { decryptBuffer, encryptBuffer } from "../../lib/encryption.js";
+import { NotFoundError } from "../../lib/errors.js";
+import { decryptMessageContent } from "../../lib/message-crypto.js";
+import { prisma } from "../../lib/prisma.js";
+import { completeLifecycleJob, enqueueLifecycleJob } from "../lifecycle/job.service.js";
 import { getStorageAdapter } from "../media/storage/index.js";
-import {
-  completeLifecycleJob,
-  enqueueLifecycleJob,
-} from "../lifecycle/job.service.js";
 import { recordAuditEvent } from "./audit.service.js";
 
 const EXPORT_EXPIRY_MS = 24 * 60 * 60 * 1_000;
@@ -30,9 +27,7 @@ function toDTO(job: {
     id: job.id,
     status: job.status,
     sections: Array.isArray(job.requestedSections)
-      ? job.requestedSections.filter(
-          (section): section is string => typeof section === "string",
-        )
+      ? job.requestedSections.filter((section): section is string => typeof section === "string")
       : [],
     expiresAt: job.expiresAt.toISOString(),
     createdAt: job.createdAt.toISOString(),
@@ -379,7 +374,9 @@ async function requireExport(userId: string, exportId: string) {
   if (!job) throw new NotFoundError("Export not found");
   if (job.expiresAt <= new Date() && job.status === "ready") {
     if (job.storageKey) {
-      await getStorageAdapter().deleteObject(job.storageKey).catch(() => undefined);
+      await getStorageAdapter()
+        .deleteObject(job.storageKey)
+        .catch(() => undefined);
     }
     return prisma.dataExportJob.update({
       where: { id: job.id },
@@ -398,10 +395,7 @@ async function requireExport(userId: string, exportId: string) {
   return job;
 }
 
-export async function getExport(
-  userId: string,
-  exportId: string,
-): Promise<DataExportJobDTO> {
+export async function getExport(userId: string, exportId: string): Promise<DataExportJobDTO> {
   return toDTO(await requireExport(userId, exportId));
 }
 

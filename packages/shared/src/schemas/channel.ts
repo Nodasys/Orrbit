@@ -7,7 +7,10 @@ export const createChannelSchema = z.object({
     .trim()
     .min(1)
     .max(LIMITS.CHANNEL_NAME_MAX)
-    .regex(/^[a-z0-9-_]+$/, "Channel name may only contain lowercase letters, numbers, dashes and underscores"),
+    .regex(
+      /^[a-z0-9-_]+$/,
+      "Channel name may only contain lowercase letters, numbers, dashes and underscores",
+    ),
   topic: z.string().trim().max(LIMITS.CHANNEL_TOPIC_MAX).nullable().optional(),
   type: z.enum(CHANNEL_TYPES).default("public"),
 });
@@ -44,6 +47,4 @@ export const channelPermissionOverrideSchema = z.object({
   subjectId: z.string().uuid(),
   permissions: z.record(z.boolean()).refine((value) => Object.keys(value).length <= 100),
 });
-export type ChannelPermissionOverrideInput = z.infer<
-  typeof channelPermissionOverrideSchema
->;
+export type ChannelPermissionOverrideInput = z.infer<typeof channelPermissionOverrideSchema>;

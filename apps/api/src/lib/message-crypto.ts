@@ -1,4 +1,4 @@
-import { encryptString, decryptString, type EncryptedPayload } from "./encryption.js";
+import { decryptString, type EncryptedPayload, encryptString } from "./encryption.js";
 
 export function encryptMessageContent(content: string) {
   return encryptString(content);
@@ -28,4 +28,9 @@ export function toEncryptedMessageFields(content: string) {
   };
 }
 
-export type EncryptedMessageRow = EncryptedPayload & { encryptedContent: string; contentIv: string; contentAuthTag: string; encryptionKeyVersion: number };
+export type EncryptedMessageRow = EncryptedPayload & {
+  encryptedContent: string;
+  contentIv: string;
+  contentAuthTag: string;
+  encryptionKeyVersion: number;
+};

@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
-import { defineConfig, loadEnv } from "electron-vite";
 import react from "@vitejs/plugin-react";
+import { defineConfig, loadEnv } from "electron-vite";
 
 export default defineConfig(({ mode }) => {
   const repoRoot = resolve(__dirname, "../..");

@@ -96,20 +96,14 @@ export function validateImageFileSelection(
 
 export function validateImageDimensions(
   dimensions: ImageDimensions,
-  preset: Pick<
-    ImageEditorPreset,
-    "minSourceWidth" | "minSourceHeight" | "maxSourceDimension"
-  >,
+  preset: Pick<ImageEditorPreset, "minSourceWidth" | "minSourceHeight" | "maxSourceDimension">,
 ): ImageValidationFailure | null {
   const { width, height } = dimensions;
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
     return { ok: false, code: "corrupted" };
   }
 
-  if (
-    width > preset.maxSourceDimension ||
-    height > preset.maxSourceDimension
-  ) {
+  if (width > preset.maxSourceDimension || height > preset.maxSourceDimension) {
     return { ok: false, code: "too_big_dimensions" };
   }
 

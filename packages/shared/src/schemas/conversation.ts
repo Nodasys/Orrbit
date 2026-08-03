@@ -23,12 +23,7 @@ export const conversationLabelParamsSchema = conversationIdParamSchema.extend({
 export const createConversationSchema = z.object({
   workspaceId: uuid,
   title: z.string().trim().min(1).max(LIMITS.CONVERSATION_TITLE_MAX),
-  description: z
-    .string()
-    .trim()
-    .max(LIMITS.CONVERSATION_DESCRIPTION_MAX)
-    .nullable()
-    .optional(),
+  description: z.string().trim().max(LIMITS.CONVERSATION_DESCRIPTION_MAX).nullable().optional(),
   kind: z.enum(CONVERSATION_KINDS).default("internal_discussion"),
   source: z.enum(CONVERSATION_SOURCES).default("internal"),
   priority: z.enum(CONVERSATION_PRIORITIES).default("normal"),
@@ -39,28 +34,13 @@ export const createConversationSchema = z.object({
   participantIds: z.array(uuid).max(100).default([]),
   labelIds: z.array(uuid).max(25).default([]),
   dueAt: z.string().datetime().nullable().optional(),
-  initialMessage: z
-    .string()
-    .trim()
-    .min(1)
-    .max(LIMITS.MESSAGE_MAX_LENGTH)
-    .optional(),
+  initialMessage: z.string().trim().min(1).max(LIMITS.MESSAGE_MAX_LENGTH).optional(),
 });
 
 export const updateConversationSchema = z
   .object({
-    title: z
-      .string()
-      .trim()
-      .min(1)
-      .max(LIMITS.CONVERSATION_TITLE_MAX)
-      .optional(),
-    description: z
-      .string()
-      .trim()
-      .max(LIMITS.CONVERSATION_DESCRIPTION_MAX)
-      .nullable()
-      .optional(),
+    title: z.string().trim().min(1).max(LIMITS.CONVERSATION_TITLE_MAX).optional(),
+    description: z.string().trim().max(LIMITS.CONVERSATION_DESCRIPTION_MAX).nullable().optional(),
     kind: z.enum(CONVERSATION_KINDS).optional(),
     source: z.enum(CONVERSATION_SOURCES).optional(),
     folderId: uuid.nullable().optional(),
@@ -114,11 +94,9 @@ export const assignConversationSchema = z
     assignedUserId: uuid.nullable().optional(),
     assignedTeamId: uuid.nullable().optional(),
   })
-  .refine(
-    (data) =>
-      data.assignedUserId !== undefined || data.assignedTeamId !== undefined,
-    { message: "At least one assignment field must be provided" },
-  );
+  .refine((data) => data.assignedUserId !== undefined || data.assignedTeamId !== undefined, {
+    message: "At least one assignment field must be provided",
+  });
 
 export const updateConversationStatusSchema = z.object({
   status: z.enum(CONVERSATION_STATUSES),
@@ -136,33 +114,15 @@ export const updateConversationParticipantsSchema = z.object({
   participantIds: z.array(uuid).max(100),
 });
 
-export type CreateConversationInput = z.infer<
-  typeof createConversationSchema
->;
-export type UpdateConversationInput = z.infer<
-  typeof updateConversationSchema
->;
-export type ListConversationsQuery = z.infer<
-  typeof listConversationsQuerySchema
->;
-export type CreateConversationMessageInput = z.infer<
-  typeof createConversationMessageSchema
->;
-export type ListConversationMessagesQuery = z.infer<
-  typeof listConversationMessagesQuerySchema
->;
-export type AssignConversationInput = z.infer<
-  typeof assignConversationSchema
->;
-export type UpdateConversationStatusInput = z.infer<
-  typeof updateConversationStatusSchema
->;
-export type UpdateConversationPriorityInput = z.infer<
-  typeof updateConversationPrioritySchema
->;
-export type AddConversationLabelInput = z.infer<
-  typeof addConversationLabelSchema
->;
+export type CreateConversationInput = z.infer<typeof createConversationSchema>;
+export type UpdateConversationInput = z.infer<typeof updateConversationSchema>;
+export type ListConversationsQuery = z.infer<typeof listConversationsQuerySchema>;
+export type CreateConversationMessageInput = z.infer<typeof createConversationMessageSchema>;
+export type ListConversationMessagesQuery = z.infer<typeof listConversationMessagesQuerySchema>;
+export type AssignConversationInput = z.infer<typeof assignConversationSchema>;
+export type UpdateConversationStatusInput = z.infer<typeof updateConversationStatusSchema>;
+export type UpdateConversationPriorityInput = z.infer<typeof updateConversationPrioritySchema>;
+export type AddConversationLabelInput = z.infer<typeof addConversationLabelSchema>;
 export type UpdateConversationParticipantsInput = z.infer<
   typeof updateConversationParticipantsSchema
 >;

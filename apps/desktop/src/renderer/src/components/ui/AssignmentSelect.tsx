@@ -1,22 +1,20 @@
-import { useTranslation } from "react-i18next";
 import type { ConversationAssignmentDTO, TeamDTO } from "@orrbit/shared";
-import { selectFieldClass } from "../../lib/fieldStyles.js";
+import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
+import { selectFieldClass } from "../../lib/fieldStyles.js";
 import { Icon } from "./Icons.js";
 
 interface AssignmentSelectProps {
   assignment: ConversationAssignmentDTO;
   teams: TeamDTO[];
   disabled?: boolean;
-  onChange?: (selection: { assignedUserId?: string | null; assignedTeamId?: string | null }) => void;
+  onChange?: (selection: {
+    assignedUserId?: string | null;
+    assignedTeamId?: string | null;
+  }) => void;
 }
 
-export function AssignmentSelect({
-  assignment,
-  teams,
-  disabled,
-  onChange,
-}: AssignmentSelectProps) {
+export function AssignmentSelect({ assignment, teams, disabled, onChange }: AssignmentSelectProps) {
   const { t } = useTranslation();
   const users = Array.from(
     new Map(teams.flatMap((team) => team.members).map((user) => [user.id, user])).values(),

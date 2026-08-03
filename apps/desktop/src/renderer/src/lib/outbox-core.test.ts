@@ -8,8 +8,7 @@ const record = (
   targetId: string,
   state: OfflineOutboxRecord["state"] = "queued",
 ): OfflineOutboxRecord => ({
-  accountId:
-    "http%3A%2F%2Flocalhost%3A4000%2Fapi|11111111-1111-4111-8111-111111111111",
+  accountId: "http%3A%2F%2Flocalhost%3A4000%2Fapi|11111111-1111-4111-8111-111111111111",
   clientMessageId: `temp-00000000-0000-4000-8000-${String(id).padStart(12, "0")}`,
   kind: "dm",
   targetId,
@@ -27,7 +26,10 @@ test("preserves per-conversation order while allowing bounded unrelated concurre
   const b = "33333333-3333-4333-8333-333333333333";
   const c = "44444444-4444-4444-8444-444444444444";
   const batch = nextOutboxBatch([record(2, a), record(1, a), record(3, b), record(4, c)]);
-  assert.deepEqual(batch.map((item) => item.payload.content), ["1", "3", "4"]);
+  assert.deepEqual(
+    batch.map((item) => item.payload.content),
+    ["1", "3", "4"],
+  );
 });
 
 test("a delayed or failed message blocks later messages in the same conversation", () => {
@@ -38,9 +40,7 @@ test("a delayed or failed message blocks later messages in the same conversation
   const unrelated = record(3, b);
 
   assert.deepEqual(
-    nextOutboxBatch([delayed, record(2, a), unrelated]).map(
-      (item) => item.payload.content,
-    ),
+    nextOutboxBatch([delayed, record(2, a), unrelated]).map((item) => item.payload.content),
     ["3"],
   );
 

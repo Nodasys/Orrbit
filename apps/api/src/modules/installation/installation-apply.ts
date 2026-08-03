@@ -1,7 +1,6 @@
-import { mkdir, writeFile, readFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { dirname } from "node:path";
 import type { BackupTestResultDTO } from "@orrbit/shared";
 import { createBackup } from "../operations/backup.service.js";
 
@@ -16,7 +15,10 @@ export async function applyStartupConfig(config: {
 }): Promise<void> {
   const markerDir = join(repoRoot, "data", "installation");
   await mkdir(markerDir, { recursive: true });
-  await writeFile(join(markerDir, "startup.json"), JSON.stringify({ ...config, appliedAt: new Date().toISOString() }, null, 2));
+  await writeFile(
+    join(markerDir, "startup.json"),
+    JSON.stringify({ ...config, appliedAt: new Date().toISOString() }, null, 2),
+  );
 
   const systemdDir = join(markerDir, "systemd");
   await mkdir(systemdDir, { recursive: true });
@@ -97,7 +99,10 @@ export async function applyInstancePreferences(config: {
 }): Promise<void> {
   const markerDir = join(repoRoot, "data", "installation");
   await mkdir(markerDir, { recursive: true });
-  await writeFile(join(markerDir, "instance-preferences.json"), JSON.stringify({ ...config, appliedAt: new Date().toISOString() }, null, 2));
+  await writeFile(
+    join(markerDir, "instance-preferences.json"),
+    JSON.stringify({ ...config, appliedAt: new Date().toISOString() }, null, 2),
+  );
 }
 
 export async function readBackupSchedule(): Promise<{ nextScheduledAt: string | null } | null> {

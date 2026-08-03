@@ -100,7 +100,10 @@ function readWebpDimensions(buffer: Buffer): { width: number; height: number } |
   return null;
 }
 
-export function readImageDimensions(buffer: Buffer, mimeType: string): { width: number; height: number } | null {
+export function readImageDimensions(
+  buffer: Buffer,
+  mimeType: string,
+): { width: number; height: number } | null {
   if (mimeType === "image/png") return readPngDimensions(buffer);
   if (mimeType === "image/jpeg" || mimeType === "image/jpg") return readJpegDimensions(buffer);
   if (mimeType === "image/webp") return readWebpDimensions(buffer);

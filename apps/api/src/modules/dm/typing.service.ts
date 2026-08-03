@@ -1,5 +1,5 @@
-import { redis } from "../../lib/redis.js";
 import { DM_LIMITS } from "@orrbit/shared";
+import { redis } from "../../lib/redis.js";
 import { requireActiveDmMember } from "./dm-access.js";
 import { emitDmTyping } from "./dm-emitter.js";
 import { shouldSendTyping } from "./privacy.resolver.js";

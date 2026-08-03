@@ -1,7 +1,6 @@
-import { access, constants, mkdir, statfs, writeFile, unlink, readFile } from "node:fs/promises";
-import { join, resolve, normalize, dirname as pathDirname } from "node:path";
+import { access, constants, mkdir, readFile, statfs, unlink, writeFile } from "node:fs/promises";
+import { dirname, join, normalize, dirname as pathDirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { dirname } from "node:path";
 import type { StorageOptionDTO, StorageTestResultDTO } from "@orrbit/shared";
 import { env } from "../../config/env.js";
 
@@ -28,7 +27,9 @@ function resolveAllowedPath(mode: string, customPath?: string): string {
   const resolved = normalize(resolve(customPath));
   const allowed =
     ALLOWED_ROOTS.some(
-      (root) => resolved === root || resolved.startsWith(`${root}${process.platform === "win32" ? "\\" : "/"}`),
+      (root) =>
+        resolved === root ||
+        resolved.startsWith(`${root}${process.platform === "win32" ? "\\" : "/"}`),
     ) || resolved.startsWith(normalize(resolve(repoRoot)));
   if (!allowed) {
     throw new Error("The selected storage location is not allowed");
@@ -112,7 +113,10 @@ export async function listStorageOptions(): Promise<StorageOptionDTO[]> {
   ];
 }
 
-export async function testStorage(mode: string, customPath?: string): Promise<StorageTestResultDTO> {
+export async function testStorage(
+  mode: string,
+  customPath?: string,
+): Promise<StorageTestResultDTO> {
   try {
     const target = resolveAllowedPath(mode, customPath);
     const info = await inspectPath(target);
@@ -141,7 +145,10 @@ export async function applyStorageConfig(mode: string, customPath?: string): Pro
   await mkdir(join(target, "backups"), { recursive: true });
   const marker = join(resolve(repoRoot, "data", "installation"), "storage.json");
   await mkdir(pathDirname(marker), { recursive: true });
-  await writeFile(marker, JSON.stringify({ root: target, appliedAt: new Date().toISOString() }, null, 2));
+  await writeFile(
+    marker,
+    JSON.stringify({ root: target, appliedAt: new Date().toISOString() }, null, 2),
+  );
   return target;
 }
 
@@ -151,7 +158,10 @@ export function storageLabel(mode: string): string {
   return "Custom folder";
 }
 
-export async function verifyStorageAccessible(config: { mode: string; path?: string }): Promise<boolean> {
+export async function verifyStorageAccessible(config: {
+  mode: string;
+  path?: string;
+}): Promise<boolean> {
   const result = await testStorage(config.mode, config.path);
   return result.ok;
 }

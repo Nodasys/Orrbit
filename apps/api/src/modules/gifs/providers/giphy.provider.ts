@@ -25,7 +25,9 @@ function giphyRating(level: GifSafeSearchLevel): string {
 
 function mapGiphyItem(item: Record<string, unknown>): NormalizedGif | null {
   const id = String(item.id ?? "");
-  const images = item.images as Record<string, { url?: string; width?: string; height?: string }> | undefined;
+  const images = item.images as
+    | Record<string, { url?: string; width?: string; height?: string }>
+    | undefined;
   const original = images?.original ?? images?.downsized;
   const preview = images?.fixed_width_downsampled ?? images?.preview_gif ?? original;
   if (!id || !original?.url || !preview?.url) return null;
@@ -149,8 +151,6 @@ export class GiphyGifProvider implements GifProvider {
     if (response.status === 401 || response.status === 403) {
       return { available: false, reason: "invalid_credentials" };
     }
-    return response.ok
-      ? { available: true }
-      : { available: false, reason: "GIPHY request failed" };
+    return response.ok ? { available: true } : { available: false, reason: "GIPHY request failed" };
   }
 }

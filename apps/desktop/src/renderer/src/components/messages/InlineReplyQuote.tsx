@@ -1,5 +1,5 @@
-import { useTranslation } from "react-i18next";
 import type { MessageReplyPreviewDTO } from "@orrbit/shared";
+import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
 
 interface InlineReplyQuoteProps {
@@ -13,8 +13,8 @@ export function InlineReplyQuote({ replyTo, onJump, className }: InlineReplyQuot
   const label = replyTo.deleted
     ? t("message.originalUnavailable")
     : replyTo.type === "gif"
-      ? replyTo.content ?? "GIF"
-      : replyTo.content ?? "";
+      ? (replyTo.content ?? "GIF")
+      : (replyTo.content ?? "");
 
   return (
     <button

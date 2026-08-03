@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Icon } from "../ui/Icons.js";
 import { cn } from "../../lib/cn.js";
+import { Icon } from "../ui/Icons.js";
 
 /** Overflow menu for secondary composer actions (GIF, spoiler, schedule, temporary…). */
 export function ComposerMoreMenu({

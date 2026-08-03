@@ -1,18 +1,18 @@
+import type { GifProviderMode, GifSafeSearchLevel, WorkspaceGifSettingsDTO } from "@orrbit/shared";
+import { hasWorkspacePermission, roleAtLeast, WORKSPACE_PERMISSIONS } from "@orrbit/shared";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { GifProviderMode, GifSafeSearchLevel, WorkspaceGifSettingsDTO } from "@orrbit/shared";
-import { WORKSPACE_PERMISSIONS, hasWorkspacePermission, roleAtLeast } from "@orrbit/shared";
 import { api } from "../../lib/api.js";
-import { formatApiErrorMessage } from "../../lib/formatApiError.js";
 import { fieldClass, selectFieldClass } from "../../lib/fieldStyles.js";
+import { formatApiErrorMessage } from "../../lib/formatApiError.js";
 import { useChatStore } from "../../store/chat.js";
 import { Button } from "../ui/Button.js";
 import { Spinner } from "../ui/Spinner.js";
 
 export function GifsSettingsSection() {
   const { t } = useTranslation();
-  const workspace = useChatStore((s) =>
-    s.workspaces.find((item) => item.id === s.activeWorkspaceId) ?? null,
+  const workspace = useChatStore(
+    (s) => s.workspaces.find((item) => item.id === s.activeWorkspaceId) ?? null,
   );
   const [settings, setSettings] = useState<WorkspaceGifSettingsDTO | null>(null);
   const [apiKey, setApiKey] = useState("");
@@ -102,9 +102,7 @@ export function GifsSettingsSection() {
           className={selectFieldClass}
           value={settings.provider}
           disabled={saving || !canManageProvider}
-          onChange={(event) =>
-            void save({ provider: event.target.value as GifProviderMode })
-          }
+          onChange={(event) => void save({ provider: event.target.value as GifProviderMode })}
         >
           <option value="internal">{t("gif.settings.internal")}</option>
           <option value="giphy">{t("gif.settings.giphy")}</option>
@@ -123,7 +121,7 @@ export function GifsSettingsSection() {
               onChange={(event) => setApiKey(event.target.value)}
               placeholder={
                 settings.externalApiKeyConfigured
-                  ? settings.externalApiKeyHint ?? t("gif.settings.keyConfigured")
+                  ? (settings.externalApiKeyHint ?? t("gif.settings.keyConfigured"))
                   : t("gif.settings.giphyKeyPlaceholder")
               }
               className={fieldClass}

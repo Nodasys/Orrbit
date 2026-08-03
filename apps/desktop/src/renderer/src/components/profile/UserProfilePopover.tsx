@@ -1,14 +1,14 @@
+import type { DisplayPresenceStatus } from "@orrbit/shared";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { pushDismissHandler } from "../../commands/dismiss.js";
 import { useUserProfileStore } from "../../store/userProfile.js";
-import { Avatar } from "../ui/Avatar.js";
 import { PresenceDot, presenceLabelKey } from "../presence/PresenceDot.js";
-import { ProfileBanner } from "./ProfileBanner.js";
-import { ProfileMoreMenu, ProfilePrimaryActions } from "./ProfileActions.js";
-import { FullProfileModal } from "./FullProfileModal.js";
+import { Avatar } from "../ui/Avatar.js";
 import { Spinner } from "../ui/Spinner.js";
-import type { DisplayPresenceStatus } from "@orrbit/shared";
+import { FullProfileModal } from "./FullProfileModal.js";
+import { ProfileMoreMenu, ProfilePrimaryActions } from "./ProfileActions.js";
+import { ProfileBanner } from "./ProfileBanner.js";
 
 const PANEL_WIDTH = 320;
 
@@ -47,7 +47,7 @@ export function UserProfilePopover() {
     }
     if (top < margin) top = margin;
     setPosition({ left, top });
-  }, [anchor, userId, compact, loading, fullOpen]);
+  }, [anchor, fullOpen]);
 
   useEffect(() => {
     if (!userId || fullOpen) return;
@@ -99,7 +99,9 @@ export function UserProfilePopover() {
                   className="ring-4 ring-bg-panel"
                 />
               </div>
-              <p className="truncate text-base font-semibold text-content">{displayName(compact)}</p>
+              <p className="truncate text-base font-semibold text-content">
+                {displayName(compact)}
+              </p>
               {compact.personalNickname && (
                 <p className="truncate text-xs text-content-muted">
                   {compact.workspaceDisplayName || compact.displayName}

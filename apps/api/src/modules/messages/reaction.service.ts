@@ -1,12 +1,11 @@
 import type { ReactionSummaryDTO } from "@orrbit/shared";
-import { normalizeReactionEmoji } from "@orrbit/shared";
+import { normalizeReactionEmoji, WORKSPACE_PERMISSIONS } from "@orrbit/shared";
 import { BadRequestError, NotFoundError } from "../../lib/errors.js";
-import { prisma } from "../../lib/prisma.js";
 import { requireChannelAccess, requireChannelPermission } from "../../lib/permissions.js";
-import { buildReactionSummaries } from "./reaction-summary.js";
-import { recordEmojiUsage } from "./emoji-usage.service.js";
-import { WORKSPACE_PERMISSIONS } from "@orrbit/shared";
+import { prisma } from "../../lib/prisma.js";
 import { appendSyncEvent, dispatchSyncEvent } from "../sync/sync.service.js";
+import { recordEmojiUsage } from "./emoji-usage.service.js";
+import { buildReactionSummaries } from "./reaction-summary.js";
 
 export async function toggleMessageReaction(
   userId: string,

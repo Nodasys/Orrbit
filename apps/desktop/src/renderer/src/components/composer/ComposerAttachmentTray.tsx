@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
+import type { PendingAttachment } from "../../hooks/useComposerAttachments.js";
 import { cn } from "../../lib/cn.js";
 import { Icon } from "../ui/Icons.js";
-import type { PendingAttachment } from "../../hooks/useComposerAttachments.js";
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -33,7 +33,11 @@ export function ComposerAttachmentTray({
   if (pending.length === 0) return null;
 
   return (
-    <div className="mb-2 space-y-1" role="list" aria-label={t("composer.attachments", { defaultValue: "Attachments" })}>
+    <div
+      className="mb-2 space-y-1"
+      role="list"
+      aria-label={t("composer.attachments", { defaultValue: "Attachments" })}
+    >
       {pending.map((item, index) => (
         <div
           key={item.localId}
@@ -48,7 +52,9 @@ export function ComposerAttachmentTray({
             />
           ) : (
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-bg-raised text-[10px] text-content-faint">
-              {item.isVoiceMessage ? "VOX" : item.file.name.split(".").pop()?.slice(0, 4).toUpperCase()}
+              {item.isVoiceMessage
+                ? "VOX"
+                : item.file.name.split(".").pop()?.slice(0, 4).toUpperCase()}
             </div>
           )}
           <div className="min-w-0 flex-1">
@@ -67,7 +73,10 @@ export function ComposerAttachmentTray({
             </p>
             {item.status === "uploading" && (
               <div className="mt-1 h-1 overflow-hidden rounded bg-bg-raised">
-                <div className="h-full bg-brand" style={{ width: `${Math.round(item.progress * 100)}%` }} />
+                <div
+                  className="h-full bg-brand"
+                  style={{ width: `${Math.round(item.progress * 100)}%` }}
+                />
               </div>
             )}
             {item.previewUrl && (

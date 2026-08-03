@@ -1,11 +1,16 @@
+import {
+  type MessageChannelReferenceDTO,
+  type MessageMentionDTO,
+  parseSpoilerSegments,
+  wrapAsSpoiler,
+} from "@orrbit/shared";
 import { useMemo } from "react";
-import { parseSpoilerSegments, wrapAsSpoiler, type MessageChannelReferenceDTO, type MessageMentionDTO } from "@orrbit/shared";
-import { LinkifiedText } from "./LinkifiedText.js";
-import { SpoilerText } from "../media/SpoilerText.js";
 import { cn } from "../../lib/cn.js";
 import { useChatStore } from "../../store/chat.js";
 import { useUiStore } from "../../store/ui.js";
-import { useUserProfileStore, profileAnchorFromEvent } from "../../store/userProfile.js";
+import { profileAnchorFromEvent, useUserProfileStore } from "../../store/userProfile.js";
+import { SpoilerText } from "../media/SpoilerText.js";
+import { LinkifiedText } from "./LinkifiedText.js";
 
 interface MessageContentProps {
   content: string;
@@ -108,10 +113,7 @@ function renderTextWithSpoilersAndLinks(text: string, keyPrefix: string) {
             {renderTextWithLinks(segment.value, `${keyPrefix}-${index}`)}
           </span>
         ) : (
-          <SpoilerText
-            key={`${keyPrefix}-s-${index}`}
-            content={wrapAsSpoiler(segment.value)}
-          />
+          <SpoilerText key={`${keyPrefix}-s-${index}`} content={wrapAsSpoiler(segment.value)} />
         ),
       )}
     </>
@@ -157,9 +159,7 @@ export function MessageContent({
               }}
               className={cn(
                 "rounded px-0.5 font-medium hover:underline",
-                isSelf
-                  ? "bg-brand/20 text-brand"
-                  : "bg-bg-hover text-content",
+                isSelf ? "bg-brand/20 text-brand" : "bg-bg-hover text-content",
               )}
             >
               {segment.value}
@@ -182,10 +182,7 @@ export function MessageContent({
           );
         }
         return (
-          <span
-            key={`channel-${index}`}
-            className="rounded px-0.5 text-content-faint line-through"
-          >
+          <span key={`channel-${index}`} className="rounded px-0.5 text-content-faint line-through">
             {segment.value}
           </span>
         );

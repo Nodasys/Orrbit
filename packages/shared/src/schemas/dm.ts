@@ -31,7 +31,10 @@ export const resolveDirectConversationSchema = z.object({
 });
 
 export const createGroupConversationSchema = z.object({
-  memberIds: z.array(z.string().uuid()).min(1).max(DM_LIMITS.GROUP_MAX_MEMBERS - 1),
+  memberIds: z
+    .array(z.string().uuid())
+    .min(1)
+    .max(DM_LIMITS.GROUP_MAX_MEMBERS - 1),
   name: z.string().trim().min(1).max(100).optional(),
   historyVisibility: z.enum(DM_HISTORY_VISIBILITY).optional(),
 });
@@ -48,10 +51,7 @@ export const createDmMessageSchema = z
       .default([]),
     clientMessageId: z.string().trim().min(8).max(128),
     attachmentIds: z.array(z.string().uuid()).max(10).optional().default([]),
-    captions: z
-      .array(z.string().trim().max(500).nullable())
-      .max(10)
-      .optional(),
+    captions: z.array(z.string().trim().max(500).nullable()).max(10).optional(),
     attachmentSpoilers: z.array(z.boolean()).max(10).optional(),
     temporary: temporaryPolicyInputSchema.optional(),
   })
@@ -110,7 +110,11 @@ export const dmDraftSchema = z.object({
 
 export const dmMuteSchema = z.object({
   /** 0 clears mute; otherwise minutes from now. */
-  durationMinutes: z.number().int().min(0).max(60 * 24 * 30),
+  durationMinutes: z
+    .number()
+    .int()
+    .min(0)
+    .max(60 * 24 * 30),
   muteBadge: z.boolean().optional(),
   mode: z.enum(DM_NOTIFICATION_MODES).optional(),
 });
@@ -144,11 +148,7 @@ export const contactRequestSchema = z.object({
 });
 
 export const globalUserSearchQuerySchema = z.object({
-  q: z
-    .string()
-    .trim()
-    .min(DM_LIMITS.USER_SEARCH_MIN_LENGTH)
-    .max(100),
+  q: z.string().trim().min(DM_LIMITS.USER_SEARCH_MIN_LENGTH).max(100),
   cursor: z.string().uuid().optional(),
   limit: z.coerce
     .number()
@@ -183,18 +183,19 @@ export const saveMessageSchema = z.object({
   note: z.string().trim().max(DM_LIMITS.NOTE_MAX_LENGTH).optional(),
 });
 
-export const dmReportSchema = z.object({
-  reason: z.enum(["spam", "harassment", "impersonation", "scam", "illegal", "other"]),
-  destination: z.literal("local_instance").default("local_instance"),
-  comment: z.string().trim().max(1000).optional(),
-  messageId: z.string().uuid().optional(),
-  channelMessageId: z.string().uuid().optional(),
-  targetUserId: z.string().uuid().optional(),
-  contextMessageIds: z.array(z.string().uuid()).max(20).optional(),
-}).refine(
-  (value) => Boolean(value.messageId || value.channelMessageId || value.targetUserId),
-  { message: "A message or user must be reported" },
-);
+export const dmReportSchema = z
+  .object({
+    reason: z.enum(["spam", "harassment", "impersonation", "scam", "illegal", "other"]),
+    destination: z.literal("local_instance").default("local_instance"),
+    comment: z.string().trim().max(1000).optional(),
+    messageId: z.string().uuid().optional(),
+    channelMessageId: z.string().uuid().optional(),
+    targetUserId: z.string().uuid().optional(),
+    contextMessageIds: z.array(z.string().uuid()).max(20).optional(),
+  })
+  .refine((value) => Boolean(value.messageId || value.channelMessageId || value.targetUserId), {
+    message: "A message or user must be reported",
+  });
 
 export const dmConversationIdParamSchema = z.object({
   conversationId: z.string().uuid(),

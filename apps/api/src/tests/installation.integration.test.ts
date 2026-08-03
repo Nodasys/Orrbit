@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { Prisma } from "@prisma/client";
+import { hashPassword } from "../lib/password.js";
 import { prisma } from "../lib/prisma.js";
 import { redis } from "../lib/redis.js";
-import { hashPassword } from "../lib/password.js";
-import * as installationService from "../modules/installation/installation.service.js";
-import * as usernameService from "../modules/auth/username.service.js";
 import { login } from "../modules/auth/auth.service.js";
+import * as usernameService from "../modules/auth/username.service.js";
+import * as installationService from "../modules/installation/installation.service.js";
 import { assertDestructiveTestDatabase } from "./destructive-test-database.js";
-import { Prisma } from "@prisma/client";
 
 assertDestructiveTestDatabase();
 
@@ -16,7 +16,10 @@ const adminPassword = "InstallTest123456!";
 let ipCounter = 0;
 
 function testUsername(prefix: string, token: string): string {
-  const safe = `${token}${suffix}`.replace(/[^a-z0-9]/gi, "").toLowerCase().slice(0, 14);
+  const safe = `${token}${suffix}`
+    .replace(/[^a-z0-9]/gi, "")
+    .toLowerCase()
+    .slice(0, 14);
   return `${prefix}${safe}`.slice(0, 20);
 }
 
@@ -27,7 +30,10 @@ function testMetadata() {
 
 async function resetInstallationRow(): Promise<void> {
   await prisma.installationSession.deleteMany({});
-  await prisma.user.updateMany({ where: { isInstanceOwner: true }, data: { isInstanceOwner: false } });
+  await prisma.user.updateMany({
+    where: { isInstanceOwner: true },
+    data: { isInstanceOwner: false },
+  });
   await prisma.installation.updateMany({
     data: {
       state: "not_started",
@@ -176,9 +182,9 @@ describe("installation wizard", { concurrency: 1 }, () => {
       () =>
         installationService.createInitialAdministrator(
           {
-          displayName: "Install Admin",
-          username: testUsername("admin", "dup"),
-          email: `admin-${suffix}-dup@test.orrbit.local`,
+            displayName: "Install Admin",
+            username: testUsername("admin", "dup"),
+            email: `admin-${suffix}-dup@test.orrbit.local`,
             password: adminPassword,
             passwordConfirm: adminPassword,
           },
@@ -290,12 +296,36 @@ describe("installation wizard", { concurrency: 1 }, () => {
       where: { id: "default" },
       data: {
         state: "review",
-        completedSteps: ["language", "administrator", "instance", "storage", "network", "startup", "backup"],
-        instanceConfig: { instanceName: "Broken", timeZone: "UTC", dateFormat: "DMY", timeFormat: "24h" },
+        completedSteps: [
+          "language",
+          "administrator",
+          "instance",
+          "storage",
+          "network",
+          "startup",
+          "backup",
+        ],
+        instanceConfig: {
+          instanceName: "Broken",
+          timeZone: "UTC",
+          dateFormat: "DMY",
+          timeFormat: "24h",
+        },
         storageConfig: { mode: "recommended" },
         networkConfig: { localNetworkAccess: false },
-        startupConfig: { startAutomatically: true, openAutomatically: false, launchFullscreen: false, keepRunning: true },
-        backupConfig: { automaticBackups: false, frequency: "manual", backupTime: "03:00", location: "orrbit_storage", retentionCount: 7 },
+        startupConfig: {
+          startAutomatically: true,
+          openAutomatically: false,
+          launchFullscreen: false,
+          keepRunning: true,
+        },
+        backupConfig: {
+          automaticBackups: false,
+          frequency: "manual",
+          backupTime: "03:00",
+          location: "orrbit_storage",
+          retentionCount: 7,
+        },
       },
     });
 

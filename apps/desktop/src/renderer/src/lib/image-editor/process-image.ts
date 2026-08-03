@@ -15,11 +15,7 @@ function loadImageElement(src: string): Promise<HTMLImageElement> {
   });
 }
 
-function canvasToBlob(
-  canvas: HTMLCanvasElement,
-  type: string,
-  quality: number,
-): Promise<Blob> {
+function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => {
@@ -61,11 +57,7 @@ export async function processCroppedImage(
   context.translate(safeArea / 2, safeArea / 2);
   context.rotate(toRadian(rotation));
   context.translate(-safeArea / 2, -safeArea / 2);
-  context.drawImage(
-    image,
-    safeArea / 2 - image.width / 2,
-    safeArea / 2 - image.height / 2,
-  );
+  context.drawImage(image, safeArea / 2 - image.width / 2, safeArea / 2 - image.height / 2);
 
   const croppedCanvas = document.createElement("canvas");
   croppedCanvas.width = preset.outputWidth;
@@ -87,11 +79,7 @@ export async function processCroppedImage(
     preset.outputHeight,
   );
 
-  const blob = await canvasToBlob(
-    croppedCanvas,
-    preset.outputFormat,
-    preset.outputQuality,
-  );
+  const blob = await canvasToBlob(croppedCanvas, preset.outputFormat, preset.outputQuality);
 
   return new File([blob], outputFilenameForPreset(preset), {
     type: preset.outputFormat,

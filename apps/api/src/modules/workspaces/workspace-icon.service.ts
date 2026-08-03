@@ -7,13 +7,10 @@ import type { WorkspaceDTO } from "@orrbit/shared";
 import { IMAGE_PROCESSED_MAX_BYTES, WORKSPACE_PERMISSIONS } from "@orrbit/shared";
 import { env, publicBaseUrl } from "../../config/env.js";
 import { BadRequestError } from "../../lib/errors.js";
-import {
-  readMultipartBuffer,
-  validateUploadedImageBuffer,
-} from "../../lib/image-upload.js";
-import { prisma } from "../../lib/prisma.js";
+import { readMultipartBuffer, validateUploadedImageBuffer } from "../../lib/image-upload.js";
 import { toWorkspaceDTO } from "../../lib/mappers.js";
 import { requireWorkspacePermission } from "../../lib/permissions.js";
+import { prisma } from "../../lib/prisma.js";
 import { recordAuditEvent } from "../settings/audit.service.js";
 
 export const WORKSPACE_ICON_MAX_BYTES = IMAGE_PROCESSED_MAX_BYTES;
@@ -55,11 +52,7 @@ export async function uploadWorkspaceIcon(
   workspaceId: string,
   file: MultipartFile,
 ): Promise<WorkspaceDTO> {
-  await requireWorkspacePermission(
-    userId,
-    workspaceId,
-    WORKSPACE_PERMISSIONS.MANAGE_WORKSPACE,
-  );
+  await requireWorkspacePermission(userId, workspaceId, WORKSPACE_PERMISSIONS.MANAGE_WORKSPACE);
 
   if (file.file.truncated) {
     throw new BadRequestError(
@@ -116,11 +109,7 @@ export async function removeWorkspaceIcon(
   userId: string,
   workspaceId: string,
 ): Promise<WorkspaceDTO> {
-  await requireWorkspacePermission(
-    userId,
-    workspaceId,
-    WORKSPACE_PERMISSIONS.MANAGE_WORKSPACE,
-  );
+  await requireWorkspacePermission(userId, workspaceId, WORKSPACE_PERMISSIONS.MANAGE_WORKSPACE);
 
   deleteIconsExcept(workspaceId, "");
   const membership = await prisma.workspaceMember.findUniqueOrThrow({

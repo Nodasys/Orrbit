@@ -9,8 +9,8 @@ import { env, publicBaseUrl } from "../../config/env.js";
 import { BadRequestError } from "../../lib/errors.js";
 import { readMultipartBuffer, validateUploadedImageBuffer } from "../../lib/image-upload.js";
 import { prisma } from "../../lib/prisma.js";
-import { recordAuditEvent } from "./audit.service.js";
 import { getProfile, toProfileDTO } from "./account.service.js";
+import { recordAuditEvent } from "./audit.service.js";
 
 export const AVATAR_MAX_BYTES = IMAGE_PROCESSED_MAX_BYTES;
 

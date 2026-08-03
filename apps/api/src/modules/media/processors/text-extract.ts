@@ -101,17 +101,11 @@ function guardCsvFormula(line: string): string {
   return line;
 }
 
-export function extractPlainText(
-  buffer: Buffer,
-  ext: string,
-): ExtractResult {
+export function extractPlainText(buffer: Buffer, ext: string): ExtractResult {
   const raw = buffer.subarray(0, MAX_TEXT).toString("utf8");
   let text = normalizeExtractedText(raw);
   if (ext === "csv" || ext === "tsv") {
-    text = text
-      .split("\n")
-      .map(guardCsvFormula)
-      .join("\n");
+    text = text.split("\n").map(guardCsvFormula).join("\n");
   }
   const lines = text.split("\n");
   const segments: ExtractSegment[] = [];
@@ -279,7 +273,10 @@ function extractXlsx(buffer: Buffer): ExtractResult {
       const raw = m[1] ?? "";
       const asIndex = Number(raw);
       const value =
-        sharedParts.length && Number.isInteger(asIndex) && asIndex >= 0 && asIndex < sharedParts.length
+        sharedParts.length &&
+        Number.isInteger(asIndex) &&
+        asIndex >= 0 &&
+        asIndex < sharedParts.length
           ? sharedParts[asIndex]!
           : raw;
       const safe = guardCsvFormula(value);

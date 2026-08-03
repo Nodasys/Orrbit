@@ -42,12 +42,6 @@ export const exportDownloadTokenSchema = z
   .object({ token: z.string().trim().min(32).max(512) })
   .strict();
 
-export type RequestAccountDeletionInput = z.infer<
-  typeof requestAccountDeletionSchema
->;
-export type TransferWorkspaceOwnershipInput = z.infer<
-  typeof transferWorkspaceOwnershipSchema
->;
-export type RequestWorkspaceDeletionInput = z.infer<
-  typeof requestWorkspaceDeletionSchema
->;
+export type RequestAccountDeletionInput = z.infer<typeof requestAccountDeletionSchema>;
+export type TransferWorkspaceOwnershipInput = z.infer<typeof transferWorkspaceOwnershipSchema>;
+export type RequestWorkspaceDeletionInput = z.infer<typeof requestWorkspaceDeletionSchema>;

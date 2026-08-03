@@ -1,9 +1,9 @@
-import { useMemo, useState, type CSSProperties } from "react";
-import { useTranslation } from "react-i18next";
 import type { MediaAttachmentDTO } from "@orrbit/shared";
+import { type CSSProperties, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
-import { useAuthenticatedMediaUrl } from "../media/useAuthenticatedMediaUrl.js";
 import { ImageViewer } from "../media/ImageViewer.js";
+import { useAuthenticatedMediaUrl } from "../media/useAuthenticatedMediaUrl.js";
 import { Icon } from "../ui/Icons.js";
 
 function thumbVariant(attachment: MediaAttachmentDTO) {
@@ -212,9 +212,7 @@ export function SmartImageGallery({
             key={item.id}
             attachment={item}
             className="aspect-[4/3] min-h-0"
-            overlay={
-              overflow > 0 && index === visible.length - 1 ? `+${overflow}` : undefined
-            }
+            overlay={overflow > 0 && index === visible.length - 1 ? `+${overflow}` : undefined}
             onOpen={() =>
               setLightboxIndex(
                 index === visible.length - 1 && overflow > 0 ? maxVisible - 1 : index,

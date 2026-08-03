@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../lib/cn.js";
+import { nextListIndex, trapTabKey } from "../lib/focus.js";
 import { pushDismissHandler } from "./dismiss.js";
 import { useCommandPaletteStore } from "./palette-store.js";
 import { usePaletteItems } from "./search.js";
-import { nextListIndex, trapTabKey } from "../lib/focus.js";
 
 export function CommandPalette() {
   const { t } = useTranslation();
@@ -36,7 +36,7 @@ export function CommandPalette() {
 
   useEffect(() => {
     setActiveIndex(0);
-  }, [query, items.length]);
+  }, []);
 
   if (!open) return null;
 
@@ -51,9 +51,7 @@ export function CommandPalette() {
       setActiveIndex((i) => nextListIndex(i, items.length, "ArrowUp"));
     } else if (event.key === "Home" || event.key === "End") {
       event.preventDefault();
-      setActiveIndex((i) =>
-        nextListIndex(i, items.length, event.key as "Home" | "End"),
-      );
+      setActiveIndex((i) => nextListIndex(i, items.length, event.key as "Home" | "End"));
     } else if (event.key === "Enter") {
       event.preventDefault();
       if (active && !active.disabled) {
@@ -100,11 +98,7 @@ export function CommandPalette() {
             className="w-full bg-transparent px-2 py-2 text-sm text-content outline-none placeholder:text-content-faint"
           />
         </div>
-        <ul
-          id={listId}
-          role="listbox"
-          className="max-h-[min(24rem,50vh)] overflow-y-auto py-1"
-        >
+        <ul id={listId} role="listbox" className="max-h-[min(24rem,50vh)] overflow-y-auto py-1">
           {items.length === 0 ? (
             <li className="px-4 py-6 text-center text-sm text-content-faint">
               {t("commands.palette.empty", { defaultValue: "No matches" })}
@@ -147,7 +141,9 @@ export function CommandPalette() {
                     )}
                   </button>
                   {item.disabled && item.disabledReason && index === activeIndex && (
-                    <p className="px-4 pb-2 text-[11px] text-content-faint">{item.disabledReason}</p>
+                    <p className="px-4 pb-2 text-[11px] text-content-faint">
+                      {item.disabledReason}
+                    </p>
                   )}
                 </li>
               );

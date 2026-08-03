@@ -13,9 +13,5 @@
       "@renderer/*": ["src/renderer/src/*"]
     }
   },
-  "include": [
-    "src/renderer/**/*",
-    "src/preload/index.d.ts",
-    "src/preload/bridge-types.ts"
-  ]
+  "include": ["src/renderer/**/*", "src/preload/index.d.ts", "src/preload/bridge-types.ts"]
 }

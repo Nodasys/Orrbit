@@ -1,23 +1,23 @@
-import { create } from "zustand";
 import {
+  type DisplayPresenceStatus,
   DM_LIMITS,
-  SOCKET_EVENTS,
   type DmCapabilitiesDTO,
   type DmConversationDetailDTO,
   type DmConversationListItemDTO,
   type DmMessageDTO,
   type DmReactionDTO,
   type DmTypingDTO,
-  type DisplayPresenceStatus,
   type ListDmConversationsQuery,
+  SOCKET_EVENTS,
 } from "@orrbit/shared";
-import { api, ApiError } from "../lib/api.js";
-import { outbox, type OutboxEvent } from "../lib/outbox.js";
+import { create } from "zustand";
+import { ApiError, api } from "../lib/api.js";
 import { offlineAccountId } from "../lib/offline-account.js";
+import { type OutboxEvent, outbox } from "../lib/outbox.js";
 import { socketManager } from "../lib/socket.js";
 import { useAuthStore } from "./auth.js";
-import { useUiStore } from "./ui.js";
 import { mergeDmMessages, shouldIncrementDmUnread } from "./dm-realtime-core.js";
+import { useUiStore } from "./ui.js";
 
 export type DmFilter = ListDmConversationsQuery["filter"];
 

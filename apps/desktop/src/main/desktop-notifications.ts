@@ -1,14 +1,14 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { app, BrowserWindow, Notification, ipcMain, nativeImage, type NativeImage } from "electron";
+import { app, BrowserWindow, ipcMain, type NativeImage, Notification, nativeImage } from "electron";
 import { BADGE_CHANNELS } from "../ipc-channels.js";
+import { isScreenLocked } from "./app-activity.js";
 import { ORRBIT_PRODUCT_NAME } from "./app-identity.js";
-import { validateDeepLinkCommand, type DeepLinkCommand } from "./deep-link-url.js";
+import { type DeepLinkCommand, validateDeepLinkCommand } from "./deep-link-url.js";
 import {
   rememberStableNotification,
   resolveNativeNotificationContent,
 } from "./desktop-notification-core.js";
-import { isScreenLocked } from "./app-activity.js";
 
 const overlayCache = new Map<string, NativeImage>();
 const shownNotifications = new Set<string>();

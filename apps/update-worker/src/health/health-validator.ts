@@ -72,8 +72,7 @@ export async function validateServiceHealth(
     const secondary = checks.find((check) => check.name === "api_system_health");
     const primaryOk = primary?.status === "ok";
     const secondaryOk =
-      secondary?.status === "ok" ||
-      secondary?.message?.includes("HTTP 404") === true;
+      secondary?.status === "ok" || secondary?.message?.includes("HTTP 404") === true;
     const healthy = Boolean(primaryOk && secondaryOk);
     if (healthy) {
       logger.info("Health validation passed", { attempt, checks });

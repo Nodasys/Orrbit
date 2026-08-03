@@ -1,7 +1,7 @@
+import { LIMITS } from "@orrbit/shared";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import zxcvbn from "zxcvbn";
-import { LIMITS } from "@orrbit/shared";
 import { cn } from "../../lib/cn.js";
 
 const STRENGTH_KEYS = [

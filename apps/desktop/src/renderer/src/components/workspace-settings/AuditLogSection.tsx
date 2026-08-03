@@ -1,11 +1,11 @@
+import {
+  type AuditEventDTO,
+  auditDateGroup,
+  type FormattedAuditEvent,
+  formatAuditEvent,
+} from "@orrbit/shared";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  auditDateGroup,
-  formatAuditEvent,
-  type AuditEventDTO,
-  type FormattedAuditEvent,
-} from "@orrbit/shared";
 import { api } from "../../lib/api.js";
 import { useChatStore } from "../../store/chat.js";
 import { Avatar } from "../ui/Avatar.js";
@@ -36,7 +36,9 @@ function AuditEventRow({ event }: { event: AuditEventDTO }) {
   const getMemberDisplayName = useChatStore((s) => s.getMemberDisplayName);
   const actorName =
     event.actorDisplayName ??
-    (event.actorId ? getMemberDisplayName(event.actorId, t("audit.unknownActor")) : t("audit.unknownActor"));
+    (event.actorId
+      ? getMemberDisplayName(event.actorId, t("audit.unknownActor"))
+      : t("audit.unknownActor"));
   const formatted = formatAuditEvent({
     action: event.action,
     actorName,
@@ -58,7 +60,9 @@ function AuditEventRow({ event }: { event: AuditEventDTO }) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <p className="text-sm font-medium text-content">{t(formatted.titleKey)}</p>
-          <time className="shrink-0 text-xs text-content-faint">{formatTimestamp(event.createdAt)}</time>
+          <time className="shrink-0 text-xs text-content-faint">
+            {formatTimestamp(event.createdAt)}
+          </time>
         </div>
         <p className="mt-0.5 text-sm text-content-muted">
           {t(formatted.descriptionKey, formatted.descriptionParams)}

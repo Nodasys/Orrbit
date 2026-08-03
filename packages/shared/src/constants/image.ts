@@ -24,11 +24,7 @@ export type ImagePreviewShape = "circle" | "square" | "rounded-square";
 
 export type ImageOutputFormat = "image/webp" | "image/png" | "image/jpeg";
 
-export type ImageDestination =
-  | "user-avatar"
-  | "workspace-icon"
-  | "instance-icon"
-  | "banner";
+export type ImageDestination = "user-avatar" | "workspace-icon" | "instance-icon" | "banner";
 
 export interface ImageEditorPreset {
   id: ImageDestination;

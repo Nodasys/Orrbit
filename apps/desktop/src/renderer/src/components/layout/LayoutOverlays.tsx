@@ -1,17 +1,17 @@
+import { resolveWorkspaceMemberName } from "@orrbit/shared";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { resolveWorkspaceMemberName } from "@orrbit/shared";
-import { useChatStore } from "../../store/chat.js";
+import { type ModalRequest, registerModalRequestHandler } from "../../lib/contextMenus.js";
 import { useAuthStore } from "../../store/auth.js";
-import { registerModalRequestHandler, type ModalRequest } from "../../lib/contextMenus.js";
-import { UserProfilePopover } from "../profile/UserProfilePopover.js";
+import { useChatStore } from "../../store/chat.js";
+import { useDmStore } from "../../store/dm.js";
+import { useWorkspaceSettingsStore } from "../../store/workspaceSettings.js";
 import {
   ChannelSettingsModal,
   ConfirmDialog,
   EditWorkspaceProfileModal,
 } from "../modals/ContextModals.js";
-import { useWorkspaceSettingsStore } from "../../store/workspaceSettings.js";
-import { useDmStore } from "../../store/dm.js";
+import { UserProfilePopover } from "../profile/UserProfilePopover.js";
 
 const WorkspaceSettingsPanel = lazy(() =>
   import("../workspace-settings/WorkspaceSettingsPanel.js").then((m) => ({
@@ -46,7 +46,7 @@ export function LayoutOverlays() {
   const closeModal = () => setModal(null);
   const channel =
     modal?.type === "channel-settings" || modal?.type === "confirm-delete-channel"
-      ? channels.find((item) => item.id === modal.channelId) ?? null
+      ? (channels.find((item) => item.id === modal.channelId) ?? null)
       : null;
 
   const fallbackProfileName = user?.displayName || user?.username || user?.email || "";

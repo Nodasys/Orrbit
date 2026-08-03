@@ -1,35 +1,34 @@
+import type { ClientCapability } from "@orrbit/shared";
 import {
-  DM_LIMITS,
-  isE2eeProductionReady,
   type CreateDmMessageInput,
+  DM_LIMITS,
   type DmMessageDTO,
   type DmMessagePageDTO,
+  isE2eeProductionReady,
   type ListDmMessagesQuery,
-  type UpdateDmMessageInput,
+  MEDIA_LIMITS,
   redactSpoilers,
+  type UpdateDmMessageInput,
 } from "@orrbit/shared";
 import { env } from "../../config/env.js";
-import { prisma } from "../../lib/prisma.js";
-import { decryptMessageContent, toEncryptedMessageFields } from "../../lib/message-crypto.js";
-import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
-import { AppError } from "../../lib/errors.js";
-import { redis } from "../../lib/redis.js";
-import { increment } from "../../lib/metrics.js";
 import { enforceMessageAbuse } from "../../lib/abuse.js";
-import { requireActiveDmMember, requireDmMessageAccess } from "./dm-access.js";
-import { snapshotExcerptFromContent, toDmMessageDTO } from "./dm-mapper.js";
-import { emitDmMessageCreated, emitDmMessageDeleted, emitDmMessageUpdated } from "./dm-emitter.js";
-import { notifyDmRecipients } from "./dm-notification.service.js";
-import { bumpDmUnread, markDmDelivered } from "./read.service.js";
-import { MEDIA_LIMITS } from "@orrbit/shared";
-import { detachMediaFromDmMessage } from "../media/cleanup.service.js";
-import { assertCanEditMessage, createRevisionFromMessage } from "./revision.service.js";
-import { autoFollowThreadParticipants, bumpThreadMeta } from "./thread.service.js";
-import type { ClientCapability } from "@orrbit/shared";
+import { AppError, BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { decryptMessageContent, toEncryptedMessageFields } from "../../lib/message-crypto.js";
+import { increment } from "../../lib/metrics.js";
+import { prisma } from "../../lib/prisma.js";
+import { redis } from "../../lib/redis.js";
+import { recordSecurityAudit } from "../../lib/security-audit.js";
+import { getInstalledVersion } from "../../lib/version.js";
 import { resolveDmSendRoute } from "../e2ee/e2ee-routing.js";
 import { isFeatureEnabled } from "../feature-flags/feature-flag.service.js";
-import { getInstalledVersion } from "../../lib/version.js";
-import { recordSecurityAudit } from "../../lib/security-audit.js";
+import { detachMediaFromDmMessage } from "../media/cleanup.service.js";
+import { requireActiveDmMember, requireDmMessageAccess } from "./dm-access.js";
+import { emitDmMessageCreated, emitDmMessageDeleted, emitDmMessageUpdated } from "./dm-emitter.js";
+import { snapshotExcerptFromContent, toDmMessageDTO } from "./dm-mapper.js";
+import { notifyDmRecipients } from "./dm-notification.service.js";
+import { bumpDmUnread, markDmDelivered } from "./read.service.js";
+import { assertCanEditMessage, createRevisionFromMessage } from "./revision.service.js";
+import { autoFollowThreadParticipants, bumpThreadMeta } from "./thread.service.js";
 
 const IDEMPOTENCY_TTL = 86_400;
 

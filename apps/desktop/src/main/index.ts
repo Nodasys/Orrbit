@@ -1,37 +1,21 @@
-import { join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { app, BrowserWindow, ipcMain, Menu, nativeImage, powerMonitor, shell } from "electron";
-import { applyAppIdentity, ORRBIT_PRODUCT_NAME } from "./app-identity.js";
+import { DEEP_LINK_CHANNELS, GLOBAL_SHORTCUT_CHANNELS } from "../ipc-channels.js";
 import {
   disposeAppActivityHandlers,
   registerAppActivityHandlers,
   trackWindowActivity,
 } from "./app-activity.js";
-import { registerSessionHandlers } from "./session-store.js";
-import { readMachineSettings, registerMachineSettingsHandlers } from "./machine-settings.js";
-import { registerInstanceConnectionHandlers } from "./instance-connection.js";
-import { registerExternalLinkHandlers } from "./external-link.js";
-import { registerDesktopNotificationHandlers } from "./desktop-notifications.js";
-import { registerOfflineStoreHandlers } from "./offline-store.js";
+import { applyAppIdentity, ORRBIT_PRODUCT_NAME } from "./app-identity.js";
 import {
-  registerDesktopUpdateHandlers,
-  prepareDesktopUpdatesBeforeWindow,
-  registerDesktopUpdateLifecycle,
-  setDesktopUpdateProgressReporter,
-  startDesktopUpdateScheduler,
-  markDesktopUpdateHealthy,
-} from "./desktop-updates.js";
-import { PRESENCE_IDLE_CHANNELS } from "./presence-idle.js";
-import { DEEP_LINK_CHANNELS } from "../ipc-channels.js";
+  attachRecoveryToWindow,
+  prepareAppRecovery,
+  registerRecoveryHandlers,
+} from "./app-recovery.js";
 import {
-  installDevToolsGuards,
-  openDockedDevTools,
-  registerDevToolsHandlers,
-  shouldOpenDevToolsOnStart,
-} from "./devtools.js";
-import {
-  dispatchDeepLink,
   consumePendingDeepLink,
+  dispatchDeepLink,
   findDeepLink,
   flushPendingDeepLink,
   registerDeepLinkProtocol,
@@ -39,19 +23,34 @@ import {
 import { DesktopIntegration } from "./desktop-integration.js";
 import { DESKTOP_INTEGRATION_CHANNELS } from "./desktop-integration-channels.js";
 import { findDesktopLaunchAction } from "./desktop-integration-core.js";
+import { registerDesktopNotificationHandlers } from "./desktop-notifications.js";
 import {
-  attachRecoveryToWindow,
-  prepareAppRecovery,
-  registerRecoveryHandlers,
-} from "./app-recovery.js";
+  markDesktopUpdateHealthy,
+  prepareDesktopUpdatesBeforeWindow,
+  registerDesktopUpdateHandlers,
+  registerDesktopUpdateLifecycle,
+  setDesktopUpdateProgressReporter,
+  startDesktopUpdateScheduler,
+} from "./desktop-updates.js";
+import {
+  installDevToolsGuards,
+  openDockedDevTools,
+  registerDevToolsHandlers,
+  shouldOpenDevToolsOnStart,
+} from "./devtools.js";
 import { diagnosticLog, registerDiagnosticsHandlers } from "./diagnostics.js";
+import { registerE2eeFoundationHandlers } from "./e2ee-ipc.js";
+import { registerExternalLinkHandlers } from "./external-link.js";
 import {
   disposeGlobalShortcut,
   getGlobalShortcutStatus,
   registerGlobalShortcut,
 } from "./global-shortcut.js";
-import { GLOBAL_SHORTCUT_CHANNELS } from "../ipc-channels.js";
-import { registerE2eeFoundationHandlers } from "./e2ee-ipc.js";
+import { registerInstanceConnectionHandlers } from "./instance-connection.js";
+import { readMachineSettings, registerMachineSettingsHandlers } from "./machine-settings.js";
+import { registerOfflineStoreHandlers } from "./offline-store.js";
+import { PRESENCE_IDLE_CHANNELS } from "./presence-idle.js";
+import { registerSessionHandlers } from "./session-store.js";
 
 // Before ready: AppUserModelID, product name, stable userData path.
 applyAppIdentity();

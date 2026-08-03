@@ -1,15 +1,15 @@
+import type { DisplayPresenceStatus } from "@orrbit/shared";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import type { DisplayPresenceStatus } from "@orrbit/shared";
 import { pushDismissHandler } from "../../commands/dismiss.js";
 import { useChatStore } from "../../store/chat.js";
 import { useUserProfileStore } from "../../store/userProfile.js";
+import { PresenceDot, presenceLabelKey } from "../presence/PresenceDot.js";
 import { Avatar } from "../ui/Avatar.js";
 import { Button } from "../ui/Button.js";
-import { PresenceDot, presenceLabelKey } from "../presence/PresenceDot.js";
 import { Spinner } from "../ui/Spinner.js";
-import { ProfileBanner } from "./ProfileBanner.js";
 import { ProfileMoreMenu, ProfilePrimaryActions } from "./ProfileActions.js";
+import { ProfileBanner } from "./ProfileBanner.js";
 
 function displayName(profile: {
   personalNickname: string | null;
@@ -264,7 +264,10 @@ export function FullProfileModal() {
                       <dt className="text-[11px] font-medium uppercase tracking-wide text-content-faint">
                         {t("profile.email")}
                       </dt>
-                      <dd className="truncate text-right text-xs text-content-muted" title={full.email}>
+                      <dd
+                        className="truncate text-right text-xs text-content-muted"
+                        title={full.email}
+                      >
                         {full.email}
                       </dd>
                     </div>

@@ -38,9 +38,7 @@ describe("atomic media quota reservations", () => {
   it("allows only one parallel reservation that fits the remaining quota", async () => {
     const userId = randomUUID();
     const attempts = await Promise.allSettled(
-      [0, 1].map(() =>
-        prisma.$transaction((tx) => reserveUploadQuota(tx, userId, null, 80n)),
-      ),
+      [0, 1].map(() => prisma.$transaction((tx) => reserveUploadQuota(tx, userId, null, 80n))),
     );
     assert.equal(attempts.filter((attempt) => attempt.status === "fulfilled").length, 1);
     assert.equal(attempts.filter((attempt) => attempt.status === "rejected").length, 1);

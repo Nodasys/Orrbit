@@ -1,7 +1,7 @@
 import {
+  type ClientCapability,
   CONVERSATION_SECURITY_MODES,
   E2EE_SEND_REQUIRED_CAPABILITIES,
-  type ClientCapability,
 } from "@orrbit/shared";
 
 export type DmSendRoute =

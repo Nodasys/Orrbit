@@ -2,8 +2,7 @@ import { z } from "zod";
 import { LIMITS } from "../constants/limits.js";
 import { WORKSPACE_ROLES } from "../constants/roles.js";
 
-const optionalText = (max: number) =>
-  z.string().trim().max(max).nullable().optional();
+const optionalText = (max: number) => z.string().trim().max(max).nullable().optional();
 
 const preferenceDocumentSchema = z
   .record(z.unknown())
@@ -50,10 +49,7 @@ export const AVATAR_ALLOWED_MIME_TYPES = [
 export const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1).max(LIMITS.PASSWORD_MAX),
-    newPassword: z
-      .string()
-      .min(LIMITS.PASSWORD_MIN)
-      .max(LIMITS.PASSWORD_MAX),
+    newPassword: z.string().min(LIMITS.PASSWORD_MIN).max(LIMITS.PASSWORD_MAX),
   })
   .strict()
   .refine((value) => value.currentPassword !== value.newPassword, {
@@ -69,8 +65,8 @@ export const updatePreferencesSchema = z
   .strict();
 
 export {
-  notificationPreferencesSchema,
   type NotificationPreferencesInput,
+  notificationPreferencesSchema,
 } from "./notifications.js";
 
 export const updateSessionSchema = z
@@ -100,16 +96,7 @@ export const settingsPageQuerySchema = z.object({
 export const exportSectionsSchema = z
   .object({
     sections: z
-      .array(
-        z.enum([
-          "account",
-          "profile",
-          "messages",
-          "files",
-          "workspaces",
-          "loginHistory",
-        ]),
-      )
+      .array(z.enum(["account", "profile", "messages", "files", "workspaces", "loginHistory"]))
       .min(1)
       .max(6),
   })
@@ -128,22 +115,17 @@ export const workspaceRoleParamsSchema = z.object({
 });
 
 export const updateWorkspaceMemberProfileSchema = z.object({
-  displayName: z.preprocess(
-    (value) => {
-      if (value === null || value === undefined) return null;
-      if (typeof value === "string") {
-        const trimmed = value.trim();
-        return trimmed.length === 0 ? null : trimmed;
-      }
-      return value;
-    },
-    z.string().min(1).max(32).nullable(),
-  ),
+  displayName: z.preprocess((value) => {
+    if (value === null || value === undefined) return null;
+    if (typeof value === "string") {
+      const trimmed = value.trim();
+      return trimmed.length === 0 ? null : trimmed;
+    }
+    return value;
+  }, z.string().min(1).max(32).nullable()),
 });
 
-export type UpdateWorkspaceMemberProfileInput = z.infer<
-  typeof updateWorkspaceMemberProfileSchema
->;
+export type UpdateWorkspaceMemberProfileInput = z.infer<typeof updateWorkspaceMemberProfileSchema>;
 
 export const memberListQuerySchema = z.object({
   search: z.string().trim().max(100).default(""),
@@ -177,7 +159,10 @@ export const permissionDocumentSchema = z
 export const createWorkspaceRoleSchema = z
   .object({
     name: z.string().trim().min(1).max(50),
-    color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#f97316"),
+    color: z
+      .string()
+      .regex(/^#[0-9a-fA-F]{6}$/)
+      .default("#f97316"),
     sortOrder: z.number().int().min(0).max(10_000).default(0),
     permissions: permissionDocumentSchema.default({}),
   })
@@ -194,12 +179,6 @@ export type UpdateSessionInput = z.infer<typeof updateSessionSchema>;
 export type ExportSectionsInput = z.infer<typeof exportSectionsSchema>;
 export type MemberListQuery = z.infer<typeof memberListQuerySchema>;
 export type AddWorkspaceMemberInput = z.infer<typeof addWorkspaceMemberSchema>;
-export type UpdateWorkspaceMemberInput = z.infer<
-  typeof updateWorkspaceMemberSchema
->;
-export type CreateWorkspaceRoleInput = z.infer<
-  typeof createWorkspaceRoleSchema
->;
-export type UpdateWorkspaceRoleInput = z.infer<
-  typeof updateWorkspaceRoleSchema
->;
+export type UpdateWorkspaceMemberInput = z.infer<typeof updateWorkspaceMemberSchema>;
+export type CreateWorkspaceRoleInput = z.infer<typeof createWorkspaceRoleSchema>;
+export type UpdateWorkspaceRoleInput = z.infer<typeof updateWorkspaceRoleSchema>;

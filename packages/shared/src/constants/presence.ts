@@ -1,10 +1,5 @@
 /** User-selected presence stored in PostgreSQL. */
-export const MANUAL_PRESENCE_STATUSES = [
-  "online",
-  "away",
-  "do_not_disturb",
-  "invisible",
-] as const;
+export const MANUAL_PRESENCE_STATUSES = ["online", "away", "do_not_disturb", "invisible"] as const;
 export type ManualPresenceStatus = (typeof MANUAL_PRESENCE_STATUSES)[number];
 
 /** @deprecated Use ManualPresenceStatus */
@@ -16,16 +11,16 @@ export const ACTIVITY_STATES = ["active", "idle", "disconnected"] as const;
 export type ActivityState = (typeof ACTIVITY_STATES)[number];
 
 /** Resolved presence shown in the UI and member lists. */
-export const DISPLAY_PRESENCE_STATUSES = [
-  "online",
-  "away",
-  "do_not_disturb",
-  "offline",
-] as const;
+export const DISPLAY_PRESENCE_STATUSES = ["online", "away", "do_not_disturb", "offline"] as const;
 export type DisplayPresenceStatus = (typeof DISPLAY_PRESENCE_STATUSES)[number];
 
 export function normalizeManualPresence(value: unknown): ManualPresenceStatus {
-  if (value === "online" || value === "away" || value === "do_not_disturb" || value === "invisible") {
+  if (
+    value === "online" ||
+    value === "away" ||
+    value === "do_not_disturb" ||
+    value === "invisible"
+  ) {
     return value;
   }
   if (value === "idle") return "away";
@@ -71,12 +66,7 @@ export const DISPLAY_PRESENCE_SORT_ORDER: Record<DisplayPresenceStatus, number> 
 };
 
 export function normalizeDisplayPresence(value: unknown): DisplayPresenceStatus {
-  if (
-    value === "online" ||
-    value === "away" ||
-    value === "do_not_disturb" ||
-    value === "offline"
-  ) {
+  if (value === "online" || value === "away" || value === "do_not_disturb" || value === "offline") {
     return value;
   }
   return "offline";

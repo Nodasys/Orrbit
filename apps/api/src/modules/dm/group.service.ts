@@ -1,15 +1,15 @@
 import { DM_LIMITS, type UpdateGroupConversationInput } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { prisma } from "../../lib/prisma.js";
+import { getConversation } from "./conversation.service.js";
 import { assertNotBlocked, requireActiveDmMember } from "./dm-access.js";
-import { createSystemMessage } from "./message.service.js";
 import {
   emitDmConversationUpdated,
   emitDmGroupMemberAdded,
   emitDmGroupMemberRemoved,
   emitDmGroupUpdated,
 } from "./dm-emitter.js";
-import { getConversation } from "./conversation.service.js";
+import { createSystemMessage } from "./message.service.js";
 
 async function requireOwner(userId: string, conversationId: string) {
   const member = await requireActiveDmMember(userId, conversationId);
@@ -50,11 +50,7 @@ export async function updateGroup(
   return getConversation(userId, conversationId);
 }
 
-export async function addGroupMember(
-  userId: string,
-  conversationId: string,
-  memberId: string,
-) {
+export async function addGroupMember(userId: string, conversationId: string, memberId: string) {
   await requireOwner(userId, conversationId);
   await assertNotBlocked(userId, memberId);
 
@@ -84,8 +80,7 @@ export async function addGroupMember(
         leftAt: null,
         joinedAt: now,
         acceptedAt: now,
-        historyCutoffAt:
-          conversation.historyVisibility === "FROM_JOIN" ? now : null,
+        historyCutoffAt: conversation.historyVisibility === "FROM_JOIN" ? now : null,
         role: "MEMBER",
       },
     });
@@ -96,8 +91,7 @@ export async function addGroupMember(
         userId: memberId,
         role: "MEMBER",
         acceptedAt: now,
-        historyCutoffAt:
-          conversation.historyVisibility === "FROM_JOIN" ? now : null,
+        historyCutoffAt: conversation.historyVisibility === "FROM_JOIN" ? now : null,
       },
     });
   }
@@ -107,11 +101,7 @@ export async function addGroupMember(
   return getConversation(userId, conversationId);
 }
 
-export async function removeGroupMember(
-  userId: string,
-  conversationId: string,
-  memberId: string,
-) {
+export async function removeGroupMember(userId: string, conversationId: string, memberId: string) {
   const { conversation } = await requireOwner(userId, conversationId);
   if (memberId === conversation.ownerId) {
     throw new BadRequestError("Cannot remove the owner");

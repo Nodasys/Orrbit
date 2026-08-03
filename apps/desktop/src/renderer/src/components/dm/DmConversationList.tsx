@@ -1,9 +1,9 @@
-import { useTranslation } from "react-i18next";
-import type { RefObject } from "react";
 import type { DmConversationListItemDTO } from "@orrbit/shared";
-import { dmConversationTitle, useDmStore, type DmFilter } from "../../store/dm.js";
+import type { RefObject } from "react";
+import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
 import { visibleDmPresence } from "../../lib/dm-presence.js";
+import { type DmFilter, dmConversationTitle, useDmStore } from "../../store/dm.js";
 import { Avatar } from "../ui/Avatar.js";
 import { Icon } from "../ui/Icons.js";
 import { Spinner } from "../ui/Spinner.js";

@@ -44,7 +44,9 @@ export function isValidReactionEmoji(value: string): boolean {
   return EMOJI_PATTERN.test(trimmed);
 }
 
-export function normalizeReactionEmoji(value: string): { emoji: string; emojiUnified: string } | null {
+export function normalizeReactionEmoji(
+  value: string,
+): { emoji: string; emojiUnified: string } | null {
   const trimmed = value.trim();
   if (!isValidReactionEmoji(trimmed)) return null;
   return { emoji: trimmed, emojiUnified: emojiToUnified(trimmed) };

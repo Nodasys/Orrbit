@@ -1,7 +1,7 @@
-import { useTranslation } from "react-i18next";
 import { AVATAR_IMAGE_PRESET, IMAGE_SOURCE_MAX_BYTES } from "@orrbit/shared";
-import { Avatar } from "../ui/Avatar.js";
+import { useTranslation } from "react-i18next";
 import { ImageUploadField } from "../image-editor/ImageUploadField.js";
+import { Avatar } from "../ui/Avatar.js";
 
 export function AvatarUploader({
   displayName,

@@ -1,25 +1,25 @@
-import { useEffect, useState } from "react";
-import QRCode from "qrcode";
-import { useTranslation } from "react-i18next";
 import {
-  LIMITS,
-  SECURITY_LABELS,
+  type CryptographicDeviceDirectoryDTO,
   decodeProfileBanner,
   encodeProfileBanner,
+  LIMITS,
   PROFILE_GRADIENTS,
-  type CryptographicDeviceDirectoryDTO,
+  SECURITY_LABELS,
 } from "@orrbit/shared";
+import QRCode from "qrcode";
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { api } from "../../../lib/api.js";
+import { cn } from "../../../lib/cn.js";
+import { featureReason, isFeatureEnabled } from "../../../lib/feature-flags.js";
 import { useAuthStore } from "../../../store/auth.js";
 import { useSettingsStore } from "../../../store/settings.js";
 import { useUiStore } from "../../../store/ui.js";
-import { api } from "../../../lib/api.js";
-import { cn } from "../../../lib/cn.js";
+import { ProfileBanner } from "../../profile/ProfileBanner.js";
 import { Avatar } from "../../ui/Avatar.js";
 import { Button } from "../../ui/Button.js";
 import { AvatarUploader } from "../AvatarUploader.js";
 import { PasswordStrengthField } from "../PasswordStrengthField.js";
-import { UsernameField } from "../UsernameField.js";
-import { ProfileBanner } from "../../profile/ProfileBanner.js";
 import {
   ComingLaterRow,
   ConfirmDialog,
@@ -27,13 +27,13 @@ import {
   DeviceCard,
   SaveFeedback,
   SectionNavLink,
+  SelectRow,
   SettingsRow,
   SettingsSection,
   TextFieldRow,
   ToggleRow,
-  SelectRow,
 } from "../SettingsControls.js";
-import { featureReason, isFeatureEnabled } from "../../../lib/feature-flags.js";
+import { UsernameField } from "../UsernameField.js";
 
 export function MyAccountSection() {
   const { t, i18n } = useTranslation();

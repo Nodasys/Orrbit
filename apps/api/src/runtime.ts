@@ -1,14 +1,14 @@
 import type { FastifyInstance } from "fastify";
 import type { Server as SocketServer } from "socket.io";
-import { env } from "./config/env.js";
 import { buildApp } from "./app.js";
+import { env } from "./config/env.js";
 import { closeApiDataClients } from "./lib/api-lifecycle.js";
 import { bootstrapInstanceAuthorization } from "./modules/instance-admin/instance-roles.seed.js";
 import { processLifecycleBatch } from "./modules/lifecycle/job.service.js";
 import { enqueueDailyRetention } from "./modules/lifecycle/retention.service.js";
-import { getOperationsOverview } from "./modules/operations/operations.service.js";
-import { runScheduledBackupIfDue } from "./modules/operations/backup.service.js";
 import { reconcileMediaQuotaUsage } from "./modules/media/quota.service.js";
+import { runScheduledBackupIfDue } from "./modules/operations/backup.service.js";
+import { getOperationsOverview } from "./modules/operations/operations.service.js";
 import { compactSyncEvents, dispatchPendingSyncEvents } from "./modules/sync/sync.service.js";
 import { initSocketServer } from "./websocket/index.js";
 

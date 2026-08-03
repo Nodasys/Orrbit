@@ -1,29 +1,29 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { playTestSound } from "../../../lib/sound.js";
-import { config } from "../../../lib/config.js";
+import type { GlobalShortcutStatus } from "../../../../../preload/bridge-types.js";
 import { useDataSaver } from "../../../hooks/useDataSaver.js";
+import { config } from "../../../lib/config.js";
+import { featureReason, isFeatureEnabled } from "../../../lib/feature-flags.js";
+import { playTestSound } from "../../../lib/sound.js";
+import { SAFE_ACCENT_OPTIONS } from "../../../lib/themes.js";
+import { useAppActivityStore } from "../../../store/app-activity.js";
 import { useSettingsStore } from "../../../store/settings.js";
+import { useUiStore } from "../../../store/ui.js";
 import { Button } from "../../ui/Button.js";
 import { LanguageSelect } from "../LanguageSelect.js";
 import {
+  ComingLaterRow,
   ConfirmDialog,
   SaveFeedback,
+  SectionNavLink,
   SelectRow,
   SettingsRow,
   SettingsSection,
   SliderRow,
-  ToggleRow,
-  ComingLaterRow,
-  SectionNavLink,
   TextFieldRow,
+  ToggleRow,
 } from "../SettingsControls.js";
 import { ThemePicker } from "../ThemePicker.js";
-import { SAFE_ACCENT_OPTIONS } from "../../../lib/themes.js";
-import { featureReason, isFeatureEnabled } from "../../../lib/feature-flags.js";
-import { useUiStore } from "../../../store/ui.js";
-import { useAppActivityStore } from "../../../store/app-activity.js";
-import type { GlobalShortcutStatus } from "../../../../../preload/bridge-types.js";
 
 const ACCENT_COLORS = [
   { value: "#f97316", label: "Orange" },
@@ -63,8 +63,14 @@ export function AppearanceSection() {
         label={t("settings.appearance.messageDensity")}
         value={machine.messageDensity}
         options={[
-          { value: "comfortable", label: t("settings.appearance.densityComfortable", { defaultValue: "Comfortable" }) },
-          { value: "compact", label: t("settings.appearance.densityCompact", { defaultValue: "Compact" }) },
+          {
+            value: "comfortable",
+            label: t("settings.appearance.densityComfortable", { defaultValue: "Comfortable" }),
+          },
+          {
+            value: "compact",
+            label: t("settings.appearance.densityCompact", { defaultValue: "Compact" }),
+          },
         ]}
         onChange={(messageDensity) =>
           void updateMachine({ messageDensity: messageDensity as typeof machine.messageDensity })
@@ -74,9 +80,18 @@ export function AppearanceSection() {
         label={t("settings.appearance.borderIntensity", { defaultValue: "Border intensity" })}
         value={machine.borderIntensity}
         options={[
-          { value: "subtle", label: t("settings.appearance.borderSubtle", { defaultValue: "Subtle" }) },
-          { value: "normal", label: t("settings.appearance.borderNormal", { defaultValue: "Normal" }) },
-          { value: "strong", label: t("settings.appearance.borderStrong", { defaultValue: "Strong" }) },
+          {
+            value: "subtle",
+            label: t("settings.appearance.borderSubtle", { defaultValue: "Subtle" }),
+          },
+          {
+            value: "normal",
+            label: t("settings.appearance.borderNormal", { defaultValue: "Normal" }),
+          },
+          {
+            value: "strong",
+            label: t("settings.appearance.borderStrong", { defaultValue: "Strong" }),
+          },
         ]}
         onChange={(borderIntensity) =>
           void updateMachine({ borderIntensity: borderIntensity as typeof machine.borderIntensity })
@@ -118,7 +133,9 @@ export function AppearanceSection() {
         onChange={(roundedCorners) => void updateMachine({ roundedCorners })}
       />
       <ToggleRow
-        label={t("settings.appearance.reducedTransparency", { defaultValue: "Reduced transparency" })}
+        label={t("settings.appearance.reducedTransparency", {
+          defaultValue: "Reduced transparency",
+        })}
         checked={machine.reducedTransparency}
         onChange={(reducedTransparency) => void updateMachine({ reducedTransparency })}
       />
@@ -213,9 +230,7 @@ export function AccessibilitySection() {
       <ToggleRow
         label={t("desktopSystems.accessibility.announceConnection")}
         checked={machine.announceConnectionChanges}
-        onChange={(announceConnectionChanges) =>
-          void updateMachine({ announceConnectionChanges })
-        }
+        onChange={(announceConnectionChanges) => void updateMachine({ announceConnectionChanges })}
       />
       <SliderRow
         label={t("desktopSystems.accessibility.textSize")}
@@ -240,7 +255,10 @@ export function AccessibilitySection() {
         description={t("desktopSystems.accessibility.shortcutDescription")}
         onClick={() => useUiStore.getState().setSettingsSection("help.shortcuts")}
       />
-      <ComingLaterRow label="Captions" reason="Captions require media playback support that is not ready yet." />
+      <ComingLaterRow
+        label="Captions"
+        reason="Captions require media playback support that is not ready yet."
+      />
       <ComingLaterRow
         label="Autoplay media"
         reason="Use Messages and media / Data saver for playback preferences."
@@ -395,9 +413,7 @@ export function NotificationsSection() {
       <ToggleRow
         label="Followed conversations & threads"
         checked={notifications.followedConversations}
-        onChange={(followedConversations) =>
-          void updateNotifications({ followedConversations })
-        }
+        onChange={(followedConversations) => void updateNotifications({ followedConversations })}
       />
       <ToggleRow
         label="Direct messages"
@@ -473,7 +489,7 @@ export function WindowsBackgroundSection() {
   }, []);
   useEffect(() => {
     if (machine) setShortcutDraft(machine.globalShortcutAccelerator);
-  }, [machine?.globalShortcutAccelerator]);
+  }, [machine?.globalShortcutAccelerator, machine]);
   if (!machine) return null;
 
   const paused =
@@ -500,9 +516,7 @@ export function WindowsBackgroundSection() {
           label={t("desktopSystems.shortcut.enabled")}
           description={t("desktopSystems.shortcut.description")}
           checked={machine.globalShortcutEnabled}
-          onChange={(globalShortcutEnabled) =>
-            void updateMachine({ globalShortcutEnabled })
-          }
+          onChange={(globalShortcutEnabled) => void updateMachine({ globalShortcutEnabled })}
         />
         <TextFieldRow
           label={t("desktopSystems.shortcut.accelerator")}
@@ -510,9 +524,7 @@ export function WindowsBackgroundSection() {
           value={shortcutDraft}
           disabled={!machine.globalShortcutEnabled}
           onChange={setShortcutDraft}
-          onBlur={() =>
-            void updateMachine({ globalShortcutAccelerator: shortcutDraft })
-          }
+          onBlur={() => void updateMachine({ globalShortcutAccelerator: shortcutDraft })}
         />
         <SettingsRow label={t("desktopSystems.shortcut.status")}>
           {shortcut
@@ -550,9 +562,7 @@ export function WindowsBackgroundSection() {
           label="Show unread badge on the taskbar"
           checked={notifications?.showTaskbarBadge ?? true}
           disabled={!notifications}
-          onChange={(showTaskbarBadge) =>
-            void updateNotifications({ showTaskbarBadge })
-          }
+          onChange={(showTaskbarBadge) => void updateNotifications({ showTaskbarBadge })}
         />
         <ToggleRow
           label="Flash the taskbar for important notifications"
@@ -582,8 +592,7 @@ export function WindowsBackgroundSection() {
           ]}
           onChange={(notificationPrivacy) =>
             void updateMachine({
-              notificationPrivacy:
-                notificationPrivacy as typeof machine.notificationPrivacy,
+              notificationPrivacy: notificationPrivacy as typeof machine.notificationPrivacy,
             })
           }
         />
@@ -599,12 +608,49 @@ export function WindowsBackgroundSection() {
       >
         <SettingsRow label={paused ? "Notifications are paused" : "Pause for"}>
           <div className="flex flex-wrap justify-end gap-2">
-            <Button size="sm" variant="subtle" onClick={() => void updateMachine({ notificationPauseUntil: pauseUntil(15) })}>15 min</Button>
-            <Button size="sm" variant="subtle" onClick={() => void updateMachine({ notificationPauseUntil: pauseUntil(60) })}>1 hour</Button>
-            <Button size="sm" variant="subtle" onClick={() => void updateMachine({ notificationPauseUntil: pauseUntil(480) })}>8 hours</Button>
-            <Button size="sm" variant="subtle" onClick={() => void updateMachine({ notificationPauseUntil: tomorrow.toISOString() })}>Until tomorrow</Button>
-            <Button size="sm" variant="subtle" onClick={() => void updateMachine({ notificationPauseUntil: "indefinite" })}>Until resumed</Button>
-            {paused && <Button size="sm" onClick={() => void updateMachine({ notificationPauseUntil: null })}>Resume</Button>}
+            <Button
+              size="sm"
+              variant="subtle"
+              onClick={() => void updateMachine({ notificationPauseUntil: pauseUntil(15) })}
+            >
+              15 min
+            </Button>
+            <Button
+              size="sm"
+              variant="subtle"
+              onClick={() => void updateMachine({ notificationPauseUntil: pauseUntil(60) })}
+            >
+              1 hour
+            </Button>
+            <Button
+              size="sm"
+              variant="subtle"
+              onClick={() => void updateMachine({ notificationPauseUntil: pauseUntil(480) })}
+            >
+              8 hours
+            </Button>
+            <Button
+              size="sm"
+              variant="subtle"
+              onClick={() => void updateMachine({ notificationPauseUntil: tomorrow.toISOString() })}
+            >
+              Until tomorrow
+            </Button>
+            <Button
+              size="sm"
+              variant="subtle"
+              onClick={() => void updateMachine({ notificationPauseUntil: "indefinite" })}
+            >
+              Until resumed
+            </Button>
+            {paused && (
+              <Button
+                size="sm"
+                onClick={() => void updateMachine({ notificationPauseUntil: null })}
+              >
+                Resume
+              </Button>
+            )}
           </div>
         </SettingsRow>
         <SettingsRow
@@ -689,10 +735,7 @@ export function SoundsSection() {
 export function DevicesSection() {
   const setSettingsSection = useUiStore((s) => s.setSettingsSection);
   return (
-    <SettingsSection
-      title="Devices"
-      description="Signed-in devices are managed under Security."
-    >
+    <SettingsSection title="Devices" description="Signed-in devices are managed under Security.">
       <SectionNavLink
         label="Security and sessions"
         description="Rename, trust, or revoke devices."
@@ -744,9 +787,7 @@ export function TextMediaSection() {
       <ToggleRow
         label="Message preview"
         checked={textMedia.messagePreview}
-        onChange={(messagePreview) =>
-          void updatePreferenceSection("textMedia", { messagePreview })
-        }
+        onChange={(messagePreview) => void updatePreferenceSection("textMedia", { messagePreview })}
       />
       <ToggleRow
         label="Markdown rendering"
@@ -758,30 +799,22 @@ export function TextMediaSection() {
       <ToggleRow
         label="Link previews"
         checked={textMedia.linkPreviews}
-        onChange={(linkPreviews) =>
-          void updatePreferenceSection("textMedia", { linkPreviews })
-        }
+        onChange={(linkPreviews) => void updatePreferenceSection("textMedia", { linkPreviews })}
       />
       <ToggleRow
         label="Embedded media"
         checked={textMedia.embeddedMedia}
-        onChange={(embeddedMedia) =>
-          void updatePreferenceSection("textMedia", { embeddedMedia })
-        }
+        onChange={(embeddedMedia) => void updatePreferenceSection("textMedia", { embeddedMedia })}
       />
       <ToggleRow
         label="GIF autoplay"
         checked={textMedia.gifAutoplay}
-        onChange={(gifAutoplay) =>
-          void updatePreferenceSection("textMedia", { gifAutoplay })
-        }
+        onChange={(gifAutoplay) => void updatePreferenceSection("textMedia", { gifAutoplay })}
       />
       <ToggleRow
         label="Video autoplay"
         checked={textMedia.videoAutoplay}
-        onChange={(videoAutoplay) =>
-          void updatePreferenceSection("textMedia", { videoAutoplay })
-        }
+        onChange={(videoAutoplay) => void updatePreferenceSection("textMedia", { videoAutoplay })}
       />
       <ToggleRow
         label="Image compression"
@@ -820,16 +853,12 @@ export function TextMediaSection() {
       <ToggleRow
         label="Animated emoji"
         checked={textMedia.animatedEmoji}
-        onChange={(animatedEmoji) =>
-          void updatePreferenceSection("textMedia", { animatedEmoji })
-        }
+        onChange={(animatedEmoji) => void updatePreferenceSection("textMedia", { animatedEmoji })}
       />
       <ToggleRow
         label="Spellcheck"
         checked={textMedia.spellcheck}
-        onChange={(spellcheck) =>
-          void updatePreferenceSection("textMedia", { spellcheck })
-        }
+        onChange={(spellcheck) => void updatePreferenceSection("textMedia", { spellcheck })}
       />
       <ToggleRow
         label="Confirm before delete"
@@ -884,9 +913,7 @@ export function PerformanceDataSection() {
       <ToggleRow
         label={t("desktopSystems.performance.reduceBatteryAnimations")}
         checked={machine.reduceAnimationsOnBattery}
-        onChange={(reduceAnimationsOnBattery) =>
-          void updateMachine({ reduceAnimationsOnBattery })
-        }
+        onChange={(reduceAnimationsOnBattery) => void updateMachine({ reduceAnimationsOnBattery })}
       />
       <ToggleRow
         label={t("desktopSystems.performance.downloadImages")}
@@ -1026,9 +1053,7 @@ export function AdvancedSection() {
   const openDevTools = async () => {
     const result = await window.orrbit.developer.openDevTools();
     setDevMessage(
-      result.ok
-        ? t("settings.advanced.devToolsOpened")
-        : t("settings.advanced.devToolsBlocked"),
+      result.ok ? t("settings.advanced.devToolsOpened") : t("settings.advanced.devToolsBlocked"),
     );
   };
 
@@ -1079,17 +1104,13 @@ export function AdvancedSection() {
                 {t("settings.advanced.openLogs")}
               </Button>
             </div>
-            {devMessage && (
-              <span className="text-xs text-content-muted">{devMessage}</span>
-            )}
+            {devMessage && <span className="text-xs text-content-muted">{devMessage}</span>}
           </div>
         </SettingsRow>
         {metadata && (
           <SettingsRow label={t("settings.advanced.debugInfo")}>
             <div className="text-right text-xs text-content-muted">
-              <p>
-                {t("settings.advanced.appVersion", { version: metadata.version })}
-              </p>
+              <p>{t("settings.advanced.appVersion", { version: metadata.version })}</p>
               <p>
                 {t("settings.advanced.electronVersion", {
                   version: metadata.electronVersion,
@@ -1100,10 +1121,7 @@ export function AdvancedSection() {
           </SettingsRow>
         )}
         {machine.developerMode && (
-          <SettingsRow
-            label={t("settings.advanced.backendTarget")}
-            description={config.apiUrl}
-          >
+          <SettingsRow label={t("settings.advanced.backendTarget")} description={config.apiUrl}>
             <span className="text-xs text-content-muted">
               {config.backend === "raspberry"
                 ? t("settings.advanced.backendRaspberry")

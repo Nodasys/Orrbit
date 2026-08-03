@@ -1,14 +1,14 @@
-import type { FastifyInstance } from "fastify";
 import {
   channelIdParamSchema,
+  channelPermissionOverrideSchema,
   createChannelSchema,
   updateChannelSchema,
-  channelPermissionOverrideSchema,
   workspaceIdParamSchema,
 } from "@orrbit/shared";
+import type { FastifyInstance } from "fastify";
+import { enforceDualRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import * as channelService from "./channel.service.js";
-import { enforceDualRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
 
 export async function channelRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", authenticate);

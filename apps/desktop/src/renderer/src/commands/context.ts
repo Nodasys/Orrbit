@@ -21,7 +21,11 @@ export function isEditableTarget(target: EventTarget | null): boolean {
   const tag = el.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
   if (typeof el.closest === "function") {
-    if (el.closest("[contenteditable='true'], [contenteditable=''], .orrbit-composer-input, .ProseMirror")) {
+    if (
+      el.closest(
+        "[contenteditable='true'], [contenteditable=''], .orrbit-composer-input, .ProseMirror",
+      )
+    ) {
       return true;
     }
   }
@@ -64,10 +68,7 @@ export function resolveActiveContexts(input: {
   return active;
 }
 
-export function contextsOverlap(
-  a: CommandContextId[],
-  b: CommandContextId[],
-): boolean {
+export function contextsOverlap(a: CommandContextId[], b: CommandContextId[]): boolean {
   return a.some((ctx) => b.includes(ctx));
 }
 

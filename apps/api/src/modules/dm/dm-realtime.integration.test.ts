@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
+import { type DmMessageDTO, type NotificationDTO, SOCKET_EVENTS } from "@orrbit/shared";
 import { io as createClient, type Socket } from "socket.io-client";
-import { SOCKET_EVENTS, type DmMessageDTO, type NotificationDTO } from "@orrbit/shared";
 import { buildApp } from "../../app.js";
 import { prisma } from "../../lib/prisma.js";
 import { signAccessToken } from "../../lib/tokens.js";

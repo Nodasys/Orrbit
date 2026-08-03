@@ -5,14 +5,14 @@ import type {
   UpdateScheduledMessageInput,
 } from "@orrbit/shared";
 import { SOCKET_EVENTS } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
-import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { env } from "../../config/env.js";
+import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { requireChannelAccess } from "../../lib/permissions.js";
-import { createMessage } from "../messages/message.service.js";
+import { prisma } from "../../lib/prisma.js";
+import { emitToUser } from "../../websocket/emitter.js";
 import { createDmMessage } from "../dm/message.service.js";
 import { toMediaAttachmentDTO } from "../media/media-mapper.js";
-import { emitToUser } from "../../websocket/emitter.js";
+import { createMessage } from "../messages/message.service.js";
 
 function asStringArray(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
@@ -296,8 +296,7 @@ export async function updateScheduledMessage(
         content: input.content ?? undefined,
         scheduledFor,
         timezone: input.timezone === undefined ? undefined : input.timezone,
-        replyToMessageId:
-          input.replyToMessageId === undefined ? undefined : input.replyToMessageId,
+        replyToMessageId: input.replyToMessageId === undefined ? undefined : input.replyToMessageId,
         quotedMessageIds: input.quotedMessageIds ?? undefined,
         captions: input.captions ?? undefined,
         attachmentSpoilers: input.attachmentSpoilers ?? undefined,

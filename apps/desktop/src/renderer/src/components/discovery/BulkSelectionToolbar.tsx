@@ -1,12 +1,9 @@
+import type { BulkDownloadJobDTO, ConversationContentItemDTO } from "@orrbit/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { BulkDownloadJobDTO, ConversationContentItemDTO } from "@orrbit/shared";
 import { api } from "../../lib/api.js";
+import { selectAllowsNonessentialPolling, useAppActivityStore } from "../../store/app-activity.js";
 import { useToastStore } from "../../store/toast.js";
-import {
-  selectAllowsNonessentialPolling,
-  useAppActivityStore,
-} from "../../store/app-activity.js";
 import { Button } from "../ui/Button.js";
 
 function formatBytes(bytes: number): string {

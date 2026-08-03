@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import {
   createWriteStream,
   existsSync,
@@ -8,16 +9,25 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
-import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
-import { app, BrowserWindow, Notification, powerMonitor, shell, type IpcMain } from "electron";
-import { spawn } from "node:child_process";
+import { pipeline } from "node:stream/promises";
+import { ORRBIT_API_COMPATIBILITY_VERSION, parseSemVer, satisfiesMinimum } from "@orrbit/shared";
+import { app, BrowserWindow, type IpcMain, Notification, powerMonitor, shell } from "electron";
+import { markRecoveryExit } from "./app-recovery.js";
 import { DESKTOP_UPDATE_CHANNELS } from "./desktop-updates-channels.js";
+import {
+  type DesktopReleaseConfig,
+  desktopUpdateTrustPolicy,
+  parseDesktopReleaseConfig,
+} from "./desktop-updates-config.js";
+import { verifyDesktopManifestSignature } from "./desktop-updates-manifest.js";
 import {
   AUTO_CHECK_INTERVAL_MS,
   AUTO_CHECK_STARTUP_DELAY_MS,
   canAutoDownload,
   DEFAULT_DESKTOP_UPDATE_PREFERENCES,
+  type DesktopInstallBehavior,
+  type DesktopUpdatePreferences,
   defaultAutoDownloadForChannel,
   IDLE_INSTALL_SECONDS,
   isSnoozed,
@@ -25,27 +35,17 @@ import {
   shouldSkipAutoCheck,
   UPDATE_READY_SNOOZE_MS,
   wouldDowngrade,
-  type DesktopInstallBehavior,
-  type DesktopUpdatePreferences,
 } from "./desktop-updates-policy.js";
-import { isNewerVersion } from "./desktop-updates-version.js";
-import { safeUnlink, verifyUpdatePackage } from "./desktop-updates-verify.js";
-import { markRecoveryExit } from "./app-recovery.js";
-import { ORRBIT_API_COMPATIBILITY_VERSION, parseSemVer, satisfiesMinimum } from "@orrbit/shared";
 import { trustedPackageUrl } from "./desktop-updates-trust.js";
-import {
-  desktopUpdateTrustPolicy,
-  parseDesktopReleaseConfig,
-  type DesktopReleaseConfig,
-} from "./desktop-updates-config.js";
-import { verifyDesktopManifestSignature } from "./desktop-updates-manifest.js";
+import { safeUnlink, verifyUpdatePackage } from "./desktop-updates-verify.js";
+import { isNewerVersion } from "./desktop-updates-version.js";
 
 export { DESKTOP_UPDATE_CHANNELS } from "./desktop-updates-channels.js";
-export { isNewerVersion } from "./desktop-updates-version.js";
 export type {
   DesktopInstallBehavior,
   DesktopUpdatePreferences,
 } from "./desktop-updates-policy.js";
+export { isNewerVersion } from "./desktop-updates-version.js";
 
 export type DesktopUpdateChannel = "stable" | "beta" | "development";
 

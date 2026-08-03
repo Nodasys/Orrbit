@@ -1,8 +1,8 @@
-import { useTranslation } from "react-i18next";
 import { isSafeExternalUrl } from "@orrbit/shared";
+import { useTranslation } from "react-i18next";
+import { cn } from "../../lib/cn.js";
 import { openExternalUrl } from "../../lib/openExternal.js";
 import { useToastStore } from "../../store/toast.js";
-import { cn } from "../../lib/cn.js";
 
 interface ExternalLinkProps {
   href: string;

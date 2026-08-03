@@ -5,11 +5,11 @@ import type {
   UpdateProgressDTO,
 } from "@orrbit/shared";
 import { selectUpdateChannelSchema, updateCancelSchema, updateInstallSchema } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
-import { updaterClient, UpdaterClientError } from "../../lib/updater-client.js";
-import { requireUpdateAdministrator, isUpdateAdministrator } from "../../lib/update-admin.js";
-import { emitUpdateProgress } from "../../websocket/emitter.js";
 import { BadRequestError, ServiceUnavailableError } from "../../lib/errors.js";
+import { prisma } from "../../lib/prisma.js";
+import { isUpdateAdministrator, requireUpdateAdministrator } from "../../lib/update-admin.js";
+import { UpdaterClientError, updaterClient } from "../../lib/updater-client.js";
+import { emitUpdateProgress } from "../../websocket/emitter.js";
 
 const CRITICAL_STATES = new Set([
   "creating_backup",
@@ -24,10 +24,7 @@ const CRITICAL_STATES = new Set([
 let progressPoller: ReturnType<typeof setInterval> | null = null;
 let lastEmittedOperationId: string | null = null;
 
-async function syncHistoryEntry(
-  progress: UpdateProgressDTO,
-  userId: string,
-): Promise<void> {
+async function syncHistoryEntry(progress: UpdateProgressDTO, userId: string): Promise<void> {
   if (!["completed", "failed", "rollback_completed", "cancelled"].includes(progress.state)) {
     return;
   }
@@ -67,9 +64,7 @@ async function syncHistoryEntry(
 
 function ensureWorkerAvailable(error: unknown): never {
   if (error instanceof UpdaterClientError && error.status === 503) {
-    throw new ServiceUnavailableError(
-      "Instance updates are not available on this deployment",
-    );
+    throw new ServiceUnavailableError("Instance updates are not available on this deployment");
   }
   throw error;
 }
@@ -155,7 +150,11 @@ function startProgressPoller(userId: string): void {
         if (operation.operationId !== lastEmittedOperationId) {
           lastEmittedOperationId = operation.operationId;
         }
-        if (["completed", "failed", "rollback_completed", "cancelled", "idle"].includes(operation.state)) {
+        if (
+          ["completed", "failed", "rollback_completed", "cancelled", "idle"].includes(
+            operation.state,
+          )
+        ) {
           await syncHistoryEntry(operation, userId).catch(() => undefined);
           if (progressPoller) {
             clearInterval(progressPoller);

@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import {
-  connectionManager,
   type ConnectionPhase,
   type ConnectionSnapshot,
+  connectionManager,
 } from "../lib/connection-manager.js";
 
 interface ConnectionState extends ConnectionSnapshot {

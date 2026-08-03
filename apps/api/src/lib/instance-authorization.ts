@@ -1,4 +1,3 @@
-import type { FastifyReply, FastifyRequest } from "fastify";
 import {
   canManageRole,
   canManageUser,
@@ -6,13 +5,14 @@ import {
   hasAllPermissions,
   hasAnyPermission,
   hasPermission,
-  resolveEffectivePermissions,
   type InstanceAuthSubject,
   type InstanceRoleSnapshot,
+  resolveEffectivePermissions,
 } from "@orrbit/shared";
+import type { FastifyReply, FastifyRequest } from "fastify";
 import { ForbiddenError, UnauthorizedError } from "../lib/errors.js";
-import { requireUser } from "../middlewares/authenticate.js";
 import { prisma } from "../lib/prisma.js";
+import { requireUser } from "../middlewares/authenticate.js";
 import { permissionsFromJson } from "../modules/instance-admin/instance-roles.seed.js";
 
 function toRoleSnapshot(role: {
@@ -104,6 +104,7 @@ export async function assertCanManageRole(actorId: string, roleId: string): Prom
   }
 }
 
+export type { InstanceAuthSubject, InstanceRoleSnapshot };
 export {
   canManageRole,
   canManageUser,
@@ -113,8 +114,6 @@ export {
   hasPermission,
   resolveEffectivePermissions,
 };
-
-export type { InstanceAuthSubject, InstanceRoleSnapshot };
 
 export function sendForbidden(_request: FastifyRequest, reply: FastifyReply): void {
   reply.status(403).send({ error: { code: "FORBIDDEN", message: "Forbidden" } });

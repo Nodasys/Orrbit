@@ -1,11 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { ServiceUnavailableError, TooManyRequestsError } from "./errors.js";
-import {
-  enforceRateLimit,
-  RATE_LIMIT_INCREMENT_LUA,
-  rateLimitKey,
-} from "./rate-limit.js";
+import { enforceRateLimit, RATE_LIMIT_INCREMENT_LUA, rateLimitKey } from "./rate-limit.js";
 import { disconnectRedis, redis } from "./redis.js";
 
 const prefix = rateLimitKey("test-multiprocess", `${process.pid}:${Date.now()}`);
@@ -26,13 +22,7 @@ describe("Redis rate limiting", () => {
     try {
       const results = await Promise.all(
         Array.from({ length: 100 }, (_, index) =>
-          (index % 2 ? first : second).eval(
-            RATE_LIMIT_INCREMENT_LUA,
-            1,
-            `${prefix}:atomic`,
-            1,
-            60,
-          ),
+          (index % 2 ? first : second).eval(RATE_LIMIT_INCREMENT_LUA, 1, `${prefix}:atomic`, 1, 60),
         ),
       );
       const counts = results.map((result) => Number((result as [number, number])[0]));
@@ -66,8 +56,7 @@ describe("Redis rate limiting", () => {
       await assert.rejects(
         () => enforceRateLimit(`${prefix}:offline`, 1, 60),
         (error: unknown) =>
-          error instanceof ServiceUnavailableError &&
-          error.code === "ABUSE_PROTECTION_UNAVAILABLE",
+          error instanceof ServiceUnavailableError && error.code === "ABUSE_PROTECTION_UNAVAILABLE",
       );
     } finally {
       redis.eval = original;

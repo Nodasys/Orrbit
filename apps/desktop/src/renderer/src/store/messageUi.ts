@@ -1,5 +1,5 @@
-import { create } from "zustand";
 import type { MessageDTO } from "@orrbit/shared";
+import { create } from "zustand";
 
 interface ReplyTarget {
   messageId: string;
@@ -38,7 +38,7 @@ export const useMessageUiStore = create<MessageUiState>((set) => ({
 export function buildReplyTarget(message: MessageDTO, authorName: string): ReplyTarget {
   const excerpt =
     message.type === "gif"
-      ? message.gifEmbed?.title ?? "GIF"
+      ? (message.gifEmbed?.title ?? "GIF")
       : message.content.replace(/\s+/g, " ").trim().slice(0, 120);
   return {
     messageId: message.id,

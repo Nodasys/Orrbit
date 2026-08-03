@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { useConversationStore } from "../../store/conversations.js";
 import { useAuthStore } from "../../store/auth.js";
+import { useConversationStore } from "../../store/conversations.js";
 import { useUiStore } from "../../store/ui.js";
 import { ChatArea } from "../ChatArea.js";
 import { Icon } from "../ui/Icons.js";
@@ -60,7 +60,9 @@ export function ConversationView() {
       <main className="flex min-w-0 flex-1 items-center justify-center bg-bg-panel px-8 text-center">
         <div>
           <p className="text-sm font-medium text-content">{t("conversations.unavailable")}</p>
-          <p className="mt-1 text-xs text-content-faint">{error ?? t("conversations.selectAnother")}</p>
+          <p className="mt-1 text-xs text-content-faint">
+            {error ?? t("conversations.selectAnother")}
+          </p>
         </div>
       </main>
     );
@@ -84,12 +86,18 @@ export function ConversationView() {
           <div className="flex h-full flex-col items-center justify-center text-center">
             <Icon name="message" size={22} className="text-content-faint" />
             <p className="mt-2 text-xs font-medium text-content">{t("conversations.noMessages")}</p>
-            <p className="mt-1 text-[11px] text-content-faint">{t("conversations.noMessagesHint")}</p>
+            <p className="mt-1 text-[11px] text-content-faint">
+              {t("conversations.noMessagesHint")}
+            </p>
           </div>
         ) : (
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
             {messages.map((message) => (
-              <MessageBubble key={message.id} message={message} outgoing={message.author.id === currentUserId} />
+              <MessageBubble
+                key={message.id}
+                message={message}
+                outgoing={message.author.id === currentUserId}
+              />
             ))}
           </div>
         )}
@@ -98,7 +106,9 @@ export function ConversationView() {
       <div className="shrink-0 border-t border-border px-4 py-3">
         {typingUsers.length > 0 && (
           <p className="mx-auto mb-1.5 max-w-3xl text-[10px] text-content-faint">
-            {t("conversations.typing", { names: typingUsers.map((user) => user.displayName).join(", ") })}
+            {t("conversations.typing", {
+              names: typingUsers.map((user) => user.displayName).join(", "),
+            })}
           </p>
         )}
         <div className="mx-auto max-w-3xl">
@@ -107,9 +117,9 @@ export function ConversationView() {
             disabled={conversation.status === "archived"}
             onTypingStart={typingStart}
             onTypingStop={typingStop}
-            onSend={async (type, content) => Boolean(
-              await (type === "reply" ? sendReply(content) : sendPrivateNote(content)),
-            )}
+            onSend={async (type, content) =>
+              Boolean(await (type === "reply" ? sendReply(content) : sendPrivateNote(content)))
+            }
           />
         </div>
       </div>

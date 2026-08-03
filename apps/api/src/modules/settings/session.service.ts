@@ -1,6 +1,6 @@
 import type { UpdateSessionInput, UserSessionDTO } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
 import { NotFoundError } from "../../lib/errors.js";
+import { prisma } from "../../lib/prisma.js";
 import { recordAuditEvent } from "./audit.service.js";
 
 function toDTO(session: {
@@ -86,10 +86,7 @@ export async function revokeSession(userId: string, sessionId: string): Promise<
   });
 }
 
-export async function revokeOtherSessions(
-  userId: string,
-  keepSessionId?: string,
-): Promise<number> {
+export async function revokeOtherSessions(userId: string, keepSessionId?: string): Promise<number> {
   const now = new Date();
   const where = {
     userId,

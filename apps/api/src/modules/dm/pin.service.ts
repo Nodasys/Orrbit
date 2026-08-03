@@ -1,9 +1,9 @@
 import type { DmPinnedMessageDTO } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
 import { ForbiddenError } from "../../lib/errors.js";
+import { prisma } from "../../lib/prisma.js";
 import { requireActiveDmMember, requireDmMessageAccess } from "./dm-access.js";
-import { previewFromEncrypted } from "./dm-mapper.js";
 import { emitDmPinUpdated } from "./dm-emitter.js";
+import { previewFromEncrypted } from "./dm-mapper.js";
 
 async function assertCanPin(userId: string, conversationId: string): Promise<void> {
   const member = await requireActiveDmMember(userId, conversationId);
@@ -12,10 +12,7 @@ async function assertCanPin(userId: string, conversationId: string): Promise<voi
   }
 }
 
-export async function pinMessage(
-  userId: string,
-  messageId: string,
-): Promise<DmPinnedMessageDTO> {
+export async function pinMessage(userId: string, messageId: string): Promise<DmPinnedMessageDTO> {
   const { message } = await requireDmMessageAccess(userId, messageId);
   await assertCanPin(userId, message.conversationId);
 

@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import {
-  MEDIA_BLOCKED_EXTENSIONS,
-  MEDIA_LIMITS,
-  MEDIA_INLINE_SAFE_MIME,
-} from "./media.js";
+import { MEDIA_BLOCKED_EXTENSIONS, MEDIA_INLINE_SAFE_MIME, MEDIA_LIMITS } from "./media.js";
 
 describe("media constants", () => {
   it("blocks dangerous executable extensions", () => {

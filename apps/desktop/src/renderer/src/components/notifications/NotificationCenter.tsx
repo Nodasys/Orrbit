@@ -1,9 +1,9 @@
-import { useTranslation } from "react-i18next";
 import { formatImportantBadgeCount } from "@orrbit/shared";
+import { useTranslation } from "react-i18next";
+import { cn } from "../../lib/cn.js";
 import { useNotificationStore } from "../../store/notifications.js";
 import { Button } from "../ui/Button.js";
 import { Icon } from "../ui/Icons.js";
-import { cn } from "../../lib/cn.js";
 
 function formatRelative(iso: string): string {
   const delta = Date.now() - new Date(iso).getTime();
@@ -72,9 +72,7 @@ function NotificationPanel() {
       </div>
       <div className="max-h-[420px] overflow-y-auto">
         {loading && items.length === 0 ? (
-          <p className="px-3 py-6 text-center text-xs text-content-faint">
-            {t("common.loading")}
-          </p>
+          <p className="px-3 py-6 text-center text-xs text-content-faint">{t("common.loading")}</p>
         ) : items.length === 0 ? (
           <p className="px-3 py-8 text-center text-sm text-content-muted">
             {t("notifications.empty")}

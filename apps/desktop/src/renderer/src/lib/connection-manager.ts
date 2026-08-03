@@ -1,5 +1,5 @@
-import { api } from "./api.js";
 import { redactSensitive } from "@orrbit/shared";
+import { api } from "./api.js";
 import { config } from "./config.js";
 import { computeBackoffDelayMs } from "./connection-backoff.js";
 import { socketManager } from "./socket.js";

@@ -1,17 +1,20 @@
 import {
+  type BackupKind,
   createBackup,
   listBackups,
   restoreBackup,
   restoreTest,
   verifyBackup,
-  type BackupKind,
 } from "./backup.service.js";
 
 async function main(): Promise<void> {
   const [command = "list", value, ...flags] = process.argv.slice(2);
   if (command === "create") {
     const kind = (value ?? "manual") as BackupKind;
-    const manifest = await createBackup(kind, flags.includes("--protected") || kind !== "scheduled");
+    const manifest = await createBackup(
+      kind,
+      flags.includes("--protected") || kind !== "scheduled",
+    );
     console.log(manifest.backupId);
     return;
   }

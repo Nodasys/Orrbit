@@ -1,8 +1,8 @@
+import { Prisma } from "@prisma/client";
 import type { FastifyError, FastifyReply, FastifyRequest } from "fastify";
 import { ZodError } from "zod";
-import { Prisma } from "@prisma/client";
-import { AppError } from "../lib/errors.js";
 import { isProd } from "../config/env.js";
+import { AppError } from "../lib/errors.js";
 import { mapPrismaUniqueViolation } from "../lib/prisma-errors.js";
 import { recordSecurityAudit } from "../lib/security-audit.js";
 

@@ -1,6 +1,6 @@
 import {
-  NOTIFICATION_TYPE_REGISTRY,
   type ChannelNotifyMode,
+  NOTIFICATION_TYPE_REGISTRY,
   type NotificationPreferencesInput,
   type NotificationType,
   type WorkspaceNotifyMode,
@@ -232,10 +232,7 @@ export function resolveNotificationPolicy(
     !dnd &&
     (mentionLike || (mode === "all" && input.type !== "CHANNEL_MESSAGE"));
 
-  const playSound =
-    input.preferences.sounds &&
-    !dnd &&
-    showDesktop;
+  const playSound = input.preferences.sounds && !dnd && showDesktop;
 
   return {
     createPersistent,

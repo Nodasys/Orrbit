@@ -1,24 +1,24 @@
-import { useEffect, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
 import {
-  DM_LIMITS,
-  MEDIA_LIMITS,
   applySpoilerRanges,
-  isBlankMessageContent,
+  DM_LIMITS,
   type DmMessageDTO,
+  isBlankMessageContent,
+  MEDIA_LIMITS,
   type MediaAttachmentDTO,
 } from "@orrbit/shared";
-import { useDmStore } from "../../store/dm.js";
-import { useAuthStore } from "../../store/auth.js";
-import { offlineAccountId } from "../../lib/offline-account.js";
-import { canSendMessages } from "../../lib/connection-send-policy.js";
-import { useConnectionStore } from "../../store/connection.js";
-import { composerSendButtonClass, composerShellClass } from "../../lib/fieldStyles.js";
-import { cn } from "../../lib/cn.js";
-import { Icon } from "../ui/Icons.js";
-import { api } from "../../lib/api.js";
-import { filesFromDataTransfer, isFileDrag } from "../../lib/file-drag.js";
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { OfflineAttachmentPlaceholder } from "../../../../preload/bridge-types.js";
+import { api } from "../../lib/api.js";
+import { cn } from "../../lib/cn.js";
+import { canSendMessages } from "../../lib/connection-send-policy.js";
+import { composerSendButtonClass, composerShellClass } from "../../lib/fieldStyles.js";
+import { filesFromDataTransfer, isFileDrag } from "../../lib/file-drag.js";
+import { offlineAccountId } from "../../lib/offline-account.js";
+import { useAuthStore } from "../../store/auth.js";
+import { useConnectionStore } from "../../store/connection.js";
+import { useDmStore } from "../../store/dm.js";
+import { Icon } from "../ui/Icons.js";
 
 const EMPTY_QUOTE_IDS: string[] = [];
 const EMPTY_MESSAGES: DmMessageDTO[] = [];
@@ -61,13 +61,9 @@ export function DmComposer({
   const draft = useDmStore((s) => s.draftsByConversation[conversationId]);
   const replyTarget = useDmStore((s) => s.replyTargetByConversation[conversationId] ?? null);
   const setReplyTarget = useDmStore((s) => s.setReplyTarget);
-  const quoteIds = useDmStore(
-    (s) => s.quoteIdsByConversation[conversationId] ?? EMPTY_QUOTE_IDS,
-  );
+  const quoteIds = useDmStore((s) => s.quoteIdsByConversation[conversationId] ?? EMPTY_QUOTE_IDS);
   const clearQuoteTargets = useDmStore((s) => s.clearQuoteTargets);
-  const messages = useDmStore(
-    (s) => s.messagesByConversation[conversationId] ?? EMPTY_MESSAGES,
-  );
+  const messages = useDmStore((s) => s.messagesByConversation[conversationId] ?? EMPTY_MESSAGES);
   const canSendDetail = useDmStore((s) => s.activeDetail?.canSend !== false);
   const sendBlockedReason = useDmStore((s) => s.activeDetail?.sendBlockedReason);
   const connectionPhase = useConnectionStore((s) => s.phase);
@@ -109,13 +105,11 @@ export function DmComposer({
     if (accountId) {
       void window.orrbit.offline.load(accountId).then((state) => {
         const local = state.drafts.find((item) => item.key === `dm:${conversationId}`);
-        const ids = new Set(
-          local?.attachmentPlaceholders?.map((item) => item.id) ?? [],
-        );
+        const ids = new Set(local?.attachmentPlaceholders?.map((item) => item.id) ?? []);
         setDeferredFiles(state.attachments.filter((item) => ids.has(item.id)));
       });
     }
-  }, [conversationId]);
+  }, [conversationId, draft?.content]);
 
   useEffect(() => {
     setValue(draft?.content ?? "");
@@ -123,7 +117,7 @@ export function DmComposer({
 
   useEffect(() => {
     return () => stopTyping();
-  }, [conversationId]);
+  }, [stopTyping]);
 
   const uploadFiles = async (files: File[], sendAsDocument = false) => {
     if (files.length === 0) return;
@@ -163,13 +157,11 @@ export function DmComposer({
       ]);
       try {
         const isVoiceMessage =
-          file.name.toLowerCase().startsWith("voice-") ||
-          file.type.startsWith("audio/webm");
+          file.name.toLowerCase().startsWith("voice-") || file.type.startsWith("audio/webm");
         const session = await api.createMediaUploadSession({
           dmConversationId: conversationId,
-          filename: isVoiceMessage && !file.name.startsWith("voice-")
-            ? `voice-${file.name}`
-            : file.name,
+          filename:
+            isVoiceMessage && !file.name.startsWith("voice-") ? `voice-${file.name}` : file.name,
           mimeType: file.type || undefined,
           sizeBytes: file.size,
           sendAsDocument,
@@ -178,13 +170,21 @@ export function DmComposer({
           idempotencyKey: `dm-${conversationId}-${localId}`,
           chunked: file.size > MEDIA_LIMITS.MAX_CHUNK_SIZE_BYTES,
         });
-        const completed = await api.uploadMediaFile(session.id, file, (ratio) => {
-          setPending((list) =>
-            list.map((item) =>
-              item.localId === localId ? { ...item, progress: ratio, sessionId: session.id } : item,
-            ),
-          );
-        }, undefined, session);
+        const completed = await api.uploadMediaFile(
+          session.id,
+          file,
+          (ratio) => {
+            setPending((list) =>
+              list.map((item) =>
+                item.localId === localId
+                  ? { ...item, progress: ratio, sessionId: session.id }
+                  : item,
+              ),
+            );
+          },
+          undefined,
+          session,
+        );
         if (!completed.attachment) throw new Error("Upload produced no attachment");
         if (!["ready", "queued", "processing"].includes(completed.attachment.status)) {
           throw new Error(completed.attachment.processingError ?? "File is unavailable");
@@ -223,7 +223,7 @@ export function DmComposer({
     const batch = incomingFiles;
     onIncomingFilesConsumed?.();
     void uploadFiles(batch);
-  }, [incomingFiles]);
+  }, [incomingFiles, uploadFiles, onIncomingFilesConsumed]);
 
   const startTyping = () => {
     if (!typingRef.current) {
@@ -253,13 +253,12 @@ export function DmComposer({
         readyAttachments.length === 0 &&
         deferredFiles.length === 0) ||
       !canQueue
-    ) return;
+    )
+      return;
     if (pending.some((item) => item.status === "uploading")) return;
 
     sendMessage(conversationId, {
-      content: isBlankMessageContent(content)
-        ? ""
-        : content.slice(0, DM_LIMITS.MESSAGE_MAX_LENGTH),
+      content: isBlankMessageContent(content) ? "" : content.slice(0, DM_LIMITS.MESSAGE_MAX_LENGTH),
       replyToMessageId: replyTarget?.id ?? draft?.replyToMessageId ?? null,
       parentId: threadRootId ?? null,
       quotedMessageIds: quoteIds,
@@ -531,13 +530,7 @@ export function DmComposer({
                   }
                   setDeferredFiles((items) => {
                     const next = items.filter((item) => item.id !== file.id);
-                    setDraft(
-                      conversationId,
-                      value,
-                      replyTarget?.id ?? null,
-                      next,
-                      quoteIds,
-                    );
+                    setDraft(conversationId, value, replyTarget?.id ?? null, next, quoteIds);
                     return next;
                   });
                 }}
@@ -609,13 +602,7 @@ export function DmComposer({
               }),
             );
             setValue(next);
-            setDraft(
-              conversationId,
-              next,
-              replyTarget?.id ?? null,
-              deferredFiles,
-              quoteIds,
-            );
+            setDraft(conversationId, next, replyTarget?.id ?? null, deferredFiles, quoteIds);
             if (next.trim()) startTyping();
             else stopTyping();
           }}
@@ -648,7 +635,7 @@ export function DmComposer({
             (isBlankMessageContent(value) &&
               spoilerRanges.length === 0 &&
               deferredFiles.length === 0 &&
-                !pending.some((item) => item.status === "ready")) ||
+              !pending.some((item) => item.status === "ready")) ||
             pending.some((item) => item.status === "uploading")
           }
           onClick={submit}

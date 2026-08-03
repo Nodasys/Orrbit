@@ -1,4 +1,3 @@
-import { create } from "zustand";
 import type {
   AuditEventDTO,
   ChangePasswordInput,
@@ -13,21 +12,22 @@ import type {
   WorkspaceMemberDTO,
   WorkspaceRoleDefinitionDTO,
 } from "@orrbit/shared";
+import { create } from "zustand";
 import type { MachineSettings } from "../../../preload/bridge-types.js";
-import { api, ApiError } from "../lib/api.js";
+import i18n from "../i18n/index.js";
+import { ApiError, api } from "../lib/api.js";
 import {
   applyAppearance,
   persistAppearanceLocal,
   withCoalescedAppearance,
 } from "../lib/appearance.js";
-import { isThemeId } from "../lib/themes.js";
-import i18n from "../i18n/index.js";
 import {
   normalizePreferenceDocument,
   patchPreferenceDocument,
   type UserPreferenceDocument,
 } from "../lib/preferences.js";
-import { socketManager, type SocketState } from "../lib/socket.js";
+import { type SocketState, socketManager } from "../lib/socket.js";
+import { isThemeId } from "../lib/themes.js";
 import { useAuthStore } from "./auth.js";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
@@ -74,9 +74,7 @@ interface SettingsState {
     section: K,
     patch: Partial<UserPreferenceDocument[K]>,
   ) => Promise<boolean>;
-  updateNotifications: (
-    patch: Partial<NotificationPreferencesInput>,
-  ) => Promise<boolean>;
+  updateNotifications: (patch: Partial<NotificationPreferencesInput>) => Promise<boolean>;
   updateProfile: (patch: UpdateProfileInput) => Promise<boolean>;
   uploadAvatar: (file: File) => Promise<boolean>;
   removeAvatar: () => Promise<boolean>;
@@ -172,9 +170,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       });
     }
     if (!socketUnsubscribe) {
-      socketUnsubscribe = socketManager.onConnectionState((socketState) =>
-        set({ socketState }),
-      );
+      socketUnsubscribe = socketManager.onConnectionState((socketState) => set({ socketState }));
     }
     await get().enumerateDevices();
   },
@@ -224,9 +220,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       const saved = await window.orrbit.settings.set(patch);
       // Stale main may only accept light/dark/system — keep a valid requested theme.
       const machine =
-        patch.appearance &&
-        isThemeId(patch.appearance) &&
-        saved.appearance !== patch.appearance
+        patch.appearance && isThemeId(patch.appearance) && saved.appearance !== patch.appearance
           ? { ...saved, appearance: patch.appearance }
           : withCoalescedAppearance(saved);
       applyMachine(machine);
@@ -337,7 +331,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     } catch (error) {
       set({
         avatarUploading: false,
-        avatarError: error instanceof ApiError ? error.message : i18n.t("settings.avatarErrors.uploadFailed"),
+        avatarError:
+          error instanceof ApiError ? error.message : i18n.t("settings.avatarErrors.uploadFailed"),
       });
       return false;
     }
@@ -353,7 +348,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     } catch (error) {
       set({
         avatarUploading: false,
-        avatarError: error instanceof ApiError ? error.message : i18n.t("settings.avatarErrors.removeFailed"),
+        avatarError:
+          error instanceof ApiError ? error.message : i18n.t("settings.avatarErrors.removeFailed"),
       });
       return false;
     }
@@ -435,10 +431,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     set({ saveState: "saving", error: null });
     try {
       const receipt = await api.deleteAccount({ password, confirmation });
-      sessionStorage.setItem(
-        "orrbit:last-account-deletion-receipt",
-        JSON.stringify(receipt),
-      );
+      sessionStorage.setItem("orrbit:last-account-deletion-receipt", JSON.stringify(receipt));
       await useAuthStore.getState().logout({ eraseLocalData });
       return true;
     } catch (error) {
@@ -448,7 +441,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
 
   async loadActivity(reset = false) {
-    const cursor = reset ? undefined : get().activityCursor ?? undefined;
+    const cursor = reset ? undefined : (get().activityCursor ?? undefined);
     const page = await api.getAccountActivity({ cursor, limit: 25 });
     set((state) => ({
       activityEvents: reset ? page.events : [...state.activityEvents, ...page.events],

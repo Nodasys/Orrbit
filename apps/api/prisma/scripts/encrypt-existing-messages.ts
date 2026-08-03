@@ -1,7 +1,7 @@
-import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
-import { config as loadEnv } from "dotenv";
+import { fileURLToPath } from "node:url";
 import { PrismaClient } from "@prisma/client";
+import { config as loadEnv } from "dotenv";
 import { toEncryptedMessageFields } from "../../src/lib/message-crypto.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));

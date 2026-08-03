@@ -1,6 +1,8 @@
+import type { WorkspaceSearchHitDTO } from "@orrbit/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { WorkspaceSearchHitDTO } from "@orrbit/shared";
+import { pushDismissHandler } from "../../commands/dismiss.js";
+import { useShortcutLabel } from "../../commands/search.js";
 import { api } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
 import { fieldClass } from "../../lib/fieldStyles.js";
@@ -9,8 +11,6 @@ import { useConversationStore } from "../../store/conversations.js";
 import { useUiStore } from "../../store/ui.js";
 import { Icon } from "../ui/Icons.js";
 import { Spinner } from "../ui/Spinner.js";
-import { pushDismissHandler } from "../../commands/dismiss.js";
-import { useShortcutLabel } from "../../commands/search.js";
 
 const RECENT_KEY = "orrbit:recent-searches";
 
@@ -123,7 +123,11 @@ export function GlobalSearchBar() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        title={paletteShortcut ? `${t("search.placeholder")} · ${paletteShortcut}` : t("search.placeholder")}
+        title={
+          paletteShortcut
+            ? `${t("search.placeholder")} · ${paletteShortcut}`
+            : t("search.placeholder")
+        }
         className={cn(
           fieldClass,
           "app-no-drag flex h-8 w-full max-w-md items-center gap-2 bg-bg-raised px-3 text-left text-xs text-content-faint",
@@ -131,7 +135,9 @@ export function GlobalSearchBar() {
       >
         <Icon name="search" size={13} />
         <span className="truncate">
-          {workspace ? t("search.placeholderNamed", { workspace: workspace.name }) : t("search.placeholder")}
+          {workspace
+            ? t("search.placeholderNamed", { workspace: workspace.name })
+            : t("search.placeholder")}
         </span>
         {paletteShortcut && (
           <kbd className="ml-auto shrink-0 rounded border border-border px-1.5 py-0.5 text-[10px] text-content-faint">
@@ -195,7 +201,9 @@ export function GlobalSearchBar() {
                       {t(`search.category.${type}`, { defaultValue: type })}
                     </p>
                     {items.map((hit) => {
-                      const index = flatHits.findIndex((item) => item.id === hit.id && item.type === hit.type);
+                      const index = flatHits.findIndex(
+                        (item) => item.id === hit.id && item.type === hit.type,
+                      );
                       return (
                         <button
                           key={`${hit.type}-${hit.id}`}
@@ -211,7 +219,9 @@ export function GlobalSearchBar() {
                             <span className="text-xs text-content-faint">{hit.subtitle}</span>
                           )}
                           {hit.excerpt && (
-                            <span className="mt-0.5 line-clamp-2 text-xs text-content-muted">{hit.excerpt}</span>
+                            <span className="mt-0.5 line-clamp-2 text-xs text-content-muted">
+                              {hit.excerpt}
+                            </span>
                           )}
                         </button>
                       );

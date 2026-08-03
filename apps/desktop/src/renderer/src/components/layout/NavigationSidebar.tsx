@@ -1,19 +1,7 @@
+import { type ConversationFilter, formatImportantBadgeCount } from "@orrbit/shared";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { formatImportantBadgeCount, type ConversationFilter } from "@orrbit/shared";
-import { useChatStore } from "../../store/chat.js";
-import { useConversationStore } from "../../store/conversations.js";
-import { useDmStore } from "../../store/dm.js";
-import { useNotificationStore } from "../../store/notifications.js";
-import { useSettingsStore } from "../../store/settings.js";
-import { useUiStore } from "../../store/ui.js";
 import { cn } from "../../lib/cn.js";
-import { fieldClass } from "../../lib/fieldStyles.js";
-import { Icon, type IconName } from "../ui/Icons.js";
-import { Spinner } from "../ui/Spinner.js";
-import { UserStatusMenu } from "../presence/UserStatusMenu.js";
-import { CreateChannelModal } from "../modals/CreateChannelModal.js";
-import { openContextMenu } from "../context-menu/ContextMenu.js";
 import {
   buildChannelContextMenu,
   buildChannelsSectionContextMenu,
@@ -21,6 +9,18 @@ import {
   buildFoldersSectionContextMenu,
   buildWorkspaceContextMenu,
 } from "../../lib/contextMenus.js";
+import { fieldClass } from "../../lib/fieldStyles.js";
+import { useChatStore } from "../../store/chat.js";
+import { useConversationStore } from "../../store/conversations.js";
+import { useDmStore } from "../../store/dm.js";
+import { useNotificationStore } from "../../store/notifications.js";
+import { useSettingsStore } from "../../store/settings.js";
+import { useUiStore } from "../../store/ui.js";
+import { openContextMenu } from "../context-menu/ContextMenu.js";
+import { CreateChannelModal } from "../modals/CreateChannelModal.js";
+import { UserStatusMenu } from "../presence/UserStatusMenu.js";
+import { Icon, type IconName } from "../ui/Icons.js";
+import { Spinner } from "../ui/Spinner.js";
 
 const filters: Array<{ value: ConversationFilter; labelKey: string; icon: IconName }> = [
   { value: "all", labelKey: "navigation.allConversations", icon: "message" },
@@ -52,7 +52,8 @@ export function NavigationSidebar() {
   const dmBadges = useNotificationStore((state) => state.summary.dmConversations);
   const loadDmConversations = useDmStore((state) => state.loadConversations);
   const dmUnread = Object.values(dmBadges).reduce(
-    (sum, badge) => sum + (badge.importantCount > 0 ? badge.importantCount : badge.hasUnread ? 1 : 0),
+    (sum, badge) =>
+      sum + (badge.importantCount > 0 ? badge.importantCount : badge.hasUnread ? 1 : 0),
     0,
   );
   const [navQuery, setNavQuery] = useState("");
@@ -79,7 +80,11 @@ export function NavigationSidebar() {
 
   const filteredChannels = useMemo(() => {
     if (!normalizedQuery) return channels;
-    return channels.filter((channel) => matchesQuery(channel.name, normalizedQuery) || matchesQuery(channel.topic ?? "", normalizedQuery));
+    return channels.filter(
+      (channel) =>
+        matchesQuery(channel.name, normalizedQuery) ||
+        matchesQuery(channel.topic ?? "", normalizedQuery),
+    );
   }, [channels, normalizedQuery]);
 
   const filteredFolders = useMemo(() => {
@@ -115,14 +120,20 @@ export function NavigationSidebar() {
         onContextMenu={(event) => openContextMenu(event, buildWorkspaceContextMenu())}
       >
         <div className="min-w-0">
-          <p className="truncate text-xs font-semibold text-content">{workspace?.name ?? "Orrbit"}</p>
-          <p className="text-[10px] uppercase tracking-[0.16em] text-content-faint">{t("navigation.operationsDesk")}</p>
+          <p className="truncate text-xs font-semibold text-content">
+            {workspace?.name ?? "Orrbit"}
+          </p>
+          <p className="text-[10px] uppercase tracking-[0.16em] text-content-faint">
+            {t("navigation.operationsDesk")}
+          </p>
         </div>
         <button
           type="button"
           title={t("layout.hideOperationsDesk")}
           aria-label={t("layout.hideOperationsDesk")}
-          onClick={() => void useSettingsStore.getState().updateMachine({ operationsDeskCollapsed: true })}
+          onClick={() =>
+            void useSettingsStore.getState().updateMachine({ operationsDeskCollapsed: true })
+          }
           className="app-no-drag shrink-0 rounded-md border border-border p-1.5 text-content-faint hover:bg-bg-hover hover:text-content"
         >
           <Icon name="chevron" size={13} className="rotate-180" />
@@ -131,7 +142,11 @@ export function NavigationSidebar() {
 
       <div className="px-2 pb-1 pt-2">
         <label className="relative block">
-          <Icon name="search" size={13} className="absolute left-2 top-1/2 -translate-y-1/2 text-content-faint" />
+          <Icon
+            name="search"
+            size={13}
+            className="absolute left-2 top-1/2 -translate-y-1/2 text-content-faint"
+          />
           <input
             value={navQuery}
             onChange={(event) => setNavQuery(event.target.value)}
@@ -194,9 +209,7 @@ export function NavigationSidebar() {
         {conversationsEnabled && foldersEnabled && (
           <NavSection
             title={t("navigation.folders")}
-            onContextMenu={(event) =>
-              openContextMenu(event, buildFoldersSectionContextMenu())
-            }
+            onContextMenu={(event) => openContextMenu(event, buildFoldersSectionContextMenu())}
           >
             {filteredFolders.length ? (
               filteredFolders.map((folder) => (
@@ -212,16 +225,16 @@ export function NavigationSidebar() {
             ) : normalizedQuery ? (
               <p className="px-2 py-1 text-[11px] text-content-faint">{t("search.noResults")}</p>
             ) : (
-              <p className="px-2 py-1 text-[11px] text-content-faint">{t("navigation.noFolders")}</p>
+              <p className="px-2 py-1 text-[11px] text-content-faint">
+                {t("navigation.noFolders")}
+              </p>
             )}
           </NavSection>
         )}
 
         <NavSection
           title={t("navigation.channels")}
-          onContextMenu={(event) =>
-            openContextMenu(event, buildChannelsSectionContextMenu())
-          }
+          onContextMenu={(event) => openContextMenu(event, buildChannelsSectionContextMenu())}
           action={
             <button
               title={t("navigation.createChannel")}
@@ -233,21 +246,25 @@ export function NavigationSidebar() {
           }
         >
           {loadingChannels ? (
-            <div className="flex justify-center py-3"><Spinner className="h-4 w-4" /></div>
+            <div className="flex justify-center py-3">
+              <Spinner className="h-4 w-4" />
+            </div>
           ) : filteredChannels.length ? (
             filteredChannels.map((channel) => {
               const badge = channelBadges[channel.id];
               return (
-              <NavButton
-                key={channel.id}
-                icon="hash"
-                label={channel.name}
-                active={activeSelection?.kind === "channel" && activeSelection.id === channel.id}
-                importantCount={badge?.importantCount}
-                hasUnread={badge?.hasUnread}
-                onClick={() => void chooseChannel(channel.id)}
-                onContextMenu={(event) => openContextMenu(event, buildChannelContextMenu(channel))}
-              />
+                <NavButton
+                  key={channel.id}
+                  icon="hash"
+                  label={channel.name}
+                  active={activeSelection?.kind === "channel" && activeSelection.id === channel.id}
+                  importantCount={badge?.importantCount}
+                  hasUnread={badge?.hasUnread}
+                  onClick={() => void chooseChannel(channel.id)}
+                  onContextMenu={(event) =>
+                    openContextMenu(event, buildChannelContextMenu(channel))
+                  }
+                />
               );
             })
           ) : (
@@ -284,7 +301,9 @@ function NavSection({
   return (
     <section className="mt-4" onContextMenu={onContextMenu}>
       <div className="mb-1 flex h-5 items-center justify-between px-2">
-        <h2 className="text-[10px] font-bold uppercase tracking-[0.14em] text-content-faint">{title}</h2>
+        <h2 className="text-[10px] font-bold uppercase tracking-[0.14em] text-content-faint">
+          {title}
+        </h2>
         {action}
       </div>
       <div className="space-y-0.5">{children}</div>

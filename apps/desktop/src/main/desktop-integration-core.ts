@@ -51,23 +51,12 @@ export const DEFAULT_DESKTOP_STATE: DesktopRendererState = {
   recent: [],
 };
 
-const PRESENCES = new Set<ManualPresence>([
-  "online",
-  "away",
-  "do_not_disturb",
-  "invisible",
-]);
-const CONNECTIONS = new Set<DesktopConnection>([
-  "connected",
-  "connecting",
-  "disconnected",
-]);
+const PRESENCES = new Set<ManualPresence>(["online", "away", "do_not_disturb", "invisible"]);
+const CONNECTIONS = new Set<DesktopConnection>(["connected", "connecting", "disconnected"]);
 const RECENT_KINDS = new Set<RecentConversationKind>(["dm", "channel"]);
 
 function finiteCount(value: unknown): number {
-  return typeof value === "number" && Number.isFinite(value)
-    ? Math.max(0, Math.floor(value))
-    : 0;
+  return typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
 }
 
 export function sanitizeDesktopState(value: unknown): DesktopRendererState {
@@ -139,10 +128,7 @@ export function tooltipFor(
   return "Orrbit — Connected";
 }
 
-export function isNotificationPauseActive(
-  pauseUntil: string | null,
-  now = Date.now(),
-): boolean {
+export function isNotificationPauseActive(pauseUntil: string | null, now = Date.now()): boolean {
   if (pauseUntil === "indefinite") return true;
   if (!pauseUntil) return false;
   const end = Date.parse(pauseUntil);

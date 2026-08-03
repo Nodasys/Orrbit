@@ -1,10 +1,7 @@
 import type { MessageDTO } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
-import {
-  requireChannelPermission,
-  requireWorkspaceMembership,
-} from "../../lib/permissions.js";
 import { WORKSPACE_PERMISSIONS } from "@orrbit/shared";
+import { requireChannelPermission, requireWorkspaceMembership } from "../../lib/permissions.js";
+import { prisma } from "../../lib/prisma.js";
 
 const mentionMessageSelect = {
   id: true,
@@ -145,10 +142,7 @@ export async function listMentionsForUser(
   );
 }
 
-async function getAccessibleChannelIds(
-  userId: string,
-  workspaceId: string,
-): Promise<Set<string>> {
+async function getAccessibleChannelIds(userId: string, workspaceId: string): Promise<Set<string>> {
   const membership = await requireWorkspaceMembership(userId, workspaceId);
   const isAdmin = membership.role === "admin" || membership.role === "owner";
 
@@ -180,9 +174,7 @@ async function getAccessibleChannelIds(
   return accessible;
 }
 
-async function getMemberDisplayNames(
-  workspaceId: string,
-): Promise<Map<string, string>> {
+async function getMemberDisplayNames(workspaceId: string): Promise<Map<string, string>> {
   const members = await prisma.workspaceMember.findMany({
     where: { workspaceId },
     select: {

@@ -1,6 +1,6 @@
+import { useAuthStore } from "../store/auth.js";
 import type { TypingUser } from "../store/chat.js";
 import { useChatStore } from "../store/chat.js";
-import { useAuthStore } from "../store/auth.js";
 
 // Stable empty reference so the selector doesn't return a new array each render
 // (which would trigger an infinite update loop in Zustand).

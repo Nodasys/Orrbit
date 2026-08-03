@@ -1,5 +1,3 @@
-import type { FastifyInstance } from "fastify";
-import { z } from "zod";
 import {
   CLIENT_CAPABILITIES,
   completeChunkedUploadSchema,
@@ -8,21 +6,25 @@ import {
   MEDIA_VARIANT_KINDS,
   type MediaVariantKind,
 } from "@orrbit/shared";
-import { authenticate, requireUser } from "../../middlewares/authenticate.js";
-import { enforceDualRateLimit, enforceRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
-import { BadRequestError, NotFoundError } from "../../lib/errors.js";
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { env } from "../../config/env.js";
-import * as uploadService from "./upload.service.js";
-import * as deliveryService from "./delivery.service.js";
-import * as quotaService from "./quota.service.js";
-import { retryAttachmentProcessing } from "./process.service.js";
-import { prisma } from "../../lib/prisma.js";
-import { toMediaAttachmentDTO } from "./media-mapper.js";
-import { assertClientCapability, clientDescriptorFromHeaders } from "../compatibility/compatibility.service.js";
-import { isFeatureEnabled } from "../feature-flags/feature-flag.service.js";
-import { getInstalledVersion } from "../../lib/version.js";
-import { ServiceUnavailableError } from "../../lib/errors.js";
+import { BadRequestError, NotFoundError, ServiceUnavailableError } from "../../lib/errors.js";
 import { requireChannelAccess } from "../../lib/permissions.js";
+import { prisma } from "../../lib/prisma.js";
+import { enforceDualRateLimit, enforceRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
+import { getInstalledVersion } from "../../lib/version.js";
+import { authenticate, requireUser } from "../../middlewares/authenticate.js";
+import {
+  assertClientCapability,
+  clientDescriptorFromHeaders,
+} from "../compatibility/compatibility.service.js";
+import { isFeatureEnabled } from "../feature-flags/feature-flag.service.js";
+import * as deliveryService from "./delivery.service.js";
+import { toMediaAttachmentDTO } from "./media-mapper.js";
+import { retryAttachmentProcessing } from "./process.service.js";
+import * as quotaService from "./quota.service.js";
+import * as uploadService from "./upload.service.js";
 
 const mediaQuotaQuerySchema = z.object({ workspaceId: z.string().uuid().optional() });
 
@@ -185,5 +187,4 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
     }
     return quotaService.getStorageMetrics(requireUser(request).id, workspaceId);
   });
-
 }

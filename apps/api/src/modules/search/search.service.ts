@@ -3,10 +3,10 @@ import type {
   WorkspaceSearchQuery,
   WorkspaceSearchResultDTO,
 } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
 import { decryptMessageContent } from "../../lib/message-crypto.js";
-import { getAccessibleChannelIds, getMemberDisplayNames } from "../messages/mention.service.js";
 import { requireWorkspaceMembership } from "../../lib/permissions.js";
+import { prisma } from "../../lib/prisma.js";
+import { getAccessibleChannelIds, getMemberDisplayNames } from "../messages/mention.service.js";
 
 function excerpt(text: string, query: string, max = 140): string {
   const lower = text.toLowerCase();

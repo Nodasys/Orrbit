@@ -2,9 +2,7 @@
 
 export type ReloadShortcutKind = "reload" | "force-reload";
 
-export function shouldOpenDevToolsOnStart(
-  env: NodeJS.ProcessEnv = process.env,
-): boolean {
+export function shouldOpenDevToolsOnStart(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.ORRBIT_OPEN_DEVTOOLS_ON_START === "true";
 }
 

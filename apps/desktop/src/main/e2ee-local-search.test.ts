@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  e2eeLocalSearchMigration,
-  e2eeLocalSearchPartition,
-} from "./e2ee-local-search.js";
+import { e2eeLocalSearchMigration, e2eeLocalSearchPartition } from "./e2ee-local-search.js";
 
 test("local search partitions accounts and rebuilds unknown schemas", () => {
   assert.notEqual(

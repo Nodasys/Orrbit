@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import {
-  formatImportantBadgeCount,
-  pickHighestPriorityType,
-} from "./notifications.js";
+import { formatImportantBadgeCount, pickHighestPriorityType } from "./notifications.js";
 
 describe("notification badge helpers", () => {
   test("ordinary unread has no numeric label", () => {

@@ -30,18 +30,23 @@ export function normalizeChord(input: KeyChord): KeyChord {
   };
 }
 
-export function chordsEqual(a: KeyChord | null | undefined, b: KeyChord | null | undefined): boolean {
+export function chordsEqual(
+  a: KeyChord | null | undefined,
+  b: KeyChord | null | undefined,
+): boolean {
   if (!a || !b) return a === b;
   return (
-    a.code === b.code &&
-    a.ctrlOrMeta === b.ctrlOrMeta &&
-    a.shift === b.shift &&
-    a.alt === b.alt
+    a.code === b.code && a.ctrlOrMeta === b.ctrlOrMeta && a.shift === b.shift && a.alt === b.alt
   );
 }
 
 export function chordFromEvent(event: KeyboardEvent): KeyChord | null {
-  if (event.key === "Control" || event.key === "Meta" || event.key === "Shift" || event.key === "Alt") {
+  if (
+    event.key === "Control" ||
+    event.key === "Meta" ||
+    event.key === "Shift" ||
+    event.key === "Alt"
+  ) {
     return null;
   }
   const code = event.code || `Key${(event.key || "").toUpperCase()}`;
@@ -102,7 +107,10 @@ function codeLabel(code: string): string {
 }
 
 /** Platform-aware display string for UI (not stored). */
-export function formatChord(binding: KeyChord | null | undefined, platform = detectPlatform()): string {
+export function formatChord(
+  binding: KeyChord | null | undefined,
+  platform = detectPlatform(),
+): string {
   if (!binding) return "";
   const parts: string[] = [];
   if (binding.ctrlOrMeta) parts.push(platform === "mac" ? "⌘" : "Ctrl");

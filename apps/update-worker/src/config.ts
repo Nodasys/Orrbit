@@ -1,8 +1,8 @@
-import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { UPDATE_CHANNELS } from "@orrbit/shared";
 import { config as loadEnv } from "dotenv";
 import { z } from "zod";
-import { UPDATE_CHANNELS } from "@orrbit/shared";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 export const repoRoot = resolve(__dirname, "../../..");
@@ -37,7 +37,9 @@ const envSchema = z.object({
   UPDATE_CHANNEL: z.enum(UPDATE_CHANNELS).default("stable"),
   UPDATER_PORT: z.coerce.number().int().positive().default(4001),
   UPDATER_HOST: z.string().default("127.0.0.1"),
-  UPDATER_INTERNAL_TOKEN: z.string().min(16, "UPDATER_INTERNAL_TOKEN must be at least 16 characters"),
+  UPDATER_INTERNAL_TOKEN: z
+    .string()
+    .min(16, "UPDATER_INTERNAL_TOKEN must be at least 16 characters"),
   UPDATE_API_HEALTH_URL: z.string().url().default("http://127.0.0.1:4000"),
   UPDATE_MAX_PACKAGE_BYTES: z.coerce
     .number()
@@ -61,10 +63,7 @@ export const config = {
   nodeEnv: raw.NODE_ENV,
   isProd: raw.NODE_ENV === "production",
   dataDir: resolve(repoRoot, raw.UPDATE_DATA_DIR),
-  manifestPath: resolve(
-    repoRoot,
-    raw.UPDATE_MANIFEST_PATH ?? "updates/sample/manifest.json",
-  ),
+  manifestPath: resolve(repoRoot, raw.UPDATE_MANIFEST_PATH ?? "updates/sample/manifest.json"),
   manifestUrl: raw.UPDATE_MANIFEST_URL ?? null,
   manifestSource: raw.UPDATE_MANIFEST_SOURCE,
   channel: raw.UPDATE_CHANNEL,

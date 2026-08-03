@@ -1,21 +1,13 @@
 import { createHash, randomBytes } from "node:crypto";
-import { generateSecret, generateURI, verifySync } from "otplib";
 import type { UserDTO } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
+import { generateSecret, generateURI, verifySync } from "otplib";
 import { env } from "../../config/env.js";
-import {
-  decryptString,
-  encryptString,
-  type EncryptedPayload,
-} from "../../lib/encryption.js";
-import {
-  BadRequestError,
-  NotFoundError,
-  UnauthorizedError,
-} from "../../lib/errors.js";
-import { verifyPassword } from "../../lib/password.js";
-import { recordSecurityAudit } from "../../lib/security-audit.js";
+import { decryptString, type EncryptedPayload, encryptString } from "../../lib/encryption.js";
+import { BadRequestError, NotFoundError, UnauthorizedError } from "../../lib/errors.js";
 import { toUserDTO } from "../../lib/mappers.js";
+import { verifyPassword } from "../../lib/password.js";
+import { prisma } from "../../lib/prisma.js";
+import { recordSecurityAudit } from "../../lib/security-audit.js";
 
 const SETUP_CHALLENGE_TTL_MS = 10 * 60 * 1000;
 const RECOVERY_CODE_COUNT = 10;
@@ -159,9 +151,7 @@ export async function disableTwoFactor(
 
   const secret = decryptString(parseEncrypted(user.twoFactorSecretEncrypted));
   const totpValid = verifyTotp(secret, code);
-  const recoveryValid = totpValid
-    ? false
-    : await consumeRecoveryCode(userId, code);
+  const recoveryValid = totpValid ? false : await consumeRecoveryCode(userId, code);
 
   if (!totpValid && !recoveryValid) {
     throw new UnauthorizedError("Invalid authentication code");
@@ -202,10 +192,7 @@ async function consumeRecoveryCode(userId: string, code: string): Promise<boolea
   return true;
 }
 
-export async function verifyLoginTwoFactor(
-  userId: string,
-  code: string,
-): Promise<boolean> {
+export async function verifyLoginTwoFactor(userId: string, code: string): Promise<boolean> {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user?.twoFactorEnabled || !user.twoFactorSecretEncrypted) return false;
 

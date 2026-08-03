@@ -9,10 +9,7 @@ export const E2EE_LOCAL_SEARCH_FOUNDATION = {
   limitation: "No local full-text engine has been selected or implemented.",
 } as const;
 
-export function e2eeLocalSearchPartition(
-  accountId: string,
-  deviceId: string,
-): string {
+export function e2eeLocalSearchPartition(accountId: string, deviceId: string): string {
   return `${accountId}:${deviceId}`;
 }
 

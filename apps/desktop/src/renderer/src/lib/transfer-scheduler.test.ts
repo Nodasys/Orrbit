@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  scheduleTransfer,
-  setTransferConcurrency,
-  transferRank,
-} from "./transfer-scheduler.js";
+import { scheduleTransfer, setTransferConcurrency, transferRank } from "./transfer-scheduler.js";
 
 test("transfer scheduler respects concurrency", async () => {
   setTransferConcurrency(1);

@@ -1,3 +1,4 @@
+import type { Readable } from "node:stream";
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -6,7 +7,6 @@ import {
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
-import type { Readable } from "node:stream";
 import type { GetObjectResult, PutObjectInput, StorageAdapter } from "./types.js";
 
 export interface S3StorageConfig {

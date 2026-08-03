@@ -32,10 +32,7 @@ export async function upsertThreadParticipant(
   });
 }
 
-export async function markThreadRead(
-  userId: string,
-  threadRootMessageId: string,
-): Promise<void> {
+export async function markThreadRead(userId: string, threadRootMessageId: string): Promise<void> {
   await prisma.threadParticipant.upsert({
     where: { userId_threadRootMessageId: { userId, threadRootMessageId } },
     create: { userId, threadRootMessageId, lastReadAt: new Date() },

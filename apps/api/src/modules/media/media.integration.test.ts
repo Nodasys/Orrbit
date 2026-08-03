@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import {
-  createMediaUploadSessionSchema,
-  createDmMessageSchema,
-} from "@orrbit/shared";
+import { createDmMessageSchema, createMediaUploadSessionSchema } from "@orrbit/shared";
 import { sha256Hex } from "./blob.service.js";
 
 describe("media schemas and checksum", () => {

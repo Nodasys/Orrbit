@@ -1,12 +1,10 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 
 /**
  * Tracks whether an element intersects the viewport.
  * Used to pause GIF/video decode work for off-screen rows.
  */
-export function useInViewport<T extends Element>(
-  rootMargin = "120px",
-): [RefObject<T>, boolean] {
+export function useInViewport<T extends Element>(rootMargin = "120px"): [RefObject<T>, boolean] {
   const ref = useRef<T | null>(null);
   const [inView, setInView] = useState(true);
 

@@ -1,20 +1,22 @@
-import { BUILTIN_INSTANCE_ROLE_KEYS, INSTANCE_PERMISSIONS } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
-import { ForbiddenError, NotFoundError } from "../../lib/errors.js";
-import { hashPassword, verifyPassword } from "../../lib/password.js";
-import { isPrismaUniqueViolation, mapPrismaUniqueViolation } from "../../lib/prisma-errors.js";
-import { ConflictError } from "../../lib/errors.js";
-import { recordSecurityAudit } from "../../lib/security-audit.js";
-import { assignBuiltinRole } from "./instance-roles.seed.js";
+import type { InstanceMemberDTO } from "@orrbit/shared";
+import {
+  BUILTIN_INSTANCE_ROLE_KEYS,
+  INSTANCE_PERMISSIONS,
+  validateUsernameFormat,
+} from "@orrbit/shared";
+import { ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import {
   canManageUser,
   hasPermission,
   loadInstanceAuthSubject,
 } from "../../lib/instance-authorization.js";
-import { fetchInstanceRoles } from "./instance-role.service.js";
-import type { InstanceMemberDTO } from "@orrbit/shared";
-import { validateUsernameFormat } from "@orrbit/shared";
+import { hashPassword, verifyPassword } from "../../lib/password.js";
+import { prisma } from "../../lib/prisma.js";
+import { isPrismaUniqueViolation, mapPrismaUniqueViolation } from "../../lib/prisma-errors.js";
+import { recordSecurityAudit } from "../../lib/security-audit.js";
 import { enqueueLifecycleJob } from "../lifecycle/job.service.js";
+import { fetchInstanceRoles } from "./instance-role.service.js";
+import { assignBuiltinRole } from "./instance-roles.seed.js";
 
 async function assertNoOwnedWorkspaces(userId: string): Promise<void> {
   const owned = await prisma.workspace.count({
@@ -30,7 +32,10 @@ async function assertNoOwnedWorkspaces(userId: string): Promise<void> {
   }
 }
 
-export async function listInstanceMembers(actorId: string, query?: string): Promise<InstanceMemberDTO[]> {
+export async function listInstanceMembers(
+  actorId: string,
+  query?: string,
+): Promise<InstanceMemberDTO[]> {
   const actor = await loadInstanceAuthSubject(actorId);
   if (!hasPermission(actor, INSTANCE_PERMISSIONS.VIEW_USERS)) {
     throw new ForbiddenError("Insufficient permissions");
@@ -291,13 +296,17 @@ export async function createInstanceMember(
   } catch (error) {
     if (isPrismaUniqueViolation(error)) {
       const mapped = mapPrismaUniqueViolation(error);
-      if (mapped) throw new ConflictError(mapped.message, { field: mapped.field, code: mapped.code });
+      if (mapped)
+        throw new ConflictError(mapped.message, { field: mapped.field, code: mapped.code });
     }
     throw error;
   }
 }
 
-export async function getInstanceMember(actorId: string, memberId: string): Promise<InstanceMemberDTO> {
+export async function getInstanceMember(
+  actorId: string,
+  memberId: string,
+): Promise<InstanceMemberDTO> {
   const members = await listInstanceMembers(actorId);
   const member = members.find((item) => item.id === memberId);
   if (!member) throw new NotFoundError("Member not found");

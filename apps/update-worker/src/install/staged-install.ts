@@ -1,8 +1,8 @@
 import { access, copyFile, cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import { releaseDirFor, paths } from "../paths.js";
 import { logger } from "../logger.js";
+import { paths, releaseDirFor } from "../paths.js";
 
 const ALLOWED_OPERATIONS = [
   "write_version",
@@ -132,7 +132,9 @@ export async function applyInstallPlan(
       }
       default: {
         const _exhaustive: never = operation;
-        throw new InstallValidationError(`Unhandled operation: ${(_exhaustive as { type: string }).type}`);
+        throw new InstallValidationError(
+          `Unhandled operation: ${(_exhaustive as { type: string }).type}`,
+        );
       }
     }
   }
@@ -141,7 +143,10 @@ export async function applyInstallPlan(
   return releaseDir;
 }
 
-export async function switchCurrentPointer(version: string, previousVersion: string | null): Promise<void> {
+export async function switchCurrentPointer(
+  version: string,
+  previousVersion: string | null,
+): Promise<void> {
   await mkdir(paths.releasesDir, { recursive: true });
   await writeFile(paths.currentPointerFile, `${version}\n`, "utf8");
   if (previousVersion) {

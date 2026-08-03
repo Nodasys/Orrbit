@@ -1,4 +1,9 @@
-import type { GifItemDTO, GifProviderMode, GifSafeSearchLevel, GifSearchResultDTO } from "@orrbit/shared";
+import type {
+  GifItemDTO,
+  GifProviderMode,
+  GifSafeSearchLevel,
+  GifSearchResultDTO,
+} from "@orrbit/shared";
 
 export interface GifSearchOptions {
   workspaceId: string;

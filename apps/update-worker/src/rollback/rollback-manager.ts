@@ -1,13 +1,13 @@
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import * as tar from "tar";
-import { backupArchiveFor, paths } from "../paths.js";
-import { logger } from "../logger.js";
 import {
   readCurrentPointer,
   readPreviousPointer,
   switchCurrentPointer,
 } from "../install/staged-install.js";
+import { logger } from "../logger.js";
+import { backupArchiveFor, paths } from "../paths.js";
 import { fileStore } from "../state/file-store.js";
 
 export interface RollbackResult {

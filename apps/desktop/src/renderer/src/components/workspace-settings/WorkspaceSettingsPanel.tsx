@@ -1,38 +1,38 @@
-import { useEffect, useMemo, useState } from "react";
-import { useTranslation } from "react-i18next";
 import {
-  ROLE_PERMISSION_LIST,
-  WORKSPACE_PERMISSIONS,
-  WORKSPACE_ICON_IMAGE_PRESET,
-  IMAGE_SOURCE_MAX_BYTES,
   buildWorkspaceInviteUrl,
-  roleAtLeast,
   type ChannelDTO,
   type CreateChannelInput,
   type CreateWorkspaceInviteInput,
-  type UpdateWorkspaceInput,
+  IMAGE_SOURCE_MAX_BYTES,
+  ROLE_PERMISSION_LIST,
+  roleAtLeast,
   type UpdateWorkspaceFeaturesInput,
+  type UpdateWorkspaceInput,
+  WORKSPACE_ICON_IMAGE_PRESET,
+  WORKSPACE_PERMISSIONS,
   type WorkspaceInviteDTO,
   type WorkspaceMemberDTO,
 } from "@orrbit/shared";
+import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { api } from "../../lib/api.js";
-import { config } from "../../lib/config.js";
 import { cn } from "../../lib/cn.js";
+import { config } from "../../lib/config.js";
 import { fieldClass, selectFieldClass, textareaClass } from "../../lib/fieldStyles.js";
-import { AuditLogSection } from "./AuditLogSection.js";
-import { GifsSettingsSection } from "./GifsSettingsSection.js";
-import { useChatStore } from "../../store/chat.js";
 import { useAuthStore } from "../../store/auth.js";
+import { useChatStore } from "../../store/chat.js";
 import {
   useWorkspaceSettingsStore,
   type WorkspaceSettingsSection,
 } from "../../store/workspaceSettings.js";
+import { ImageUploadField } from "../image-editor/ImageUploadField.js";
+import { ConfirmDialog } from "../modals/ContextModals.js";
 import { Avatar } from "../ui/Avatar.js";
 import { Button } from "../ui/Button.js";
 import { Input } from "../ui/Input.js";
 import { Spinner } from "../ui/Spinner.js";
-import { ImageUploadField } from "../image-editor/ImageUploadField.js";
-import { ConfirmDialog } from "../modals/ContextModals.js";
+import { AuditLogSection } from "./AuditLogSection.js";
+import { GifsSettingsSection } from "./GifsSettingsSection.js";
 
 const SECTIONS: Array<{ id: WorkspaceSettingsSection; labelKey: string }> = [
   { id: "overview", labelKey: "workspaceSettings.overview" },
@@ -334,41 +334,121 @@ const PERMISSION_GROUPS = [
   {
     titleKey: "workspaceSettings.categoryWorkspace",
     items: [
-      { key: "manage.workspace", name: "Manage Workspace", desc: "Allows changing workspace name, icon, and visibility settings." },
-      { key: "manage.roles", name: "Manage Roles & Permissions", desc: "Allows creating, editing, and deleting custom roles and permissions." },
-      { key: "view.audit", name: "View Audit Log", desc: "Allows viewing administrative security logs and audit history." },
-      { key: "manage.gif.provider", name: "Manage Integrations", desc: "Configure GIF providers, bots, and workspace integrations." },
+      {
+        key: "manage.workspace",
+        name: "Manage Workspace",
+        desc: "Allows changing workspace name, icon, and visibility settings.",
+      },
+      {
+        key: "manage.roles",
+        name: "Manage Roles & Permissions",
+        desc: "Allows creating, editing, and deleting custom roles and permissions.",
+      },
+      {
+        key: "view.audit",
+        name: "View Audit Log",
+        desc: "Allows viewing administrative security logs and audit history.",
+      },
+      {
+        key: "manage.gif.provider",
+        name: "Manage Integrations",
+        desc: "Configure GIF providers, bots, and workspace integrations.",
+      },
     ],
   },
   {
     titleKey: "workspaceSettings.categoryMembers",
     items: [
-      { key: "manage.members", name: "Manage Members", desc: "Allows kicking members or updating member roles." },
-      { key: "create.invites", name: "Create Invites", desc: "Allows creating invite links to invite new members." },
-      { key: "manage.invites", name: "Manage & Revoke Invites", desc: "Allows viewing active invites and revoking existing invitation links." },
+      {
+        key: "manage.members",
+        name: "Manage Members",
+        desc: "Allows kicking members or updating member roles.",
+      },
+      {
+        key: "create.invites",
+        name: "Create Invites",
+        desc: "Allows creating invite links to invite new members.",
+      },
+      {
+        key: "manage.invites",
+        name: "Manage & Revoke Invites",
+        desc: "Allows viewing active invites and revoking existing invitation links.",
+      },
     ],
   },
   {
     titleKey: "workspaceSettings.categoryMessages",
     items: [
-      { key: "manage.channels", name: "Manage Channels", desc: "Allows creating, editing, and deleting public or private channels." },
-      { key: "send.messages", name: "Send Messages", desc: "Allows sending text, emojis, and attachments in channels." },
-      { key: "view.channels", name: "View Channels", desc: "Allows viewing channel lists and reading public channels." },
-      { key: "read.message_history", name: "Read Message History", desc: "Allows reading past message history in channels." },
-      { key: "delete.messages", name: "Delete Messages", desc: "Allows deleting messages sent by any member." },
-      { key: "manage.messages", name: "Manage Messages", desc: "Allows pinning messages and managing message threads." },
-      { key: "upload.files", name: "Upload Files & Media", desc: "Allows uploading attachments, images, and files in chat." },
-      { key: "download.files", name: "Download Files", desc: "Allows downloading attachments shared by members." },
-      { key: "use.mentions", name: "Use Mentions (@everyone / @role)", desc: "Allows notifying all channel members or specific roles." },
-      { key: "create.threads", name: "Create Threads", desc: "Allows creating discussion threads on existing messages." },
+      {
+        key: "manage.channels",
+        name: "Manage Channels",
+        desc: "Allows creating, editing, and deleting public or private channels.",
+      },
+      {
+        key: "send.messages",
+        name: "Send Messages",
+        desc: "Allows sending text, emojis, and attachments in channels.",
+      },
+      {
+        key: "view.channels",
+        name: "View Channels",
+        desc: "Allows viewing channel lists and reading public channels.",
+      },
+      {
+        key: "read.message_history",
+        name: "Read Message History",
+        desc: "Allows reading past message history in channels.",
+      },
+      {
+        key: "delete.messages",
+        name: "Delete Messages",
+        desc: "Allows deleting messages sent by any member.",
+      },
+      {
+        key: "manage.messages",
+        name: "Manage Messages",
+        desc: "Allows pinning messages and managing message threads.",
+      },
+      {
+        key: "upload.files",
+        name: "Upload Files & Media",
+        desc: "Allows uploading attachments, images, and files in chat.",
+      },
+      {
+        key: "download.files",
+        name: "Download Files",
+        desc: "Allows downloading attachments shared by members.",
+      },
+      {
+        key: "use.mentions",
+        name: "Use Mentions (@everyone / @role)",
+        desc: "Allows notifying all channel members or specific roles.",
+      },
+      {
+        key: "create.threads",
+        name: "Create Threads",
+        desc: "Allows creating discussion threads on existing messages.",
+      },
     ],
   },
   {
     titleKey: "workspaceSettings.categoryMedia",
     items: [
-      { key: "use.gifs", name: "Use GIFs & Emojis", desc: "Allows using built-in GIF search and custom workspace emojis." },
-      { key: "upload.gifs", name: "Upload Custom Emojis/GIFs", desc: "Allows uploading new custom emojis to the workspace." },
-      { key: "manage.gifs", name: "Manage Emojis/GIFs", desc: "Allows deleting or moderating custom emojis and GIFs." },
+      {
+        key: "use.gifs",
+        name: "Use GIFs & Emojis",
+        desc: "Allows using built-in GIF search and custom workspace emojis.",
+      },
+      {
+        key: "upload.gifs",
+        name: "Upload Custom Emojis/GIFs",
+        desc: "Allows uploading new custom emojis to the workspace.",
+      },
+      {
+        key: "manage.gifs",
+        name: "Manage Emojis/GIFs",
+        desc: "Allows deleting or moderating custom emojis and GIFs.",
+      },
     ],
   },
 ];
@@ -392,7 +472,9 @@ function MembersSection() {
   );
   const removeWorkspaceMember = useChatStore((s) => s.removeWorkspaceMember);
   const [members, setMembers] = useState<WorkspaceMemberDTO[]>([]);
-  const [customRoles, setCustomRoles] = useState<import("@orrbit/shared").WorkspaceRoleDefinitionDTO[]>([]);
+  const [_customRoles, setCustomRoles] = useState<
+    import("@orrbit/shared").WorkspaceRoleDefinitionDTO[]
+  >([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -481,7 +563,8 @@ function MembersSection() {
       ) : (
         <div className="overflow-hidden rounded-lg border border-border bg-bg-panel">
           {members.map((member) => {
-            const hasOverrides = member.customPermissions && Object.keys(member.customPermissions).length > 0;
+            const hasOverrides =
+              member.customPermissions && Object.keys(member.customPermissions).length > 0;
             return (
               <div
                 key={member.id}
@@ -525,7 +608,12 @@ function MembersSection() {
                   )}
 
                   {canManage && member.role !== "owner" && (
-                    <Button size="sm" variant="ghost" onClick={() => setPendingRemoveId(member.id)} className="text-danger hover:bg-danger/10">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setPendingRemoveId(member.id)}
+                      className="text-danger hover:bg-danger/10"
+                    >
                       {t("workspaceSettings.removeMember")}
                     </Button>
                   )}
@@ -542,7 +630,11 @@ function MembersSection() {
           <div className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-xl border border-border bg-bg-raised shadow-2xl overflow-hidden">
             <div className="flex items-center justify-between border-b border-border px-5 py-4 bg-bg-panel">
               <div className="flex items-center gap-3">
-                <Avatar name={overrideMember.user.displayName} avatarUrl={overrideMember.user.avatarUrl} size={36} />
+                <Avatar
+                  name={overrideMember.user.displayName}
+                  avatarUrl={overrideMember.user.avatarUrl}
+                  size={36}
+                />
                 <div>
                   <h4 className="text-sm font-bold text-content">
                     {t("workspaceSettings.memberOverrides")} — {overrideMember.user.displayName}
@@ -570,9 +662,13 @@ function MembersSection() {
                   <div className="divide-y divide-border/60 rounded-lg border border-border bg-bg-panel">
                     {group.items.map((perm) => {
                       const val = customPerms[perm.key];
-                      const currentState = val === true ? "allow" : val === false ? "deny" : "inherit";
+                      const currentState =
+                        val === true ? "allow" : val === false ? "deny" : "inherit";
                       return (
-                        <div key={perm.key} className="flex items-center justify-between gap-4 px-4 py-3">
+                        <div
+                          key={perm.key}
+                          className="flex items-center justify-between gap-4 px-4 py-3"
+                        >
                           <div className="min-w-0 flex-1">
                             <p className="text-xs font-semibold text-content">{perm.name}</p>
                             <p className="text-[11px] text-content-muted">{perm.desc}</p>
@@ -632,7 +728,11 @@ function MembersSection() {
                 <Button variant="ghost" size="sm" onClick={() => setOverrideMember(null)}>
                   {t("common.cancel")}
                 </Button>
-                <Button size="sm" loading={savingOverrides} onClick={() => void saveMemberOverrides()}>
+                <Button
+                  size="sm"
+                  loading={savingOverrides}
+                  onClick={() => void saveMemberOverrides()}
+                >
                   {t("common.save")}
                 </Button>
               </div>
@@ -692,7 +792,7 @@ function InvitationsSection() {
   useEffect(() => {
     if (!workspaceId || !workspace || !roleAtLeast(workspace.role, "admin")) return;
     void load();
-  }, [workspaceId, workspace?.role]);
+  }, [workspaceId, workspace?.role, workspace, load]);
 
   if (!workspace || !roleAtLeast(workspace.role, "admin")) {
     return <p className="text-sm text-content-muted">{t("workspaceSettings.adminOnly")}</p>;
@@ -820,11 +920,13 @@ function RolesSection() {
   );
   const canManage = workspace ? roleAtLeast(workspace.role, "admin") : false;
 
-  const [customRoles, setCustomRoles] = useState<import("@orrbit/shared").WorkspaceRoleDefinitionDTO[]>([]);
+  const [customRoles, setCustomRoles] = useState<
+    import("@orrbit/shared").WorkspaceRoleDefinitionDTO[]
+  >([]);
   const [selectedRoleId, setSelectedRoleId] = useState<string>("custom_mod");
   const [activeTab, setActiveTab] = useState<"display" | "permissions">("display");
   const [permSearch, setPermSearch] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [_loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -856,13 +958,22 @@ function RolesSection() {
   }, [fetchRoles]);
 
   const allRolesList = useMemo(() => {
-    const defaultRoles: Array<{ id: string; name: string; color: string; isBuiltIn: boolean; memberCount?: number; permissions: Record<string, boolean> }> = [
+    const defaultRoles: Array<{
+      id: string;
+      name: string;
+      color: string;
+      isBuiltIn: boolean;
+      memberCount?: number;
+      permissions: Record<string, boolean>;
+    }> = [
       {
         id: "role_owner",
         name: "Owner",
         color: "#f59e0b",
         isBuiltIn: true,
-        permissions: WORKSPACE_PERMISSIONS ? Object.values(WORKSPACE_PERMISSIONS).reduce((acc, p) => ({ ...acc, [p]: true }), {}) : {},
+        permissions: WORKSPACE_PERMISSIONS
+          ? Object.values(WORKSPACE_PERMISSIONS).reduce((acc, p) => ({ ...acc, [p]: true }), {})
+          : {},
       },
       {
         id: "role_admin",
@@ -963,11 +1074,20 @@ function RolesSection() {
     <div className="mx-auto w-full max-w-4xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-base font-bold text-content">{t("workspaceSettings.rolesPermissions")}</h3>
-          <p className="mt-0.5 text-xs text-content-muted">{t("workspaceSettings.rolesDescription")}</p>
+          <h3 className="text-base font-bold text-content">
+            {t("workspaceSettings.rolesPermissions")}
+          </h3>
+          <p className="mt-0.5 text-xs text-content-muted">
+            {t("workspaceSettings.rolesDescription")}
+          </p>
         </div>
         {canManage && (
-          <Button size="sm" loading={creating} onClick={() => void handleCreateRole()} className="bg-brand text-brand-fg">
+          <Button
+            size="sm"
+            loading={creating}
+            onClick={() => void handleCreateRole()}
+            className="bg-brand text-brand-fg"
+          >
             + {t("workspaceSettings.createRole")}
           </Button>
         )}
@@ -995,7 +1115,10 @@ function RolesSection() {
               )}
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="h-3 w-3 shrink-0 rounded-full border border-black/20" style={{ backgroundColor: role.color }} />
+                <span
+                  className="h-3 w-3 shrink-0 rounded-full border border-black/20"
+                  style={{ backgroundColor: role.color }}
+                />
                 <span className="truncate">{role.name}</span>
               </div>
 
@@ -1019,7 +1142,10 @@ function RolesSection() {
               {/* Header & Tabs */}
               <div className="flex flex-wrap items-center justify-between border-b border-border pb-4 gap-3">
                 <div className="flex items-center gap-3">
-                  <span className="h-5 w-5 rounded-full border border-black/20" style={{ backgroundColor: roleColor }} />
+                  <span
+                    className="h-5 w-5 rounded-full border border-black/20"
+                    style={{ backgroundColor: roleColor }}
+                  />
                   <div>
                     <h4 className="text-base font-bold text-content flex items-center gap-2">
                       <span>{activeRole.name}</span>
@@ -1042,7 +1168,12 @@ function RolesSection() {
                     >
                       {t("workspaceSettings.deleteRole")}
                     </Button>
-                    <Button size="sm" loading={saving} onClick={() => void handleSaveRole()} className="bg-brand text-brand-fg text-xs">
+                    <Button
+                      size="sm"
+                      loading={saving}
+                      onClick={() => void handleSaveRole()}
+                      className="bg-brand text-brand-fg text-xs"
+                    >
                       {t("common.save")}
                     </Button>
                   </div>
@@ -1106,7 +1237,9 @@ function RolesSection() {
                           onClick={() => setRoleColor(color)}
                           className={cn(
                             "h-7 w-7 rounded-full border transition-transform hover:scale-110",
-                            roleColor === color ? "ring-2 ring-brand ring-offset-2 ring-offset-bg-panel scale-110" : "border-black/20",
+                            roleColor === color
+                              ? "ring-2 ring-brand ring-offset-2 ring-offset-bg-panel scale-110"
+                              : "border-black/20",
                           )}
                           style={{ backgroundColor: color }}
                         />
@@ -1165,10 +1298,11 @@ function RolesSection() {
 
                   <div className="space-y-4 max-h-[50vh] overflow-y-auto pr-1">
                     {PERMISSION_GROUPS.map((group) => {
-                      const items = group.items.filter((item) =>
-                        !permSearch ||
-                        item.name.toLowerCase().includes(permSearch.toLowerCase()) ||
-                        item.desc.toLowerCase().includes(permSearch.toLowerCase()),
+                      const items = group.items.filter(
+                        (item) =>
+                          !permSearch ||
+                          item.name.toLowerCase().includes(permSearch.toLowerCase()) ||
+                          item.desc.toLowerCase().includes(permSearch.toLowerCase()),
                       );
                       if (items.length === 0) return null;
                       return (
@@ -1180,9 +1314,14 @@ function RolesSection() {
                             {items.map((item) => {
                               const enabled = Boolean(permissions[item.key]);
                               return (
-                                <div key={item.key} className="flex items-center justify-between gap-4 p-3">
+                                <div
+                                  key={item.key}
+                                  className="flex items-center justify-between gap-4 p-3"
+                                >
                                   <div className="min-w-0 flex-1">
-                                    <p className="text-xs font-semibold text-content">{item.name}</p>
+                                    <p className="text-xs font-semibold text-content">
+                                      {item.name}
+                                    </p>
                                     <p className="text-[11px] text-content-muted">{item.desc}</p>
                                   </div>
 
@@ -1195,7 +1334,8 @@ function RolesSection() {
                                     className={cn(
                                       "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors",
                                       enabled ? "bg-emerald-500" : "bg-border",
-                                      (activeRole.isBuiltIn || !canManage) && "opacity-60 cursor-not-allowed",
+                                      (activeRole.isBuiltIn || !canManage) &&
+                                        "opacity-60 cursor-not-allowed",
                                     )}
                                   >
                                     <span

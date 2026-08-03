@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { Icon } from "../ui/Icons.js";
 import { cn } from "../../lib/cn.js";
+import { Icon } from "../ui/Icons.js";
 
 interface CollapsiblePanelToggleProps {
   collapsed: boolean;
@@ -28,11 +28,7 @@ export function CollapsiblePanelToggle({
         className,
       )}
     >
-      <Icon
-        name="chevron"
-        size={13}
-        className={cn(collapsed && "rotate-180")}
-      />
+      <Icon name="chevron" size={13} className={cn(collapsed && "rotate-180")} />
     </button>
   );
 }

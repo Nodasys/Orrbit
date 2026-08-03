@@ -1,6 +1,6 @@
-import { prisma } from "./prisma.js";
-import type { Prisma } from "@prisma/client";
 import { redactSensitive } from "@orrbit/shared";
+import type { Prisma } from "@prisma/client";
+import { prisma } from "./prisma.js";
 
 export async function recordSecurityAudit(input: {
   userId?: string | null;

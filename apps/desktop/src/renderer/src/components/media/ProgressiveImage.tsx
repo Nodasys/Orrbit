@@ -1,11 +1,11 @@
-import { useState } from "react";
 import type { MediaAttachmentDTO } from "@orrbit/shared";
-import { useAuthenticatedMediaUrl } from "./useAuthenticatedMediaUrl.js";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useDataSaver } from "../../hooks/useDataSaver.js";
 import { cn } from "../../lib/cn.js";
-import { useTranslation } from "react-i18next";
-import { useSettingsStore } from "../../store/settings.js";
 import { useAppActivityStore } from "../../store/app-activity.js";
+import { useSettingsStore } from "../../store/settings.js";
+import { useAuthenticatedMediaUrl } from "./useAuthenticatedMediaUrl.js";
 
 /**
  * Reserved-ratio container → thumbnail → optional full override.
@@ -33,9 +33,7 @@ export function ProgressiveImage({
   );
   const [forceFull, setForceFull] = useState(false);
   const automaticEligible =
-    automatic &&
-    policyAllowsAutomatic &&
-    attachment.originalSizeBytes <= automaticLimit;
+    automatic && policyAllowsAutomatic && attachment.originalSizeBytes <= automaticLimit;
   const spoiler = Boolean(attachment.isSpoiler);
   const variant = spoiler ? "thumbnail" : preferredVariant(forceFull);
   const { url, loading, error } = useAuthenticatedMediaUrl(
@@ -47,9 +45,7 @@ export function ProgressiveImage({
   );
 
   const ratio =
-    attachment.width && attachment.height
-      ? `${attachment.width} / ${attachment.height}`
-      : "4 / 3";
+    attachment.width && attachment.height ? `${attachment.width} / ${attachment.height}` : "4 / 3";
 
   return (
     <div

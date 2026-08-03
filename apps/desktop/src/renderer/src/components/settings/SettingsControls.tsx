@@ -1,10 +1,10 @@
-import { useEffect, useId, useRef, type ReactNode, type InputHTMLAttributes } from "react";
+import { type InputHTMLAttributes, type ReactNode, useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
 import { fieldClass, selectFieldClass } from "../../lib/fieldStyles.js";
+import { focusableElements, trapTabKey } from "../../lib/focus.js";
 import { Button } from "../ui/Button.js";
 import { Icon } from "../ui/Icons.js";
-import { focusableElements, trapTabKey } from "../../lib/focus.js";
 
 export function SettingsSection({
   title,

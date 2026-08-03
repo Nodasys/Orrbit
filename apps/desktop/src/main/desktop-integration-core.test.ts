@@ -66,10 +66,7 @@ test("derives connected, reconnecting, unread, DND, paused and locked tooltips",
     tooltipFor(connectedState, "2026-07-27T12:00:00.000Z", Date.parse("2026-07-27T11:00:00Z")),
     /Notifications paused/,
   );
-  assert.equal(
-    tooltipFor({ ...connectedState, locked: true }, null),
-    "Orrbit — Locked",
-  );
+  assert.equal(tooltipFor({ ...connectedState, locked: true }, null), "Orrbit — Locked");
 });
 
 test("restores pause state and expires finite pauses without polling", () => {
@@ -100,14 +97,14 @@ test("weights concurrent taskbar progress by bytes", () => {
     ]),
     { value: 0.95, state: "normal" },
   );
-  assert.deepEqual(
-    aggregateByteProgress([{ transferred: 1, total: null }]),
-    { value: 2, state: "indeterminate" },
-  );
-  assert.deepEqual(
-    aggregateByteProgress([{ transferred: 10, total: 100, state: "error" }]),
-    { value: 1, state: "error" },
-  );
+  assert.deepEqual(aggregateByteProgress([{ transferred: 1, total: null }]), {
+    value: 2,
+    state: "indeterminate",
+  });
+  assert.deepEqual(aggregateByteProgress([{ transferred: 10, total: 100, state: "error" }]), {
+    value: 1,
+    state: "error",
+  });
   assert.equal(aggregateByteProgress([]), null);
 });
 
@@ -149,20 +146,11 @@ test("accepts only explicit jump-list actions", () => {
 });
 
 test("window close hides by default but never blocks an explicit or system quit", () => {
-  assert.equal(
-    windowCloseAction({ isQuitting: false, behavior: "tray", hasTray: true }),
-    "hide",
-  );
+  assert.equal(windowCloseAction({ isQuitting: false, behavior: "tray", hasTray: true }), "hide");
   assert.equal(
     windowCloseAction({ isQuitting: false, behavior: "tray", hasTray: false }),
     "minimize",
   );
-  assert.equal(
-    windowCloseAction({ isQuitting: false, behavior: "quit", hasTray: true }),
-    "quit",
-  );
-  assert.equal(
-    windowCloseAction({ isQuitting: true, behavior: "tray", hasTray: true }),
-    "allow",
-  );
+  assert.equal(windowCloseAction({ isQuitting: false, behavior: "quit", hasTray: true }), "quit");
+  assert.equal(windowCloseAction({ isQuitting: true, behavior: "tray", hasTray: true }), "allow");
 });

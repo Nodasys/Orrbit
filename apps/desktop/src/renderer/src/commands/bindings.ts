@@ -1,15 +1,24 @@
-import type { CommandBindingOverride, CommandBindingsDocument, CommandDefinition, KeyChord, PlatformBindings } from "./types.js";
-import { COMMAND_BINDINGS_SCHEMA_VERSION } from "./types.js";
-import { chordsEqual, detectPlatform, normalizeChord, type HostPlatform } from "./keys.js";
+import { chordsEqual, detectPlatform, type HostPlatform, normalizeChord } from "./keys.js";
 import { listCommands } from "./registry.js";
+import type {
+  CommandBindingOverride,
+  CommandBindingsDocument,
+  CommandDefinition,
+  KeyChord,
+  PlatformBindings,
+} from "./types.js";
+import { COMMAND_BINDINGS_SCHEMA_VERSION } from "./types.js";
 
 export function bindingsForPlatform(
   platformBindings: PlatformBindings,
   platform: HostPlatform = detectPlatform(),
 ): KeyChord[] {
   const raw =
-    (platform === "mac" ? platformBindings.mac : platform === "linux" ? platformBindings.linux : platformBindings.win) ??
-    platformBindings.default;
+    (platform === "mac"
+      ? platformBindings.mac
+      : platform === "linux"
+        ? platformBindings.linux
+        : platformBindings.win) ?? platformBindings.default;
   if (!raw) return [];
   return (Array.isArray(raw) ? raw : [raw]).map(normalizeChord);
 }
@@ -104,7 +113,9 @@ export function parseBindingsDocument(value: unknown): CommandBindingsDocument {
   };
 }
 
-export function exportBindingsDocument(overrides: CommandBindingOverride[]): CommandBindingsDocument {
+export function exportBindingsDocument(
+  overrides: CommandBindingOverride[],
+): CommandBindingsDocument {
   return {
     version: COMMAND_BINDINGS_SCHEMA_VERSION,
     overrides: overrides.map((item) => ({

@@ -1,10 +1,10 @@
+import { env } from "../../config/env.js";
 import { prisma } from "../../lib/prisma.js";
-import { getStorageAdapter } from "./storage/index.js";
-import { extractAttachmentContent } from "./processors/text-extract.js";
-import { enqueueMediaJob, completeJob, failJob, updateJobProgress } from "./job-queue.js";
+import { completeJob, enqueueMediaJob, failJob, updateJobProgress } from "./job-queue.js";
 import { emitMediaAttachmentUpdated } from "./media-emitter.js";
 import { toMediaAttachmentDTO } from "./media-mapper.js";
-import { env } from "../../config/env.js";
+import { extractAttachmentContent } from "./processors/text-extract.js";
+import { getStorageAdapter } from "./storage/index.js";
 
 export async function enqueueDocumentEnrichment(attachmentId: string): Promise<void> {
   if (!env.DOCUMENT_SEARCH_ENABLED && !env.DOCUMENT_PREVIEWS_ENABLED) return;

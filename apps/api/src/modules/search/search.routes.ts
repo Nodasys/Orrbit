@@ -1,5 +1,5 @@
-import type { FastifyInstance } from "fastify";
 import { workspaceIdParamSchema, workspaceSearchQuerySchema } from "@orrbit/shared";
+import type { FastifyInstance } from "fastify";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import { searchWorkspace } from "./search.service.js";
 

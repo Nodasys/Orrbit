@@ -1,4 +1,4 @@
-import { updateManifestSchema, type UpdateChannel, type UpdateManifest } from "@orrbit/shared";
+import { type UpdateChannel, type UpdateManifest, updateManifestSchema } from "@orrbit/shared";
 import { config } from "../config.js";
 import { logger } from "../logger.js";
 import type { ManifestProvider } from "./provider.js";

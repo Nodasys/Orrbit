@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useChatStore } from "../store/chat.js";
 import { cn, colorFromString, initials } from "../lib/cn.js";
+import { useChatStore } from "../store/chat.js";
 import { CreateWorkspaceModal } from "./modals/CreateWorkspaceModal.js";
 
 export function WorkspaceSidebar() {

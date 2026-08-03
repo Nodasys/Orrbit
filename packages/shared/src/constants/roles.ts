@@ -13,9 +13,6 @@ const ROLE_RANK: Record<WorkspaceRoleName, number> = {
 };
 
 /** Returns true when `role` is at least as privileged as `minimum`. */
-export function roleAtLeast(
-  role: WorkspaceRoleName,
-  minimum: WorkspaceRoleName,
-): boolean {
+export function roleAtLeast(role: WorkspaceRoleName, minimum: WorkspaceRoleName): boolean {
   return ROLE_RANK[role] >= ROLE_RANK[minimum];
 }

@@ -24,10 +24,7 @@ let localLabelId = "";
 let foreignLabelId = "";
 let foreignTeamId = "";
 
-const listQuery = (
-  userWorkspaceId: string,
-  filter: ConversationFilter = "all",
-) => ({
+const listQuery = (userWorkspaceId: string, filter: ConversationFilter = "all") => ({
   workspaceId: userWorkspaceId,
   filter,
   sort: "last_activity" as const,
@@ -177,14 +174,10 @@ test("workspace members can read private notes and mentions are persisted", asyn
   });
   assert.equal(note.type, "private_note");
 
-  const mentionedMessage = await createConversationMessage(
-    ownerId,
-    conversationId,
-    {
-      content: "@Mention Person please review this exact mention.",
-      type: "reply",
-    },
-  );
+  const mentionedMessage = await createConversationMessage(ownerId, conversationId, {
+    content: "@Mention Person please review this exact mention.",
+    type: "reply",
+  });
   assert.deepEqual(
     mentionedMessage.mentions.map((mention) => mention.userId),
     [mentionedId],
@@ -205,11 +198,7 @@ test("workspace members can read private notes and mentions are persisted", asyn
   const mentions = await listConversations(mentionedId, {
     ...listQuery(workspaceId, "mentions"),
   });
-  assert.ok(
-    mentions.conversations.some(
-      (conversation) => conversation.id === conversationId,
-    ),
-  );
+  assert.ok(mentions.conversations.some((conversation) => conversation.id === conversationId));
 });
 
 test("mine and unassigned filters return the correct conversations", async () => {
@@ -233,18 +222,10 @@ test("mine and unassigned filters return the correct conversations", async () =>
   const mine = await listConversations(ownerId, {
     ...listQuery(workspaceId, "mine"),
   });
-  assert.ok(
-    mine.conversations.some(
-      (conversation) => conversation.id === conversationId,
-    ),
-  );
+  assert.ok(mine.conversations.some((conversation) => conversation.id === conversationId));
 
   const unassignedPage = await listConversations(ownerId, {
     ...listQuery(workspaceId, "unassigned"),
   });
-  assert.ok(
-    unassignedPage.conversations.some(
-      (conversation) => conversation.id === unassigned.id,
-    ),
-  );
+  assert.ok(unassignedPage.conversations.some((conversation) => conversation.id === unassigned.id));
 });

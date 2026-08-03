@@ -1,8 +1,4 @@
-export type RegistrationPolicyDTO =
-  | "open"
-  | "invitation_only"
-  | "approval_required"
-  | "disabled";
+export type RegistrationPolicyDTO = "open" | "invitation_only" | "approval_required" | "disabled";
 
 export interface InstanceBootstrapDTO {
   product: string;
@@ -17,4 +13,5 @@ export interface InstanceBootstrapDTO {
   passwordRecoveryAvailable: boolean;
   compatibility?: CompatibilityDTO;
 }
+
 import type { CompatibilityDTO } from "../constants/compatibility.js";

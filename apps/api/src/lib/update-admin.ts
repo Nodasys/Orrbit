@@ -1,7 +1,7 @@
-import { ForbiddenError } from "./errors.js";
-import { env } from "../config/env.js";
-import { hasPermission, loadInstanceAuthSubject } from "./instance-authorization.js";
 import { INSTANCE_PERMISSIONS } from "@orrbit/shared";
+import { env } from "../config/env.js";
+import { ForbiddenError } from "./errors.js";
+import { hasPermission, loadInstanceAuthSubject } from "./instance-authorization.js";
 
 /** Instance/server update management — not desktop application updates. */
 export async function requireUpdateAdministrator(userId: string): Promise<void> {

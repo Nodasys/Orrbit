@@ -1,14 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { GifEmbedDTO, GifItemDTO, WorkspaceGifSettingsDTO } from "@orrbit/shared";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useInViewport } from "../../hooks/useInViewport.js";
 import { api } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
 import { fieldClass } from "../../lib/fieldStyles.js";
-import { useInViewport } from "../../hooks/useInViewport.js";
-import {
-  selectAllowsMediaPlayback,
-  useAppActivityStore,
-} from "../../store/app-activity.js";
+import { selectAllowsMediaPlayback, useAppActivityStore } from "../../store/app-activity.js";
 
 function isInternalApiUrl(url: string): boolean {
   return url.includes("/gifs/") && url.endsWith("/file");

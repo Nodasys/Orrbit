@@ -1,6 +1,6 @@
+import type { DmQuotationDTO, MessageQuotationDTO } from "@orrbit/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { DmQuotationDTO, MessageQuotationDTO } from "@orrbit/shared";
 import { cn } from "../../lib/cn.js";
 
 const COLLAPSE_AFTER = 2;
@@ -34,16 +34,16 @@ export function QuotationBlock({
           onClick={() => onJump?.(quote.quotedMessageId)}
           className={cn(
             "w-full rounded-md border-l-2 px-2 py-1 text-left",
-            invert
-              ? "border-white/50 bg-white/10"
-              : "border-brand/60 bg-bg-raised/70",
+            invert ? "border-white/50 bg-white/10" : "border-brand/60 bg-bg-raised/70",
             !quote.unavailable && onJump && "hover:opacity-90",
           )}
         >
           <p className={cn("text-[10px]", invert ? "text-white/70" : "text-content-faint")}>
             {quote.snapshotAuthorName}
           </p>
-          <p className={cn("truncate text-[11px]", invert ? "text-white/90" : "text-content-muted")}>
+          <p
+            className={cn("truncate text-[11px]", invert ? "text-white/90" : "text-content-muted")}
+          >
             {quote.unavailable ? t("dm.messageUnavailable") : quote.snapshotExcerpt}
           </p>
         </button>

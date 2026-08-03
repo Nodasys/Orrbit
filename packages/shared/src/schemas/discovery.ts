@@ -24,12 +24,7 @@ export const attachmentSearchQuerySchema = z.object({
   from: z.string().datetime().optional(),
   to: z.string().datetime().optional(),
   cursor: z.string().optional(),
-  limit: z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(DISCOVERY_LIMITS.MAX_SEARCH_RESULTS)
-    .default(25),
+  limit: z.coerce.number().int().min(1).max(DISCOVERY_LIMITS.MAX_SEARCH_RESULTS).default(25),
 });
 
 export const documentSearchQuerySchema = z.object({
@@ -39,10 +34,7 @@ export const documentSearchQuerySchema = z.object({
 
 export const createBulkDownloadSchema = z
   .object({
-    attachmentIds: z
-      .array(z.string().uuid())
-      .min(1)
-      .max(DISCOVERY_LIMITS.BULK_MAX_ITEMS),
+    attachmentIds: z.array(z.string().uuid()).min(1).max(DISCOVERY_LIMITS.BULK_MAX_ITEMS),
     dmConversationId: z.string().uuid().optional(),
     channelId: z.string().uuid().optional(),
   })

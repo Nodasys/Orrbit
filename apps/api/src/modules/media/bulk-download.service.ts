@@ -1,19 +1,19 @@
 import { randomBytes } from "node:crypto";
 import {
-  DISCOVERY_LIMITS,
-  REDIS_BULK_QUEUE_KEY,
   type BulkDownloadJobDTO,
   type CreateBulkDownloadInput,
+  DISCOVERY_LIMITS,
+  REDIS_BULK_QUEUE_KEY,
+  SOCKET_EVENTS,
 } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
-import { redis } from "../../lib/redis.js";
 import { env, publicBaseUrl } from "../../config/env.js";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
-import { assertCanAccessAttachment } from "./delivery.service.js";
-import { getStorageAdapter } from "./storage/index.js";
-import { buildStoreZip, sanitizeZipPath } from "./processors/zip-reader.js";
+import { prisma } from "../../lib/prisma.js";
+import { redis } from "../../lib/redis.js";
 import { getIO, userRoom } from "../../websocket/emitter.js";
-import { SOCKET_EVENTS } from "@orrbit/shared";
+import { assertCanAccessAttachment } from "./delivery.service.js";
+import { buildStoreZip, sanitizeZipPath } from "./processors/zip-reader.js";
+import { getStorageAdapter } from "./storage/index.js";
 
 function toDto(job: {
   id: string;
@@ -40,9 +40,7 @@ function toDto(job: {
     archiveBytes: job.archiveBytes != null ? Number(job.archiveBytes) : null,
     archiveFilename: job.archiveFilename,
     downloadUrl:
-      job.status === "ready"
-        ? `${publicBaseUrl}/api/media/bulk-downloads/${job.id}/archive`
-        : null,
+      job.status === "ready" ? `${publicBaseUrl}/api/media/bulk-downloads/${job.id}/archive` : null,
     error: job.error,
     createdAt: job.createdAt.toISOString(),
     readyAt: job.readyAt?.toISOString() ?? null,
@@ -212,7 +210,10 @@ export async function runBulkDownloadJob(jobId: string): Promise<void> {
       const data = await storage.getObjectBuffer(blob.storageKey);
       files.push({ path: item.archivePath, data });
       processed += 1;
-      const progress = Math.min(90, Math.round((processed / Math.max(1, job.items.length)) * 80) + 10);
+      const progress = Math.min(
+        90,
+        Math.round((processed / Math.max(1, job.items.length)) * 80) + 10,
+      );
       await prisma.bulkDownloadJob.update({
         where: { id: jobId },
         data: { progress },

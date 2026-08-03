@@ -24,13 +24,8 @@ test("candidate results cannot report protocol success without a dependency", as
   assert.ok(
     results.candidates.every(
       (candidate) =>
-        candidate.dependencyInstalled === false &&
-        candidate.status.startsWith("BLOCKED_"),
+        candidate.dependencyInstalled === false && candidate.status.startsWith("BLOCKED_"),
     ),
   );
-  assert.ok(
-    Object.values(results.technicalCases).every(
-      (status) => status === "BLOCKED_NOT_RUN",
-    ),
-  );
+  assert.ok(Object.values(results.technicalCases).every((status) => status === "BLOCKED_NOT_RUN"));
 });

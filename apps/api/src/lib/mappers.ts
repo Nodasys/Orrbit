@@ -1,4 +1,3 @@
-import type { WorkspaceRoleName } from "@orrbit/shared";
 import type {
   ChannelDTO,
   ConversationDTO,
@@ -14,11 +13,11 @@ import type {
   ThreadSummaryDTO,
   UserDTO,
   WorkspaceDTO,
+  WorkspaceRoleName,
 } from "@orrbit/shared";
 import { excerptMessageContent, redactSpoilers } from "@orrbit/shared";
-
-import { decryptMessageContent } from "./message-crypto.js";
 import { toMediaAttachmentDTO } from "../modules/media/media-mapper.js";
+import { decryptMessageContent } from "./message-crypto.js";
 
 type UserRow = {
   id: string;

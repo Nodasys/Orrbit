@@ -1,17 +1,14 @@
 import {
   DM_LIMITS,
-  directParticipantKey,
   type DmPrivacyAudience,
+  directParticipantKey,
   type GlobalUserSearchPageDTO,
   type GlobalUserSearchQuery,
   type ProfileRelationshipState,
 } from "@orrbit/shared";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
-import {
-  audienceAllowsContext,
-  parseDmPrivacy,
-} from "./privacy.resolver.js";
+import { audienceAllowsContext, parseDmPrivacy } from "./privacy.resolver.js";
 
 export function searchMatchRank(
   query: string,
@@ -37,9 +34,7 @@ export function relationshipForSearch(input: {
   if (input.blockedByViewer) return "blocked_by_me";
   if (input.status === "accepted") return "contact";
   if (input.status === "pending") {
-    return input.ownerId === input.viewerId
-      ? "outgoing_request"
-      : "incoming_request";
+    return input.ownerId === input.viewerId ? "outgoing_request" : "incoming_request";
   }
   return input.messagingAllowed ? "none" : "messaging_restricted";
 }
@@ -51,16 +46,18 @@ export async function searchUsers(
   const normalizedQuery = query.q.toLocaleLowerCase();
   const containsQuery = `%${normalizedQuery}%`;
   const prefixQuery = `${normalizedQuery}%`;
-  const candidateQuery = prisma.$queryRaw<Array<{
-    id: string;
-    username: string;
-    usernameNormalized: string;
-    displayName: string | null;
-    avatarUrl: string | null;
-    presenceStatus: string;
-    customStatus: string | null;
-    preferences: Prisma.JsonValue | null;
-  }>>(Prisma.sql`
+  const candidateQuery = prisma.$queryRaw<
+    Array<{
+      id: string;
+      username: string;
+      usernameNormalized: string;
+      displayName: string | null;
+      avatarUrl: string | null;
+      presenceStatus: string;
+      customStatus: string | null;
+      preferences: Prisma.JsonValue | null;
+    }>
+  >(Prisma.sql`
     SELECT
       u."id",
       u."username",
@@ -141,21 +138,13 @@ export async function searchUsers(
   ]);
 
   const relationshipByPair = new Map(relationships.map((row) => [row.pairKey, row]));
-  const mutualByUser = new Map(
-    mutualCounts.map((row) => [row.userId, row._count.workspaceId]),
-  );
-  const existingConversations = new Set(
-    conversations.flatMap((row) => row.participantKey ?? []),
-  );
+  const mutualByUser = new Map(mutualCounts.map((row) => [row.userId, row._count.workspaceId]));
+  const existingConversations = new Set(conversations.flatMap((row) => row.participantKey ?? []));
   const blockedByViewer = new Set(
-    blocks
-      .filter((row) => row.blockerId === viewerId)
-      .map((row) => row.blockedId),
+    blocks.filter((row) => row.blockerId === viewerId).map((row) => row.blockedId),
   );
   const blockedViewer = new Set(
-    blocks
-      .filter((row) => row.blockedId === viewerId)
-      .map((row) => row.blockerId),
+    blocks.filter((row) => row.blockedId === viewerId).map((row) => row.blockerId),
   );
 
   const visible = candidates.flatMap((candidate) => {
@@ -171,31 +160,23 @@ export async function searchUsers(
     };
     const privacy = parseDmPrivacy(candidate.preferences);
     const mutualWorkspaceCount =
-      viewerPrivacy.showSharedWorkspaces && privacy.showSharedWorkspaces
-        ? sharedWorkspaceCount
-        : 0;
+      viewerPrivacy.showSharedWorkspaces && privacy.showSharedWorkspaces ? sharedWorkspaceCount : 0;
     const usernameMatches = candidate.usernameNormalized.includes(normalizedQuery);
     const displayNameMatches =
       candidate.displayName?.toLocaleLowerCase().includes(normalizedQuery) ?? false;
     if (
       !(
-        (usernameMatches &&
-          audienceAllowsContext(privacy.whoCanFindByUsername, context)) ||
-        (displayNameMatches &&
-          audienceAllowsContext(privacy.whoCanFindByDisplayName, context))
+        (usernameMatches && audienceAllowsContext(privacy.whoCanFindByUsername, context)) ||
+        (displayNameMatches && audienceAllowsContext(privacy.whoCanFindByDisplayName, context))
       )
     ) {
       return [];
     }
 
-    const messageAudienceAllows = audienceAllowsContext(
-      privacy.whoCanMessageRequest,
-      context,
-    );
+    const messageAudienceAllows = audienceAllowsContext(privacy.whoCanMessageRequest, context);
     const messagingAllowed =
       !blockedByViewer.has(candidate.id) &&
-      (isContact ||
-        (messageAudienceAllows && privacy.whoCanMessageRequest !== "contacts"));
+      (isContact || (messageAudienceAllows && privacy.whoCanMessageRequest !== "contacts"));
     const relationship = relationshipForSearch({
       viewerId,
       ownerId: edge?.ownerId,
@@ -208,29 +189,31 @@ export async function searchUsers(
       context,
     );
 
-    return [{
-      rank: searchMatchRank(query.q, candidate.username, candidate.displayName),
-      relationshipPriority: edge ? 0 : 1,
-      sharedPriority: mutualWorkspaceCount > 0 ? 0 : 1,
-      usernameNormalized: candidate.usernameNormalized,
-      result: {
-        id: candidate.id,
-        username: candidate.username,
-        displayName: candidate.displayName ?? candidate.username,
-        avatarUrl: candidate.avatarUrl,
-        presence: canSeePresence ? candidate.presenceStatus : null,
-        customStatus: canSeePresence ? candidate.customStatus : null,
-        mutualWorkspaceCount,
-        relationship,
-        canSendContactRequest:
-          !edge &&
-          !blockedByViewer.has(candidate.id) &&
-          audienceAllowsContext(privacy.whoCanSendContactRequest, context),
-        canSendMessageRequest: !isContact && messagingAllowed,
-        canOpenConversation:
-          isContact || (messagingAllowed && existingConversations.has(pairKey)),
+    return [
+      {
+        rank: searchMatchRank(query.q, candidate.username, candidate.displayName),
+        relationshipPriority: edge ? 0 : 1,
+        sharedPriority: mutualWorkspaceCount > 0 ? 0 : 1,
+        usernameNormalized: candidate.usernameNormalized,
+        result: {
+          id: candidate.id,
+          username: candidate.username,
+          displayName: candidate.displayName ?? candidate.username,
+          avatarUrl: candidate.avatarUrl,
+          presence: canSeePresence ? candidate.presenceStatus : null,
+          customStatus: canSeePresence ? candidate.customStatus : null,
+          mutualWorkspaceCount,
+          relationship,
+          canSendContactRequest:
+            !edge &&
+            !blockedByViewer.has(candidate.id) &&
+            audienceAllowsContext(privacy.whoCanSendContactRequest, context),
+          canSendMessageRequest: !isContact && messagingAllowed,
+          canOpenConversation:
+            isContact || (messagingAllowed && existingConversations.has(pairKey)),
+        },
       },
-    }];
+    ];
   });
 
   visible.sort(
@@ -249,7 +232,6 @@ export async function searchUsers(
   const page = visible.slice(start, start + query.limit);
   return {
     users: page.map((entry) => entry.result),
-    nextCursor:
-      start + query.limit < visible.length ? page.at(-1)?.result.id ?? null : null,
+    nextCursor: start + query.limit < visible.length ? (page.at(-1)?.result.id ?? null) : null,
   };
 }

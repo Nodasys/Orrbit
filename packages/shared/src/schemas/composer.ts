@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { COMPOSER_LIMITS, TEMPORARY_DURATION_PRESETS_SEC, TEMPORARY_POLICY_KINDS } from "../constants/composer.js";
+import {
+  COMPOSER_LIMITS,
+  TEMPORARY_DURATION_PRESETS_SEC,
+  TEMPORARY_POLICY_KINDS,
+} from "../constants/composer.js";
 import { LIMITS } from "../constants/limits.js";
 import { MEDIA_LIMITS } from "../constants/media.js";
 
@@ -32,10 +36,18 @@ export const createScheduledMessageSchema = z
     content: z.string().max(LIMITS.MESSAGE_MAX_LENGTH).default(""),
     parentId: z.string().uuid().nullable().optional(),
     replyToMessageId: z.string().uuid().nullable().optional(),
-    quotedMessageIds: z.array(z.string().uuid()).max(LIMITS.MESSAGE_MAX_QUOTATIONS).optional().default([]),
+    quotedMessageIds: z
+      .array(z.string().uuid())
+      .max(LIMITS.MESSAGE_MAX_QUOTATIONS)
+      .optional()
+      .default([]),
     mentionedUserIds: z.array(z.string().uuid()).max(50).optional().default([]),
     mentionedChannelIds: z.array(z.string().uuid()).max(20).optional().default([]),
-    attachmentIds: z.array(z.string().uuid()).max(MEDIA_LIMITS.MAX_FILES_PER_MESSAGE).optional().default([]),
+    attachmentIds: z
+      .array(z.string().uuid())
+      .max(MEDIA_LIMITS.MAX_FILES_PER_MESSAGE)
+      .optional()
+      .default([]),
     captions: z
       .array(z.string().trim().max(MEDIA_LIMITS.MAX_CAPTION_LENGTH).nullable())
       .max(MEDIA_LIMITS.MAX_FILES_PER_MESSAGE)

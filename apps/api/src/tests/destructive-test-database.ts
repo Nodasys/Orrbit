@@ -1,6 +1,4 @@
-export function assertDestructiveTestDatabase(
-  rawUrl = process.env.DATABASE_URL,
-): void {
+export function assertDestructiveTestDatabase(rawUrl = process.env.DATABASE_URL): void {
   if (!rawUrl) throw new Error("DATABASE_URL is required for integration tests");
 
   const url = new URL(rawUrl);

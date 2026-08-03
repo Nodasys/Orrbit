@@ -1,12 +1,6 @@
-import {
-  hasWorkspacePermission,
-  type WorkspaceRoleName,
-} from "@orrbit/shared";
+import { hasWorkspacePermission, type WorkspaceRoleName } from "@orrbit/shared";
 
-export function permissionValue(
-  document: unknown,
-  permission: string,
-): boolean | undefined {
+export function permissionValue(document: unknown, permission: string): boolean | undefined {
   if (!document || typeof document !== "object" || Array.isArray(document)) {
     return undefined;
   }

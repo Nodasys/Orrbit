@@ -14,14 +14,13 @@ import type {
   UpdateConversationStatusInput,
 } from "@orrbit/shared";
 import type { Prisma } from "@prisma/client";
-import { prisma } from "../../lib/prisma.js";
+import { NotFoundError } from "../../lib/errors.js";
 import {
   toConversationDTO,
   toConversationMessageDTO,
   toConversationSummaryDTO,
 } from "../../lib/mappers.js";
 import { toEncryptedMessageFields } from "../../lib/message-crypto.js";
-import { NotFoundError } from "../../lib/errors.js";
 import {
   requireConversationAccess,
   requireWorkspaceChannel,
@@ -31,6 +30,7 @@ import {
   requireWorkspaceTeams,
   requireWorkspaceUsers,
 } from "../../lib/permissions.js";
+import { prisma } from "../../lib/prisma.js";
 import {
   emitConversationAssignmentUpdated,
   emitConversationLabelsUpdated,

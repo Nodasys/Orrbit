@@ -1,8 +1,8 @@
-import sharp from "sharp";
 import { createHash } from "node:crypto";
+import { MEDIA_LIMITS } from "@orrbit/shared";
+import sharp from "sharp";
 import { env } from "../../../config/env.js";
 import { BadRequestError } from "../../../lib/errors.js";
-import { MEDIA_LIMITS } from "@orrbit/shared";
 
 export type ImageKind = "photo" | "screenshot" | "graphic" | "transparent";
 type SharpPipeline = ReturnType<typeof sharp>;
@@ -27,7 +27,12 @@ export interface ProcessedImageResult {
   originalHeight: number;
 }
 
-function classifyImage(stats: SharpStats, hasAlpha: boolean, width: number, height: number): ImageKind {
+function classifyImage(
+  stats: SharpStats,
+  hasAlpha: boolean,
+  width: number,
+  height: number,
+): ImageKind {
   if (hasAlpha) return "transparent";
   const entropy = stats.entropy ?? 0;
   const isSmall = width * height < 400_000;
@@ -121,16 +126,15 @@ export async function processImageBuffer(input: Buffer): Promise<ProcessedImageR
   }
 
   // Prefer source when conversion enlarges without benefit (send-as-document handled upstream).
-  if (primary.buffer.length > input.length * 1.05 && meta.format && ["jpeg", "jpg", "webp", "png"].includes(meta.format)) {
+  if (
+    primary.buffer.length > input.length * 1.05 &&
+    meta.format &&
+    ["jpeg", "jpg", "webp", "png"].includes(meta.format)
+  ) {
     // Keep optimized variants for UI, but use smaller of preview candidates already chosen.
   }
 
-  const hashBuf = await oriented
-    .clone()
-    .resize(8, 8, { fit: "fill" })
-    .greyscale()
-    .raw()
-    .toBuffer();
+  const hashBuf = await oriented.clone().resize(8, 8, { fit: "fill" }).greyscale().raw().toBuffer();
   const perceptualHash = createHash("sha256").update(hashBuf).digest("hex").slice(0, 32);
 
   return {
@@ -154,8 +158,8 @@ export function sanitizeSvgOrThrow(svgText: string): string {
     lower.includes("onclick=") ||
     lower.includes("javascript:") ||
     lower.includes("<foreignobject") ||
-    lower.includes("xlink:href=\"http") ||
-    lower.includes("href=\"http")
+    lower.includes('xlink:href="http') ||
+    lower.includes('href="http')
   ) {
     throw new BadRequestError("SVG contains unsafe content");
   }

@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { increment, renderPrometheus } from "../../lib/metrics.js";
 import {
+  type BackupManifest,
   hasSufficientDiskSpace,
   isValidBackupManifest,
   operationLockIsStale,
   retentionKeepIds,
-  type BackupManifest,
 } from "./backup.service.js";
 import { alertNotificationTransition } from "./operations.service.js";
 
@@ -45,7 +45,9 @@ test("retention preserves protected backups and at least the newest valid backup
 
 test("partial or failed manifests never become valid backups", () => {
   const valid = backup("valid", "2026-07-28T00:00:00.000Z");
-  valid.components = [{ name: "database.dump", file: "database.dump", sizeBytes: 1, sha256: "b".repeat(64) }];
+  valid.components = [
+    { name: "database.dump", file: "database.dump", sizeBytes: 1, sha256: "b".repeat(64) },
+  ];
   assert.equal(isValidBackupManifest(valid), true);
   assert.equal(isValidBackupManifest({ ...valid, state: "incomplete" }), false);
   assert.equal(isValidBackupManifest({ ...valid, validation: { result: "failed" } }), false);

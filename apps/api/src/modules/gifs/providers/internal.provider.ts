@@ -39,10 +39,7 @@ export class InternalGifProvider implements GifProvider {
 
   constructor(private readonly workspaceId: string) {}
 
-  private async queryLibrary(
-    options: GifSearchOptions,
-    where: Record<string, unknown>,
-  ) {
+  private async queryLibrary(options: GifSearchOptions, where: Record<string, unknown>) {
     const limit = options.limit ?? 24;
     const rows = await prisma.workspaceGif.findMany({
       where: {
@@ -71,7 +68,7 @@ export class InternalGifProvider implements GifProvider {
     const page = hasMore ? rows.slice(0, limit) : rows;
     return wrapNormalizedResults(
       page.map((item) => mapLibraryItem(this.workspaceId, item)),
-      hasMore ? page[page.length - 1]?.id ?? null : null,
+      hasMore ? (page[page.length - 1]?.id ?? null) : null,
       "internal",
       {
         gifsEnabled: true,

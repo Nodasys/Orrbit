@@ -3,11 +3,8 @@ import { env } from "../../config/env.js";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { prisma } from "../../lib/prisma.js";
 import { requireActiveDmMember, requireDmMessageAccess } from "./dm-access.js";
+import { emitDmThreadReplyCreated, emitDmThreadSummaryUpdated } from "./dm-emitter.js";
 import { toDmMessageDTO } from "./dm-mapper.js";
-import {
-  emitDmThreadReplyCreated,
-  emitDmThreadSummaryUpdated,
-} from "./dm-emitter.js";
 
 export async function ensureThreadRoot(
   userId: string,
@@ -15,8 +12,10 @@ export async function ensureThreadRoot(
 ): Promise<{ rootId: string; conversationId: string }> {
   if (!env.DM_THREADS_ENABLED) throw new ForbiddenError("Threads are disabled");
   const { message } = await requireDmMessageAccess(userId, messageId);
-  if (message.type !== "text") throw new BadRequestError("Cannot open a thread on a system message");
-  if (message.deletedForEveryone) throw new BadRequestError("Cannot open a thread on a deleted message");
+  if (message.type !== "text")
+    throw new BadRequestError("Cannot open a thread on a system message");
+  if (message.deletedForEveryone)
+    throw new BadRequestError("Cannot open a thread on a deleted message");
 
   const rootId = message.parentId ?? message.id;
   if (message.parentId) {
@@ -172,10 +171,7 @@ export async function unfollowThread(userId: string, rootMessageId: string): Pro
   });
 }
 
-export async function bumpThreadMeta(
-  rootId: string,
-  reply: DmMessageDTO,
-): Promise<void> {
+export async function bumpThreadMeta(rootId: string, reply: DmMessageDTO): Promise<void> {
   const root = await prisma.dmMessage.update({
     where: { id: rootId },
     data: {

@@ -5,8 +5,8 @@ import type {
   DocumentSearchQuery,
 } from "@orrbit/shared";
 import { DISCOVERY_LIMITS } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
 import { ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { prisma } from "../../lib/prisma.js";
 import { assertCanAccessAttachment } from "./delivery.service.js";
 
 function escapeLike(value: string): string {
@@ -125,8 +125,17 @@ export async function searchAttachments(
     const link = await prisma.mediaMessageLink.findFirst({
       where: { mediaAttachmentId: row.attachment_id },
       include: {
-        dmMessage: { select: { id: true, senderId: true, sender: { select: { displayName: true } }, temporaryPolicy: { select: { kind: true, state: true } } } },
-        channelMessage: { select: { id: true, authorId: true, author: { select: { displayName: true } } } },
+        dmMessage: {
+          select: {
+            id: true,
+            senderId: true,
+            sender: { select: { displayName: true } },
+            temporaryPolicy: { select: { kind: true, state: true } },
+          },
+        },
+        channelMessage: {
+          select: { id: true, authorId: true, author: { select: { displayName: true } } },
+        },
       },
       orderBy: { createdAt: "desc" },
     });
@@ -142,9 +151,7 @@ export async function searchAttachments(
       channelId: row.channel_id,
       senderId: link?.dmMessage?.senderId ?? link?.channelMessage?.authorId ?? null,
       senderName:
-        link?.dmMessage?.sender.displayName ??
-        link?.channelMessage?.author.displayName ??
-        null,
+        link?.dmMessage?.sender.displayName ?? link?.channelMessage?.author.displayName ?? null,
       createdAt: row.created_at.toISOString(),
       mediaCategory: row.media_category as AttachmentSearchHitDTO["mediaCategory"],
       filename: row.filename,

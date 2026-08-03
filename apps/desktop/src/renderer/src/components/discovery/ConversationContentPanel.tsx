@@ -1,29 +1,22 @@
-import { useCallback, useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
 import type {
   ConversationContentItemDTO,
   ConversationContentTab,
   DocumentCapabilitiesDTO,
 } from "@orrbit/shared";
+import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { api } from "../../lib/api.js";
+import { cn } from "../../lib/cn.js";
 import { useDmStore } from "../../store/dm.js";
-import { Button } from "../ui/Button.js";
-import { Spinner } from "../ui/Spinner.js";
+import { isVoiceLikeAttachment, VoiceMessagePlayer } from "../composer/VoiceMessagePlayer.js";
 import { AttachmentRichCard } from "../media/AttachmentRichCard.js";
 import { ProgressiveImage } from "../media/ProgressiveImage.js";
-import { VoiceMessagePlayer, isVoiceLikeAttachment } from "../composer/VoiceMessagePlayer.js";
-import { BulkSelectionToolbar } from "./BulkSelectionToolbar.js";
+import { Button } from "../ui/Button.js";
+import { Spinner } from "../ui/Spinner.js";
 import { AttachmentSearchPanel } from "./AttachmentSearchPanel.js";
-import { cn } from "../../lib/cn.js";
+import { BulkSelectionToolbar } from "./BulkSelectionToolbar.js";
 
-const TABS: ConversationContentTab[] = [
-  "media",
-  "documents",
-  "links",
-  "audio",
-  "voice",
-  "files",
-];
+const TABS: ConversationContentTab[] = ["media", "documents", "links", "audio", "voice", "files"];
 
 export function ConversationContentPanel({ conversationId }: { conversationId: string }) {
   const { t } = useTranslation();
@@ -40,7 +33,10 @@ export function ConversationContentPanel({ conversationId }: { conversationId: s
   const [showSearch, setShowSearch] = useState(false);
 
   useEffect(() => {
-    void api.getDocumentCapabilities().then((r) => setCaps(r.capabilities)).catch(() => null);
+    void api
+      .getDocumentCapabilities()
+      .then((r) => setCaps(r.capabilities))
+      .catch(() => null);
   }, []);
 
   const loadMore = useCallback(async () => {
@@ -186,11 +182,7 @@ export function ConversationContentPanel({ conversationId }: { conversationId: s
                 >
                   {selectMode && item.attachmentId && (
                     <span className="absolute left-1 top-1 z-10">
-                      <input
-                        type="checkbox"
-                        checked={selected.has(item.attachmentId)}
-                        readOnly
-                      />
+                      <input type="checkbox" checked={selected.has(item.attachmentId)} readOnly />
                     </span>
                   )}
                   <ProgressiveImage attachment={item.attachment} />
@@ -209,7 +201,9 @@ export function ConversationContentPanel({ conversationId }: { conversationId: s
                   className="w-full rounded-md border border-border bg-bg-panel px-3 py-2 text-left"
                   onClick={() => void jumpToMessage(conversationId, item.messageId)}
                 >
-                  <p className="truncate text-xs font-medium text-brand">{item.domain ?? item.url}</p>
+                  <p className="truncate text-xs font-medium text-brand">
+                    {item.domain ?? item.url}
+                  </p>
                   <p className="truncate text-[11px] text-content-faint">{item.url}</p>
                   <p className="mt-0.5 text-[10px] text-content-faint">
                     {item.senderName} · {new Date(item.createdAt).toLocaleDateString()}
@@ -232,9 +226,7 @@ export function ConversationContentPanel({ conversationId }: { conversationId: s
                     attachment={item.attachment}
                     selected={item.attachmentId ? selected.has(item.attachmentId) : false}
                     onToggleSelect={
-                      selectMode && item.attachmentId
-                        ? () => toggle(item.attachmentId!)
-                        : undefined
+                      selectMode && item.attachmentId ? () => toggle(item.attachmentId!) : undefined
                     }
                   />
                   <button

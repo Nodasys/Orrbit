@@ -1,11 +1,8 @@
-import { BrowserWindow, ipcMain, powerMonitor, type IpcMainInvokeEvent } from "electron";
+import { BrowserWindow, type IpcMainInvokeEvent, ipcMain, powerMonitor } from "electron";
 import { APP_ACTIVITY_CHANNELS, type AppActivityState } from "../ipc-channels.js";
 import type { ResourcePolicy } from "../preload/bridge-types.js";
 import { getRecoveryStatus } from "./app-recovery.js";
-import {
-  onMachineSettingsChanged,
-  readMachineSettings,
-} from "./machine-settings.js";
+import { onMachineSettingsChanged, readMachineSettings } from "./machine-settings.js";
 import { deriveResourcePolicy } from "./resource-policy.js";
 
 let systemSuspended = false;
@@ -87,11 +84,7 @@ export function registerAppActivityHandlers(): void {
   ipcMain.handle(
     APP_ACTIVITY_CHANNELS.POLICY_SET_NETWORK,
     (_event, value: { limited?: unknown; offline?: unknown }) => {
-      if (
-        !value ||
-        typeof value.limited !== "boolean" ||
-        typeof value.offline !== "boolean"
-      ) {
+      if (!value || typeof value.limited !== "boolean" || typeof value.offline !== "boolean") {
         throw new Error("Invalid resource policy network state");
       }
       limitedNetwork = value.limited;

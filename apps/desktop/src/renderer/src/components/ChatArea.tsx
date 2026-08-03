@@ -3,15 +3,12 @@ import { useTranslation } from "react-i18next";
 import { filesFromDataTransfer, isFileDrag } from "../lib/file-drag.js";
 import { useChatStore } from "../store/chat.js";
 import { ChatHeader } from "./ChatHeader.js";
-import { MessageList } from "./MessageList.js";
 import { MessageComposer } from "./MessageComposer.js";
-import { TypingIndicator } from "./TypingIndicator.js";
-import { ChannelSelectionBar } from "./messages/ChannelSelectionBar.js";
+import { MessageList } from "./MessageList.js";
 import { ChannelForwardPicker } from "./messages/ChannelForwardPicker.js";
-import {
-  ChannelFavoritesPanel,
-  ChannelPinnedPanel,
-} from "./messages/ChannelSidePanels.js";
+import { ChannelSelectionBar } from "./messages/ChannelSelectionBar.js";
+import { ChannelFavoritesPanel, ChannelPinnedPanel } from "./messages/ChannelSidePanels.js";
+import { TypingIndicator } from "./TypingIndicator.js";
 import { Icon } from "./ui/Icons.js";
 
 export function ChatArea() {
@@ -28,7 +25,7 @@ export function ChatArea() {
     dragDepth.current = 0;
     setDragOver(false);
     setIncomingFiles(null);
-  }, [activeChannelId]);
+  }, []);
 
   if (!channel) {
     return (

@@ -26,9 +26,7 @@ export async function searchInConversation(
       deletedAt: null,
       type: "text",
       searchText: { contains: query.q, mode: "insensitive" },
-      ...(member.historyCutoffAt
-        ? { createdAt: { gte: member.historyCutoffAt } }
-        : {}),
+      ...(member.historyCutoffAt ? { createdAt: { gte: member.historyCutoffAt } } : {}),
       ...(query.senderId ? { senderId: query.senderId } : {}),
       ...(query.onlyMine ? { senderId: userId } : {}),
       ...(query.repliesOnly ? { replyToMessageId: { not: null } } : {}),
@@ -87,9 +85,7 @@ export async function searchAllDm(
   if (memberships.length === 0) return { hits: [], nextCursor: null };
 
   const conversationIds = memberships.map((m) => m.conversationId);
-  const cutoffByConv = new Map(
-    memberships.map((m) => [m.conversationId, m.historyCutoffAt]),
-  );
+  const cutoffByConv = new Map(memberships.map((m) => [m.conversationId, m.historyCutoffAt]));
 
   const rows = await prisma.dmMessage.findMany({
     where: {
@@ -118,10 +114,12 @@ export async function searchAllDm(
     take: query.limit * 2,
   });
 
-  const filtered = rows.filter((row) => {
-    const cutoff = cutoffByConv.get(row.conversationId);
-    return !cutoff || row.createdAt >= cutoff;
-  }).slice(0, query.limit + 1);
+  const filtered = rows
+    .filter((row) => {
+      const cutoff = cutoffByConv.get(row.conversationId);
+      return !cutoff || row.createdAt >= cutoff;
+    })
+    .slice(0, query.limit + 1);
 
   const page = filtered.slice(0, query.limit);
   return {

@@ -1,10 +1,7 @@
 import type { CreateTeamInput, TeamDTO } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
 import { toTeamDTO } from "../../lib/mappers.js";
-import {
-  requireWorkspaceMembership,
-  requireWorkspaceUsers,
-} from "../../lib/permissions.js";
+import { requireWorkspaceMembership, requireWorkspaceUsers } from "../../lib/permissions.js";
+import { prisma } from "../../lib/prisma.js";
 
 const teamUserSelect = {
   id: true,
@@ -24,10 +21,7 @@ const teamInclude = {
   },
 } as const;
 
-export async function listTeams(
-  userId: string,
-  workspaceId: string,
-): Promise<TeamDTO[]> {
+export async function listTeams(userId: string, workspaceId: string): Promise<TeamDTO[]> {
   await requireWorkspaceMembership(userId, workspaceId);
   const teams = await prisma.team.findMany({
     where: { workspaceId, deletedAt: null },

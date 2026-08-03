@@ -1,5 +1,5 @@
-import { useToastStore } from "../../store/toast.js";
 import { cn } from "../../lib/cn.js";
+import { useToastStore } from "../../store/toast.js";
 
 export function ToastHost() {
   const toasts = useToastStore((state) => state.toasts);

@@ -2,8 +2,8 @@ import {
   type ComponentStatus,
   type DayStatus,
   type OverallStatus,
-  type StatusCapabilityId,
   STATUS_CAPABILITIES,
+  type StatusCapabilityId,
 } from "../constants/status.js";
 
 const SEVERITY: Record<ComponentStatus, number> = {
@@ -18,9 +18,7 @@ const SEVERITY: Record<ComponentStatus, number> = {
 
 export function worstComponentStatus(statuses: ComponentStatus[]): ComponentStatus {
   if (statuses.length === 0) return "unknown";
-  return statuses.reduce((worst, next) =>
-    SEVERITY[next] > SEVERITY[worst] ? next : worst,
-  );
+  return statuses.reduce((worst, next) => (SEVERITY[next] > SEVERITY[worst] ? next : worst));
 }
 
 /**
@@ -76,8 +74,17 @@ export function mapHealthToComponents(input: {
 }): Array<{ id: StatusCapabilityId; status: ComponentStatus; messageKey: string | null }> {
   const coreOk = input.applicationOk && input.dataOk;
   const messaging: ComponentStatus = coreOk ? "operational" : "unavailable";
-  const sync: ComponentStatus = !input.cacheOk && coreOk ? "delayed" : messaging === "unavailable" ? "unavailable" : "operational";
-  const search: ComponentStatus = coreOk ? (input.cacheOk ? "operational" : "degraded") : "unavailable";
+  const sync: ComponentStatus =
+    !input.cacheOk && coreOk
+      ? "delayed"
+      : messaging === "unavailable"
+        ? "unavailable"
+        : "operational";
+  const search: ComponentStatus = coreOk
+    ? input.cacheOk
+      ? "operational"
+      : "degraded"
+    : "unavailable";
   const accounts: ComponentStatus = coreOk ? "operational" : "unavailable";
   const workspaces: ComponentStatus = coreOk ? "operational" : "unavailable";
   const notifications: ComponentStatus = !input.cacheOk && coreOk ? "delayed" : messaging;

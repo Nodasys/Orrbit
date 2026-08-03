@@ -9,9 +9,7 @@ export function AccessibilityAnnouncer() {
   const announceConnection = useSettingsStore(
     (state) => state.machine?.announceConnectionChanges ?? true,
   );
-  const announceMessages = useSettingsStore(
-    (state) => state.machine?.announceNewMessages ?? false,
-  );
+  const announceMessages = useSettingsStore((state) => state.machine?.announceNewMessages ?? false);
   const [polite, setPolite] = useState("");
   const [assertive, setAssertive] = useState("");
   const lastPhase = useRef(connectionManager.getState().phase);

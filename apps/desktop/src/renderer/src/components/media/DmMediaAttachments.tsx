@@ -1,15 +1,15 @@
+import type { MediaAttachmentDTO, TemporaryPolicyDTO } from "@orrbit/shared";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { MediaAttachmentDTO, TemporaryPolicyDTO } from "@orrbit/shared";
-import { OrrbitVideoPlayer } from "./OrrbitVideoPlayer.js";
-import { downloadMediaAttachment } from "./download-media.js";
-import { useToastStore } from "../../store/toast.js";
 import { cn } from "../../lib/cn.js";
+import { useToastStore } from "../../store/toast.js";
 import { SmartImageGallery } from "../composer/SmartImageGallery.js";
-import { isVoiceLikeAttachment, VoiceMessagePlayer } from "../composer/VoiceMessagePlayer.js";
 import { ViewOnceMediaPlaceholder } from "../composer/ViewOnceMediaPlaceholder.js";
-import { ImageViewer } from "./ImageViewer.js";
+import { isVoiceLikeAttachment, VoiceMessagePlayer } from "../composer/VoiceMessagePlayer.js";
 import { AttachmentRichCard } from "./AttachmentRichCard.js";
+import { downloadMediaAttachment } from "./download-media.js";
+import { ImageViewer } from "./ImageViewer.js";
+import { OrrbitVideoPlayer } from "./OrrbitVideoPlayer.js";
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -33,18 +33,19 @@ export function DmMediaAttachments({
   const [unlocked, setUnlocked] = useState(
     !temporary || temporary.kind !== "view_once" || temporary.viewerHasOpened,
   );
-  const images = attachments.filter((item) => item.mediaCategory === "image" && !item.sendAsDocument);
-  const others = attachments.filter((item) => !(item.mediaCategory === "image" && !item.sendAsDocument));
+  const images = attachments.filter(
+    (item) => item.mediaCategory === "image" && !item.sendAsDocument,
+  );
+  const others = attachments.filter(
+    (item) => !(item.mediaCategory === "image" && !item.sendAsDocument),
+  );
 
   if (attachments.length === 0) return null;
 
   if (temporary && temporary.kind === "view_once" && !unlocked) {
     return (
       <div className="mt-2">
-        <ViewOnceMediaPlaceholder
-          policy={temporary}
-          onOpened={() => setUnlocked(true)}
-        />
+        <ViewOnceMediaPlaceholder policy={temporary} onOpened={() => setUnlocked(true)} />
       </div>
     );
   }
@@ -113,7 +114,9 @@ function MediaFileCard({
     <div
       className={cn(
         "flex items-center gap-3 rounded-md border px-3 py-2",
-        invert ? "border-white/20 bg-white/10 text-white" : "border-border bg-bg-panel text-content",
+        invert
+          ? "border-white/20 bg-white/10 text-white"
+          : "border-border bg-bg-panel text-content",
       )}
     >
       <div className="min-w-0 flex-1">
@@ -138,4 +141,3 @@ function MediaFileCard({
     </div>
   );
 }
-

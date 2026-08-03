@@ -1,15 +1,12 @@
 import {
-  hasWorkspacePermission as sharedHasWorkspacePermission,
   roleAtLeast,
+  hasWorkspacePermission as sharedHasWorkspacePermission,
   type WorkspaceRoleName,
 } from "@orrbit/shared";
-import { prisma } from "./prisma.js";
 import { ForbiddenError, NotFoundError } from "./errors.js";
+import { permissionValue, resolvePermissionDocuments } from "./permission-resolution.js";
+import { prisma } from "./prisma.js";
 import { redis } from "./redis.js";
-import {
-  permissionValue,
-  resolvePermissionDocuments,
-} from "./permission-resolution.js";
 
 /**
  * Central server-side permission helpers. Every sensitive action funnels
@@ -189,11 +186,7 @@ export async function requireCanManageMember(
   workspaceId: string,
   targetRole: WorkspaceRoleName,
 ): Promise<void> {
-  const actor = await requireWorkspacePermission(
-    actorId,
-    workspaceId,
-    "manage.members",
-  );
+  const actor = await requireWorkspacePermission(actorId, workspaceId, "manage.members");
   if (!roleAtLeast(actor.role, "owner") && roleAtLeast(targetRole, actor.role)) {
     throw new ForbiddenError("You cannot manage an equal or higher workspace role");
   }
@@ -240,10 +233,7 @@ export async function requireConversationAccess(
     throw new NotFoundError("Conversation not found");
   }
 
-  const membership = await requireWorkspaceMembership(
-    userId,
-    conversation.workspaceId,
-  );
+  const membership = await requireWorkspaceMembership(userId, conversation.workspaceId);
   return {
     conversationId: conversation.id,
     workspaceId: conversation.workspaceId,

@@ -1,15 +1,15 @@
-import { create } from "zustand";
 import type { Login2faInput, LoginInput, RegisterInput, UserDTO } from "@orrbit/shared";
-import { api, ApiError } from "../lib/api.js";
-import { connectionManager } from "../lib/connection-manager.js";
-import type { OrrbitSession } from "../types.js";
+import { create } from "zustand";
+import { useCommandBindingsStore } from "../commands/bindings-store.js";
 import i18n from "../i18n/index.js";
+import { ApiError, api } from "../lib/api.js";
+import { connectionManager } from "../lib/connection-manager.js";
+import { eraseFeatureFlagCache, resetFeatureFlags } from "../lib/feature-flags.js";
 import { offlineAccountId } from "../lib/offline-account.js";
 import { outbox } from "../lib/outbox.js";
-import { syncManager } from "../lib/sync-manager.js";
-import { eraseFeatureFlagCache, resetFeatureFlags } from "../lib/feature-flags.js";
-import { useCommandBindingsStore } from "../commands/bindings-store.js";
 import { withStartupTimeout } from "../lib/startup-control.js";
+import { syncManager } from "../lib/sync-manager.js";
+import type { OrrbitSession } from "../types.js";
 
 type AuthStatus = "loading" | "authenticated" | "unauthenticated";
 

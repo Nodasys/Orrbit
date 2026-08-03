@@ -1,10 +1,10 @@
 import type { LifecycleJob } from "@prisma/client";
 import { Prisma } from "@prisma/client";
-import { prisma } from "../../lib/prisma.js";
 import { toEncryptedMessageFields } from "../../lib/message-crypto.js";
-import { applyRetention } from "../operations/backup.service.js";
+import { prisma } from "../../lib/prisma.js";
 import { runMediaCleanup } from "../media/cleanup.service.js";
 import { getStorageAdapter } from "../media/storage/index.js";
+import { applyRetention } from "../operations/backup.service.js";
 import {
   completeLifecycleJob,
   enqueueLifecycleJob,
@@ -55,7 +55,9 @@ export async function processRetentionPhase(job: LifecycleJob): Promise<void> {
       });
       for (const row of rows) {
         if (row.storageKey) {
-          await getStorageAdapter().deleteObject(row.storageKey).catch(() => undefined);
+          await getStorageAdapter()
+            .deleteObject(row.storageKey)
+            .catch(() => undefined);
         }
       }
       if (rows.length) {
@@ -252,8 +254,7 @@ export async function processRetentionPhase(job: LifecycleJob): Promise<void> {
     await completeLifecycleJob(job.id, {
       result: "completed",
       deletedBackups,
-      operationalLogs:
-        "External application logs use the deployment log retention setting",
+      operationalLogs: "External application logs use the deployment log retention setting",
     });
   }
 }

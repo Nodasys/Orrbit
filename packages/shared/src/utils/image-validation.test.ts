@@ -99,10 +99,7 @@ describe("image validation", () => {
   });
 
   test("rejects extremely large decoded dimensions", () => {
-    const failure = validateImageDimensions(
-      { width: 9000, height: 9000 },
-      AVATAR_IMAGE_PRESET,
-    );
+    const failure = validateImageDimensions({ width: 9000, height: 9000 }, AVATAR_IMAGE_PRESET);
     assert.equal(failure?.code, "too_big_dimensions");
   });
 

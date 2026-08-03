@@ -1,9 +1,9 @@
-import type { FastifyInstance } from "fastify";
 import { workspaceIdParamSchema } from "@orrbit/shared";
-import { authenticate, requireUser } from "../../middlewares/authenticate.js";
+import type { FastifyInstance } from "fastify";
 import { loadInstanceAuthSubject } from "../../lib/instance-authorization.js";
 import { requireWorkspaceMembership } from "../../lib/permissions.js";
 import { getInstalledVersion } from "../../lib/version.js";
+import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import { clientDescriptorFromHeaders } from "../compatibility/compatibility.service.js";
 import { getFeatureFlagSnapshot } from "./feature-flag.service.js";
 

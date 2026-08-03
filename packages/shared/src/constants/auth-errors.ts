@@ -11,5 +11,4 @@ export const AUTH_ERROR_CODES = {
   REGISTRATION_OPERATION_CONFLICT: "REGISTRATION_OPERATION_CONFLICT",
 } as const;
 
-export type AuthErrorCode =
-  (typeof AUTH_ERROR_CODES)[keyof typeof AUTH_ERROR_CODES];
+export type AuthErrorCode = (typeof AUTH_ERROR_CODES)[keyof typeof AUTH_ERROR_CODES];

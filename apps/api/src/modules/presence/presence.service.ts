@@ -6,8 +6,8 @@ import type {
 } from "@orrbit/shared";
 import { computeEffectivePresence, normalizeManualPresence } from "@orrbit/shared";
 import { prisma } from "../../lib/prisma.js";
-import * as redisPresence from "../../websocket/presence.js";
 import { emitPresenceUpdated } from "../../websocket/emitter.js";
+import * as redisPresence from "../../websocket/presence.js";
 import { listPresenceViewerIds } from "../dm/privacy.resolver.js";
 
 function toPresenceDTO(input: {

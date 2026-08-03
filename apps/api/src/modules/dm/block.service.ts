@@ -1,5 +1,5 @@
-import { prisma } from "../../lib/prisma.js";
 import { BadRequestError, NotFoundError } from "../../lib/errors.js";
+import { prisma } from "../../lib/prisma.js";
 import { recordSecurityAudit } from "../../lib/security-audit.js";
 import { emitDmBlockUpdated, emitDmRelationshipUpdated } from "./dm-emitter.js";
 

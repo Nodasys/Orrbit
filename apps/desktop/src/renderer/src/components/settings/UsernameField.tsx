@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
 import type { UsernameCheckResult } from "@orrbit/shared";
 import { validateUsernameFormat } from "@orrbit/shared";
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { api } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
 import { Input } from "../ui/Input.js";
@@ -202,21 +202,24 @@ export function UsernameField({
           {statusMessage}
         </p>
       )}
-      {!serverError && result?.suggestions && result.suggestions.length > 0 && state === "unavailable" && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-content-muted">{t("security.username.suggestions")}</span>
-          {result.suggestions.map((suggestion) => (
-            <button
-              key={suggestion}
-              type="button"
-              onClick={() => onChange(suggestion)}
-              className="rounded-md border border-border bg-bg-raised px-2 py-0.5 text-xs text-brand hover:border-brand hover:bg-brand/10"
-            >
-              {suggestion}
-            </button>
-          ))}
-        </div>
-      )}
+      {!serverError &&
+        result?.suggestions &&
+        result.suggestions.length > 0 &&
+        state === "unavailable" && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs text-content-muted">{t("security.username.suggestions")}</span>
+            {result.suggestions.map((suggestion) => (
+              <button
+                key={suggestion}
+                type="button"
+                onClick={() => onChange(suggestion)}
+                className="rounded-md border border-border bg-bg-raised px-2 py-0.5 text-xs text-brand hover:border-brand hover:bg-brand/10"
+              >
+                {suggestion}
+              </button>
+            ))}
+          </div>
+        )}
     </div>
   );
 }

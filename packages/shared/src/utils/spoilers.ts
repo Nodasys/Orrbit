@@ -14,9 +14,7 @@ export function redactSpoilers(text: string, placeholder = "[spoiler]"): string 
   return redactWith(LEGACY_RE, redactWith(TAG_RE, text, placeholder), placeholder);
 }
 
-export type SpoilerSegment =
-  | { type: "text"; value: string }
-  | { type: "spoiler"; value: string };
+export type SpoilerSegment = { type: "text"; value: string } | { type: "spoiler"; value: string };
 
 type Match = { index: number; length: number; value: string };
 

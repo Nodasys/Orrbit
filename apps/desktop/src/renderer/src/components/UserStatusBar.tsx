@@ -1,11 +1,11 @@
+import type { DisplayPresenceStatus, ManualPresenceStatus, PresenceStatus } from "@orrbit/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { DisplayPresenceStatus, ManualPresenceStatus, PresenceStatus } from "@orrbit/shared";
-import { useAuthStore } from "../store/auth.js";
-import { socketManager } from "../lib/socket.js";
-import { Avatar } from "./ui/Avatar.js";
 import { cn } from "../lib/cn.js";
+import { socketManager } from "../lib/socket.js";
+import { useAuthStore } from "../store/auth.js";
 import { useUiStore } from "../store/ui.js";
+import { Avatar } from "./ui/Avatar.js";
 
 const statuses: { value: PresenceStatus; manual: ManualPresenceStatus; labelKey: string }[] = [
   { value: "online", manual: "online", labelKey: "userMenu.online" },

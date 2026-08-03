@@ -20,9 +20,7 @@ export type ComposerCommandName =
   | "redo";
 
 export function dispatchComposerCommand(name: ComposerCommandName): void {
-  window.dispatchEvent(
-    new CustomEvent(COMPOSER_COMMAND_EVENT, { detail: { name } }),
-  );
+  window.dispatchEvent(new CustomEvent(COMPOSER_COMMAND_EVENT, { detail: { name } }));
 }
 
 export function wrapMarkdown(

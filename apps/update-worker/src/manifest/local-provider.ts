@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
-import { updateManifestSchema, type UpdateChannel, type UpdateManifest } from "@orrbit/shared";
+import { type UpdateChannel, type UpdateManifest, updateManifestSchema } from "@orrbit/shared";
 import { config } from "../config.js";
-import { paths } from "../paths.js";
 import { logger } from "../logger.js";
+import { paths } from "../paths.js";
 import type { ManifestProvider } from "./provider.js";
 
 export class LocalManifestProvider implements ManifestProvider {

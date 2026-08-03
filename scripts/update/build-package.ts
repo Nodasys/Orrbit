@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { mkdir, readdir, stat } from "node:fs/promises";
-import { join, resolve, dirname } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as tar from "tar";
 

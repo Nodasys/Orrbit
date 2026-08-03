@@ -1,27 +1,27 @@
 import {
   aggregateOverallStatus,
+  type ComponentStatus,
   computeUptimePercent,
+  type DayStatus,
   dayStatusFromOverall,
   INSTANCE_PERMISSIONS,
-  mapHealthToComponents,
-  overallMessageKey,
-  STATUS_CAPABILITIES,
-  type ComponentStatus,
-  type DayStatus,
   type IncidentLifecycle,
   type MaintenanceLifecycle,
+  mapHealthToComponents,
+  overallMessageKey,
   type PublicStatusDTO,
+  STATUS_CAPABILITIES,
   type StatusCapabilityId,
   type StatusDaySummaryDTO,
   type StatusIncidentDTO,
   type StatusMaintenanceDTO,
   type StatusManagementAccessDTO,
 } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
-import { ForbiddenError, NotFoundError, BadRequestError } from "../../lib/errors.js";
+import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { hasPermission, loadInstanceAuthSubject } from "../../lib/instance-authorization.js";
-import { getSystemHealth } from "../system/system.service.js";
+import { prisma } from "../../lib/prisma.js";
 import { emitStatusUpdated } from "../../websocket/emitter.js";
+import { getSystemHealth } from "../system/system.service.js";
 
 const PLAIN_TEXT = /[<>]/g;
 
@@ -158,7 +158,11 @@ async function buildHistory(days: number): Promise<StatusDaySummaryDTO[]> {
   return out;
 }
 
-async function upsertTodaySummary(overall: ReturnType<typeof dayStatusFromOverall>, title: string | null, incidentCount: number): Promise<void> {
+async function upsertTodaySummary(
+  overall: ReturnType<typeof dayStatusFromOverall>,
+  title: string | null,
+  incidentCount: number,
+): Promise<void> {
   const date = utcDateString();
   await prisma.statusDailySummary.upsert({
     where: { date },
@@ -247,8 +251,7 @@ export async function getPublicStatus(historyDays = 30): Promise<PublicStatusDTO
     for (const cap of parseCapabilities(incident.affectedCapabilities)) {
       const current = componentMap.get(cap);
       if (!current) continue;
-      const next: ComponentStatus =
-        incident.lifecycle === "monitoring" ? "delayed" : "degraded";
+      const next: ComponentStatus = incident.lifecycle === "monitoring" ? "delayed" : "degraded";
       if (rank[next] > rank[current.status]) {
         componentMap.set(cap, {
           id: cap,
@@ -280,7 +283,8 @@ export async function getPublicStatus(historyDays = 30): Promise<PublicStatusDTO
 
   const overallStatus = aggregateOverallStatus({
     components,
-    hasActiveMaintenance: maintenanceActive || activeMaintenance.some((m) => m.lifecycle === "in_progress"),
+    hasActiveMaintenance:
+      maintenanceActive || activeMaintenance.some((m) => m.lifecycle === "in_progress"),
     hasActiveIncident: activeIncidents.length > 0,
   });
 
@@ -291,8 +295,7 @@ export async function getPublicStatus(historyDays = 30): Promise<PublicStatusDTO
   );
   const history = await buildHistory(days);
   const covered = history.filter((d) => d.hasMonitoringCoverage).length;
-  const dataCoverage =
-    covered === 0 ? "none" : covered < history.length * 0.5 ? "partial" : "full";
+  const dataCoverage = covered === 0 ? "none" : covered < history.length * 0.5 ? "partial" : "full";
 
   return {
     context,
@@ -309,7 +312,9 @@ export async function getPublicStatus(historyDays = 30): Promise<PublicStatusDTO
   };
 }
 
-export async function getStatusManagementAccess(userId: string): Promise<StatusManagementAccessDTO> {
+export async function getStatusManagementAccess(
+  userId: string,
+): Promise<StatusManagementAccessDTO> {
   const subject = await loadInstanceAuthSubject(userId);
   return {
     canViewManagement: hasPermission(subject, INSTANCE_PERMISSIONS.VIEW_STATUS_MANAGEMENT),
@@ -437,7 +442,7 @@ export async function updateMaintenance(
     data: {
       lifecycle: input.lifecycle,
       startedAt:
-        input.lifecycle === "in_progress" ? existing.startedAt ?? now : existing.startedAt,
+        input.lifecycle === "in_progress" ? (existing.startedAt ?? now) : existing.startedAt,
       completedAt:
         input.lifecycle === "completed" || input.lifecycle === "cancelled"
           ? now

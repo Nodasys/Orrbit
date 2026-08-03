@@ -14,10 +14,7 @@ export function trustedPackageUrl(input: {
       return null;
     }
     if (input.packaged && url.protocol !== "https:") return null;
-    if (
-      url.origin !== feedUrl.origin &&
-      !(input.trustedOrigins ?? []).includes(url.origin)
-    ) {
+    if (url.origin !== feedUrl.origin && !(input.trustedOrigins ?? []).includes(url.origin)) {
       return null;
     }
     if (

@@ -1,6 +1,5 @@
-import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
-import { config as loadEnv } from "dotenv";
+import { fileURLToPath } from "node:url";
 import {
   ConversationKind,
   ConversationPriority,
@@ -10,6 +9,7 @@ import {
   WorkspaceRole,
 } from "@prisma/client";
 import argon2 from "argon2";
+import { config as loadEnv } from "dotenv";
 import { toEncryptedMessageFields } from "../src/lib/message-crypto.js";
 
 function encryptedMessage(content: string) {
@@ -465,8 +465,7 @@ async function main() {
     {
       id: ids.conversations[0],
       title: "SSO login loop after identity-provider update",
-      description:
-        "Several users return to the sign-in page after authenticating.",
+      description: "Several users return to the sign-in page after authenticating.",
       kind: ConversationKind.incident,
       source: ConversationSource.email,
       status: ConversationStatus.open,
@@ -677,8 +676,7 @@ async function main() {
       conversationId: ids.conversations[0],
       authorId: maya.id,
       type: "reply" as const,
-      content:
-        "I found a stale signing key in the auth cache. Preparing a safe cache refresh now.",
+      content: "I found a stale signing key in the auth cache. Preparing a safe cache refresh now.",
       hoursAgo: 0.25,
     },
     {
@@ -704,8 +702,7 @@ async function main() {
       conversationId: ids.conversations[2],
       authorId: priya.id,
       type: "reply" as const,
-      content:
-        "The customer upgraded mid-cycle and expects the unused monthly amount as a credit.",
+      content: "The customer upgraded mid-cycle and expects the unused monthly amount as a credit.",
       hoursAgo: 8,
     },
     {
@@ -739,8 +736,7 @@ async function main() {
       conversationId: ids.conversations[4],
       authorId: jordan.id,
       type: "reply" as const,
-      content:
-        "The timeout appears when the report spans more than twelve months.",
+      content: "The timeout appears when the report spans more than twelve months.",
       hoursAgo: 12,
     },
     {
@@ -757,8 +753,7 @@ async function main() {
       conversationId: ids.conversations[5],
       authorId: user.id,
       type: "reply" as const,
-      content:
-        "We need one primary and one backup owner for every weekend rotation.",
+      content: "We need one primary and one backup owner for every weekend rotation.",
       hoursAgo: 20,
     },
     {
@@ -775,8 +770,7 @@ async function main() {
       conversationId: ids.conversations[6],
       authorId: alex.id,
       type: "reply" as const,
-      content:
-        "MFA was reset after identity verification. The account owner confirmed access.",
+      content: "MFA was reset after identity verification. The account owner confirmed access.",
       hoursAgo: 72,
     },
   ];
@@ -812,14 +806,8 @@ async function main() {
     }
   }
 
-  const [
-    teamCount,
-    labelCount,
-    folderCount,
-    conversationCount,
-    messageCount,
-    channelMessageCount,
-  ] = await Promise.all([
+  const [teamCount, labelCount, folderCount, conversationCount, messageCount, channelMessageCount] =
+    await Promise.all([
       prisma.team.count({ where: { workspaceId: workspace.id } }),
       prisma.label.count({ where: { workspaceId: workspace.id } }),
       prisma.folder.count({ where: { workspaceId: workspace.id } }),

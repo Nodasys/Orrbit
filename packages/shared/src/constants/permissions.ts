@@ -65,10 +65,7 @@ const ROLE_PERMISSIONS: Record<WorkspaceRoleName, ReadonlySet<WorkspacePermissio
   owner: new Set(Object.values(WORKSPACE_PERMISSIONS)),
 };
 
-export const ROLE_PERMISSION_LIST: Record<
-  WorkspaceRoleName,
-  WorkspacePermission[]
-> = {
+export const ROLE_PERMISSION_LIST: Record<WorkspaceRoleName, WorkspacePermission[]> = {
   owner: [...ROLE_PERMISSIONS.owner],
   admin: [...ROLE_PERMISSIONS.admin],
   member: [...ROLE_PERMISSIONS.member],
@@ -78,10 +75,7 @@ function normalizePermission(permission: string): WorkspacePermission | string {
   return LEGACY_PERMISSION_ALIASES[permission] ?? permission;
 }
 
-export function roleHasPermission(
-  role: WorkspaceRoleName,
-  permission: string,
-): boolean {
+export function roleHasPermission(role: WorkspaceRoleName, permission: string): boolean {
   const normalized = normalizePermission(permission);
   return ROLE_PERMISSIONS[role].has(normalized as WorkspacePermission);
 }

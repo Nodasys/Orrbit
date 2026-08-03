@@ -1,20 +1,16 @@
-import type {
-  ChangePasswordInput,
-  ProfileDTO,
-  UpdateProfileInput,
-} from "@orrbit/shared";
+import type { ChangePasswordInput, ProfileDTO, UpdateProfileInput } from "@orrbit/shared";
 import { Prisma } from "@prisma/client";
-import { prisma } from "../../lib/prisma.js";
 import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
   UnauthorizedError,
 } from "../../lib/errors.js";
-import { hashPassword, verifyPassword } from "../../lib/password.js";
 import { toUserDTO } from "../../lib/mappers.js";
-import { recordAuditEvent } from "./audit.service.js";
+import { hashPassword, verifyPassword } from "../../lib/password.js";
+import { prisma } from "../../lib/prisma.js";
 import { emitProfileUpdated } from "../../websocket/emitter.js";
+import { recordAuditEvent } from "./audit.service.js";
 
 export function toProfileDTO(user: {
   id: string;
@@ -114,10 +110,7 @@ export async function updateProfile(
   }
 }
 
-export async function changePassword(
-  userId: string,
-  input: ChangePasswordInput,
-): Promise<void> {
+export async function changePassword(userId: string, input: ChangePasswordInput): Promise<void> {
   const user = await requireActiveUser(userId);
   if (!(await verifyPassword(user.passwordHash, input.currentPassword))) {
     throw new UnauthorizedError("Current password is incorrect");
@@ -153,9 +146,7 @@ async function verifyDestructiveAction(userId: string, password: string) {
     select: { id: true },
   });
   if (ownedWorkspace) {
-    throw new ForbiddenError(
-      "Transfer or delete owned workspaces before changing account status",
-    );
+    throw new ForbiddenError("Transfer or delete owned workspaces before changing account status");
   }
   return user;
 }

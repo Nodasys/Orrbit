@@ -1,25 +1,22 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { useTranslation } from "react-i18next";
 import type { MediaAttachmentDTO } from "@orrbit/shared";
-import { useAuthenticatedMediaUrl } from "./useAuthenticatedMediaUrl.js";
-import {
-  claimMediaPlayback,
-  registerMediaElement,
-} from "./media-playback.js";
-import { buildMediaAttachmentMenu } from "./media-context-menu.js";
-import { openContextMenu } from "../context-menu/ContextMenu.js";
-import type { ContextMenuEntry } from "../../store/contextMenu.js";
-import { useToastStore } from "../../store/toast.js";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useDataSaver } from "../../hooks/useDataSaver.js";
 import { useInViewport } from "../../hooks/useInViewport.js";
+import { cn } from "../../lib/cn.js";
 import {
   selectAllowsMediaPlayback,
   selectAllowsMediaPreload,
   useAppActivityStore,
 } from "../../store/app-activity.js";
-import { Icon } from "../ui/Icons.js";
-import { cn } from "../../lib/cn.js";
+import type { ContextMenuEntry } from "../../store/contextMenu.js";
 import { useSettingsStore } from "../../store/settings.js";
+import { useToastStore } from "../../store/toast.js";
+import { openContextMenu } from "../context-menu/ContextMenu.js";
+import { Icon } from "../ui/Icons.js";
+import { buildMediaAttachmentMenu } from "./media-context-menu.js";
+import { claimMediaPlayback, registerMediaElement } from "./media-playback.js";
+import { useAuthenticatedMediaUrl } from "./useAuthenticatedMediaUrl.js";
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 
@@ -38,15 +35,12 @@ export function OrrbitVideoPlayer({ attachment }: { attachment: MediaAttachmentD
   const [viewportRef, inView] = useInViewport<HTMLDivElement>();
   const allowsPlayback = useAppActivityStore(selectAllowsMediaPlayback);
   const allowsPreload = useAppActivityStore(selectAllowsMediaPreload);
-  const automaticVideo = useSettingsStore(
-    (state) => state.machine?.autoDownloadVideos ?? false,
-  );
+  const automaticVideo = useSettingsStore((state) => state.machine?.autoDownloadVideos ?? false);
   const automaticLimit = useSettingsStore(
     (state) => state.machine?.maximumAutomaticDownloadBytes ?? 25 * 1024 * 1024,
   );
   const canPlay = Boolean(attachment.urls.primary || attachment.urls.original);
-  const processing =
-    attachment.status === "queued" || attachment.status === "processing";
+  const processing = attachment.status === "queued" || attachment.status === "processing";
   const [userStarted, setUserStarted] = useState(false);
   const loadMedia =
     canPlay &&
@@ -107,7 +101,7 @@ export function OrrbitVideoPlayer({ attachment }: { attachment: MediaAttachmentD
     const video = videoRef.current;
     if (!video) return;
     return registerMediaElement(video);
-  }, [url]);
+  }, []);
 
   useEffect(() => {
     return () => {

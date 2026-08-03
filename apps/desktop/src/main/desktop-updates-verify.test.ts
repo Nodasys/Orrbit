@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { describe, test, before, after } from "node:test";
+import { createHash, createSign, generateKeyPairSync } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createHash, generateKeyPairSync, createSign } from "node:crypto";
-import { verifyUpdatePackage, timingSafeEqualHex } from "./desktop-updates-verify.js";
+import { after, before, describe, test } from "node:test";
+import { timingSafeEqualHex, verifyUpdatePackage } from "./desktop-updates-verify.js";
 
 function sha256(buf: Buffer): string {
   return createHash("sha256").update(buf).digest("hex");

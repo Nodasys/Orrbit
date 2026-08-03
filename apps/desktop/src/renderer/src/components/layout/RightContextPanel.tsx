@@ -1,5 +1,5 @@
-import { useTranslation } from "react-i18next";
 import type { ConversationPriority, ConversationStatus } from "@orrbit/shared";
+import { useTranslation } from "react-i18next";
 import { useChatStore } from "../../store/chat.js";
 import { useConversationStore } from "../../store/conversations.js";
 import { useUiStore } from "../../store/ui.js";
@@ -64,9 +64,18 @@ export function RightContextPanel() {
                     t("members.emailHidden", { defaultValue: "Email hidden" })
                   }
                 />
-                <InfoRow label={t("context.phone")} value={conversation.createdBy.phone ?? t("common.notProvided")} />
-                <InfoRow label={t("context.company")} value={conversation.createdBy.company ?? t("common.notProvided")} />
-                <InfoRow label={t("context.location")} value={conversation.createdBy.location ?? t("common.notProvided")} />
+                <InfoRow
+                  label={t("context.phone")}
+                  value={conversation.createdBy.phone ?? t("common.notProvided")}
+                />
+                <InfoRow
+                  label={t("context.company")}
+                  value={conversation.createdBy.company ?? t("common.notProvided")}
+                />
+                <InfoRow
+                  label={t("context.location")}
+                  value={conversation.createdBy.location ?? t("common.notProvided")}
+                />
               </div>
               <div className="mt-3 flex gap-1.5">
                 <PlaceholderButton labelKey="context.actionEmail" />
@@ -94,7 +103,9 @@ export function RightContextPanel() {
                   className="mt-1 h-8 w-full rounded-md border border-border bg-bg-raised px-2 text-xs capitalize text-content outline-none focus:border-brand"
                 >
                   {(["open", "pending", "resolved", "archived"] as const).map((value) => (
-                    <option key={value} value={value}>{t(`status.${value}`)}</option>
+                    <option key={value} value={value}>
+                      {t(`status.${value}`)}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -107,7 +118,9 @@ export function RightContextPanel() {
                   className="mt-1 h-8 w-full rounded-md border border-border bg-bg-raised px-2 text-xs capitalize text-content outline-none focus:border-brand"
                 >
                   {(["low", "normal", "high", "urgent"] as const).map((value) => (
-                    <option key={value} value={value}>{t(`priority.${value}`)}</option>
+                    <option key={value} value={value}>
+                      {t(`priority.${value}`)}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -117,9 +130,11 @@ export function RightContextPanel() {
                   type="datetime-local"
                   disabled={mutatingWorkflow}
                   value={toLocalDateTime(conversation.dueAt)}
-                  onChange={(event) => void updateConversation(conversation.id, {
-                    dueAt: event.target.value ? new Date(event.target.value).toISOString() : null,
-                  })}
+                  onChange={(event) =>
+                    void updateConversation(conversation.id, {
+                      dueAt: event.target.value ? new Date(event.target.value).toISOString() : null,
+                    })
+                  }
                   className="mt-1 h-8 w-full rounded-md border border-border bg-bg-raised px-2 text-[11px] text-content outline-none focus:border-brand"
                 />
               </label>
@@ -147,25 +162,45 @@ export function RightContextPanel() {
               <select
                 aria-label={t("context.addLabel")}
                 value=""
-                disabled={mutatingWorkflow || labels.every((label) => conversation.labels.some((current) => current.id === label.id))}
+                disabled={
+                  mutatingWorkflow ||
+                  labels.every((label) =>
+                    conversation.labels.some((current) => current.id === label.id),
+                  )
+                }
                 onChange={(event) => {
                   if (event.target.value) void addLabel(event.target.value);
                 }}
                 className="mt-2 h-8 w-full rounded-md border border-border bg-bg-raised px-2 text-[11px] text-content outline-none focus:border-brand disabled:opacity-50"
               >
                 <option value="">{t("context.addLabel")}</option>
-                {labels.filter((label) => !conversation.labels.some((current) => current.id === label.id)).map((label) => (
-                  <option key={label.id} value={label.id}>{label.name}</option>
-                ))}
+                {labels
+                  .filter(
+                    (label) => !conversation.labels.some((current) => current.id === label.id),
+                  )
+                  .map((label) => (
+                    <option key={label.id} value={label.id}>
+                      {label.name}
+                    </option>
+                  ))}
               </select>
             </ContextSection>
 
             <ContextSection title={t("context.information")}>
               <InfoRow label={t("context.source")} value={conversation.source} />
-              <InfoRow label={t("context.channel")} value={conversation.channel?.name ?? t("common.none")} />
+              <InfoRow
+                label={t("context.channel")}
+                value={conversation.channel?.name ?? t("common.none")}
+              />
               <InfoRow label={t("context.type")} value={conversation.kind.replaceAll("_", " ")} />
-              <InfoRow label={t("context.participants")} value={String(conversation.participantCount)} />
-              <InfoRow label={t("context.privateNotes")} value={String(conversation.privateNoteCount)} />
+              <InfoRow
+                label={t("context.participants")}
+                value={String(conversation.participantCount)}
+              />
+              <InfoRow
+                label={t("context.privateNotes")}
+                value={String(conversation.privateNoteCount)}
+              />
               <InfoRow
                 label={t("context.created")}
                 value={new Date(conversation.createdAt).toLocaleDateString()}
@@ -209,7 +244,9 @@ export function RightContextPanel() {
 function ContextSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="border-b border-border p-3">
-      <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.13em] text-content-faint">{title}</h3>
+      <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.13em] text-content-faint">
+        {title}
+      </h3>
       {children}
     </section>
   );

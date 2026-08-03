@@ -1,12 +1,12 @@
+import type { MediaAttachmentDTO } from "@orrbit/shared";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { MediaAttachmentDTO } from "@orrbit/shared";
-import { downloadMediaAttachment } from "./download-media.js";
-import { useToastStore } from "../../store/toast.js";
 import { useDataSaver } from "../../hooks/useDataSaver.js";
 import { api } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
+import { useToastStore } from "../../store/toast.js";
 import { Icon } from "../ui/Icons.js";
+import { downloadMediaAttachment } from "./download-media.js";
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -31,8 +31,7 @@ export function AttachmentRichCard({
   const [expanded, setExpanded] = useState(false);
   const [excerpt, setExcerpt] = useState<string | null>(null);
   const size = attachment.optimizedSizeBytes ?? attachment.originalSizeBytes;
-  const needsConfirm =
-    prefs.confirmLargeDownloads && size >= prefs.largeDownloadThresholdBytes;
+  const needsConfirm = prefs.confirmLargeDownloads && size >= prefs.largeDownloadThresholdBytes;
 
   const download = useCallback(async () => {
     if (needsConfirm || active) {
@@ -88,7 +87,9 @@ export function AttachmentRichCard({
     <div
       className={cn(
         "rounded-md border px-3 py-2",
-        invert ? "border-white/20 bg-white/10 text-white" : "border-border bg-bg-panel text-content",
+        invert
+          ? "border-white/20 bg-white/10 text-white"
+          : "border-border bg-bg-panel text-content",
         selected && "ring-2 ring-brand",
       )}
     >
@@ -117,16 +118,17 @@ export function AttachmentRichCard({
             {attachment.pageCount ? ` · ${attachment.pageCount} pages` : ""}
             {attachment.sheetCount ? ` · ${attachment.sheetCount} sheets` : ""}
             {attachment.slideCount ? ` · ${attachment.slideCount} slides` : ""}
-            {attachment.archiveEntryCount != null
-              ? ` · ${attachment.archiveEntryCount} files`
-              : ""}
-            {attachment.hasMacros
-              ? ` · ${t("dm.macrosWarning", { defaultValue: "macros" })}`
-              : ""}
+            {attachment.archiveEntryCount != null ? ` · ${attachment.archiveEntryCount} files` : ""}
+            {attachment.hasMacros ? ` · ${t("dm.macrosWarning", { defaultValue: "macros" })}` : ""}
             {` · ${statusLabel()}`}
           </p>
           {attachment.previewExcerpt && prefs.showDocumentPreviews && !expanded && (
-            <p className={cn("mt-1 line-clamp-2 text-[11px]", invert ? "text-white/60" : "text-content-muted")}>
+            <p
+              className={cn(
+                "mt-1 line-clamp-2 text-[11px]",
+                invert ? "text-white/60" : "text-content-muted",
+              )}
+            >
               {attachment.previewExcerpt}
             </p>
           )}

@@ -1,5 +1,3 @@
-import { useEffect, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
 import type {
   ComposerCapabilitiesDTO,
   GifItemDTO,
@@ -7,33 +5,35 @@ import type {
   TemporaryPolicyInput,
   WorkspaceGifSettingsDTO,
 } from "@orrbit/shared";
-import { LIMITS, isBlankMessageContent } from "@orrbit/shared";
+import { isBlankMessageContent, LIMITS } from "@orrbit/shared";
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { OfflineAttachmentPlaceholder } from "../../../preload/bridge-types.js";
+import { useComposerAttachments } from "../hooks/useComposerAttachments.js";
 import { api } from "../lib/api.js";
-import { useChatStore } from "../store/chat.js";
-import { useAuthStore } from "../store/auth.js";
+import { filesFromClipboard, shouldHandlePasteAsFiles } from "../lib/clipboard-files.js";
+import { cn } from "../lib/cn.js";
+import { canSendMessages } from "../lib/connection-send-policy.js";
+import { composerSendButtonClass, composerShellClass } from "../lib/fieldStyles.js";
+import { filesFromDataTransfer, isFileDrag } from "../lib/file-drag.js";
 import { offlineAccountId } from "../lib/offline-account.js";
 import { outbox } from "../lib/outbox.js";
-import { canSendMessages } from "../lib/connection-send-policy.js";
+import { socketManager } from "../lib/socket.js";
+import { useAuthStore } from "../store/auth.js";
+import { useChatStore } from "../store/chat.js";
 import { useConnectionStore } from "../store/connection.js";
 import { useMessageUiStore } from "../store/messageUi.js";
 import { useThreadStore } from "../store/thread.js";
-import { socketManager } from "../lib/socket.js";
-import { composerShellClass, composerSendButtonClass } from "../lib/fieldStyles.js";
-import { MentionComposer, type MentionComposerHandle } from "./messages/MentionComposer.js";
-import { GifPicker } from "./messages/GifMessage.js";
-import { EmojiPickerPopover } from "./messages/EmojiPicker.js";
-import { cn } from "../lib/cn.js";
-import { Icon } from "./ui/Icons.js";
-import { filesFromDataTransfer, isFileDrag } from "../lib/file-drag.js";
-import { filesFromClipboard, shouldHandlePasteAsFiles } from "../lib/clipboard-files.js";
-import { useComposerAttachments } from "../hooks/useComposerAttachments.js";
 import { ComposerAttachmentTray } from "./composer/ComposerAttachmentTray.js";
+import { ComposerMoreItem, ComposerMoreMenu } from "./composer/ComposerMoreMenu.js";
 import { DropOverlay } from "./composer/DropOverlay.js";
-import { VoiceRecorder } from "./composer/VoiceRecorder.js";
 import { ScheduleMessagePopover } from "./composer/ScheduleMessagePopover.js";
 import { TemporaryMessagePicker } from "./composer/TemporaryMessagePicker.js";
-import { ComposerMoreItem, ComposerMoreMenu } from "./composer/ComposerMoreMenu.js";
-import type { OfflineAttachmentPlaceholder } from "../../../preload/bridge-types.js";
+import { VoiceRecorder } from "./composer/VoiceRecorder.js";
+import { EmojiPickerPopover } from "./messages/EmojiPicker.js";
+import { GifPicker } from "./messages/GifMessage.js";
+import { MentionComposer, type MentionComposerHandle } from "./messages/MentionComposer.js";
+import { Icon } from "./ui/Icons.js";
 
 const EMPTY_QUOTE_IDS: string[] = [];
 const EMPTY_MESSAGES: MessageDTO[] = [];
@@ -70,9 +70,7 @@ export function MessageComposer({
   const channels = useChatStore((s) => s.channels);
   const connectionPhase = useConnectionStore((s) => s.phase);
   const apiReachable = useConnectionStore((s) => s.apiReachable);
-  const accountId = useAuthStore((s) =>
-    s.user ? offlineAccountId(s.user.id) : null,
-  );
+  const accountId = useAuthStore((s) => (s.user ? offlineAccountId(s.user.id) : null));
   const canSend = canSendMessages(connectionPhase, apiReachable);
   const composerBlocked = disabled;
   const attachmentsBlocked = disabled || !canSend;
@@ -104,8 +102,7 @@ export function MessageComposer({
     { blocked: attachmentsBlocked, capabilities },
   );
 
-  const gifsEnabled =
-    gifSettings?.gifsEnabled !== false && gifSettings?.provider !== "disabled";
+  const gifsEnabled = gifSettings?.gifsEnabled !== false && gifSettings?.provider !== "disabled";
   const activeReply =
     !threadRootMessageId && replyTarget?.channelId === channelId ? replyTarget : null;
 
@@ -135,9 +132,7 @@ export function MessageComposer({
     stopTyping();
     if (accountId) {
       void window.orrbit.offline.load(accountId).then((state) => {
-        const local = state.drafts.find(
-          (item) => item.key === `channel:${channelId}:${draftKey}`,
-        );
+        const local = state.drafts.find((item) => item.key === `channel:${channelId}:${draftKey}`);
         if (
           local &&
           (local.content ||
@@ -158,9 +153,7 @@ export function MessageComposer({
           setScheduleTz(local.scheduleTimezone ?? "");
           setQuoteTargets(channelId, local.quotedMessageIds ?? []);
           if (local.replyToMessageId && !threadRootMessageId) {
-            const reply = messages.find(
-              (item) => item.id === local.replyToMessageId,
-            );
+            const reply = messages.find((item) => item.id === local.replyToMessageId);
             setReplyTarget(
               reply
                 ? {
@@ -181,12 +174,8 @@ export function MessageComposer({
                   },
             );
           }
-          const ids = new Set(
-            local.attachmentPlaceholders?.map((item) => item.id) ?? [],
-          );
-          setDeferredFiles(
-            state.attachments.filter((item) => ids.has(item.id)),
-          );
+          const ids = new Set(local.attachmentPlaceholders?.map((item) => item.id) ?? []);
+          setDeferredFiles(state.attachments.filter((item) => ids.has(item.id)));
         }
       });
     }
@@ -198,7 +187,16 @@ export function MessageComposer({
         }
       })
       .catch(() => undefined);
-  }, [accountId, channelId, draftKey]);
+  }, [
+    accountId,
+    channelId,
+    draftKey,
+    setQuoteTargets,
+    threadRootMessageId,
+    messages.find,
+    stopTyping,
+    setReplyTarget,
+  ]);
 
   useEffect(() => {
     if (!activeWorkspaceId) {
@@ -220,7 +218,7 @@ export function MessageComposer({
     if (capabilities?.dragDropUploadsEnabled !== false) {
       void handleFiles(batch);
     }
-  }, [incomingFiles]);
+  }, [incomingFiles, onIncomingFilesConsumed, handleFiles, capabilities?.dragDropUploadsEnabled]);
 
   useEffect(() => {
     if (skipNextDraftSave.current) {
@@ -319,7 +317,8 @@ export function MessageComposer({
       isBlankMessageContent(trimmed) &&
       attachments.readyAttachments.length === 0 &&
       deferredFiles.length === 0
-    ) return;
+    )
+      return;
     if (composerBlocked || attachments.hasUploading) return;
     if (attachments.hasFailed) return;
 
@@ -328,7 +327,9 @@ export function MessageComposer({
       void api
         .createScheduledMessage({
           channelId,
-          content: isBlankMessageContent(trimmed) ? "" : trimmed.slice(0, LIMITS.MESSAGE_MAX_LENGTH),
+          content: isBlankMessageContent(trimmed)
+            ? ""
+            : trimmed.slice(0, LIMITS.MESSAGE_MAX_LENGTH),
           parentId: threadRootMessageId ?? null,
           replyToMessageId: activeReply?.messageId ?? null,
           quotedMessageIds: quoteIds,
@@ -361,11 +362,10 @@ export function MessageComposer({
         isBlankMessageContent(trimmed) &&
         attachments.readyAttachments.length === 0 &&
         deferredFiles.length === 0
-      ) return;
+      )
+        return;
       sendThreadReply(channelId, threadRootMessageId, {
-        content: isBlankMessageContent(trimmed)
-          ? ""
-          : trimmed.slice(0, LIMITS.MESSAGE_MAX_LENGTH),
+        content: isBlankMessageContent(trimmed) ? "" : trimmed.slice(0, LIMITS.MESSAGE_MAX_LENGTH),
         mentionedUserIds: payload.mentionedUserIds,
         mentionedChannelIds: payload.mentionedChannelIds,
         attachmentIds: attachments.attachmentIds,
@@ -442,8 +442,11 @@ export function MessageComposer({
         const hasFolder = Array.from(event.dataTransfer.items ?? []).some(
           (item) =>
             "webkitGetAsEntry" in item &&
-            (item as DataTransferItem & { webkitGetAsEntry?: () => { isDirectory?: boolean } | null })
-              .webkitGetAsEntry?.()?.isDirectory,
+            (
+              item as DataTransferItem & {
+                webkitGetAsEntry?: () => { isDirectory?: boolean } | null;
+              }
+            ).webkitGetAsEntry?.()?.isDirectory,
         );
         if (hasFolder) {
           return;
@@ -537,9 +540,7 @@ export function MessageComposer({
                   if (accountId) {
                     void window.orrbit.offline.deleteFile(accountId, file.id);
                   }
-                  setDeferredFiles((items) =>
-                    items.filter((item) => item.id !== file.id),
-                  );
+                  setDeferredFiles((items) => items.filter((item) => item.id !== file.id));
                 }}
               >
                 {t("common.cancel")}
@@ -631,9 +632,7 @@ export function MessageComposer({
             disabled={!gifsEnabled}
             onClick={() => setGifOpen(true)}
           />
-          <div
-            onMouseDown={(event) => event.preventDefault()}
-          >
+          <div onMouseDown={(event) => event.preventDefault()}>
             <ComposerMoreItem
               icon={<Icon name="eyeOff" size={14} />}
               label={t("message.spoiler", { defaultValue: "Spoiler" })}

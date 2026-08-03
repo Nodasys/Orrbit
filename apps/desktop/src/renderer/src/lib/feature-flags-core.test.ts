@@ -16,8 +16,5 @@ const snapshot: FeatureFlagSnapshotDTO = {
 test("authenticated feature snapshots expire to safe defaults", () => {
   assert.equal(isFeatureSnapshotUsable(snapshot, now), true);
   assert.equal(isFeatureSnapshotUsable(snapshot, Date.parse(snapshot.expiresAt)), false);
-  assert.equal(
-    isFeatureSnapshotUsable({ ...snapshot, issuedAt: "invalid" }, now),
-    false,
-  );
+  assert.equal(isFeatureSnapshotUsable({ ...snapshot, issuedAt: "invalid" }, now), false);
 });

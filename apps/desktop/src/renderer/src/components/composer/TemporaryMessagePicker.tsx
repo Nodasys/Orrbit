@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
 import {
   TEMPORARY_DURATION_PRESETS_SEC,
   type TemporaryPolicyInput,
   type TemporaryPolicyKind,
 } from "@orrbit/shared";
-import { Icon } from "../ui/Icons.js";
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
+import { Icon } from "../ui/Icons.js";
 
 function labelFor(
   value: TemporaryPolicyInput | null,

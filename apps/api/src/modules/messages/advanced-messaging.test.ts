@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
-  LIMITS,
   excerptForSnapshot,
   forwardChannelMessagesSchema,
+  LIMITS,
   messageSendPayloadSchema,
   redactSpoilers,
 } from "@orrbit/shared";

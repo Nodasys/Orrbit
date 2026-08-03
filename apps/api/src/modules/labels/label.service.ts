@@ -1,12 +1,9 @@
 import type { CreateLabelInput, LabelDTO } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
 import { toLabelDTO } from "../../lib/mappers.js";
 import { requireWorkspaceMembership } from "../../lib/permissions.js";
+import { prisma } from "../../lib/prisma.js";
 
-export async function listLabels(
-  userId: string,
-  workspaceId: string,
-): Promise<LabelDTO[]> {
+export async function listLabels(userId: string, workspaceId: string): Promise<LabelDTO[]> {
   await requireWorkspaceMembership(userId, workspaceId);
   const labels = await prisma.label.findMany({
     where: { workspaceId, deletedAt: null },

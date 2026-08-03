@@ -1,16 +1,19 @@
-import type { FastifyInstance } from "fastify";
 import {
   CLIENT_CAPABILITIES,
   confirmSyncCursorSchema,
   syncEventsQuerySchema,
   syncScopeParamsSchema,
 } from "@orrbit/shared";
-import { authenticate, requireUser } from "../../middlewares/authenticate.js";
-import * as sync from "./sync.service.js";
-import { assertClientCapability, clientDescriptorFromHeaders } from "../compatibility/compatibility.service.js";
-import { isFeatureEnabled } from "../feature-flags/feature-flag.service.js";
-import { getInstalledVersion } from "../../lib/version.js";
+import type { FastifyInstance } from "fastify";
 import { ServiceUnavailableError } from "../../lib/errors.js";
+import { getInstalledVersion } from "../../lib/version.js";
+import { authenticate, requireUser } from "../../middlewares/authenticate.js";
+import {
+  assertClientCapability,
+  clientDescriptorFromHeaders,
+} from "../compatibility/compatibility.service.js";
+import { isFeatureEnabled } from "../feature-flags/feature-flag.service.js";
+import * as sync from "./sync.service.js";
 
 export async function syncRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", authenticate);

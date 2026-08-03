@@ -1,5 +1,5 @@
-import { useTranslation } from "react-i18next";
 import type { ManualPresenceStatus } from "@orrbit/shared";
+import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
 import { PresenceDot } from "./PresenceDot.js";
 

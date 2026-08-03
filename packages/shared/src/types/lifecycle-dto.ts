@@ -1,9 +1,4 @@
-export type LifecycleJobStatus =
-  | "queued"
-  | "processing"
-  | "completed"
-  | "failed"
-  | "cancelled";
+export type LifecycleJobStatus = "queued" | "processing" | "completed" | "failed" | "cancelled";
 
 export interface LifecycleJobDTO {
   id: string;

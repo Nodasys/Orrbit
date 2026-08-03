@@ -4,10 +4,10 @@ import type {
   ConversationContentQuery,
   MediaCategory,
 } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
-import { ForbiddenError, NotFoundError } from "../../lib/errors.js";
-import { toMediaAttachmentDTO } from "./media-mapper.js";
 import { publicBaseUrl } from "../../config/env.js";
+import { ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { prisma } from "../../lib/prisma.js";
+import { toMediaAttachmentDTO } from "./media-mapper.js";
 
 async function assertDmMember(userId: string, conversationId: string): Promise<void> {
   const member = await prisma.dmMember.findFirst({
@@ -146,7 +146,11 @@ export async function listConversationContent(
       senderId: link.dmMessage?.senderId ?? link.channelMessage?.authorId ?? null,
       senderName:
         link.dmMessage?.sender.displayName ?? link.channelMessage?.author.displayName ?? null,
-      createdAt: (link.dmMessage?.createdAt ?? link.channelMessage?.createdAt ?? link.createdAt).toISOString(),
+      createdAt: (
+        link.dmMessage?.createdAt ??
+        link.channelMessage?.createdAt ??
+        link.createdAt
+      ).toISOString(),
       mediaCategory: att.mediaCategory,
       filename: att.originalFilename,
       mimeType: att.detectedMimeType,
@@ -162,7 +166,7 @@ export async function listConversationContent(
       isSpoiler: link.isSpoiler,
       thumbnailUrl: link.isSpoiler
         ? null
-        : dto.urls.thumbnail ?? dto.urls.poster ?? dto.urls.preview ?? null,
+        : (dto.urls.thumbnail ?? dto.urls.poster ?? dto.urls.preview ?? null),
       attachment: dto,
     });
   }
@@ -171,8 +175,7 @@ export async function listConversationContent(
   return {
     tab: query.tab,
     items,
-    nextCursor:
-      links.length > take && last ? encodeCursor(last.createdAt, last.id) : null,
+    nextCursor: links.length > take && last ? encodeCursor(last.createdAt, last.id) : null,
   };
 }
 
@@ -246,9 +249,7 @@ async function listLinks(
       tab: "links",
       items: items.slice(0, take),
       nextCursor:
-        messages.length > take && lastMsg
-          ? encodeCursor(lastMsg.createdAt, lastMsg.id)
-          : null,
+        messages.length > take && lastMsg ? encodeCursor(lastMsg.createdAt, lastMsg.id) : null,
     };
   }
 

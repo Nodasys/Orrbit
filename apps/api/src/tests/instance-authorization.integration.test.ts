@@ -1,14 +1,20 @@
 import assert from "node:assert/strict";
 import { before, describe, test } from "node:test";
-import { prisma } from "../lib/prisma.js";
-import { hashPassword } from "../lib/password.js";
-import { checkUsernameAvailability } from "../modules/auth/username.service.js";
-import { bootstrapInstanceAuthorization } from "../modules/instance-admin/instance-roles.seed.js";
-import * as installationService from "../modules/installation/installation.service.js";
-import { assignRolesToUser, getMyInstancePermissions } from "../modules/instance-admin/instance-role.service.js";
-import { createInstanceMember, listInstanceMembers } from "../modules/instance-admin/instance-member.service.js";
 import { BUILTIN_INSTANCE_ROLE_KEYS, INSTANCE_PERMISSIONS } from "@orrbit/shared";
 import { ForbiddenError } from "../lib/errors.js";
+import { hashPassword } from "../lib/password.js";
+import { prisma } from "../lib/prisma.js";
+import { checkUsernameAvailability } from "../modules/auth/username.service.js";
+import * as installationService from "../modules/installation/installation.service.js";
+import {
+  createInstanceMember,
+  listInstanceMembers,
+} from "../modules/instance-admin/instance-member.service.js";
+import {
+  assignRolesToUser,
+  getMyInstancePermissions,
+} from "../modules/instance-admin/instance-role.service.js";
+import { bootstrapInstanceAuthorization } from "../modules/instance-admin/instance-roles.seed.js";
 import { assertDestructiveTestDatabase } from "./destructive-test-database.js";
 
 assertDestructiveTestDatabase();
@@ -21,14 +27,16 @@ function testSuffix() {
 }
 
 function testUsername(prefix: string, suffix: string): string {
-  const safe = suffix.replace(/[^a-z0-9]/gi, "").toLowerCase().slice(0, 12);
+  const safe = suffix
+    .replace(/[^a-z0-9]/gi, "")
+    .toLowerCase()
+    .slice(0, 12);
   return `${prefix}${safe}`.slice(0, 20);
 }
 
 function metadata(suffix: string) {
   ipCounter += 1;
-  const bucket =
-    suffix.split("").reduce((sum, char) => sum + char.charCodeAt(0), 0) % 200;
+  const bucket = suffix.split("").reduce((sum, char) => sum + char.charCodeAt(0), 0) % 200;
   return {
     name: "test",
     ipAddress: `10.${bucket + 1}.${ipCounter % 250}.${ipCounter}`,
@@ -38,7 +46,10 @@ function metadata(suffix: string) {
 
 async function resetInstallationRow(): Promise<void> {
   await prisma.installationSession.deleteMany({});
-  await prisma.user.updateMany({ where: { isInstanceOwner: true }, data: { isInstanceOwner: false } });
+  await prisma.user.updateMany({
+    where: { isInstanceOwner: true },
+    data: { isInstanceOwner: false },
+  });
   await prisma.installation.updateMany({
     data: {
       state: "not_started",

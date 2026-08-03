@@ -1,5 +1,5 @@
-import { create } from "zustand";
 import type { CompactProfileDTO, FullProfileDTO } from "@orrbit/shared";
+import { create } from "zustand";
 import { api } from "../lib/api.js";
 import { useChatStore } from "./chat.js";
 

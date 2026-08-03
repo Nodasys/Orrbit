@@ -1,6 +1,6 @@
-import { fileTypeFromBuffer } from "file-type";
 import type { MediaCategory } from "@orrbit/shared";
 import { MEDIA_BLOCKED_EXTENSIONS } from "@orrbit/shared";
+import { fileTypeFromBuffer } from "file-type";
 
 const EXT_TO_CATEGORY: Record<string, MediaCategory> = {
   jpg: "image",
@@ -126,7 +126,9 @@ export function isBlockedExtension(ext: string): boolean {
 }
 
 export function categoryFromMimeOrExt(mime: string, ext: string): MediaCategory {
-  return MIME_TO_CATEGORY[mime] ?? EXT_TO_CATEGORY[ext] ?? (TEXT_LIKE.has(ext) ? "document" : "other");
+  return (
+    MIME_TO_CATEGORY[mime] ?? EXT_TO_CATEGORY[ext] ?? (TEXT_LIKE.has(ext) ? "document" : "other")
+  );
 }
 
 /** MediaRecorder audio-only webm is often sniffed as video/webm — force voice when hinted. */

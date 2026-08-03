@@ -1,6 +1,6 @@
+import type { AttachmentSearchFilter, AttachmentSearchHitDTO } from "@orrbit/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { AttachmentSearchFilter, AttachmentSearchHitDTO } from "@orrbit/shared";
 import { api } from "../../lib/api.js";
 import { Button } from "../ui/Button.js";
 import { Spinner } from "../ui/Spinner.js";

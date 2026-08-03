@@ -19,7 +19,6 @@ import {
   WindowsBackgroundSection,
 } from "./sections/ApplicationSections.js";
 import { ApplicationUpdatesSection } from "./sections/ApplicationUpdatesSection.js";
-import { KeyboardShortcutsSection } from "./sections/KeyboardShortcutsSection.js";
 import {
   AboutSection,
   ActivityHistorySection,
@@ -39,14 +38,13 @@ import {
   TermsOfServiceSection,
   ThirdPartyNoticesSection,
 } from "./sections/DataSupportSections.js";
+import { KeyboardShortcutsSection } from "./sections/KeyboardShortcutsSection.js";
 import { WorkspacesSection } from "./sections/WorkspaceSections.js";
 
 function UnknownSection({ sectionId }: { sectionId: string }) {
   const item = findSettingsNavItem(sectionId);
   return (
-    <p className="text-sm text-content-muted">
-      Section not found: {item?.labelKey ?? sectionId}
-    </p>
+    <p className="text-sm text-content-muted">Section not found: {item?.labelKey ?? sectionId}</p>
   );
 }
 

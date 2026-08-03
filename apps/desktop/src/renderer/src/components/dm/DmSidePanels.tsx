@@ -1,6 +1,6 @@
+import type { DmPinnedMessageDTO, DmSavedMessageDTO } from "@orrbit/shared";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { DmPinnedMessageDTO, DmSavedMessageDTO } from "@orrbit/shared";
 import { api } from "../../lib/api.js";
 import { useDmStore } from "../../store/dm.js";
 import { Button } from "../ui/Button.js";

@@ -120,5 +120,4 @@ export const SOCKET_EVENTS = {
   FEATURE_FLAGS_CHANGED: "features:changed",
 } as const;
 
-export type SocketEventName =
-  (typeof SOCKET_EVENTS)[keyof typeof SOCKET_EVENTS];
+export type SocketEventName = (typeof SOCKET_EVENTS)[keyof typeof SOCKET_EVENTS];

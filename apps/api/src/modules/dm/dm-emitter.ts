@@ -5,8 +5,8 @@ import type {
   DmMessageDTO,
   DmRequestDTO,
   DmTypingDTO,
+  ProfileRelationshipState,
 } from "@orrbit/shared";
-import type { ProfileRelationshipState } from "@orrbit/shared";
 import { SOCKET_EVENTS } from "@orrbit/shared";
 import { getIO } from "../../websocket/emitter.js";
 

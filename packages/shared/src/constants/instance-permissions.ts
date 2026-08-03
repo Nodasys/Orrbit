@@ -34,8 +34,7 @@ export const INSTANCE_PERMISSIONS = {
   TRANSFER_OWNERSHIP: "transfer.ownership",
 } as const;
 
-export type InstancePermission =
-  (typeof INSTANCE_PERMISSIONS)[keyof typeof INSTANCE_PERMISSIONS];
+export type InstancePermission = (typeof INSTANCE_PERMISSIONS)[keyof typeof INSTANCE_PERMISSIONS];
 
 export const ALL_INSTANCE_PERMISSIONS = Object.values(INSTANCE_PERMISSIONS);
 
@@ -136,7 +135,8 @@ export const INSTANCE_PERMISSION_LABEL_KEYS: Record<InstancePermission, string> 
   [INSTANCE_PERMISSIONS.VIEW_INSTANCE]: "instancePermissions.items.viewInstance",
   [INSTANCE_PERMISSIONS.MANAGE_INSTANCE]: "instancePermissions.items.manageInstance",
   [INSTANCE_PERMISSIONS.MANAGE_GENERAL_SETTINGS]: "instancePermissions.items.manageGeneralSettings",
-  [INSTANCE_PERMISSIONS.MANAGE_ADVANCED_SETTINGS]: "instancePermissions.items.manageAdvancedSettings",
+  [INSTANCE_PERMISSIONS.MANAGE_ADVANCED_SETTINGS]:
+    "instancePermissions.items.manageAdvancedSettings",
   [INSTANCE_PERMISSIONS.MANAGE_NETWORK_SETTINGS]: "instancePermissions.items.manageNetworkSettings",
   [INSTANCE_PERMISSIONS.MANAGE_STORAGE_SETTINGS]: "instancePermissions.items.manageStorageSettings",
   [INSTANCE_PERMISSIONS.MANAGE_BACKUPS]: "instancePermissions.items.manageBackups",
@@ -145,7 +145,8 @@ export const INSTANCE_PERMISSION_LABEL_KEYS: Record<InstancePermission, string> 
   [INSTANCE_PERMISSIONS.GENERATE_DIAGNOSTICS]: "instancePermissions.items.generateDiagnostics",
   [INSTANCE_PERMISSIONS.VIEW_STATUS_MANAGEMENT]: "instancePermissions.items.viewStatusManagement",
   [INSTANCE_PERMISSIONS.MANAGE_STATUS_INCIDENTS]: "instancePermissions.items.manageStatusIncidents",
-  [INSTANCE_PERMISSIONS.MANAGE_STATUS_MAINTENANCE]: "instancePermissions.items.manageStatusMaintenance",
+  [INSTANCE_PERMISSIONS.MANAGE_STATUS_MAINTENANCE]:
+    "instancePermissions.items.manageStatusMaintenance",
   [INSTANCE_PERMISSIONS.VIEW_USERS]: "instancePermissions.items.viewUsers",
   [INSTANCE_PERMISSIONS.INVITE_USERS]: "instancePermissions.items.inviteUsers",
   [INSTANCE_PERMISSIONS.CREATE_USERS]: "instancePermissions.items.createUsers",

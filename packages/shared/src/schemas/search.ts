@@ -17,19 +17,20 @@ export const workspaceSearchQuerySchema = z.object({
 
 export type WorkspaceSearchQuery = z.infer<typeof workspaceSearchQuerySchema>;
 
-export const createGifMessageSchema = z.object({
-  provider: z.enum(["internal", "giphy", "custom"]),
-  providerGifId: z.string().max(128).optional(),
-  internalGifId: z.string().uuid().optional(),
-  title: z.string().max(200).nullable().optional(),
-  originalUrl: z.string().url().max(2000),
-  previewUrl: z.string().url().max(2000),
-  width: z.number().int().positive().max(4000).nullable().optional(),
-  height: z.number().int().positive().max(4000).nullable().optional(),
-  parentId: z.string().uuid().nullable().optional(),
-}).refine(
-  (value) => Boolean(value.providerGifId || value.internalGifId),
-  { message: "Either providerGifId or internalGifId is required" },
-);
+export const createGifMessageSchema = z
+  .object({
+    provider: z.enum(["internal", "giphy", "custom"]),
+    providerGifId: z.string().max(128).optional(),
+    internalGifId: z.string().uuid().optional(),
+    title: z.string().max(200).nullable().optional(),
+    originalUrl: z.string().url().max(2000),
+    previewUrl: z.string().url().max(2000),
+    width: z.number().int().positive().max(4000).nullable().optional(),
+    height: z.number().int().positive().max(4000).nullable().optional(),
+    parentId: z.string().uuid().nullable().optional(),
+  })
+  .refine((value) => Boolean(value.providerGifId || value.internalGifId), {
+    message: "Either providerGifId or internalGifId is required",
+  });
 
 export type CreateGifMessageInput = z.infer<typeof createGifMessageSchema>;

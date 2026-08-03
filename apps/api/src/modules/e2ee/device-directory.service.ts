@@ -1,10 +1,7 @@
-import type {
-  CryptographicDeviceDirectoryDTO,
-  CryptographicDeviceDTO,
-} from "@orrbit/shared";
+import type { CryptographicDeviceDirectoryDTO, CryptographicDeviceDTO } from "@orrbit/shared";
 import { Prisma } from "@prisma/client";
-import { prisma } from "../../lib/prisma.js";
 import { ConflictError, NotFoundError } from "../../lib/errors.js";
+import { prisma } from "../../lib/prisma.js";
 import { recordSecurityAudit } from "../../lib/security-audit.js";
 
 const deviceSelect = {
@@ -96,39 +93,37 @@ export async function registerFoundationDevice(
   input: { displayName: string; platform: string },
   createdFromSessionId?: string,
 ): Promise<CryptographicDeviceDirectoryDTO> {
-  const device = await serializableTransaction(
-    async (tx) => {
-      const user = await tx.user.update({
-        where: { id: userId },
-        data: { cryptographicDeviceDirectoryVersion: { increment: 1 } },
-        select: { cryptographicDeviceDirectoryVersion: true },
-      });
-      const created = await tx.cryptographicDevice.create({
-        data: {
-          userId,
-          createdFromSessionId,
-          displayName: input.displayName,
-          platform: input.platform,
+  const device = await serializableTransaction(async (tx) => {
+    const user = await tx.user.update({
+      where: { id: userId },
+      data: { cryptographicDeviceDirectoryVersion: { increment: 1 } },
+      select: { cryptographicDeviceDirectoryVersion: true },
+    });
+    const created = await tx.cryptographicDevice.create({
+      data: {
+        userId,
+        createdFromSessionId,
+        displayName: input.displayName,
+        platform: input.platform,
+        state: "INCOMPLETE",
+        directoryVersion: user.cryptographicDeviceDirectoryVersion,
+      },
+      select: deviceSelect,
+    });
+    await tx.cryptographicDeviceDirectoryEvent.create({
+      data: {
+        userId,
+        deviceId: created.id,
+        version: user.cryptographicDeviceDirectoryVersion,
+        action: "cryptographic_device.registered",
+        metadata: {
           state: "INCOMPLETE",
-          directoryVersion: user.cryptographicDeviceDirectoryVersion,
+          platform: input.platform,
         },
-        select: deviceSelect,
-      });
-      await tx.cryptographicDeviceDirectoryEvent.create({
-        data: {
-          userId,
-          deviceId: created.id,
-          version: user.cryptographicDeviceDirectoryVersion,
-          action: "cryptographic_device.registered",
-          metadata: {
-            state: "INCOMPLETE",
-            platform: input.platform,
-          },
-        },
-      });
-      return created;
-    },
-  );
+      },
+    });
+    return created;
+  });
   await recordSecurityAudit({
     userId,
     action: "cryptographic_device.registered",
@@ -145,42 +140,40 @@ export async function revokeCryptographicDevice(
   userId: string,
   deviceId: string,
 ): Promise<CryptographicDeviceDirectoryDTO> {
-  const changed = await serializableTransaction(
-    async (tx) => {
-      const device = await tx.cryptographicDevice.findFirst({
-        where: { id: deviceId, userId },
-        select: { state: true },
-      });
-      if (!device) throw new NotFoundError("Cryptographic device not found");
-      if (device.state === "REVOKED") {
-        throw new ConflictError("Cryptographic device is already revoked");
-      }
-      const user = await tx.user.update({
-        where: { id: userId },
-        data: { cryptographicDeviceDirectoryVersion: { increment: 1 } },
-        select: { cryptographicDeviceDirectoryVersion: true },
-      });
-      const updated = await tx.cryptographicDevice.update({
-        where: { id: deviceId },
-        data: {
-          state: "REVOKED",
-          revokedAt: new Date(),
-          directoryVersion: user.cryptographicDeviceDirectoryVersion,
-        },
-        select: deviceSelect,
-      });
-      await tx.cryptographicDeviceDirectoryEvent.create({
-        data: {
-          userId,
-          deviceId,
-          version: user.cryptographicDeviceDirectoryVersion,
-          action: "cryptographic_device.revoked",
-          metadata: { previousState: device.state },
-        },
-      });
-      return updated;
-    },
-  );
+  const changed = await serializableTransaction(async (tx) => {
+    const device = await tx.cryptographicDevice.findFirst({
+      where: { id: deviceId, userId },
+      select: { state: true },
+    });
+    if (!device) throw new NotFoundError("Cryptographic device not found");
+    if (device.state === "REVOKED") {
+      throw new ConflictError("Cryptographic device is already revoked");
+    }
+    const user = await tx.user.update({
+      where: { id: userId },
+      data: { cryptographicDeviceDirectoryVersion: { increment: 1 } },
+      select: { cryptographicDeviceDirectoryVersion: true },
+    });
+    const updated = await tx.cryptographicDevice.update({
+      where: { id: deviceId },
+      data: {
+        state: "REVOKED",
+        revokedAt: new Date(),
+        directoryVersion: user.cryptographicDeviceDirectoryVersion,
+      },
+      select: deviceSelect,
+    });
+    await tx.cryptographicDeviceDirectoryEvent.create({
+      data: {
+        userId,
+        deviceId,
+        version: user.cryptographicDeviceDirectoryVersion,
+        action: "cryptographic_device.revoked",
+        metadata: { previousState: device.state },
+      },
+    });
+    return updated;
+  });
   await recordSecurityAudit({
     userId,
     action: "cryptographic_device.revoked",

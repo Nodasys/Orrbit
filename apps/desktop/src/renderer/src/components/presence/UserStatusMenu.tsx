@@ -1,16 +1,16 @@
+import type { DisplayPresenceStatus } from "@orrbit/shared";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { DisplayPresenceStatus } from "@orrbit/shared";
+import { buildPersonalContextMenu } from "../../lib/contextMenus.js";
 import { useAuthStore } from "../../store/auth.js";
 import { useChatStore } from "../../store/chat.js";
+import { usePresenceStore } from "../../store/presence.js";
 import { useUiStore } from "../../store/ui.js";
+import { openContextMenu } from "../context-menu/ContextMenu.js";
+import { useWorkspaceProfileName } from "../layout/LayoutOverlays.js";
 import { Avatar } from "../ui/Avatar.js";
 import { PresenceDot, presenceLabelKey } from "./PresenceDot.js";
 import { StatusSelector } from "./StatusSelector.js";
-import { openContextMenu } from "../context-menu/ContextMenu.js";
-import { buildPersonalContextMenu } from "../../lib/contextMenus.js";
-import { useWorkspaceProfileName } from "../layout/LayoutOverlays.js";
-import { usePresenceStore } from "../../store/presence.js";
 
 export function UserStatusMenu() {
   const { t } = useTranslation();
@@ -19,9 +19,7 @@ export function UserStatusMenu() {
   const menuOpen = useUiStore((s) => s.userMenuOpen);
   const setMenuOpen = useUiStore((s) => s.setUserMenuOpen);
   const displayName = useWorkspaceProfileName();
-  const liveEffectiveStatus = useChatStore((s) =>
-    user ? s.presence[user.id] : undefined,
-  );
+  const liveEffectiveStatus = useChatStore((s) => (user ? s.presence[user.id] : undefined));
   const manualStatus = usePresenceStore((s) => s.manualStatus);
   const loading = !usePresenceStore((s) => s.loaded);
   const saving = usePresenceStore((s) => s.saving);
@@ -44,9 +42,7 @@ export function UserStatusMenu() {
   };
 
   const statusLabel =
-    manualStatus === "invisible"
-      ? t("presence.invisible")
-      : t(presenceLabelKey(displayStatus));
+    manualStatus === "invisible" ? t("presence.invisible") : t(presenceLabelKey(displayStatus));
 
   return (
     <div className="relative border-t border-border bg-bg-panel px-2 py-2">
@@ -63,16 +59,11 @@ export function UserStatusMenu() {
               <PresenceDot status={displayStatus} size={8} title={statusLabel} />
               {t("presence.setStatus")}
             </span>
-            <span className="text-[10px] text-content-faint">
-              {loading ? "…" : statusLabel}
-            </span>
+            <span className="text-[10px] text-content-faint">{loading ? "…" : statusLabel}</span>
           </button>
           {statusMenuOpen && (
             <div className="mt-1 border-t border-border pt-1">
-              <StatusSelector
-                value={manualStatus}
-                onChange={(next) => void selectStatus(next)}
-              />
+              <StatusSelector value={manualStatus} onChange={(next) => void selectStatus(next)} />
             </div>
           )}
           <div className="my-1 border-t border-border" />

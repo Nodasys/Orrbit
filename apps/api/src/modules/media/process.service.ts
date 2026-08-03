@@ -1,22 +1,20 @@
 import type { MediaCategory, MediaJobType } from "@prisma/client";
-import { prisma } from "../../lib/prisma.js";
 import { env } from "../../config/env.js";
-import { storeBlob, releaseBlob } from "./blob.service.js";
-import { getStorageAdapter } from "./storage/index.js";
-import { processImageBuffer, rasterizeSvg } from "./processors/image.js";
-import { processVideoBuffer } from "./processors/video.js";
-import { processAudioBuffer } from "./processors/audio.js";
-import { inspectPdf } from "./processors/document.js";
+import { BadRequestError, NotFoundError } from "../../lib/errors.js";
+import { prisma } from "../../lib/prisma.js";
+import { getInstalledVersion } from "../../lib/version.js";
+import { isFeatureEnabled } from "../feature-flags/feature-flag.service.js";
+import { releaseBlob, storeBlob } from "./blob.service.js";
 import { completeJob, deferJob, failJob, updateJobProgress } from "./job-queue.js";
 import { emitMediaAttachmentUpdated } from "./media-emitter.js";
 import { toMediaAttachmentDTO } from "./media-mapper.js";
-import { BadRequestError, NotFoundError } from "../../lib/errors.js";
-import { isFeatureEnabled } from "../feature-flags/feature-flag.service.js";
-import { getInstalledVersion } from "../../lib/version.js";
+import { processAudioBuffer } from "./processors/audio.js";
+import { inspectPdf } from "./processors/document.js";
+import { processImageBuffer, rasterizeSvg } from "./processors/image.js";
+import { processVideoBuffer } from "./processors/video.js";
+import { getStorageAdapter } from "./storage/index.js";
 
-function categoryStorage(
-  category: MediaCategory,
-): "images" | "videos" | "audio" | "documents" {
+function categoryStorage(category: MediaCategory): "images" | "videos" | "audio" | "documents" {
   if (category === "image") return "images";
   if (category === "video") return "videos";
   if (category === "audio" || category === "voice") return "audio";
@@ -147,7 +145,7 @@ export async function runMediaJob(jobId: string): Promise<void> {
           thumbnailBlobId: thumbnail.id,
           previewBlobId: preview.id,
           fullscreenBlobId: fullscreenId,
-          originalBlobId: keepOriginal ? attachment.originalBlobId ?? sourceBlobId : null,
+          originalBlobId: keepOriginal ? (attachment.originalBlobId ?? sourceBlobId) : null,
           detectedMimeType: processed.primary.mimeType,
           fileExtension: processed.primary.ext,
           optimizedSizeBytes: primary.sizeBytes,
@@ -314,7 +312,10 @@ async function notifyAttachment(attachmentId: string): Promise<void> {
   );
 }
 
-export async function retryAttachmentProcessing(attachmentId: string, userId: string): Promise<void> {
+export async function retryAttachmentProcessing(
+  attachmentId: string,
+  userId: string,
+): Promise<void> {
   const attachment = await prisma.mediaAttachment.findFirst({
     where: {
       id: attachmentId,

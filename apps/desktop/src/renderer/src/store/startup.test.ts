@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { InstanceBootstrapDTO } from "@orrbit/shared";
-import { resolveDeepLinkRoute } from "../lib/startup-routing.js";
 import { isLocalInstanceAddress, isLoopbackInstanceAddress } from "../lib/instance-probe.js";
+import { resolveDeepLinkRoute } from "../lib/startup-routing.js";
 
 const bootstrap: InstanceBootstrapDTO = {
   product: "orrbit",

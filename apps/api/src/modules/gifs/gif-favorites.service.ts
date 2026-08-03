@@ -1,8 +1,8 @@
 import type { GifFavoriteDTO, GifItemDTO } from "@orrbit/shared";
 import { WORKSPACE_PERMISSIONS } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
 import { NotFoundError } from "../../lib/errors.js";
 import { requireWorkspacePermission } from "../../lib/permissions.js";
+import { prisma } from "../../lib/prisma.js";
 import { gifItemFromFavorite } from "./gif-settings.service.js";
 
 export async function listGifFavorites(

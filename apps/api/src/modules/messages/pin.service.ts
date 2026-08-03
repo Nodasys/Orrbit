@@ -1,9 +1,9 @@
 import type { ChannelPinnedMessageDTO } from "@orrbit/shared";
 import { redactSpoilers } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
 import { NotFoundError } from "../../lib/errors.js";
-import { requireChannelAccess } from "../../lib/permissions.js";
 import { decryptMessageContent } from "../../lib/message-crypto.js";
+import { requireChannelAccess } from "../../lib/permissions.js";
+import { prisma } from "../../lib/prisma.js";
 import { emitMessagePinUpdated } from "../../websocket/emitter.js";
 
 function previewOf(message: {

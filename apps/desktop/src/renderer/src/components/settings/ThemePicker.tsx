@@ -2,8 +2,8 @@ import { useTranslation } from "react-i18next";
 import type { AppearanceMode } from "../../../../preload/bridge-types.js";
 import { cn } from "../../lib/cn.js";
 import {
-  THEME_DEFINITIONS,
   getThemeTokens,
+  THEME_DEFINITIONS,
   type ThemeId,
   type ThemeTokens,
 } from "../../lib/themes.js";
@@ -54,7 +54,10 @@ function PreviewMini({ tokens, label }: { tokens: ThemeTokens; label: string }) 
           >
             #general
           </div>
-          <div className="px-1 text-[7px] leading-tight" style={{ color: rgb(tokens.contentMuted) }}>
+          <div
+            className="px-1 text-[7px] leading-tight"
+            style={{ color: rgb(tokens.contentMuted) }}
+          >
             #random
           </div>
           <div
@@ -63,7 +66,10 @@ function PreviewMini({ tokens, label }: { tokens: ThemeTokens; label: string }) 
           />
         </div>
         <div className="flex min-w-0 flex-1 flex-col p-1.5" style={{ background: rgb(tokens.bg) }}>
-          <div className="mb-1 text-[7px] leading-tight" style={{ color: rgb(tokens.contentMuted) }}>
+          <div
+            className="mb-1 text-[7px] leading-tight"
+            style={{ color: rgb(tokens.contentMuted) }}
+          >
             {label}
           </div>
           <div
@@ -108,8 +114,7 @@ export function ThemePicker({
 }) {
   const { t } = useTranslation();
   const prefersDark =
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-color-scheme: dark)").matches;
+    typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches;
 
   const options: Array<{ id: ThemeId; labelKey: string; label: string }> = [
     SYSTEM_OPTION,

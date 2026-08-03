@@ -1,15 +1,15 @@
 import { create } from "zustand";
+import type { ResourcePolicy } from "../../../preload/bridge-types.js";
+import { pauseAllMediaPlayback } from "../components/media/media-playback.js";
 import {
+  type AppActivityState,
   allowsDecorativeVisualWork,
   allowsMediaPlayback,
   allowsMediaPreload,
   allowsNonessentialPolling,
   isAppFocused,
   isAppOccluded,
-  type AppActivityState,
 } from "../lib/app-activity.js";
-import { pauseAllMediaPlayback } from "../components/media/media-playback.js";
-import type { ResourcePolicy } from "../../../preload/bridge-types.js";
 import { connectionManager } from "../lib/connection-manager.js";
 import { setTransferConcurrency } from "../lib/transfer-scheduler.js";
 

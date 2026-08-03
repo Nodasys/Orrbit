@@ -1,15 +1,14 @@
 import { DM_LIMITS, type DmRequestDTO } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
 import { ForbiddenError, NotFoundError } from "../../lib/errors.js";
-import { toDmUserSummary } from "./dm-mapper.js";
-import { previewFromEncrypted } from "./dm-mapper.js";
+import { prisma } from "../../lib/prisma.js";
+import { blockUser } from "./block.service.js";
+import { getConversation } from "./conversation.service.js";
 import {
   emitDmConversationUpdated,
   emitDmRequestAccepted,
   emitDmRequestDeclined,
 } from "./dm-emitter.js";
-import { getConversation } from "./conversation.service.js";
-import { blockUser } from "./block.service.js";
+import { previewFromEncrypted, toDmUserSummary } from "./dm-mapper.js";
 
 export async function listMessageRequests(userId: string): Promise<DmRequestDTO[]> {
   const rows = await prisma.dmMessageRequest.findMany({
@@ -108,18 +107,13 @@ export async function acceptMessageRequest(
   return dto;
 }
 
-export async function declineMessageRequest(
-  userId: string,
-  requestId: string,
-): Promise<void> {
+export async function declineMessageRequest(userId: string, requestId: string): Promise<void> {
   const request = await prisma.dmMessageRequest.findUnique({ where: { id: requestId } });
   if (!request || request.toUserId !== userId) {
     throw new NotFoundError("Message request not found");
   }
 
-  const cooldownUntil = new Date(
-    Date.now() + DM_LIMITS.REQUEST_COOLDOWN_HOURS * 60 * 60 * 1000,
-  );
+  const cooldownUntil = new Date(Date.now() + DM_LIMITS.REQUEST_COOLDOWN_HOURS * 60 * 60 * 1000);
 
   await prisma.dmMessageRequest.update({
     where: { id: requestId },

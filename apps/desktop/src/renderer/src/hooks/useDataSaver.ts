@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
 import type { DataSaverMode, DataSaverPreferencesDTO, MediaVariantKind } from "@orrbit/shared";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api.js";
 import { getResourcePolicy } from "../store/app-activity.js";
 
@@ -67,7 +67,7 @@ export function resolveDataSaverActive(mode: DataSaverMode): boolean {
 
 export function useDataSaver() {
   const [prefs, setPrefs] = useState<DataSaverPreferencesDTO>(cached ?? DEFAULTS);
-  const [tick, setTick] = useState(0);
+  const [_tick, setTick] = useState(0);
 
   useEffect(() => {
     const onChange = () => {
@@ -85,7 +85,7 @@ export function useDataSaver() {
     () => resolveDataSaverActive(prefs.mode),
     // tick forces recompute when Network Information hints change rarely; prefs.mode is primary
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [prefs.mode, tick],
+    [prefs.mode],
   );
 
   const preferredVariant = (overrideFull = false): MediaVariantKind => {

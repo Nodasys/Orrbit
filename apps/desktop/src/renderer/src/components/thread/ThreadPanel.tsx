@@ -1,12 +1,12 @@
-import { useTranslation } from "react-i18next";
 import type { MessageDTO } from "@orrbit/shared";
-import { MessageItem } from "../MessageItem.js";
-import { MessageComposer } from "../MessageComposer.js";
-import { Spinner } from "../ui/Spinner.js";
-import { useThreadStore } from "../../store/thread.js";
-import { useChatStore } from "../../store/chat.js";
+import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../../store/auth.js";
+import { useChatStore } from "../../store/chat.js";
+import { useThreadStore } from "../../store/thread.js";
+import { MessageComposer } from "../MessageComposer.js";
+import { MessageItem } from "../MessageItem.js";
 import { Icon } from "../ui/Icons.js";
+import { Spinner } from "../ui/Spinner.js";
 
 const EMPTY_REPLIES: MessageDTO[] = [];
 
@@ -23,8 +23,8 @@ export function ThreadPanel() {
   const sending = useThreadStore((s) => s.sendingReply);
   const error = useThreadStore((s) => s.error);
   const closeThread = useThreadStore((s) => s.closeThread);
-  const channel = useChatStore((s) =>
-    s.channels.find((item) => item.id === rootMessage?.channelId) ?? null,
+  const channel = useChatStore(
+    (s) => s.channels.find((item) => item.id === rootMessage?.channelId) ?? null,
   );
   const currentUserId = useAuthStore((s) => s.user?.id ?? null);
 
@@ -35,9 +35,7 @@ export function ThreadPanel() {
       <div className="flex h-11 shrink-0 items-center justify-between border-b border-border px-3">
         <div className="min-w-0">
           <p className="truncate text-xs font-semibold text-content">{t("message.thread")}</p>
-          {channel && (
-            <p className="truncate text-[11px] text-content-faint">#{channel.name}</p>
-          )}
+          {channel && <p className="truncate text-[11px] text-content-faint">#{channel.name}</p>}
         </div>
         <button
           type="button"
@@ -76,15 +74,9 @@ export function ThreadPanel() {
           <MessageItem
             key={message.id}
             message={message}
-            showHeader={
-              index === 0 ||
-              replies[index - 1]?.author.id !== message.author.id
-            }
+            showHeader={index === 0 || replies[index - 1]?.author.id !== message.author.id}
             isOwn={message.author.id === currentUserId}
-            groupStart={
-              index === 0 ||
-              replies[index - 1]?.author.id !== message.author.id
-            }
+            groupStart={index === 0 || replies[index - 1]?.author.id !== message.author.id}
             inThread
           />
         ))}

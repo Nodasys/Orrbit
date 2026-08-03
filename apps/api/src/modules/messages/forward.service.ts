@@ -1,16 +1,12 @@
-import {
-  type ForwardChannelMessagesInput,
-  type MessageDTO,
-  redactSpoilers,
-} from "@orrbit/shared";
+import { type ForwardChannelMessagesInput, type MessageDTO, redactSpoilers } from "@orrbit/shared";
 import { env } from "../../config/env.js";
-import { decryptMessageContent, toEncryptedMessageFields } from "../../lib/message-crypto.js";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
-import { prisma } from "../../lib/prisma.js";
+import { decryptMessageContent, toEncryptedMessageFields } from "../../lib/message-crypto.js";
 import { requireChannelAccess } from "../../lib/permissions.js";
+import { prisma } from "../../lib/prisma.js";
+import { emitMessageNew } from "../../websocket/emitter.js";
 import { mentionMessageSelect } from "./mention.service.js";
 import { finalizeMessageDto } from "./message.service.js";
-import { emitMessageNew } from "../../websocket/emitter.js";
 
 export async function forwardChannelMessages(
   userId: string,
@@ -20,7 +16,9 @@ export async function forwardChannelMessages(
     throw new ForbiddenError("Forwarding is disabled");
   }
   if (input.messageIds.length > env.CHANNEL_MULTI_SELECT_LIMIT) {
-    throw new BadRequestError(`Cannot forward more than ${env.CHANNEL_MULTI_SELECT_LIMIT} messages`);
+    throw new BadRequestError(
+      `Cannot forward more than ${env.CHANNEL_MULTI_SELECT_LIMIT} messages`,
+    );
   }
 
   const sources = [];

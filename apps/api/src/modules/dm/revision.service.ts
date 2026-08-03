@@ -1,7 +1,7 @@
 import type { DmMessageRevisionDTO } from "@orrbit/shared";
 import { env } from "../../config/env.js";
-import { decryptMessageContent } from "../../lib/message-crypto.js";
 import { ForbiddenError } from "../../lib/errors.js";
+import { decryptMessageContent } from "../../lib/message-crypto.js";
 import { prisma } from "../../lib/prisma.js";
 import { requireDmMessageAccess } from "./dm-access.js";
 import { toDmUserSummary } from "./dm-mapper.js";
@@ -18,8 +18,7 @@ export async function listRevisions(
 
   if (env.DM_EDIT_HISTORY_VISIBILITY === "author_admins") {
     const isAuthor = message.senderId === userId;
-    const isGroupAdmin =
-      message.conversation.type === "GROUP" && member.role === "OWNER";
+    const isGroupAdmin = message.conversation.type === "GROUP" && member.role === "OWNER";
     if (!isAuthor && !isGroupAdmin) {
       throw new ForbiddenError("You cannot view edit history for this message");
     }

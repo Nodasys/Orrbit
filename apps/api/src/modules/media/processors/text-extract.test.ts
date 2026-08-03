@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildStoreZip } from "./zip-reader.js";
 import {
-  extractPlainText,
   extractPdfText,
-  normalizeExtractedText,
+  extractPlainText,
   inspectArchiveMeta,
+  normalizeExtractedText,
 } from "./text-extract.js";
+import { buildStoreZip } from "./zip-reader.js";
 
 describe("text extraction", () => {
   it("normalizes control characters", () => {
@@ -34,7 +34,10 @@ describe("text extraction", () => {
     );
     const result = extractPdfText(pdf);
     assert.equal(result.extractor, "pdf-embedded");
-    assert.match(result.previewExcerpt + result.segments.map((s) => s.content).join(""), /Hello Orrbit/);
+    assert.match(
+      result.previewExcerpt + result.segments.map((s) => s.content).join(""),
+      /Hello Orrbit/,
+    );
   });
 
   it("lists archive entries safely", () => {

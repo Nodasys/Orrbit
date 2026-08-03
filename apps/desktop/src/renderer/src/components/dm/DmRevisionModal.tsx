@@ -1,9 +1,9 @@
+import type { DmMessageRevisionDTO } from "@orrbit/shared";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { DmMessageRevisionDTO } from "@orrbit/shared";
 import { api } from "../../lib/api.js";
-import { Spinner } from "../ui/Spinner.js";
 import { Button } from "../ui/Button.js";
+import { Spinner } from "../ui/Spinner.js";
 
 export function DmRevisionModal({
   messageId,

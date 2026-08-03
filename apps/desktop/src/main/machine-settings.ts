@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { app, BrowserWindow, session, type IpcMain } from "electron";
+import { app, BrowserWindow, type IpcMain, session } from "electron";
 import { MACHINE_CHANNELS } from "../ipc-channels.js";
 import type { AppMetadata, MachineSettings } from "../preload/bridge-types.js";
 
@@ -198,10 +198,7 @@ export function sanitizeMachineSettings(value: unknown): MachineSettings {
       candidate.announceConnectionChanges,
       defaults.announceConnectionChanges,
     ),
-    adaptiveResourceUsage: asBool(
-      candidate.adaptiveResourceUsage,
-      defaults.adaptiveResourceUsage,
-    ),
+    adaptiveResourceUsage: asBool(candidate.adaptiveResourceUsage, defaults.adaptiveResourceUsage),
     reduceDataOnLimitedConnections: asBool(
       candidate.reduceDataOnLimitedConnections,
       defaults.reduceDataOnLimitedConnections,
@@ -218,15 +215,11 @@ export function sanitizeMachineSettings(value: unknown): MachineSettings {
     autoDownloadVideos: asBool(candidate.autoDownloadVideos, defaults.autoDownloadVideos),
     autoDownloadFiles: asBool(candidate.autoDownloadFiles, defaults.autoDownloadFiles),
     maximumAutomaticDownloadBytes: clamp(
-      Number(candidate.maximumAutomaticDownloadBytes) ||
-        defaults.maximumAutomaticDownloadBytes,
+      Number(candidate.maximumAutomaticDownloadBytes) || defaults.maximumAutomaticDownloadBytes,
       1024 * 1024,
       1024 * 1024 * 1024,
     ),
-    globalShortcutEnabled: asBool(
-      candidate.globalShortcutEnabled,
-      defaults.globalShortcutEnabled,
-    ),
+    globalShortcutEnabled: asBool(candidate.globalShortcutEnabled, defaults.globalShortcutEnabled),
     globalShortcutAccelerator:
       typeof candidate.globalShortcutAccelerator === "string"
         ? candidate.globalShortcutAccelerator.slice(0, 80)
@@ -257,10 +250,7 @@ export function sanitizeMachineSettings(value: unknown): MachineSettings {
       candidate.videoQuality === "720p" || candidate.videoQuality === "1080p"
         ? candidate.videoQuality
         : "auto",
-    hardwareAcceleration: asBool(
-      candidate.hardwareAcceleration,
-      defaults.hardwareAcceleration,
-    ),
+    hardwareAcceleration: asBool(candidate.hardwareAcceleration, defaults.hardwareAcceleration),
     developerMode: asBool(candidate.developerMode, defaults.developerMode),
     masterSoundEnabled: asBool(candidate.masterSoundEnabled, defaults.masterSoundEnabled),
     messageSoundEnabled: asBool(candidate.messageSoundEnabled, defaults.messageSoundEnabled),
@@ -287,8 +277,7 @@ export function sanitizeMachineSettings(value: unknown): MachineSettings {
       defaults.showRecentSystemConversations,
     ),
     notificationPrivacy:
-      candidate.notificationPrivacy === "sender" ||
-      candidate.notificationPrivacy === "generic"
+      candidate.notificationPrivacy === "sender" || candidate.notificationPrivacy === "generic"
         ? candidate.notificationPrivacy
         : "preview",
     notificationPauseUntil:
@@ -297,18 +286,13 @@ export function sanitizeMachineSettings(value: unknown): MachineSettings {
         Number.isFinite(Date.parse(candidate.notificationPauseUntil)))
         ? candidate.notificationPauseUntil
         : null,
-    trayExplanationShown: asBool(
-      candidate.trayExplanationShown,
-      defaults.trayExplanationShown,
-    ),
+    trayExplanationShown: asBool(candidate.trayExplanationShown, defaults.trayExplanationShown),
   };
 }
 
 export async function readMachineSettings(): Promise<MachineSettings> {
   try {
-    const settings = sanitizeMachineSettings(
-      JSON.parse(await readFile(SETTINGS_FILE(), "utf8")),
-    );
+    const settings = sanitizeMachineSettings(JSON.parse(await readFile(SETTINGS_FILE(), "utf8")));
     developerModeCache = settings.developerMode;
     return settings;
   } catch {
@@ -330,7 +314,10 @@ async function persist(settings: MachineSettings): Promise<void> {
 }
 
 function queueWrite(settings: MachineSettings): Promise<void> {
-  writeQueue = writeQueue.then(() => persist(settings), () => persist(settings));
+  writeQueue = writeQueue.then(
+    () => persist(settings),
+    () => persist(settings),
+  );
   return writeQueue;
 }
 
@@ -366,18 +353,15 @@ export async function updateMachineSettings(
 
 export function registerMachineSettingsHandlers(ipcMain: IpcMain): void {
   ipcMain.handle(MACHINE_CHANNELS.GET, () => readMachineSettings());
-  ipcMain.handle(
-    MACHINE_CHANNELS.SET,
-    async (_event, patch: Partial<MachineSettings>) => {
-      const current = await readMachineSettings();
-      const next = await updateMachineSettings(patch);
-      if (current.developerMode && !next.developerMode) {
-        const { closeAllDevTools } = await import("./devtools.js");
-        closeAllDevTools();
-      }
-      return next;
-    },
-  );
+  ipcMain.handle(MACHINE_CHANNELS.SET, async (_event, patch: Partial<MachineSettings>) => {
+    const current = await readMachineSettings();
+    const next = await updateMachineSettings(patch);
+    if (current.developerMode && !next.developerMode) {
+      const { closeAllDevTools } = await import("./devtools.js");
+      closeAllDevTools();
+    }
+    return next;
+  });
   ipcMain.handle(MACHINE_CHANNELS.RESET, async () => {
     const next = { ...DEFAULT_MACHINE_SETTINGS };
     developerModeCache = next.developerMode;

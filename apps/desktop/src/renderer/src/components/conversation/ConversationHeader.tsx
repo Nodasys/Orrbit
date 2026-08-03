@@ -1,10 +1,10 @@
-import { useTranslation } from "react-i18next";
 import type { ConversationDTO, ConversationPriority, ConversationStatus } from "@orrbit/shared";
+import { useTranslation } from "react-i18next";
 import { useConversationStore } from "../../store/conversations.js";
 import { useUiStore } from "../../store/ui.js";
 import { AssignmentSelect } from "../ui/AssignmentSelect.js";
-import { Icon } from "../ui/Icons.js";
 import { PriorityBadge, StatusBadge } from "../ui/ConversationBadges.js";
+import { Icon } from "../ui/Icons.js";
 
 export function ConversationHeader({ conversation }: { conversation: ConversationDTO }) {
   const { t } = useTranslation();
@@ -25,11 +25,17 @@ export function ConversationHeader({ conversation }: { conversation: Conversatio
           <PriorityBadge priority={conversation.priority} />
         </div>
         <p className="mt-0.5 truncate text-[10px] text-content-faint">
-          {conversation.channel?.name ?? conversation.source} · {t("conversations.participantsCount", { count: conversation.participantCount })}
+          {conversation.channel?.name ?? conversation.source} ·{" "}
+          {t("conversations.participantsCount", { count: conversation.participantCount })}
         </p>
       </div>
       <div className="app-no-drag hidden w-40 lg:block">
-        <AssignmentSelect assignment={conversation.assignment} teams={teams} disabled={busy} onChange={(value) => void assign(value)} />
+        <AssignmentSelect
+          assignment={conversation.assignment}
+          teams={teams}
+          disabled={busy}
+          onChange={(value) => void assign(value)}
+        />
       </div>
       <select
         aria-label={t("conversations.priorityLabel")}
@@ -39,10 +45,15 @@ export function ConversationHeader({ conversation }: { conversation: Conversatio
         className="app-no-drag hidden h-8 rounded-md border border-border bg-bg-raised px-2 text-[11px] capitalize text-content outline-none hover:border-content-faint md:block"
       >
         {(["low", "normal", "high", "urgent"] as const).map((priority) => (
-          <option key={priority} value={priority}>{t(`priority.${priority}`)}</option>
+          <option key={priority} value={priority}>
+            {t(`priority.${priority}`)}
+          </option>
         ))}
       </select>
-      <div className="app-no-drag flex rounded-md border border-border bg-bg-raised p-0.5" aria-label={t("conversations.statusLabel")}>
+      <div
+        className="app-no-drag flex rounded-md border border-border bg-bg-raised p-0.5"
+        aria-label={t("conversations.statusLabel")}
+      >
         {(["open", "pending", "resolved"] as ConversationStatus[]).map((status) => (
           <button
             key={status}

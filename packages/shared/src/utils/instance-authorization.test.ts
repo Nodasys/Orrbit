@@ -3,11 +3,11 @@ import { describe, test } from "node:test";
 import {
   ALL_INSTANCE_PERMISSIONS,
   BUILTIN_INSTANCE_ROLE_KEYS,
-  INSTANCE_PERMISSIONS,
   canAssignRole,
   canManageRole,
   canManageUser,
   hasPermission,
+  INSTANCE_PERMISSIONS,
   resolveEffectivePermissions,
 } from "@orrbit/shared";
 

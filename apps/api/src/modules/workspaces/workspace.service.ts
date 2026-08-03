@@ -1,20 +1,16 @@
-import type {
-  CreateWorkspaceInput,
-  UpdateWorkspaceInput,
-  WorkspaceDTO,
-} from "@orrbit/shared";
+import type { CreateWorkspaceInput, UpdateWorkspaceInput, WorkspaceDTO } from "@orrbit/shared";
 import { WORKSPACE_PERMISSIONS } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
-import { toWorkspaceDTO } from "../../lib/mappers.js";
 import { ConflictError } from "../../lib/errors.js";
+import { toWorkspaceDTO } from "../../lib/mappers.js";
+import { resolvePermissionDocuments } from "../../lib/permission-resolution.js";
 import {
   requireWorkspaceMembership,
   requireWorkspacePermission,
   requireWorkspaceRole,
 } from "../../lib/permissions.js";
+import { prisma } from "../../lib/prisma.js";
 import { recordAuditEvent } from "../settings/audit.service.js";
 import { appendSyncEvent, dispatchSyncEvent } from "../sync/sync.service.js";
-import { resolvePermissionDocuments } from "../../lib/permission-resolution.js";
 
 function slugify(input: string): string {
   return input
@@ -110,10 +106,7 @@ export async function createWorkspace(
   return toWorkspaceDTO(workspace, "owner");
 }
 
-export async function getWorkspace(
-  userId: string,
-  workspaceId: string,
-): Promise<WorkspaceDTO> {
+export async function getWorkspace(userId: string, workspaceId: string): Promise<WorkspaceDTO> {
   const membership = await requireWorkspaceMembership(userId, workspaceId);
   const workspace = await prisma.workspace.findUniqueOrThrow({
     where: { id: workspaceId },
@@ -215,10 +208,7 @@ export async function updateWorkspaceFeatures(
   return toWorkspaceDTO(workspace, membership.role);
 }
 
-export async function deleteWorkspace(
-  userId: string,
-  workspaceId: string,
-): Promise<void> {
+export async function deleteWorkspace(userId: string, workspaceId: string): Promise<void> {
   const membership = await requireWorkspaceRole(userId, workspaceId, "owner");
   const eventId = await prisma.$transaction(async (tx) => {
     await tx.workspace.update({

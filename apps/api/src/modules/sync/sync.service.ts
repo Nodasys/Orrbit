@@ -1,11 +1,8 @@
-import type { Prisma } from "@prisma/client";
 import type { SyncEventDTO, SyncScopeKind } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
+import type { Prisma } from "@prisma/client";
 import { ForbiddenError, NotFoundError } from "../../lib/errors.js";
-import {
-  requireChannelAccess,
-  requireWorkspaceMembership,
-} from "../../lib/permissions.js";
+import { requireChannelAccess, requireWorkspaceMembership } from "../../lib/permissions.js";
+import { prisma } from "../../lib/prisma.js";
 import { emitDurableSyncEvent } from "../../websocket/emitter.js";
 
 const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -25,10 +22,7 @@ export interface AppendSyncEventInput {
   payload?: Prisma.InputJsonObject;
 }
 
-export async function appendSyncEvent(
-  tx: Prisma.TransactionClient,
-  input: AppendSyncEventInput,
-) {
+export async function appendSyncEvent(tx: Prisma.TransactionClient, input: AppendSyncEventInput) {
   const scope = await tx.syncScope.upsert({
     where: { kind_scopeId: { kind: input.scopeKind, scopeId: input.scopeId } },
     create: { kind: input.scopeKind, scopeId: input.scopeId, nextSequence: 1n },
@@ -139,7 +133,11 @@ export async function listSyncScopes(userId: string) {
   });
   const existing = new Map(rows.map((row) => [`${row.kind}:${row.scopeId}`, row]));
   return [
-    { kind: "user" as const, scopeId: userId, cursor: existing.get(`user:${userId}`)?.nextSequence.toString() ?? "0" },
+    {
+      kind: "user" as const,
+      scopeId: userId,
+      cursor: existing.get(`user:${userId}`)?.nextSequence.toString() ?? "0",
+    },
     ...workspaceIds.map((scopeId) => ({
       kind: "workspace" as const,
       scopeId,
@@ -166,7 +164,11 @@ export async function listSyncEvents(
     select: { sequence: true },
   });
   if (first && after > 0n && after < first.sequence - 1n) {
-    return { resetRequired: true as const, cursor: scope.nextSequence.toString(), retainedFrom: first.sequence.toString() };
+    return {
+      resetRequired: true as const,
+      cursor: scope.nextSequence.toString(),
+      retainedFrom: first.sequence.toString(),
+    };
   }
   const rows = await prisma.syncEvent.findMany({
     where: { syncScopeId: scope.id, sequence: { gt: after } },
@@ -181,11 +183,7 @@ export async function listSyncEvents(
   };
 }
 
-export async function getSyncSnapshot(
-  userId: string,
-  kind: SyncScopeKind,
-  scopeId: string,
-) {
+export async function getSyncSnapshot(userId: string, kind: SyncScopeKind, scopeId: string) {
   await requireScopeAccess(prisma, userId, kind, scopeId);
   const scope = await prisma.syncScope.findUnique({
     where: { kind_scopeId: { kind, scopeId } },
@@ -207,7 +205,10 @@ export async function getSyncSnapshot(
       where: {
         workspaceId: scopeId,
         deletedAt: null,
-        OR: [{ type: "public" }, elevated ? { type: "private" } : { members: { some: { userId } } }],
+        OR: [
+          { type: "public" },
+          elevated ? { type: "private" } : { members: { some: { userId } } },
+        ],
       },
       take: 500,
     }),

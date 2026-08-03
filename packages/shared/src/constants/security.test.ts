@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  E2EE_READINESS,
-  SECURITY_LABELS,
   conversationSecurityStatus,
+  E2EE_READINESS,
   isE2eeProductionReady,
   parseConversationSecurityMode,
+  SECURITY_LABELS,
 } from "./security.js";
 
 test("canonical security wording remains exact and current modes fail closed", () => {

@@ -1,5 +1,5 @@
-import { redis } from "../../lib/redis.js";
 import { TooManyRequestsError } from "../../lib/errors.js";
+import { redis } from "../../lib/redis.js";
 
 const GLOBAL_HOURLY_CAP = 80;
 const TRENDING_CACHE_SECONDS = 1800;
@@ -61,10 +61,7 @@ export async function enforceGifGlobalHourlyCap(): Promise<void> {
   }
 }
 
-export async function enforceGifWorkspaceDailyCap(
-  workspaceId: string,
-  cap: number,
-): Promise<void> {
+export async function enforceGifWorkspaceDailyCap(workspaceId: string, cap: number): Promise<void> {
   const count = await incrementCounter(`gif:rate:workspace-day:${workspaceId}`, 86400);
   if (count > cap) {
     throw new TooManyRequestsError("Daily provider limit reached for this workspace.");
@@ -80,7 +77,11 @@ export async function readGifCache<T>(key: string): Promise<T | null> {
   }
 }
 
-export async function writeGifCache(key: string, ttlSeconds: number, value: unknown): Promise<void> {
+export async function writeGifCache(
+  key: string,
+  ttlSeconds: number,
+  value: unknown,
+): Promise<void> {
   try {
     await redis.setex(key, ttlSeconds, JSON.stringify(value));
   } catch {
@@ -88,7 +89,11 @@ export async function writeGifCache(key: string, ttlSeconds: number, value: unkn
   }
 }
 
-export function trendingCacheKey(workspaceId: string, provider: string, safeSearch: string): string {
+export function trendingCacheKey(
+  workspaceId: string,
+  provider: string,
+  safeSearch: string,
+): string {
   return `gif:cache:trending:${workspaceId}:${provider}:${safeSearch}`;
 }
 
@@ -102,7 +107,7 @@ export function searchCacheKey(
   return `gif:cache:search:${workspaceId}:${provider}:${safeSearch}:${query}:${cursor ?? ""}`;
 }
 
-export { TRENDING_CACHE_SECONDS, SEARCH_CACHE_SECONDS };
+export { SEARCH_CACHE_SECONDS, TRENDING_CACHE_SECONDS };
 
 export async function getCircuitState(provider: string): Promise<CircuitState> {
   try {
@@ -116,7 +121,8 @@ export async function getCircuitState(provider: string): Promise<CircuitState> {
 export async function recordProviderFailure(provider: string): Promise<void> {
   try {
     const failures = await redis.incr(`gif:circuit:${provider}:failures`);
-    if (failures === 1) await redis.expire(`gif:circuit:${provider}:failures`, CIRCUIT_OPEN_SECONDS);
+    if (failures === 1)
+      await redis.expire(`gif:circuit:${provider}:failures`, CIRCUIT_OPEN_SECONDS);
     if (failures >= CIRCUIT_FAILURE_THRESHOLD) {
       await redis.setex(`gif:circuit:${provider}:state`, CIRCUIT_OPEN_SECONDS, "open");
     }

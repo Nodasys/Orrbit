@@ -1,16 +1,16 @@
+import { formatImportantBadgeCount } from "@orrbit/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { formatImportantBadgeCount } from "@orrbit/shared";
+import { cn, colorFromString, initials } from "../../lib/cn.js";
+import { buildWorkspaceContextMenu } from "../../lib/contextMenus.js";
 import { useChatStore } from "../../store/chat.js";
 import { useNotificationStore } from "../../store/notifications.js";
 import { useUiStore } from "../../store/ui.js";
-import { cn, colorFromString, initials } from "../../lib/cn.js";
-import { OrrbitLogo } from "../ui/OrrbitLogo.js";
-import { Icon } from "../ui/Icons.js";
-import { CreateWorkspaceModal } from "../modals/CreateWorkspaceModal.js";
-import { openContextMenu } from "../context-menu/ContextMenu.js";
-import { buildWorkspaceContextMenu } from "../../lib/contextMenus.js";
 import { useWorkspaceSettingsStore } from "../../store/workspaceSettings.js";
+import { openContextMenu } from "../context-menu/ContextMenu.js";
+import { CreateWorkspaceModal } from "../modals/CreateWorkspaceModal.js";
+import { Icon } from "../ui/Icons.js";
+import { OrrbitLogo } from "../ui/OrrbitLogo.js";
 
 export function WorkspaceRail() {
   const { t } = useTranslation();

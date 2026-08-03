@@ -35,8 +35,7 @@ function drain(): void {
     const now = Date.now();
     queue.sort(
       (a, b) =>
-        transferRank(b.priority, now - b.enqueuedAt) -
-        transferRank(a.priority, now - a.enqueuedAt),
+        transferRank(b.priority, now - b.enqueuedAt) - transferRank(a.priority, now - a.enqueuedAt),
     );
     const next = queue.shift()!;
     if (next.controller.signal.aborted) {

@@ -1,27 +1,24 @@
 import {
-  roleAtLeast,
-  WORKSPACE_PERMISSIONS,
   type ChannelDTO,
-  type CreateChannelInput,
-  type UpdateChannelInput,
   type ChannelPermissionOverrideInput,
+  type CreateChannelInput,
+  roleAtLeast,
+  type UpdateChannelInput,
+  WORKSPACE_PERMISSIONS,
 } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
-import { toChannelDTO } from "../../lib/mappers.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { toChannelDTO } from "../../lib/mappers.js";
 import {
+  requireCanGrantPermissions,
   requireChannelAccess,
   requireWorkspaceMembership,
   requireWorkspacePermission,
-  requireCanGrantPermissions,
 } from "../../lib/permissions.js";
-import { appendSyncEvent, dispatchSyncEvent } from "../sync/sync.service.js";
+import { prisma } from "../../lib/prisma.js";
 import { recordAuditEvent } from "../settings/audit.service.js";
+import { appendSyncEvent, dispatchSyncEvent } from "../sync/sync.service.js";
 
-export async function listChannels(
-  userId: string,
-  workspaceId: string,
-): Promise<ChannelDTO[]> {
+export async function listChannels(userId: string, workspaceId: string): Promise<ChannelDTO[]> {
   const membership = await requireWorkspaceMembership(userId, workspaceId);
   const isElevated = roleAtLeast(membership.role, "admin");
 
@@ -46,11 +43,7 @@ export async function createChannel(
   workspaceId: string,
   input: CreateChannelInput,
 ): Promise<ChannelDTO> {
-  await requireWorkspacePermission(
-    userId,
-    workspaceId,
-    WORKSPACE_PERMISSIONS.MANAGE_CHANNELS,
-  );
+  await requireWorkspacePermission(userId, workspaceId, WORKSPACE_PERMISSIONS.MANAGE_CHANNELS);
 
   const existing = await prisma.channel.findUnique({
     where: { workspaceId_name: { workspaceId, name: input.name } },
@@ -87,10 +80,7 @@ export async function createChannel(
   return toChannelDTO(channel);
 }
 
-export async function getChannel(
-  userId: string,
-  channelId: string,
-): Promise<ChannelDTO> {
+export async function getChannel(userId: string, channelId: string): Promise<ChannelDTO> {
   await requireChannelAccess(userId, channelId);
   const channel = await prisma.channel.findUniqueOrThrow({ where: { id: channelId } });
   return toChannelDTO(channel);
@@ -146,10 +136,7 @@ export async function updateChannel(
   return toChannelDTO(channel);
 }
 
-export async function deleteChannel(
-  userId: string,
-  channelId: string,
-): Promise<void> {
+export async function deleteChannel(userId: string, channelId: string): Promise<void> {
   const access = await requireChannelAccess(userId, channelId);
   await requireWorkspacePermission(
     userId,
@@ -193,11 +180,7 @@ export async function setChannelPermissionOverride(
   input: ChannelPermissionOverrideInput,
 ) {
   const access = await requireChannelAccess(userId, channelId);
-  await requireWorkspacePermission(
-    userId,
-    access.workspaceId,
-    WORKSPACE_PERMISSIONS.MANAGE_ROLES,
-  );
+  await requireWorkspacePermission(userId, access.workspaceId, WORKSPACE_PERMISSIONS.MANAGE_ROLES);
   await requireCanGrantPermissions(userId, access.workspaceId, input.permissions);
   const subjectExists =
     input.subjectType === "member"

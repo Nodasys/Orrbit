@@ -1,5 +1,5 @@
-import type { MediaAttachment, MediaCategory, MediaProcessingStatus } from "@prisma/client";
 import type { MediaAttachmentDTO, MediaVariantKind } from "@orrbit/shared";
+import type { MediaAttachment, MediaCategory, MediaProcessingStatus } from "@prisma/client";
 import { publicBaseUrl } from "../../config/env.js";
 
 type AttachmentRow = MediaAttachment & {

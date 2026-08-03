@@ -2,8 +2,8 @@ import {
   ADMINISTRATOR_DEFAULT_PERMISSIONS,
   ALL_INSTANCE_PERMISSIONS,
   INSTANCE_PERMISSIONS,
-  MEMBER_DEFAULT_PERMISSIONS,
   type InstancePermission,
+  MEMBER_DEFAULT_PERMISSIONS,
 } from "../constants/instance-permissions.js";
 import { BUILTIN_INSTANCE_ROLE_KEYS } from "../constants/instance-roles.js";
 
@@ -106,9 +106,7 @@ export function canManageUser(actor: InstanceAuthSubject, target: InstanceAuthSu
   return actorHighest > targetHighest && hasPermission(actor, INSTANCE_PERMISSIONS.MANAGE_USERS);
 }
 
-export function builtInRoleDefaultPermissions(
-  builtInKey: string,
-): InstancePermission[] {
+export function builtInRoleDefaultPermissions(builtInKey: string): InstancePermission[] {
   switch (builtInKey) {
     case BUILTIN_INSTANCE_ROLE_KEYS.OWNER:
       return [...ALL_INSTANCE_PERMISSIONS];

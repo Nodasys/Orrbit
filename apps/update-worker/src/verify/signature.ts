@@ -1,8 +1,8 @@
-import { readFile } from "node:fs/promises";
 import { createPublicKey, verify } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import type { UpdateManifest } from "@orrbit/shared";
-import { paths } from "../paths.js";
 import { logger } from "../logger.js";
+import { paths } from "../paths.js";
 import { computeSha256 } from "./checksum.js";
 
 export interface SignatureVerificationResult {

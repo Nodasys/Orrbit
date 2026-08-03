@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
 import { extractUrls, type LinkPreviewDTO } from "@orrbit/shared";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../../lib/api.js";
 import { LinkPreviewCard } from "./LinkPreviewCard.js";
 
@@ -27,7 +27,7 @@ export function MessageLinkPreviews({
 
   useEffect(() => {
     setLoaded(previews);
-  }, [previews, messageId]);
+  }, [previews]);
 
   useEffect(() => {
     if (!enabled || hidden || urls.length === 0) return;
@@ -85,11 +85,7 @@ export function MessageLinkPreviews({
         <div className="h-16 max-w-md animate-pulse rounded-md border border-border bg-bg-panel" />
       )}
       {ready.map((preview) => (
-        <LinkPreviewCard
-          key={preview.id}
-          preview={preview}
-          onHide={() => setHidden(true)}
-        />
+        <LinkPreviewCard key={preview.id} preview={preview} onHide={() => setHidden(true)} />
       ))}
     </div>
   );

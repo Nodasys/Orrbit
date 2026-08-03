@@ -1,12 +1,9 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import {
-  emojiToUnified,
-  isValidReactionEmoji,
-  normalizeReactionEmoji,
-} from "@orrbit/shared";
+import { emojiToUnified, isValidReactionEmoji, normalizeReactionEmoji } from "@orrbit/shared";
 import { BadRequestError, ForbiddenError } from "../lib/errors.js";
 import { prisma } from "../lib/prisma.js";
+import { listUserEmojiUsage, recordEmojiUsage } from "../modules/messages/emoji-usage.service.js";
 import {
   createMessage,
   createThreadReply,
@@ -15,7 +12,6 @@ import {
   listThreadReplies,
 } from "../modules/messages/message.service.js";
 import { toggleMessageReaction } from "../modules/messages/reaction.service.js";
-import { listUserEmojiUsage, recordEmojiUsage } from "../modules/messages/emoji-usage.service.js";
 
 const suffix = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
@@ -163,7 +159,10 @@ describe("thread replies", () => {
     assert.equal(reply.replyToMessageId, null);
 
     const feed = await listMessages(ownerId, channelId, { limit: 50 });
-    assert.equal(feed.messages.some((message) => message.id === reply.id), false);
+    assert.equal(
+      feed.messages.some((message) => message.id === reply.id),
+      false,
+    );
 
     const rootInFeed = feed.messages.find((message) => message.id === root.id);
     assert.ok(rootInFeed?.thread);
@@ -209,7 +208,10 @@ describe("thread replies", () => {
     await deleteMessage(ownerId, root.id);
 
     const threadPage = await listThreadReplies(memberId, root.id, { limit: 50 });
-    assert.equal(threadPage.messages.some((message) => message.id === reply.id), true);
+    assert.equal(
+      threadPage.messages.some((message) => message.id === reply.id),
+      true,
+    );
   });
 });
 

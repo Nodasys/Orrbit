@@ -1,9 +1,4 @@
 import { app, BrowserWindow, type IpcMain, type WebContents } from "electron";
-import {
-  getCachedDeveloperMode,
-  readMachineSettings,
-  setCachedDeveloperMode,
-} from "./machine-settings.js";
 import { DEVTOOLS_CHANNELS } from "./devtools-channels.js";
 import {
   canOpenDevTools,
@@ -12,6 +7,11 @@ import {
   isDevToolsShortcut,
   shouldOpenDevToolsOnStart,
 } from "./devtools-policy.js";
+import {
+  getCachedDeveloperMode,
+  readMachineSettings,
+  setCachedDeveloperMode,
+} from "./machine-settings.js";
 
 export { DEVTOOLS_CHANNELS, shouldOpenDevToolsOnStart };
 

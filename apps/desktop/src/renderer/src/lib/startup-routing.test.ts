@@ -1,11 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { InstanceBootstrapDTO } from "@orrbit/shared";
-import {
-  canOpenLoginRoute,
-  canOpenSetupRoute,
-  resolveStartupRoute,
-} from "./startup-routing.js";
+import { canOpenLoginRoute, canOpenSetupRoute, resolveStartupRoute } from "./startup-routing.js";
 
 const configuredBootstrap: InstanceBootstrapDTO = {
   product: "orrbit",

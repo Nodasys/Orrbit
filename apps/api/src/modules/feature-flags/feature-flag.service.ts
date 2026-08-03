@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
-import { z } from "zod";
 import {
   CLIENT_CAPABILITIES,
-  compareSemVerStrings,
   type ClientCapability,
+  compareSemVerStrings,
   type FeatureFlagDefinitionDTO,
   type FeatureFlagSnapshotDTO,
 } from "@orrbit/shared";
 import { Prisma } from "@prisma/client";
+import { z } from "zod";
 import { prisma } from "../../lib/prisma.js";
 import { emitFeatureFlagsChanged } from "../../websocket/emitter.js";
 
@@ -23,7 +23,10 @@ export const featureFlagRuleSchema = z
   .object({
     enabled: z.boolean(),
     platforms: z.array(z.string().trim().min(1).max(40)).max(10).optional(),
-    channels: z.array(z.enum(["stable", "beta", "internal"])).max(3).optional(),
+    channels: z
+      .array(z.enum(["stable", "beta", "internal"]))
+      .max(3)
+      .optional(),
     minimumClientVersion: z.string().trim().max(40).optional(),
     maximumClientVersion: z.string().trim().max(40).optional(),
     minimumBackendVersion: z.string().trim().max(40).optional(),
@@ -109,11 +112,7 @@ export function deterministicRolloutBucket(flagId: string, subjectId: string): n
   return digest.readUInt32BE(0) % 10_000;
 }
 
-function versionMatches(
-  actual: string | undefined,
-  minimum?: string,
-  maximum?: string,
-): boolean {
+function versionMatches(actual: string | undefined, minimum?: string, maximum?: string): boolean {
   if (!minimum && !maximum) return true;
   if (!actual) return false;
   const minimumComparison = minimum ? compareSemVerStrings(actual, minimum) : 0;
@@ -128,21 +127,11 @@ function ruleMatches(flagId: string, rule: FeatureFlagRule, context: FeatureFlag
   if (rule.platforms && !rule.platforms.includes(context.platform ?? "unknown")) return false;
   if (rule.channels && !rule.channels.includes(context.channel ?? "stable")) return false;
   if (
-    !versionMatches(
-      context.clientVersion,
-      rule.minimumClientVersion,
-      rule.maximumClientVersion,
-    )
+    !versionMatches(context.clientVersion, rule.minimumClientVersion, rule.maximumClientVersion)
   ) {
     return false;
   }
-  if (
-    !versionMatches(
-      context.backendVersion,
-      rule.minimumBackendVersion,
-      undefined,
-    )
-  ) {
+  if (!versionMatches(context.backendVersion, rule.minimumBackendVersion, undefined)) {
     return false;
   }
   if (rule.accountIds && (!context.userId || !rule.accountIds.includes(context.userId))) {
@@ -156,13 +145,9 @@ function ruleMatches(flagId: string, rule: FeatureFlagRule, context: FeatureFlag
   }
   if (rule.internalTestersOnly && !context.internalTester) return false;
   if (rule.rolloutPercentage !== undefined) {
-    const subject =
-      rule.rolloutBy === "workspace" ? context.workspaceId : context.userId;
+    const subject = rule.rolloutBy === "workspace" ? context.workspaceId : context.userId;
     if (!subject) return false;
-    if (
-      deterministicRolloutBucket(flagId, subject) >=
-      Math.round(rule.rolloutPercentage * 100)
-    ) {
+    if (deterministicRolloutBucket(flagId, subject) >= Math.round(rule.rolloutPercentage * 100)) {
       return false;
     }
   }
@@ -188,9 +173,7 @@ function evaluateRow(
       requiredCapabilities,
     };
   }
-  const rule = parseRules(row.rules).find((candidate) =>
-    ruleMatches(row.id, candidate, context),
-  );
+  const rule = parseRules(row.rules).find((candidate) => ruleMatches(row.id, candidate, context));
   return {
     enabled: rule?.enabled ?? row.defaultValue,
     reason: rule ? "matching_rule" : "default",
@@ -209,10 +192,7 @@ export function invalidateFeatureFlagCache(): void {
   cached = null;
 }
 
-export async function isFeatureEnabled(
-  id: string,
-  context: FeatureFlagContext,
-): Promise<boolean> {
+export async function isFeatureEnabled(id: string, context: FeatureFlagContext): Promise<boolean> {
   try {
     const row = (await rows()).find((candidate) => candidate.id === id);
     return row ? evaluateRow(row, context).enabled : safeFeatureFlagDefault(id);
@@ -228,9 +208,7 @@ export async function getFeatureFlagSnapshot(
   try {
     const definitions = await rows();
     const evaluated = definitions.map((row) => [row, evaluateRow(row, context)] as const);
-    const revision = definitions
-      .map((row) => `${row.id}:${row.revision}`)
-      .join("|");
+    const revision = definitions.map((row) => `${row.id}:${row.revision}`).join("|");
     return {
       revision: createHash("sha256").update(revision).digest("hex").slice(0, 20),
       issuedAt: now.toISOString(),
@@ -324,8 +302,7 @@ export async function updateFeatureFlag(input: {
   emitFeatureFlagsChanged({
     revision: row.revision,
     critical:
-      current?.defaultValue !== row.defaultValue ||
-      current?.safeFallback !== row.safeFallback,
+      current?.defaultValue !== row.defaultValue || current?.safeFallback !== row.safeFallback,
   });
   return toDTO(row);
 }

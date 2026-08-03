@@ -1,5 +1,5 @@
-import type { FastifyInstance } from "fastify";
 import { updateUserPresenceSchema } from "@orrbit/shared";
+import type { FastifyInstance } from "fastify";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import * as presenceService from "./presence.service.js";
 

@@ -1,5 +1,5 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { test } from "node:test";
 import { compareSemVerStrings, isNewerVersion } from "@orrbit/shared";
 
 test("isNewerVersion detects newer patch release", () => {

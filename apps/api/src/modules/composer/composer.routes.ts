@@ -1,4 +1,3 @@
-import type { FastifyInstance } from "fastify";
 import {
   channelDraftSchema,
   createScheduledMessageSchema,
@@ -6,8 +5,10 @@ import {
   openTemporaryMediaSchema,
   updateScheduledMessageSchema,
 } from "@orrbit/shared";
+import type { FastifyInstance } from "fastify";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import { getComposerCapabilities } from "./capabilities.service.js";
+import { getChannelDraft, upsertChannelDraft } from "./draft.service.js";
 import {
   cancelScheduledMessage,
   createScheduledMessage,
@@ -15,7 +16,6 @@ import {
   sendScheduledMessageNow,
   updateScheduledMessage,
 } from "./scheduled.service.js";
-import { getChannelDraft, upsertChannelDraft } from "./draft.service.js";
 import { openTemporaryMedia } from "./temporary.service.js";
 
 export async function composerRoutes(app: FastifyInstance): Promise<void> {

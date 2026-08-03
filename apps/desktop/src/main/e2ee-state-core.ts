@@ -1,6 +1,5 @@
-import { open, rename, unlink } from "node:fs/promises";
+import { mkdir, open, rename, unlink } from "node:fs/promises";
 import { dirname } from "node:path";
-import { mkdir } from "node:fs/promises";
 
 export const E2EE_STATE_VERSION = 1;
 
@@ -28,16 +27,13 @@ export const emptyE2eeFoundationState = (): E2eeFoundationState => ({
   accounts: {},
 });
 
-const UUID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function validVersion(value: unknown): value is string {
   return typeof value === "string" && /^(0|[1-9][0-9]{0,19})$/.test(value);
 }
 
-export function validateE2eeFoundationState(
-  value: unknown,
-): E2eeFoundationState {
+export function validateE2eeFoundationState(value: unknown): E2eeFoundationState {
   const candidate = value as Partial<E2eeFoundationState> | null;
   if (
     !candidate ||
@@ -124,9 +120,7 @@ export function commitE2eeOutbound(
 ): E2eeFoundationState {
   const current = state.accounts[input.accountId]?.[input.deviceId];
   if (!current) throw new Error("E2EE_DEVICE_STATE_MISSING");
-  const duplicate = current.outbox.find(
-    (item) => item.idempotencyKey === input.idempotencyKey,
-  );
+  const duplicate = current.outbox.find((item) => item.idempotencyKey === input.idempotencyKey);
   if (duplicate) return state;
   if (current.revision !== input.expectedRevision) {
     throw new Error("E2EE_STATE_REVISION_MISMATCH");

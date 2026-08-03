@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { DiagnosticsSnapshot } from "../preload/bridge-types.js";
 import {
   buildDiagnosticReport,
   isDiagnosticRepairAction,
@@ -7,7 +8,6 @@ import {
   shouldRateLimitLog,
   shouldRotateLog,
 } from "./diagnostics-core.js";
-import type { DiagnosticsSnapshot } from "../preload/bridge-types.js";
 
 test("diagnostic reports remove credentials, private content, email, and home paths", () => {
   const diagnostics = {

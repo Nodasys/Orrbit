@@ -1,9 +1,9 @@
 import {
-  STATUS_CAPABILITIES,
-  overallMessageKey,
   type DayStatus,
   type OverallStatus,
+  overallMessageKey,
   type PublicStatusDTO,
+  STATUS_CAPABILITIES,
   type StatusCapabilityId,
   type StatusComponentDTO,
   type StatusDaySummaryDTO,
@@ -66,18 +66,16 @@ function buildHistory(days: number, fill: DayStatus, coverage: boolean): StatusD
   return out;
 }
 
-function componentsFor(
-  overall: OverallStatus,
-  message?: string,
-): StatusComponentDTO[] {
+function componentsFor(overall: OverallStatus, message?: string): StatusComponentDTO[] {
   const statusFor = (id: StatusCapabilityId): StatusComponentDTO => {
     if (overall === "operational") return { id, status: "operational", message: null };
     if (overall === "unknown") return { id, status: "unknown", message: null };
     if (overall === "maintenance") {
       return {
         id,
-        status: id === "messaging" || id === "synchronization" ? "under_maintenance" : "operational",
-        message: id === "messaging" ? message ?? null : null,
+        status:
+          id === "messaging" || id === "synchronization" ? "under_maintenance" : "operational",
+        message: id === "messaging" ? (message ?? null) : null,
       };
     }
     if (overall === "major_outage") {
@@ -87,14 +85,14 @@ function componentsFor(
       return {
         id,
         status: id === "search" || id === "notifications" ? "partially_unavailable" : "operational",
-        message: id === "notifications" ? message ?? null : null,
+        message: id === "notifications" ? (message ?? null) : null,
       };
     }
     // minor_disruption / degraded
     return {
       id,
       status: id === "notifications" ? "delayed" : "operational",
-      message: id === "notifications" ? message ?? null : null,
+      message: id === "notifications" ? (message ?? null) : null,
     };
   };
   return STATUS_CAPABILITIES.map(statusFor);
@@ -204,10 +202,7 @@ export class MockStatusProvider implements StatusProvider {
           ...base,
           overallStatus: "partial_outage",
           overallMessageKey: overallMessageKey("partial_outage"),
-          components: componentsFor(
-            "partial_outage",
-            "Some notifications may not be delivered.",
-          ),
+          components: componentsFor("partial_outage", "Some notifications may not be delivered."),
           activeIncidents: [
             {
               id: "mock-inc-partial",
@@ -241,10 +236,7 @@ export class MockStatusProvider implements StatusProvider {
           ...base,
           overallStatus: "minor_disruption",
           overallMessageKey: overallMessageKey("minor_disruption"),
-          components: componentsFor(
-            "minor_disruption",
-            "Some notifications may arrive late.",
-          ),
+          components: componentsFor("minor_disruption", "Some notifications may arrive late."),
           activeIncidents: [
             {
               id: "mock-inc-degraded",

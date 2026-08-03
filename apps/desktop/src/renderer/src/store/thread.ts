@@ -1,8 +1,8 @@
-import { create } from "zustand";
 import type { MessageDTO, ThreadSummaryUpdateDTO } from "@orrbit/shared";
+import { create } from "zustand";
 import { api } from "../lib/api.js";
+import { type OutboxEvent, outbox } from "../lib/outbox.js";
 import { socketManager } from "../lib/socket.js";
-import { outbox, type OutboxEvent } from "../lib/outbox.js";
 import { useAuthStore } from "./auth.js";
 
 interface ThreadState {

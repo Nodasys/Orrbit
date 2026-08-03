@@ -1,23 +1,23 @@
-import type { FastifyInstance } from "fastify";
 import {
+  cancelWorkspaceDeletionSchema,
   createWorkspaceInviteSchema,
   createWorkspaceSchema,
   inviteCodeParamSchema,
+  requestWorkspaceDeletionSchema,
+  transferWorkspaceOwnershipSchema,
   updateWorkspaceFeaturesSchema,
   updateWorkspaceSchema,
   workspaceIdParamSchema,
   workspaceInviteParamsSchema,
-  requestWorkspaceDeletionSchema,
-  cancelWorkspaceDeletionSchema,
-  transferWorkspaceOwnershipSchema,
 } from "@orrbit/shared";
-import { authenticate, requireUser } from "../../middlewares/authenticate.js";
+import type { FastifyInstance } from "fastify";
 import { BadRequestError } from "../../lib/errors.js";
-import * as workspaceService from "./workspace.service.js";
-import * as inviteService from "./invite.service.js";
-import * as workspaceIconService from "./workspace-icon.service.js";
 import { enforceDualRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
+import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import * as workspaceLifecycle from "../lifecycle/workspace-lifecycle.service.js";
+import * as inviteService from "./invite.service.js";
+import * as workspaceService from "./workspace.service.js";
+import * as workspaceIconService from "./workspace-icon.service.js";
 
 export async function workspaceRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", authenticate);

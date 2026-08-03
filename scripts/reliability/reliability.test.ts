@@ -6,12 +6,12 @@ import { test } from "node:test";
 import {
   assertSafeTarget,
   compareBudget,
-  persistRun,
   percentile,
+  persistRun,
+  type ReliabilityRun,
   readRecentRuns,
   redact,
   runCommand,
-  type ReliabilityRun,
 } from "./core.js";
 
 const safe = {
@@ -120,14 +120,8 @@ test("results persist atomically and corrupt partial results are ignored", async
 
 test("critical desktop controls retain accessible names and live status", async () => {
   const [composer, palette, announcer] = await Promise.all([
-    readFile(
-      resolve("apps/desktop/src/renderer/src/components/dm/DmComposer.tsx"),
-      "utf8",
-    ),
-    readFile(
-      resolve("apps/desktop/src/renderer/src/commands/CommandPalette.tsx"),
-      "utf8",
-    ),
+    readFile(resolve("apps/desktop/src/renderer/src/components/dm/DmComposer.tsx"), "utf8"),
+    readFile(resolve("apps/desktop/src/renderer/src/commands/CommandPalette.tsx"), "utf8"),
     readFile(
       resolve("apps/desktop/src/renderer/src/components/AccessibilityAnnouncer.tsx"),
       "utf8",

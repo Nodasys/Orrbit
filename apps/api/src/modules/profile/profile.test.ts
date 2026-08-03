@@ -3,17 +3,14 @@ import { describe, test } from "node:test";
 import {
   decodeProfileBanner,
   encodeProfileBanner,
-  PROFILE_BADGES,
   PROFILE_BADGE_IDS,
+  PROFILE_BADGES,
 } from "@orrbit/shared";
 import { parseDmPrivacy } from "../dm/privacy.resolver.js";
 
 describe("profile banner encoding", () => {
   test("round-trips color and gradient", () => {
-    assert.equal(
-      encodeProfileBanner({ kind: "color", value: "#112233" }),
-      "orrbit:color:#112233",
-    );
+    assert.equal(encodeProfileBanner({ kind: "color", value: "#112233" }), "orrbit:color:#112233");
     assert.deepEqual(decodeProfileBanner("orrbit:color:#112233"), {
       kind: "color",
       value: "#112233",

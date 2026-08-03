@@ -1,10 +1,10 @@
 import { env } from "../../config/env.js";
+import { increment } from "../../lib/metrics.js";
 import { prisma } from "../../lib/prisma.js";
 import { hardDeleteBlob, releaseBlob } from "./blob.service.js";
 import { cleanupBulkDownloads } from "./bulk-download.service.js";
 import { reconcileMediaQuotaUsage, releaseUploadReservation } from "./quota.service.js";
 import { getStorageAdapter } from "./storage/index.js";
-import { increment } from "../../lib/metrics.js";
 
 export interface MediaCleanupReport {
   dryRun: boolean;
@@ -20,99 +20,103 @@ export interface MediaCleanupReport {
   candidateBytes: number;
 }
 
-export async function runMediaCleanup(options: {
-  dryRun?: boolean;
-  batchLimit?: number;
-} = {}): Promise<MediaCleanupReport> {
+export async function runMediaCleanup(
+  options: { dryRun?: boolean; batchLimit?: number } = {},
+): Promise<MediaCleanupReport> {
   const dryRun = options.dryRun ?? true;
   const batchLimit = Math.max(1, Math.min(options.batchLimit ?? 100, 500));
   const now = new Date();
   const staleCutoff = new Date(now.getTime() - 60 * 60_000);
-  const graceCutoff = new Date(
-    now.getTime() - env.ATTACHMENTS_DELETED_GRACE_DAYS * 86_400_000,
-  );
+  const graceCutoff = new Date(now.getTime() - env.ATTACHMENTS_DELETED_GRACE_DAYS * 86_400_000);
 
-  const [expiredSessions, expiredAttachments, pendingDelete, orphanBlobs, unreferencedBlobs, staleExtracts, stuckJobs] =
-    await Promise.all([
-      prisma.mediaUploadSession.findMany({
-        where: {
-          OR: [
-            { expiresAt: { lt: now }, status: { in: ["uploading", "expired", "cancelled"] } },
-            { status: "processing", updatedAt: { lt: staleCutoff }, expiresAt: { lt: now } },
-          ],
-        },
-        include: { chunks: true },
-        take: batchLimit,
-        orderBy: { expiresAt: "asc" },
-      }),
-      prisma.mediaAttachment.findMany({
-        where: {
-          expiresAt: { lt: now },
-          deletedAt: null,
-          retentionState: { in: ["temporary", "active"] },
-        },
-        select: { id: true },
-        take: batchLimit,
-      }),
-      prisma.mediaAttachment.findMany({
-        where: {
-          deletedAt: { not: null },
-          updatedAt: { lt: graceCutoff },
-          retentionState: { in: ["pending_deletion", "temporary", "active"] },
-        },
-        select: {
-          id: true,
-          primaryBlobId: true,
-          thumbnailBlobId: true,
-          previewBlobId: true,
-          fullscreenBlobId: true,
-          posterBlobId: true,
-          originalBlobId: true,
-          compatibilityBlobId: true,
-        },
-        take: batchLimit,
-      }),
-      prisma.mediaBlob.findMany({
-        where: {
-          deletedAt: null,
-          referenceCount: { lte: 0 },
-          eligibleForDeletionAt: { lte: now },
-        },
-        select: { id: true, sizeBytes: true },
-        take: batchLimit,
-      }),
-      prisma.mediaBlob.findMany({
-        where: {
-          deletedAt: null,
-          referenceCount: { gt: 0 },
-          createdAt: { lt: staleCutoff },
-          primaryFor: { none: {} },
-          thumbnailFor: { none: {} },
-          previewFor: { none: {} },
-          fullscreenFor: { none: {} },
-          posterFor: { none: {} },
-          originalFor: { none: {} },
-          compatibilityFor: { none: {} },
-        },
-        select: { id: true, sizeBytes: true },
-        take: batchLimit,
-      }),
-      prisma.documentExtract.findMany({
-        where: {
-          OR: [
-            { mediaAttachment: { deletedAt: { not: null } } },
-            { mediaAttachment: { expiresAt: { lt: now } } },
-          ],
-        },
-        select: { id: true },
-        take: batchLimit,
-      }),
-      prisma.mediaProcessingJob.findMany({
-        where: { status: "processing", lockedAt: { lt: staleCutoff } },
-        select: { id: true },
-        take: batchLimit,
-      }),
-    ]);
+  const [
+    expiredSessions,
+    expiredAttachments,
+    pendingDelete,
+    orphanBlobs,
+    unreferencedBlobs,
+    staleExtracts,
+    stuckJobs,
+  ] = await Promise.all([
+    prisma.mediaUploadSession.findMany({
+      where: {
+        OR: [
+          { expiresAt: { lt: now }, status: { in: ["uploading", "expired", "cancelled"] } },
+          { status: "processing", updatedAt: { lt: staleCutoff }, expiresAt: { lt: now } },
+        ],
+      },
+      include: { chunks: true },
+      take: batchLimit,
+      orderBy: { expiresAt: "asc" },
+    }),
+    prisma.mediaAttachment.findMany({
+      where: {
+        expiresAt: { lt: now },
+        deletedAt: null,
+        retentionState: { in: ["temporary", "active"] },
+      },
+      select: { id: true },
+      take: batchLimit,
+    }),
+    prisma.mediaAttachment.findMany({
+      where: {
+        deletedAt: { not: null },
+        updatedAt: { lt: graceCutoff },
+        retentionState: { in: ["pending_deletion", "temporary", "active"] },
+      },
+      select: {
+        id: true,
+        primaryBlobId: true,
+        thumbnailBlobId: true,
+        previewBlobId: true,
+        fullscreenBlobId: true,
+        posterBlobId: true,
+        originalBlobId: true,
+        compatibilityBlobId: true,
+      },
+      take: batchLimit,
+    }),
+    prisma.mediaBlob.findMany({
+      where: {
+        deletedAt: null,
+        referenceCount: { lte: 0 },
+        eligibleForDeletionAt: { lte: now },
+      },
+      select: { id: true, sizeBytes: true },
+      take: batchLimit,
+    }),
+    prisma.mediaBlob.findMany({
+      where: {
+        deletedAt: null,
+        referenceCount: { gt: 0 },
+        createdAt: { lt: staleCutoff },
+        primaryFor: { none: {} },
+        thumbnailFor: { none: {} },
+        previewFor: { none: {} },
+        fullscreenFor: { none: {} },
+        posterFor: { none: {} },
+        originalFor: { none: {} },
+        compatibilityFor: { none: {} },
+      },
+      select: { id: true, sizeBytes: true },
+      take: batchLimit,
+    }),
+    prisma.documentExtract.findMany({
+      where: {
+        OR: [
+          { mediaAttachment: { deletedAt: { not: null } } },
+          { mediaAttachment: { expiresAt: { lt: now } } },
+        ],
+      },
+      select: { id: true },
+      take: batchLimit,
+    }),
+    prisma.mediaProcessingJob.findMany({
+      where: { status: "processing", lockedAt: { lt: staleCutoff } },
+      select: { id: true },
+      take: batchLimit,
+    }),
+  ]);
 
   const bulkCandidates = await prisma.bulkDownloadJob.findMany({
     where: {

@@ -1,15 +1,12 @@
 import { createHash } from "node:crypto";
 import type { MultipartFile } from "@fastify/multipart";
 import type { UpdateWorkspaceGifInput, WorkspaceGifDTO, WorkspaceGifPageDTO } from "@orrbit/shared";
-import { WORKSPACE_PERMISSIONS, hasWorkspacePermission } from "@orrbit/shared";
+import { hasWorkspacePermission, WORKSPACE_PERMISSIONS } from "@orrbit/shared";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
-import { prisma } from "../../lib/prisma.js";
 import { requireWorkspaceMembership, requireWorkspacePermission } from "../../lib/permissions.js";
+import { prisma } from "../../lib/prisma.js";
 import { recordAuditEvent } from "../settings/audit.service.js";
-import {
-  localGifStorage,
-  validateGifSignature,
-} from "./gif-media-storage.js";
+import { localGifStorage, validateGifSignature } from "./gif-media-storage.js";
 import { libraryFileUrl } from "./providers/internal.provider.js";
 import { resolveGifContext } from "./providers/resolve.js";
 
@@ -112,7 +109,7 @@ export async function listWorkspaceGifs(
   const page = hasMore ? rows.slice(0, limit) : rows;
   return {
     items: page.map((item) => toWorkspaceGifDTO(workspaceId, item)),
-    nextCursor: hasMore ? page[page.length - 1]?.id ?? null : null,
+    nextCursor: hasMore ? (page[page.length - 1]?.id ?? null) : null,
   };
 }
 
@@ -286,7 +283,11 @@ export async function getWorkspaceGifFile(
   userId: string,
   workspaceId: string,
   gifId: string,
-): Promise<{ stream: ReturnType<typeof localGifStorage.createReadStream>; mimeType: string; title: string | null }> {
+): Promise<{
+  stream: ReturnType<typeof localGifStorage.createReadStream>;
+  mimeType: string;
+  title: string | null;
+}> {
   await requireWorkspacePermission(userId, workspaceId, WORKSPACE_PERMISSIONS.USE_GIFS);
   const item = await prisma.workspaceGif.findFirst({
     where: { id: gifId, workspaceId, deletedAt: null, isApproved: true },
@@ -334,10 +335,7 @@ export async function recordInternalGifUse(workspaceId: string, gifId: string): 
   });
 }
 
-export async function assertInternalGifExists(
-  workspaceId: string,
-  gifId: string,
-): Promise<void> {
+export async function assertInternalGifExists(workspaceId: string, gifId: string): Promise<void> {
   const item = await prisma.workspaceGif.findFirst({
     where: { id: gifId, workspaceId, deletedAt: null, isApproved: true },
     select: { id: true },

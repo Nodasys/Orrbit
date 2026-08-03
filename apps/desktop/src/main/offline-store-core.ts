@@ -160,8 +160,7 @@ export function validateDraft(value: unknown): asserts value is OfflineDraftReco
     !stringArray(item.quotedMessageIds) ||
     (item.scheduledFor != null && !isIso(item.scheduledFor)) ||
     (item.scheduleTimezone != null &&
-      (typeof item.scheduleTimezone !== "string" ||
-        item.scheduleTimezone.length > 100)) ||
+      (typeof item.scheduleTimezone !== "string" || item.scheduleTimezone.length > 100)) ||
     !isIso(item.updatedAt)
   ) {
     throw new Error("Invalid offline draft");
@@ -217,16 +216,13 @@ export function validateOutbox(value: unknown): asserts value is OfflineOutboxRe
       (!Array.isArray(payload.captions) ||
         payload.captions.length > 10 ||
         payload.captions.some(
-          (item) =>
-            item !== null && (typeof item !== "string" || item.length > 500),
+          (item) => item !== null && (typeof item !== "string" || item.length > 500),
         ))) ||
     (payload.temporary !== undefined &&
       (!payload.temporary ||
-        ![
-          "view_once",
-          "expire_after_duration",
-          "expire_after_first_view",
-        ].includes(payload.temporary.kind) ||
+        !["view_once", "expire_after_duration", "expire_after_first_view"].includes(
+          payload.temporary.kind,
+        ) ||
         (payload.temporary.durationSec !== undefined &&
           (!Number.isInteger(payload.temporary.durationSec) ||
             payload.temporary.durationSec <= 0)))) ||
@@ -268,9 +264,7 @@ export function validateCache(value: unknown): asserts value is OfflineCacheReco
   }
 }
 
-export function validateAttachment(
-  value: unknown,
-): asserts value is OfflineAttachmentRecord {
+export function validateAttachment(value: unknown): asserts value is OfflineAttachmentRecord {
   const item = value as Partial<OfflineAttachmentRecord> | null;
   if (
     !item ||

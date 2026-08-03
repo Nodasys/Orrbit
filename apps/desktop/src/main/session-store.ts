@@ -1,21 +1,21 @@
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { app, safeStorage, type IpcMain } from "electron";
 import {
   ORRBIT_API_COMPATIBILITY_VERSION,
   ORRBIT_DESKTOP_CAPABILITIES,
   ORRBIT_LOCAL_DATA_SCHEMA_VERSION,
   type UserDTO,
 } from "@orrbit/shared";
+import { app, type IpcMain, safeStorage } from "electron";
 import { SESSION_CHANNELS } from "../ipc-channels.js";
 import { readInstanceConnectionSettings } from "./instance-connection.js";
 import {
+  type AuthTokens,
   isRecord,
   parseStored,
   parseTokens,
   parseUser,
   requiredString,
-  type AuthTokens,
   type StoredSession,
 } from "./session-vault-core.js";
 
@@ -85,7 +85,10 @@ async function atomicWrite(session: StoredSession): Promise<void> {
 }
 
 function queueWrite(session: StoredSession): Promise<void> {
-  writeQueue = writeQueue.then(() => atomicWrite(session), () => atomicWrite(session));
+  writeQueue = writeQueue.then(
+    () => atomicWrite(session),
+    () => atomicWrite(session),
+  );
   return writeQueue;
 }
 
@@ -192,7 +195,10 @@ async function rotate(apiBaseUrl: string, refreshToken: string): Promise<AuthTok
   return parseTokens(result.tokens);
 }
 
-async function saveAuthResult(instanceId: string, result: AuthResult): Promise<AuthResult | RendererSession> {
+async function saveAuthResult(
+  instanceId: string,
+  result: AuthResult,
+): Promise<AuthResult | RendererSession> {
   const user = parseUser(result.user);
   if (!result.tokens) return { ...result, user };
   const tokens = parseTokens(result.tokens);

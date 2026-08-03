@@ -1,21 +1,21 @@
 import { statfs } from "node:fs/promises";
+import { cpus, freemem, loadavg, totalmem } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cpus, freemem, loadavg, totalmem } from "node:os";
-import type { FastifyRequest } from "fastify";
-import type { Prisma } from "@prisma/client";
 import { INSTANCE_PERMISSIONS } from "@orrbit/shared";
+import type { Prisma } from "@prisma/client";
+import type { FastifyRequest } from "fastify";
 import { env, isProd } from "../../config/env.js";
 import { AppError, ForbiddenError, UnauthorizedError } from "../../lib/errors.js";
-import { getIO } from "../../websocket/emitter.js";
-import { metricSnapshot, gauge } from "../../lib/metrics.js";
+import { requireInstancePermission } from "../../lib/instance-authorization.js";
+import { gauge, metricSnapshot } from "../../lib/metrics.js";
+import { verifyPassword } from "../../lib/password.js";
 import { prisma } from "../../lib/prisma.js";
 import { redis } from "../../lib/redis.js";
-import { requireInstancePermission } from "../../lib/instance-authorization.js";
-import { verifyPassword } from "../../lib/password.js";
 import { recordSecurityAudit } from "../../lib/security-audit.js";
-import { verifyLoginTwoFactor } from "../auth/two-factor.service.js";
 import { getInstalledVersion } from "../../lib/version.js";
+import { getIO } from "../../websocket/emitter.js";
+import { verifyLoginTwoFactor } from "../auth/two-factor.service.js";
 import { getBackupRuntime, listBackups } from "./backup.service.js";
 
 const moduleRoot = dirname(fileURLToPath(import.meta.url));
@@ -87,10 +87,15 @@ export async function getOperationalState() {
 export async function assertWritesAllowed(): Promise<void> {
   const state = await getOperationalState();
   if (state.maintenanceMode) {
-    throw new AppError(503, "MAINTENANCE_MODE", state.maintenanceMessage ?? "Orrbit is in maintenance mode", {
-      retryable: true,
-      estimatedEndAt: state.maintenanceEstimatedAt?.toISOString() ?? null,
-    });
+    throw new AppError(
+      503,
+      "MAINTENANCE_MODE",
+      state.maintenanceMessage ?? "Orrbit is in maintenance mode",
+      {
+        retryable: true,
+        estimatedEndAt: state.maintenanceEstimatedAt?.toISOString() ?? null,
+      },
+    );
   }
 }
 
@@ -224,84 +229,109 @@ export function alertNotificationTransition(
 
 async function buildOverview() {
   const databaseStarted = performance.now();
-  const [database, redisResult, storage, backups, state, jobs, sync, migrations, updates, incidents, recentErrors, queues, mediaState] =
-    await Promise.all([
-      prisma.$queryRaw<Array<{ size: bigint; connections: bigint }>>`
+  const [
+    database,
+    redisResult,
+    storage,
+    backups,
+    state,
+    jobs,
+    sync,
+    migrations,
+    updates,
+    incidents,
+    recentErrors,
+    queues,
+    mediaState,
+  ] = await Promise.all([
+    prisma.$queryRaw<Array<{ size: bigint; connections: bigint }>>`
         SELECT pg_database_size(current_database()) AS size,
           (SELECT COUNT(*) FROM pg_stat_activity WHERE datname = current_database()) AS connections
-      `.then((rows) => ({
+      `
+      .then((rows) => ({
         ok: true,
         latencyMs: Math.round(performance.now() - databaseStarted),
         sizeBytes: Number(rows[0]?.size ?? 0),
         activeConnections: Number(rows[0]?.connections ?? 0),
-      })).catch((error) => ({
+      }))
+      .catch((error) => ({
         ok: false,
         latencyMs: Math.round(performance.now() - databaseStarted),
         error: error instanceof Error ? error.message : "Unavailable",
       })),
-      (async () => {
-        const started = performance.now();
-        try {
-          const [pong, info] = await Promise.all([redis.ping(), redis.info("memory")]);
-          const memory = Number(info.match(/used_memory:(\d+)/)?.[1] ?? 0);
-          return { ok: pong === "PONG", latencyMs: Math.round(performance.now() - started), memoryBytes: memory };
-        } catch (error) {
-          return { ok: false, latencyMs: Math.round(performance.now() - started), error: error instanceof Error ? error.message : "Unavailable" };
-        }
-      })(),
-      statfs(storageRoot).then((fs) => ({
+    (async () => {
+      const started = performance.now();
+      try {
+        const [pong, info] = await Promise.all([redis.ping(), redis.info("memory")]);
+        const memory = Number(info.match(/used_memory:(\d+)/)?.[1] ?? 0);
+        return {
+          ok: pong === "PONG",
+          latencyMs: Math.round(performance.now() - started),
+          memoryBytes: memory,
+        };
+      } catch (error) {
+        return {
+          ok: false,
+          latencyMs: Math.round(performance.now() - started),
+          error: error instanceof Error ? error.message : "Unavailable",
+        };
+      }
+    })(),
+    statfs(storageRoot)
+      .then((fs) => ({
         ok: true,
         totalBytes: fs.blocks * fs.bsize,
         freeBytes: fs.bavail * fs.bsize,
-      })).catch(() => ({ ok: false, totalBytes: 0, freeBytes: 0 })),
-      listBackups(),
-      getOperationalState(),
-      prisma.mediaProcessingJob.groupBy({ by: ["status"], _count: true }),
-      prisma.syncEvent.aggregate({
-        where: { publishedAt: null },
-        _count: true,
-        _min: { createdAt: true },
-      }),
-      prisma.$queryRaw<Array<{ migration_name: string; finished_at: Date }>>`
+      }))
+      .catch(() => ({ ok: false, totalBytes: 0, freeBytes: 0 })),
+    listBackups(),
+    getOperationalState(),
+    prisma.mediaProcessingJob.groupBy({ by: ["status"], _count: true }),
+    prisma.syncEvent.aggregate({
+      where: { publishedAt: null },
+      _count: true,
+      _min: { createdAt: true },
+    }),
+    prisma.$queryRaw<Array<{ migration_name: string; finished_at: Date }>>`
         SELECT migration_name, finished_at FROM "_prisma_migrations"
         WHERE rolled_back_at IS NULL AND finished_at IS NOT NULL
         ORDER BY finished_at DESC LIMIT 1
       `,
-      prisma.updateHistoryEntry.findMany({ orderBy: { startedAt: "desc" }, take: 10 }),
-      prisma.statusIncident.findMany({
-        where: { lifecycle: { not: "resolved" } },
-        orderBy: { updatedAt: "desc" },
-        take: 10,
-        select: { id: true, title: true, lifecycle: true, updatedAt: true },
+    prisma.updateHistoryEntry.findMany({ orderBy: { startedAt: "desc" }, take: 10 }),
+    prisma.statusIncident.findMany({
+      where: { lifecycle: { not: "resolved" } },
+      orderBy: { updatedAt: "desc" },
+      take: 10,
+      select: { id: true, title: true, lifecycle: true, updatedAt: true },
+    }),
+    prisma.securityAuditLog.findMany({
+      where: { action: "application.error" },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+      select: { id: true, metadata: true, createdAt: true },
+    }),
+    Promise.all([
+      redis.llen("orrbit:media:jobs").catch(() => 0),
+      redis.llen("orrbit:bulk:jobs").catch(() => 0),
+      redis.llen("orrbit:scheduled:jobs").catch(() => 0),
+    ]),
+    Promise.all([
+      prisma.mediaUploadSession.count({
+        where: { status: { in: ["uploading", "processing"] }, expiresAt: { gt: new Date() } },
       }),
-      prisma.securityAuditLog.findMany({
-        where: { action: "application.error" },
-        orderBy: { createdAt: "desc" },
-        take: 10,
-        select: { id: true, metadata: true, createdAt: true },
+      prisma.mediaUploadSession.count({
+        where: { status: { in: ["uploading", "processing"] }, expiresAt: { lt: new Date() } },
       }),
-      Promise.all([
-        redis.llen("orrbit:media:jobs").catch(() => 0),
-        redis.llen("orrbit:bulk:jobs").catch(() => 0),
-        redis.llen("orrbit:scheduled:jobs").catch(() => 0),
-      ]),
-      Promise.all([
-        prisma.mediaUploadSession.count({
-          where: { status: { in: ["uploading", "processing"] }, expiresAt: { gt: new Date() } },
-        }),
-        prisma.mediaUploadSession.count({
-          where: { status: { in: ["uploading", "processing"] }, expiresAt: { lt: new Date() } },
-        }),
-        prisma.mediaAttachment.count({
-          where: { status: "quarantined", deletedAt: null },
-        }),
-        prisma.dmReport.count({ where: { status: { in: ["pending", "reviewing"] } } }),
-        prisma.mediaQuotaUsage.findUnique({
-          where: { scopeType_scopeId: { scopeType: "server", scopeId: "global" } },
-          select: { storedBytes: true, reservedBytes: true },
-        }),
-      ]),
-    ]);
+      prisma.mediaAttachment.count({
+        where: { status: "quarantined", deletedAt: null },
+      }),
+      prisma.dmReport.count({ where: { status: { in: ["pending", "reviewing"] } } }),
+      prisma.mediaQuotaUsage.findUnique({
+        where: { scopeType_scopeId: { scopeType: "server", scopeId: "global" } },
+        select: { storedBytes: true, reservedBytes: true },
+      }),
+    ]),
+  ]);
 
   const latestBackup = backups[0] ?? null;
   const backupAgeHours = latestBackup
@@ -359,7 +389,7 @@ async function buildOverview() {
     {
       key: "media.backlog",
       active: queuedJobs > 100 || failedJobs > 0,
-      severity: failedJobs > 0 ? "critical" as const : "warning" as const,
+      severity: failedJobs > 0 ? ("critical" as const) : ("warning" as const),
       title: "Media processing backlog",
       remediation: "Inspect failed jobs and media-worker health.",
       details: { queuedJobs, failedJobs },

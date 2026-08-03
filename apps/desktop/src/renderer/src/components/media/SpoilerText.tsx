@@ -1,6 +1,6 @@
+import { parseSpoilerSegments } from "@orrbit/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { parseSpoilerSegments } from "@orrbit/shared";
 import { cn } from "../../lib/cn.js";
 
 export function SpoilerText({

@@ -1,21 +1,21 @@
+import type { InstanceRoleDTO } from "@orrbit/shared";
 import {
   BUILTIN_INSTANCE_ROLE_KEYS,
-  INSTANCE_PERMISSIONS,
   canAssignRole,
+  INSTANCE_PERMISSIONS,
   type InstancePermission,
 } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
-import { isPrismaUniqueViolation, mapPrismaUniqueViolation } from "../../lib/prisma-errors.js";
-import { recordSecurityAudit } from "../../lib/security-audit.js";
-import { enabledPermissions, permissionsFromJson } from "./instance-roles.seed.js";
 import {
   assertCanManageRole,
   canManageUser,
   hasPermission,
   loadInstanceAuthSubject,
 } from "../../lib/instance-authorization.js";
-import type { InstanceRoleDTO } from "@orrbit/shared";
+import { prisma } from "../../lib/prisma.js";
+import { isPrismaUniqueViolation, mapPrismaUniqueViolation } from "../../lib/prisma-errors.js";
+import { recordSecurityAudit } from "../../lib/security-audit.js";
+import { enabledPermissions, permissionsFromJson } from "./instance-roles.seed.js";
 
 const CUSTOM_ROLE_BASE_POSITION = 200;
 
@@ -69,9 +69,13 @@ function toRoleSnapshot(role: {
   };
 }
 
-function resolvePermissions(subject: Awaited<ReturnType<typeof loadInstanceAuthSubject>>): Record<string, boolean> {
+function resolvePermissions(
+  subject: Awaited<ReturnType<typeof loadInstanceAuthSubject>>,
+): Record<string, boolean> {
   if (subject.isInstanceOwner) {
-    return Object.fromEntries(Object.values(INSTANCE_PERMISSIONS).map((permission) => [permission, true]));
+    return Object.fromEntries(
+      Object.values(INSTANCE_PERMISSIONS).map((permission) => [permission, true]),
+    );
   }
   const merged: Record<string, boolean> = {};
   for (const role of subject.roles) Object.assign(merged, role.permissions);
@@ -97,7 +101,12 @@ export async function listInstanceRoles(actorId: string): Promise<InstanceRoleDT
 
 export async function createInstanceRole(
   actorId: string,
-  input: { name: string; description?: string; color?: string; permissions?: Record<string, boolean> },
+  input: {
+    name: string;
+    description?: string;
+    color?: string;
+    permissions?: Record<string, boolean>;
+  },
 ): Promise<InstanceRoleDTO> {
   const actor = await loadInstanceAuthSubject(actorId);
   if (!hasPermission(actor, INSTANCE_PERMISSIONS.CREATE_ROLES)) {
@@ -116,7 +125,10 @@ export async function createInstanceRole(
     orderBy: { position: "desc" },
     select: { position: true },
   });
-  const position = Math.max((highestCustom?.position ?? CUSTOM_ROLE_BASE_POSITION) + 1, CUSTOM_ROLE_BASE_POSITION);
+  const position = Math.max(
+    (highestCustom?.position ?? CUSTOM_ROLE_BASE_POSITION) + 1,
+    CUSTOM_ROLE_BASE_POSITION,
+  );
 
   try {
     const created = await prisma.instanceRole.create({
@@ -140,7 +152,8 @@ export async function createInstanceRole(
   } catch (error) {
     if (isPrismaUniqueViolation(error)) {
       const mapped = mapPrismaUniqueViolation(error);
-      if (mapped) throw new ConflictError(mapped.message, { field: mapped.field, code: mapped.code });
+      if (mapped)
+        throw new ConflictError(mapped.message, { field: mapped.field, code: mapped.code });
     }
     throw error;
   }
@@ -149,7 +162,12 @@ export async function createInstanceRole(
 export async function updateInstanceRole(
   actorId: string,
   roleId: string,
-  input: Partial<{ name: string; description?: string; color?: string; permissions?: Record<string, boolean> }>,
+  input: Partial<{
+    name: string;
+    description?: string;
+    color?: string;
+    permissions?: Record<string, boolean>;
+  }>,
 ): Promise<InstanceRoleDTO> {
   const role = await prisma.instanceRole.findUnique({ where: { id: roleId } });
   if (!role) throw new NotFoundError("Role not found");
@@ -178,12 +196,17 @@ export async function updateInstanceRole(
       },
       include: { _count: { select: { assignments: true } } },
     });
-    await recordSecurityAudit({ userId: actorId, action: "instance.role_updated", metadata: { roleId } });
+    await recordSecurityAudit({
+      userId: actorId,
+      action: "instance.role_updated",
+      metadata: { roleId },
+    });
     return toRoleDTO(updated);
   } catch (error) {
     if (isPrismaUniqueViolation(error)) {
       const mapped = mapPrismaUniqueViolation(error);
-      if (mapped) throw new ConflictError(mapped.message, { field: mapped.field, code: mapped.code });
+      if (mapped)
+        throw new ConflictError(mapped.message, { field: mapped.field, code: mapped.code });
     }
     throw error;
   }
@@ -196,10 +219,17 @@ export async function deleteInstanceRole(actorId: string, roleId: string): Promi
   await assertCanManageRole(actorId, roleId);
   await prisma.instanceRoleAssignment.deleteMany({ where: { roleId } });
   await prisma.instanceRole.delete({ where: { id: roleId } });
-  await recordSecurityAudit({ userId: actorId, action: "instance.role_deleted", metadata: { roleId } });
+  await recordSecurityAudit({
+    userId: actorId,
+    action: "instance.role_deleted",
+    metadata: { roleId },
+  });
 }
 
-export async function reorderInstanceRoles(actorId: string, roleIds: string[]): Promise<InstanceRoleDTO[]> {
+export async function reorderInstanceRoles(
+  actorId: string,
+  roleIds: string[],
+): Promise<InstanceRoleDTO[]> {
   const actor = await loadInstanceAuthSubject(actorId);
   if (!hasPermission(actor, INSTANCE_PERMISSIONS.MANAGE_ROLES)) {
     throw new ForbiddenError("Insufficient permissions");
@@ -224,7 +254,8 @@ export async function assignRolesToUser(
     loadInstanceAuthSubject(actorId),
     loadInstanceAuthSubject(targetUserId),
   ]);
-  if (target.isInstanceOwner) throw new ForbiddenError("The instance owner roles cannot be changed manually");
+  if (target.isInstanceOwner)
+    throw new ForbiddenError("The instance owner roles cannot be changed manually");
   if (!canManageUser(actor, target)) throw new ForbiddenError("You cannot manage this user");
 
   const roles = await prisma.instanceRole.findMany({ where: { id: { in: roleIds } } });
@@ -239,7 +270,10 @@ export async function assignRolesToUser(
 
   await prisma.$transaction(async (tx) => {
     await tx.instanceRoleAssignment.deleteMany({
-      where: { userId: targetUserId, role: { builtInKey: { not: BUILTIN_INSTANCE_ROLE_KEYS.OWNER } } },
+      where: {
+        userId: targetUserId,
+        role: { builtInKey: { not: BUILTIN_INSTANCE_ROLE_KEYS.OWNER } },
+      },
     });
     for (const roleId of roleIds) {
       await tx.instanceRoleAssignment.upsert({
@@ -274,6 +308,6 @@ export async function getMyInstancePermissions(actorId: string) {
   return {
     isInstanceOwner: subject.isInstanceOwner,
     permissions: [...enabledPermissions(resolvePermissions(subject))],
-    highestRole: highest ? roles.find((role) => role.id === highest.id) ?? null : null,
+    highestRole: highest ? (roles.find((role) => role.id === highest.id) ?? null) : null,
   };
 }

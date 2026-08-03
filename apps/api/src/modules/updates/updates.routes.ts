@@ -1,12 +1,12 @@
-import type { FastifyInstance } from "fastify";
 import {
   selectUpdateChannelSchema,
   updateCancelSchema,
   updateCheckQuerySchema,
   updateInstallSchema,
 } from "@orrbit/shared";
-import { authenticate, requireUser } from "../../middlewares/authenticate.js";
+import type { FastifyInstance } from "fastify";
 import { enforceRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
+import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import * as updatesService from "./updates.service.js";
 
 export async function updatesRoutes(app: FastifyInstance): Promise<void> {

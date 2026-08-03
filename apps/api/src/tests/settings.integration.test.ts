@@ -1,13 +1,11 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { prisma } from "../lib/prisma.js";
+import { notificationPreferencesSchema } from "@orrbit/shared";
 import { hashPassword } from "../lib/password.js";
+import { prisma } from "../lib/prisma.js";
 import { hashRefreshToken } from "../lib/tokens.js";
 import { login, refresh } from "../modules/auth/auth.service.js";
-import {
-  disableAccount,
-  updateProfile,
-} from "../modules/settings/account.service.js";
+import { disableAccount, updateProfile } from "../modules/settings/account.service.js";
 import {
   downloadExport,
   getExport,
@@ -21,11 +19,7 @@ import {
   updatePreferences,
 } from "../modules/settings/preferences.service.js";
 import { addMember } from "../modules/workspace-admin/member.service.js";
-import {
-  createRole,
-  updateRole,
-} from "../modules/workspace-admin/role.service.js";
-import { notificationPreferencesSchema } from "@orrbit/shared";
+import { createRole, updateRole } from "../modules/workspace-admin/role.service.js";
 
 const suffix = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 const password = "SettingsTest123456!";
@@ -109,10 +103,7 @@ test("login rotation stays on one session and reuse revokes the token family", a
     where: { tokenHash: hashRefreshToken(rotated.refreshToken) },
   });
   assert.equal(second.sessionId, first.sessionId);
-  assert.ok(
-    (await prisma.refreshToken.findUniqueOrThrow({ where: { id: first.id } }))
-      .revokedAt,
-  );
+  assert.ok((await prisma.refreshToken.findUniqueOrThrow({ where: { id: first.id } })).revokedAt);
   await assert.rejects(() => refresh(result.tokens!.refreshToken), /reuse detected/i);
   assert.ok(
     (
@@ -140,18 +131,18 @@ test("profile and preference updates remain isolated per user", async () => {
   const notifications = await updateNotificationPreferences(
     ownerId,
     notificationPreferencesSchema.parse({
-    desktop: true,
-    browser: false,
-    mentionsOnly: true,
-    directMessages: true,
-    groupMessages: true,
-    workspace: true,
-    calls: false,
-    eventReminders: true,
-    preview: true,
-    durationSeconds: 5,
-    doNotDisturb: null,
-    workspaceOverrides: {},
+      desktop: true,
+      browser: false,
+      mentionsOnly: true,
+      directMessages: true,
+      groupMessages: true,
+      workspace: true,
+      calls: false,
+      eventReminders: true,
+      preview: true,
+      durationSeconds: 5,
+      doNotDisturb: null,
+      workspaceOverrides: {},
       channelOverrides: {},
     }),
   );
@@ -205,19 +196,13 @@ test("exports are bounded and ownership-protected", async () => {
   const { token } = await issueExportDownloadToken(ownerId, job.id);
   const payload = JSON.parse((await downloadExport(ownerId, job.id, token)).toString("utf8"));
   assert.equal(typeof payload, "object");
-  await assert.rejects(
-    () => downloadExport(memberId, job.id, token),
-    /not found/i,
-  );
+  await assert.rejects(() => downloadExport(memberId, job.id, token), /not found/i);
   await prisma.dataExportJob.update({
     where: { id: job.id },
     data: { expiresAt: new Date(Date.now() - 1_000) },
   });
   assert.equal((await getExport(ownerId, job.id)).status, "expired");
-  await assert.rejects(
-    () => issueExportDownloadToken(ownerId, job.id),
-    /not available/i,
-  );
+  await assert.rejects(() => issueExportDownloadToken(ownerId, job.id), /not available/i);
 });
 
 test("workspace owners cannot disable their account before transfer", async () => {

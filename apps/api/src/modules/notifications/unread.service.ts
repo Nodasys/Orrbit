@@ -1,7 +1,7 @@
 import type { UnreadSummaryDTO } from "@orrbit/shared";
+import { requireChannelAccess } from "../../lib/permissions.js";
 import { prisma } from "../../lib/prisma.js";
 import { emitUnreadStateUpdated } from "../../websocket/emitter.js";
-import { requireChannelAccess } from "../../lib/permissions.js";
 import { appendSyncEvent, dispatchSyncEvent } from "../sync/sync.service.js";
 
 export async function getUnreadSummary(userId: string): Promise<UnreadSummaryDTO> {
@@ -128,9 +128,7 @@ export async function bumpChannelUnread(
     },
     update: {
       unreadCount: { increment: 1 },
-      ...(options.important
-        ? { importantUnreadCount: { increment: 1 } }
-        : {}),
+      ...(options.important ? { importantUnreadCount: { increment: 1 } } : {}),
     },
   });
 }
@@ -161,43 +159,42 @@ export async function markChannelRead(
     : null;
   if (
     lastReadMessageId &&
-    (!requested ||
-      (currentMessage && currentMessage.createdAt > requested.createdAt))
+    (!requested || (currentMessage && currentMessage.createdAt > requested.createdAt))
   ) {
     return getUnreadSummary(userId);
   }
   const eventId = await prisma.$transaction(async (tx) => {
     await tx.channelReadState.upsert({
-    where: { userId_channelId: { userId, channelId } },
-    create: {
-      userId,
-      channelId,
-      unreadCount: 0,
-      importantUnreadCount: 0,
-      lastReadMessageId: lastReadMessageId ?? null,
-      lastReadAt: new Date(),
-    },
-    update: {
-      unreadCount: 0,
-      importantUnreadCount: 0,
-      lastReadMessageId: lastReadMessageId ?? undefined,
-      lastReadAt: new Date(),
-    },
+      where: { userId_channelId: { userId, channelId } },
+      create: {
+        userId,
+        channelId,
+        unreadCount: 0,
+        importantUnreadCount: 0,
+        lastReadMessageId: lastReadMessageId ?? null,
+        lastReadAt: new Date(),
+      },
+      update: {
+        unreadCount: 0,
+        importantUnreadCount: 0,
+        lastReadMessageId: lastReadMessageId ?? undefined,
+        lastReadAt: new Date(),
+      },
     });
 
     await tx.notification.updateMany({
-    where: {
-      userId,
-      channelId,
-      readAt: null,
-      dismissedAt: null,
-    },
-    data: { readAt: new Date() },
-  });
+      where: {
+        userId,
+        channelId,
+        readAt: null,
+        dismissedAt: null,
+      },
+      data: { readAt: new Date() },
+    });
 
     await tx.messageMention.updateMany({
-    where: { mentionedUserId: userId, channelId, readAt: null },
-    data: { readAt: new Date() },
+      where: { mentionedUserId: userId, channelId, readAt: null },
+      data: { readAt: new Date() },
     });
     return (
       await appendSyncEvent(tx, {

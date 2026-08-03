@@ -1,22 +1,22 @@
+import { type DmMessageDTO, QUICK_REACTION_EMOJIS } from "@orrbit/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { QUICK_REACTION_EMOJIS, type DmMessageDTO } from "@orrbit/shared";
+import { cn } from "../../lib/cn.js";
+import { openModal } from "../../lib/contextMenus.js";
+import { moveMessageFocus } from "../../lib/focus.js";
 import { useAuthStore } from "../../store/auth.js";
+import type { ContextMenuEntry } from "../../store/contextMenu.js";
 import { useDmStore } from "../../store/dm.js";
 import { useMessageUiStore } from "../../store/messageUi.js";
 import { openContextMenu } from "../context-menu/ContextMenu.js";
-import { openModal } from "../../lib/contextMenus.js";
-import type { ContextMenuEntry } from "../../store/contextMenu.js";
-import { cn } from "../../lib/cn.js";
-import { moveMessageFocus } from "../../lib/focus.js";
-import { Avatar } from "../ui/Avatar.js";
-import { Button } from "../ui/Button.js";
-import { Icon } from "../ui/Icons.js";
 import { DmMediaAttachments } from "../media/DmMediaAttachments.js";
 import { SpoilerText } from "../media/SpoilerText.js";
 import { EmojiPickerPopover } from "../messages/EmojiPicker.js";
-import { QuotationBlock } from "./QuotationBlock.js";
+import { Avatar } from "../ui/Avatar.js";
+import { Button } from "../ui/Button.js";
+import { Icon } from "../ui/Icons.js";
 import { DmRevisionModal } from "./DmRevisionModal.js";
+import { QuotationBlock } from "./QuotationBlock.js";
 
 export function DmMessageItem({
   message,

@@ -1,12 +1,11 @@
-import type { FastifyInstance } from "fastify";
 import {
   changePasswordSchema,
-  requestAccountDeletionSchema,
   confirmPasswordSchema,
-  exportIdParamSchema,
   exportDownloadTokenSchema,
+  exportIdParamSchema,
   exportSectionsSchema,
   notificationPreferencesSchema,
+  requestAccountDeletionSchema,
   revokeOtherSessionsSchema,
   sessionIdParamSchema,
   settingsPageQuerySchema,
@@ -14,15 +13,16 @@ import {
   updateProfileSchema,
   updateSessionSchema,
 } from "@orrbit/shared";
-import { authenticate, requireUser } from "../../middlewares/authenticate.js";
+import type { FastifyInstance } from "fastify";
 import { BadRequestError } from "../../lib/errors.js";
+import { authenticate, requireUser } from "../../middlewares/authenticate.js";
+import * as accountLifecycleService from "../lifecycle/account-lifecycle.service.js";
 import * as accountService from "./account.service.js";
-import * as avatarService from "./avatar.service.js";
 import * as auditService from "./audit.service.js";
+import * as avatarService from "./avatar.service.js";
 import * as exportService from "./export.service.js";
 import * as preferenceService from "./preferences.service.js";
 import * as sessionService from "./session.service.js";
-import * as accountLifecycleService from "../lifecycle/account-lifecycle.service.js";
 
 export async function settingsRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", authenticate);
@@ -72,9 +72,7 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
   }));
 
   app.get("/settings/notifications", async (request) => ({
-    preferences: await preferenceService.getNotificationPreferences(
-      requireUser(request).id,
-    ),
+    preferences: await preferenceService.getNotificationPreferences(requireUser(request).id),
   }));
 
   app.put("/settings/notifications", async (request) => ({
@@ -163,24 +161,14 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
 
   app.post("/settings/exports/:exportId/download-token", async (request) => {
     const { exportId } = exportIdParamSchema.parse(request.params);
-    return exportService.issueExportDownloadToken(
-      requireUser(request).id,
-      exportId,
-    );
+    return exportService.issueExportDownloadToken(requireUser(request).id, exportId);
   });
 
   app.get("/settings/exports/:exportId/download", async (request, reply) => {
     const { exportId } = exportIdParamSchema.parse(request.params);
     const { token } = exportDownloadTokenSchema.parse(request.query);
-    const payload = await exportService.downloadExport(
-      requireUser(request).id,
-      exportId,
-      token,
-    );
-    reply.header(
-      "Content-Disposition",
-      `attachment; filename="orrbit-export-${exportId}.json"`,
-    );
+    const payload = await exportService.downloadExport(requireUser(request).id, exportId, token);
+    reply.header("Content-Disposition", `attachment; filename="orrbit-export-${exportId}.json"`);
     return reply.type("application/json").send(payload);
   });
 

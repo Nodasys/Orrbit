@@ -36,12 +36,7 @@ export const DM_NOTIFICATION_MODES = [
 ] as const;
 export type DmNotificationMode = (typeof DM_NOTIFICATION_MODES)[number];
 
-export const DM_PRIVACY_AUDIENCES = [
-  "everyone",
-  "shared_workspace",
-  "contacts",
-  "nobody",
-] as const;
+export const DM_PRIVACY_AUDIENCES = ["everyone", "shared_workspace", "contacts", "nobody"] as const;
 export type DmPrivacyAudience = (typeof DM_PRIVACY_AUDIENCES)[number];
 
 export const DM_MUTE_DURATIONS_MINUTES = [15, 60, 180, 480, 1440] as const;

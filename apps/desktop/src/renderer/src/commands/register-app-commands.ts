@@ -1,25 +1,31 @@
-import { chord } from "./keys.js";
-import { registerCommands } from "./registry.js";
-import type { CommandDefinition, PlatformBindings } from "./types.js";
-import { useUiStore } from "../store/ui.js";
-import { useSettingsStore } from "../store/settings.js";
-import { useChatStore } from "../store/chat.js";
-import { useMessageUiStore, buildReplyTarget } from "../store/messageUi.js";
-import { useCommandPaletteStore } from "./palette-store.js";
-import { useNavigationHistoryStore } from "./navigation-history.js";
-import { dispatchComposerCommand } from "./composer-bridge.js";
+import type { ManualPresenceStatus } from "@orrbit/shared";
 import { applyAppearance } from "../lib/appearance.js";
 import { socketManager } from "../lib/socket.js";
-import type { ManualPresenceStatus } from "@orrbit/shared";
 import { SETTINGS_NAV } from "../settings/navigation.js";
+import { useChatStore } from "../store/chat.js";
+import { buildReplyTarget, useMessageUiStore } from "../store/messageUi.js";
+import { useSettingsStore } from "../store/settings.js";
+import { useUiStore } from "../store/ui.js";
+import { dispatchComposerCommand } from "./composer-bridge.js";
+import { chord } from "./keys.js";
+import { useNavigationHistoryStore } from "./navigation-history.js";
+import { useCommandPaletteStore } from "./palette-store.js";
+import { registerCommands } from "./registry.js";
+import type { CommandDefinition, PlatformBindings } from "./types.js";
 
-function mod(code: string, extras: Partial<{ shift: boolean; alt: boolean }> = {}): PlatformBindings {
+function mod(
+  code: string,
+  extras: Partial<{ shift: boolean; alt: boolean }> = {},
+): PlatformBindings {
   return {
     default: chord(code, { ctrlOrMeta: true, shift: extras.shift, alt: extras.alt }),
   };
 }
 
-function plain(code: string, extras: Partial<{ shift: boolean; alt: boolean; ctrlOrMeta: boolean }> = {}): PlatformBindings {
+function plain(
+  code: string,
+  extras: Partial<{ shift: boolean; alt: boolean; ctrlOrMeta: boolean }> = {},
+): PlatformBindings {
   return { default: chord(code, extras) };
 }
 
@@ -39,7 +45,10 @@ async function patchZoom(delta: number): Promise<void> {
   applyAppearance({ ...machine, interfaceZoom });
 }
 
-function applyNavEntry(entry: { selection: import("../store/ui.js").ActiveSelection; view: "workspace" | "dm" }): void {
+function applyNavEntry(entry: {
+  selection: import("../store/ui.js").ActiveSelection;
+  view: "workspace" | "dm";
+}): void {
   const ui = useUiStore.getState();
   if (entry.view === "dm" || entry.selection?.kind === "dm") {
     ui.selectDm(entry.selection?.kind === "dm" ? entry.selection.id : null);
@@ -757,9 +766,9 @@ const definitions: CommandDefinition[] = [
     execute: async () => {
       const { selectedMessageId, selectedMessageChannelId } = useMessageUiStore.getState();
       if (!selectedMessageId || !selectedMessageChannelId) return;
-      const message = (useChatStore.getState().messagesByChannel[selectedMessageChannelId] ?? []).find(
-        (m) => m.id === selectedMessageId,
-      );
+      const message = (
+        useChatStore.getState().messagesByChannel[selectedMessageChannelId] ?? []
+      ).find((m) => m.id === selectedMessageId);
       if (message?.content) await navigator.clipboard.writeText(message.content);
     },
   },
@@ -1001,7 +1010,9 @@ const definitions: CommandDefinition[] = [
   },
 
   // —— Call stubs ——
-  ...(["toggleMic", "toggleCamera", "toggleDeafen", "shareScreen", "hangUp", "pushToTalk"] as const).map(
+  ...(
+    ["toggleMic", "toggleCamera", "toggleDeafen", "shareScreen", "hangUp", "pushToTalk"] as const
+  ).map(
     (id): CommandDefinition => ({
       id: `call.${id}`,
       labelKey: `commands.call.${id}.label`,

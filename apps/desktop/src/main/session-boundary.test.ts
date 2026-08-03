@@ -3,10 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 test("preload has no raw credential or generic crypto bridge", () => {
-  const preload = readFileSync(
-    new URL("../preload/index.ts", import.meta.url),
-    "utf8",
-  );
+  const preload = readFileSync(new URL("../preload/index.ts", import.meta.url), "utf8");
   const store = readFileSync(new URL("./session-store.ts", import.meta.url), "utf8");
   assert.doesNotMatch(preload, /SESSION_CHANNELS\.(GET|SET)\b/);
   assert.doesNotMatch(preload, /refreshToken/);
@@ -22,10 +19,7 @@ test("preload has no raw credential or generic crypto bridge", () => {
 
 test("sandboxed windows load a CommonJS preload", () => {
   const main = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
-  const build = readFileSync(
-    new URL("../../electron.vite.config.ts", import.meta.url),
-    "utf8",
-  );
+  const build = readFileSync(new URL("../../electron.vite.config.ts", import.meta.url), "utf8");
   assert.match(main, /sandbox:\s*true/);
   assert.match(main, /preload\/index\.cjs/);
   assert.match(build, /format:\s*"cjs"/);

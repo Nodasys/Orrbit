@@ -1,4 +1,3 @@
-import type { FastifyInstance } from "fastify";
 import {
   gifFavoriteInputSchema,
   updateWorkspaceGifSchema,
@@ -6,13 +5,14 @@ import {
   workspaceGifQuerySchema,
   workspaceIdParamSchema,
 } from "@orrbit/shared";
-import { authenticate, requireUser } from "../../middlewares/authenticate.js";
+import type { FastifyInstance } from "fastify";
 import { BadRequestError } from "../../lib/errors.js";
-import * as gifSettingsService from "./gif-settings.service.js";
-import * as gifLibraryService from "./gif-library.service.js";
-import * as gifFavoritesService from "./gif-favorites.service.js";
-import * as gifRecentService from "./gif-recent.service.js";
+import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import { searchWorkspaceGifs, trendingWorkspaceGifs } from "./gif.service.js";
+import * as gifFavoritesService from "./gif-favorites.service.js";
+import * as gifLibraryService from "./gif-library.service.js";
+import * as gifRecentService from "./gif-recent.service.js";
+import * as gifSettingsService from "./gif-settings.service.js";
 
 export async function gifRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", authenticate);

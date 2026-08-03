@@ -1,18 +1,17 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
 import type { MessageDTO } from "@orrbit/shared";
-import { useChatStore } from "../store/chat.js";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useAuthStore } from "../store/auth.js";
+import { useChatStore } from "../store/chat.js";
 import { MessageItem } from "./MessageItem.js";
-import { CenteredSpinner, Spinner } from "./ui/Spinner.js";
 import { Icon } from "./ui/Icons.js";
+import { CenteredSpinner, Spinner } from "./ui/Spinner.js";
 
 const GROUP_GAP_MS = 5 * 60 * 1000;
 
 function shouldShowHeader(current: MessageDTO, previous: MessageDTO | undefined): boolean {
   if (!previous) return true;
   if (previous.author.id !== current.author.id) return true;
-  const gap =
-    new Date(current.createdAt).getTime() - new Date(previous.createdAt).getTime();
+  const gap = new Date(current.createdAt).getTime() - new Date(previous.createdAt).getTime();
   return gap > GROUP_GAP_MS;
 }
 

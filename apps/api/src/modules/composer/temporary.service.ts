@@ -4,11 +4,11 @@ import type {
   TemporaryPolicyDTO,
   TemporaryPolicyInput,
 } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
-import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
-import { env } from "../../config/env.js";
-import { emitToUser } from "../../websocket/emitter.js";
 import { SOCKET_EVENTS } from "@orrbit/shared";
+import { env } from "../../config/env.js";
+import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { prisma } from "../../lib/prisma.js";
+import { emitToUser } from "../../websocket/emitter.js";
 
 const accessTokens = new Map<string, { policyId: string; viewerId: string; expiresAt: number }>();
 
@@ -56,8 +56,7 @@ export async function createTemporaryPolicyForMessage(opts: {
     throw new BadRequestError("Temporary duration exceeds server limit");
   }
 
-  const timerStartsOn =
-    opts.temporary.kind === "expire_after_first_view" ? "first_view" : "send";
+  const timerStartsOn = opts.temporary.kind === "expire_after_first_view" ? "first_view" : "send";
   const expiresAt =
     timerStartsOn === "send" && opts.temporary.durationSec
       ? new Date(Date.now() + opts.temporary.durationSec * 1000)
@@ -103,16 +102,14 @@ export async function getTemporaryPolicyForMessage(opts: {
     (row.expiresAt != null && row.expiresAt <= new Date());
   const canOpen =
     !expired &&
-    (row.kind !== "view_once" || (!viewerHasOpened && row.authorId !== opts.viewerId
-      ? !viewerHasOpened
-      : row.authorId === opts.viewerId || !viewerHasOpened));
+    (row.kind !== "view_once" ||
+      (!viewerHasOpened && row.authorId !== opts.viewerId
+        ? !viewerHasOpened
+        : row.authorId === opts.viewerId || !viewerHasOpened));
 
   // Sender may preview without consuming; recipients get one open for view_once.
   const recipientCanOpen =
-    !expired &&
-    (row.authorId === opts.viewerId ||
-      row.kind !== "view_once" ||
-      !viewerHasOpened);
+    !expired && (row.authorId === opts.viewerId || row.kind !== "view_once" || !viewerHasOpened);
 
   return toPolicyDTO(row, viewerHasOpened, recipientCanOpen && canOpen);
 }

@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useContextMenuStore, type ContextMenuEntry } from "../../store/contextMenu.js";
 import { cn } from "../../lib/cn.js";
 import { nextListIndex } from "../../lib/focus.js";
+import { type ContextMenuEntry, useContextMenuStore } from "../../store/contextMenu.js";
 
 let previousFocus: HTMLElement | null = null;
 
@@ -41,7 +41,10 @@ export function ContextMenuRoot() {
         event.key === "Home" ||
         event.key === "End"
       ) {
-        const items = [...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ?? [])];
+        const items = [
+          ...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ??
+            []),
+        ];
         if (items.length === 0) return;
         event.preventDefault();
         const currentIndex = Math.max(0, items.indexOf(document.activeElement as HTMLElement));
@@ -94,13 +97,7 @@ export function ContextMenuRoot() {
   );
 }
 
-function ContextMenuRow({
-  item,
-  onClose,
-}: {
-  item: ContextMenuEntry;
-  onClose: () => void;
-}) {
+function ContextMenuRow({ item, onClose }: { item: ContextMenuEntry; onClose: () => void }) {
   if (item.type === "separator") {
     return <div className="my-1 border-t border-border" role="separator" />;
   }
@@ -175,10 +172,7 @@ function ContextMenuRow({
   );
 }
 
-export function openContextMenu(
-  event: React.MouseEvent,
-  items: ContextMenuEntry[],
-): void {
+export function openContextMenu(event: React.MouseEvent, items: ContextMenuEntry[]): void {
   event.preventDefault();
   event.stopPropagation();
   previousFocus = document.activeElement as HTMLElement | null;

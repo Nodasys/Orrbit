@@ -1,15 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
 import {
-  SOCKET_EVENTS,
-  STATUS_CAPABILITY_LABEL_KEYS,
   type ComponentStatus,
   type DayStatus,
   type IncidentLifecycle,
   type MaintenanceLifecycle,
   type OverallStatus,
   type PublicStatusDTO,
+  SOCKET_EVENTS,
+  STATUS_CAPABILITY_LABEL_KEYS,
 } from "@orrbit/shared";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
 import { socketManager } from "../../lib/socket.js";
 import { useConnectionStore } from "../../store/connection.js";
@@ -62,13 +62,7 @@ function formatUpdatedAt(iso: string, locale: string): string {
   }
 }
 
-function StatusBadge({
-  label,
-  className,
-}: {
-  label: string;
-  className: string;
-}) {
+function StatusBadge({ label, className }: { label: string; className: string }) {
   return (
     <span
       className={cn(
@@ -81,11 +75,7 @@ function StatusBadge({
   );
 }
 
-function IncidentCard({
-  incident,
-}: {
-  incident: PublicStatusDTO["activeIncidents"][number];
-}) {
+function IncidentCard({ incident }: { incident: PublicStatusDTO["activeIncidents"][number] }) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(incident.lifecycle !== "resolved");
 
@@ -174,8 +164,7 @@ export function SystemStatusView() {
 
   const provider = useMemo(() => createStatusProvider(), []);
 
-  const localDisconnected =
-    phase === "disconnected" || phase === "offline" || phase === "failed";
+  const localDisconnected = phase === "disconnected" || phase === "offline" || phase === "failed";
   const deviceOffline = typeof navigator !== "undefined" && navigator.onLine === false;
 
   const load = useCallback(
@@ -457,10 +446,7 @@ export function SystemStatusView() {
             </div>
             {historyHasData ? (
               <>
-                <StatusHistoryStrip
-                  days={data.history}
-                  ariaLabel={t("status.history.ariaLabel")}
-                />
+                <StatusHistoryStrip days={data.history} ariaLabel={t("status.history.ariaLabel")} />
                 {data.uptimePercent != null ? (
                   <p className="text-xs text-content-faint">
                     {t("status.history.uptime", { percent: data.uptimePercent })}

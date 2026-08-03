@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../../app.js";
-import { prisma } from "../../lib/prisma.js";
 import { hashPassword } from "../../lib/password.js";
+import { prisma } from "../../lib/prisma.js";
+import { assertDestructiveTestDatabase } from "../../tests/destructive-test-database.js";
 import { login } from "../auth/auth.service.js";
 import { bootstrapInstanceAuthorization } from "../instance-admin/instance-roles.seed.js";
-import { assertDestructiveTestDatabase } from "../../tests/destructive-test-database.js";
 
 assertDestructiveTestDatabase();
 
@@ -76,14 +76,12 @@ before(async () => {
     create: { id: "default", state: "completed", completedAt: new Date() },
     update: { state: "completed", completedAt: new Date() },
   });
-  ownerToken = (await login(
-    { identifier: owner.email, password },
-    { name: "test", ipAddress: "127.0.0.1" },
-  )).tokens!.accessToken;
-  memberToken = (await login(
-    { identifier: member.email, password },
-    { name: "test", ipAddress: "127.0.0.1" },
-  )).tokens!.accessToken;
+  ownerToken = (
+    await login({ identifier: owner.email, password }, { name: "test", ipAddress: "127.0.0.1" })
+  ).tokens!.accessToken;
+  memberToken = (
+    await login({ identifier: member.email, password }, { name: "test", ipAddress: "127.0.0.1" })
+  ).tokens!.accessToken;
   app = await buildApp();
   await app.ready();
 });

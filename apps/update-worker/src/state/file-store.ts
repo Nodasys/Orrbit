@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type {
   UpdateChannel,
+  UpdateHistoryEntryDTO,
+  UpdateProgressDTO,
   UpdateProgressStep,
   UpdateState,
 } from "@orrbit/shared";
-import type { UpdateHistoryEntryDTO, UpdateProgressDTO } from "@orrbit/shared";
 import { paths } from "../paths.js";
 
 export interface StoredOperation extends UpdateProgressDTO {

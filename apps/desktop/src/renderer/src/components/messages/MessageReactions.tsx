@@ -8,11 +8,7 @@ interface MessageReactionsProps {
 }
 
 /** Existing reaction chips only — add via hover toolbar / context menu. */
-export function MessageReactions({
-  reactions,
-  onToggle,
-  className,
-}: MessageReactionsProps) {
+export function MessageReactions({ reactions, onToggle, className }: MessageReactionsProps) {
   if (reactions.length === 0) return null;
 
   return (

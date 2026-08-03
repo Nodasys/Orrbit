@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { prisma } from "../lib/prisma.js";
 import { hashPassword } from "../lib/password.js";
+import { prisma } from "../lib/prisma.js";
 import { isUpdateAdministrator } from "../lib/update-admin.js";
 
 const suffix = `${Date.now()}-${Math.random().toString(16).slice(2)}`;

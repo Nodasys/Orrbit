@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
-import { prisma } from "../../lib/prisma.js";
+import type { UserDTO } from "@orrbit/shared";
+import { emailChangeLink, sendEmail, verificationLink } from "../../lib/email.js";
 import {
   BadRequestError,
   ConflictError,
@@ -7,11 +8,10 @@ import {
   TooManyRequestsError,
   UnauthorizedError,
 } from "../../lib/errors.js";
-import { sendEmail, verificationLink, emailChangeLink } from "../../lib/email.js";
-import { recordSecurityAudit } from "../../lib/security-audit.js";
-import { verifyPassword } from "../../lib/password.js";
-import type { UserDTO } from "@orrbit/shared";
 import { toUserDTO } from "../../lib/mappers.js";
+import { verifyPassword } from "../../lib/password.js";
+import { prisma } from "../../lib/prisma.js";
+import { recordSecurityAudit } from "../../lib/security-audit.js";
 
 const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 const EMAIL_CHANGE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -25,9 +25,11 @@ function generateToken(): string {
   return randomBytes(32).toString("base64url");
 }
 
-async function sendVerificationEmail(
-  user: { id: string; email: string; username: string },
-): Promise<void> {
+async function sendVerificationEmail(user: {
+  id: string;
+  email: string;
+  username: string;
+}): Promise<void> {
   const rawToken = generateToken();
   const tokenHash = hashToken(rawToken);
   const expiresAt = new Date(Date.now() + VERIFICATION_TTL_MS);
@@ -135,14 +137,16 @@ export async function verifyEmail(
               });
             }
           }
-          const accepted = existing || await tx.workspaceMember.findUnique({
-            where: {
-              workspaceId_userId: {
-                workspaceId: invite.workspaceId,
-                userId: stored.userId,
+          const accepted =
+            existing ||
+            (await tx.workspaceMember.findUnique({
+              where: {
+                workspaceId_userId: {
+                  workspaceId: invite.workspaceId,
+                  userId: stored.userId,
+                },
               },
-            },
-          });
+            }));
           if (accepted) {
             await tx.workspaceInviteAcceptance.upsert({
               where: {

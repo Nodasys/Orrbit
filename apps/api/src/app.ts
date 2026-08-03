@@ -1,21 +1,20 @@
-import Fastify, { type FastifyInstance } from "fastify";
+import { existsSync, mkdirSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import cors from "@fastify/cors";
 import multipart from "@fastify/multipart";
 import fastifyStatic from "@fastify/static";
-import { existsSync, mkdirSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { dirname } from "node:path";
+import { redactText } from "@orrbit/shared";
+import Fastify, { type FastifyInstance } from "fastify";
 import { corsOrigins, env, isProd } from "./config/env.js";
-import { errorHandler } from "./middlewares/error-handler.js";
-import { registerRoutes } from "./routes/index.js";
-import { AVATAR_MAX_BYTES } from "./modules/settings/avatar.service.js";
-import { WORKSPACE_ICON_MAX_BYTES } from "./modules/workspaces/workspace-icon.service.js";
-import { assertWritesAllowed } from "./modules/operations/operations.service.js";
 import { increment, observe } from "./lib/metrics.js";
 import { isPublicUploadPath } from "./lib/public-upload-path.js";
+import { errorHandler } from "./middlewares/error-handler.js";
 import { assertClientWritesCompatible } from "./modules/compatibility/compatibility.service.js";
-import { redactText } from "@orrbit/shared";
+import { assertWritesAllowed } from "./modules/operations/operations.service.js";
+import { AVATAR_MAX_BYTES } from "./modules/settings/avatar.service.js";
+import { WORKSPACE_ICON_MAX_BYTES } from "./modules/workspaces/workspace-icon.service.js";
+import { registerRoutes } from "./routes/index.js";
 
 const apiRoot = dirname(fileURLToPath(import.meta.url));
 

@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { CenteredSpinner } from "../../components/ui/Spinner.js";
 import { Button } from "../../components/ui/Button.js";
+import { CenteredSpinner } from "../../components/ui/Spinner.js";
 import { useStartupStore } from "../../store/startup.js";
 import { StartupLayout } from "./StartupLayout.js";
 

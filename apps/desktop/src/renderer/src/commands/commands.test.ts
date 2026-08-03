@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, test, beforeEach } from "node:test";
-import { clearCommands, getCommand, listCommands, registerCommand, registerCommands } from "./registry.js";
-import { chord, chordsEqual, formatChord, normalizeChord } from "./keys.js";
+import { beforeEach, describe, test } from "node:test";
 import {
   bindingsForPlatform,
   buildChordIndex,
@@ -12,9 +10,17 @@ import {
   migrateOverrides,
   parseBindingsDocument,
 } from "./bindings.js";
-import { isEditableTarget, resolveActiveContexts, contextsOverlap } from "./context.js";
-import { fuzzyScore } from "./fuzzy.js";
+import { contextsOverlap, isEditableTarget, resolveActiveContexts } from "./context.js";
 import { pushDismissHandler, runDismissStack } from "./dismiss.js";
+import { fuzzyScore } from "./fuzzy.js";
+import { chord, chordsEqual, formatChord, normalizeChord } from "./keys.js";
+import {
+  clearCommands,
+  getCommand,
+  listCommands,
+  registerCommand,
+  registerCommands,
+} from "./registry.js";
 import type { CommandDefinition } from "./types.js";
 
 function stub(id: string, partial: Partial<CommandDefinition> = {}): CommandDefinition {
@@ -71,7 +77,10 @@ describe("bindings and conflicts", () => {
 
   test("detects same-context conflicts", () => {
     registerCommands([
-      stub("a", { defaultBindings: { default: chord("KeyX", { ctrlOrMeta: true }) }, contexts: ["global"] }),
+      stub("a", {
+        defaultBindings: { default: chord("KeyX", { ctrlOrMeta: true }) },
+        contexts: ["global"],
+      }),
       stub("b", {
         defaultBindings: { default: null },
         contexts: ["global"],
@@ -132,10 +141,13 @@ describe("bindings and conflicts", () => {
   });
 
   test("platform bindings", () => {
-    const bindings = bindingsForPlatform({
-      default: chord("KeyK", { ctrlOrMeta: true }),
-      mac: chord("KeyP", { ctrlOrMeta: true }),
-    }, "mac");
+    const bindings = bindingsForPlatform(
+      {
+        default: chord("KeyK", { ctrlOrMeta: true }),
+        mac: chord("KeyP", { ctrlOrMeta: true }),
+      },
+      "mac",
+    );
     assert.equal(bindings[0]?.code, "KeyP");
   });
 
@@ -144,10 +156,7 @@ describe("bindings and conflicts", () => {
       defaultBindings: { default: chord("Comma", { ctrlOrMeta: true }) },
     });
     registerCommand(command);
-    assert.equal(
-      effectiveChord(command, [{ commandId: "app.openSettings", chord: null }]),
-      null,
-    );
+    assert.equal(effectiveChord(command, [{ commandId: "app.openSettings", chord: null }]), null);
     assert.equal(
       effectiveChord(command, [
         { commandId: "app.openSettings", chord: chord("KeyO", { ctrlOrMeta: true }) },

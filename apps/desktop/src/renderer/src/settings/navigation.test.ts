@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import {
-  SETTINGS_NAV,
-  SETTINGS_SECTION_ALIASES,
   assertNoDuplicateCanonicalRoutes,
   filterSettingsNav,
   resolveSettingsSectionId,
+  SETTINGS_NAV,
+  SETTINGS_SECTION_ALIASES,
 } from "./navigation.js";
 import { CANONICAL } from "./registry.js";
 

@@ -129,11 +129,4 @@ export const OFFICE_EXTENSIONS = new Set([
   "pptm",
 ]);
 
-export const ARCHIVE_EXTENSIONS = new Set([
-  "zip",
-  "tar",
-  "gz",
-  "tgz",
-  "7z",
-  "rar",
-]);
+export const ARCHIVE_EXTENSIONS = new Set(["zip", "tar", "gz", "tgz", "7z", "rar"]);

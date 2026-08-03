@@ -1,8 +1,8 @@
 import type { MediaAttachmentDTO } from "@orrbit/shared";
 import type { TFunction } from "i18next";
+import { api } from "../../lib/api.js";
 import type { ContextMenuEntry } from "../../store/contextMenu.js";
 import { downloadMediaAttachment, resolveDownloadVariant } from "./download-media.js";
-import { api } from "../../lib/api.js";
 
 export async function copyMediaBlob(
   attachment: MediaAttachmentDTO,

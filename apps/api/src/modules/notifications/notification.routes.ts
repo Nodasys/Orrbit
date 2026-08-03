@@ -1,4 +1,3 @@
-import type { FastifyInstance } from "fastify";
 import {
   channelNotifyOverrideSchema,
   followThreadSchema,
@@ -8,8 +7,15 @@ import {
   notificationIdParamSchema,
   workspaceNotifyOverrideSchema,
 } from "@orrbit/shared";
+import type { FastifyInstance } from "fastify";
+import { NotFoundError } from "../../lib/errors.js";
+import { requireChannelAccess } from "../../lib/permissions.js";
+import { prisma } from "../../lib/prisma.js";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
-import { getNotificationPreferences, updateNotificationPreferences } from "../settings/preferences.service.js";
+import {
+  getNotificationPreferences,
+  updateNotificationPreferences,
+} from "../settings/preferences.service.js";
 import {
   dismissNotification,
   listNotifications,
@@ -23,9 +29,6 @@ import {
   markEverythingRead,
   markWorkspaceRead,
 } from "./unread.service.js";
-import { prisma } from "../../lib/prisma.js";
-import { NotFoundError } from "../../lib/errors.js";
-import { requireChannelAccess } from "../../lib/permissions.js";
 
 export async function notificationRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", authenticate);

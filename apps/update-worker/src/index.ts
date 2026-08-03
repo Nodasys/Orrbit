@@ -1,9 +1,9 @@
+import { config } from "./config.js";
+import { logger } from "./logger.js";
 import { ensureDataDirectories } from "./paths.js";
 import { recoverInterruptedOperation } from "./recovery.js";
 import { startServer } from "./server.js";
-import { logger } from "./logger.js";
 import { fileStore } from "./state/file-store.js";
-import { config } from "./config.js";
 
 async function main(): Promise<void> {
   await ensureDataDirectories();

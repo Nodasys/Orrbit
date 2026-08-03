@@ -1,9 +1,9 @@
+import type { MessageRevisionDTO } from "@orrbit/shared";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { MessageRevisionDTO } from "@orrbit/shared";
 import { api } from "../../lib/api.js";
-import { Spinner } from "../ui/Spinner.js";
 import { Button } from "../ui/Button.js";
+import { Spinner } from "../ui/Spinner.js";
 
 export function ChannelRevisionModal({
   messageId,
@@ -59,8 +59,7 @@ export function ChannelRevisionModal({
             {revisions.map((rev) => (
               <li key={rev.id} className="rounded-md border border-border bg-bg-raised px-3 py-2">
                 <p className="text-[10px] text-content-faint">
-                  #{rev.revisionNumber} ·{" "}
-                  {rev.editor?.displayName ?? t("message.unknownUser")} ·{" "}
+                  #{rev.revisionNumber} · {rev.editor?.displayName ?? t("message.unknownUser")} ·{" "}
                   {new Date(rev.createdAt).toLocaleString()}
                 </p>
                 <p className="mt-1 whitespace-pre-wrap text-sm text-content">{rev.content}</p>

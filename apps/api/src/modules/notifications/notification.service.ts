@@ -1,38 +1,27 @@
 import {
-  NOTIFICATION_TYPE_REGISTRY,
   listNotificationsQuerySchema,
-  notificationPreferencesSchema,
-  pickHighestPriorityType,
+  NOTIFICATION_TYPE_REGISTRY,
   type NotificationDTO,
   type NotificationPreferencesInput,
   type NotificationType,
+  notificationPreferencesSchema,
+  pickHighestPriorityType,
   type UnreadSummaryDTO,
 } from "@orrbit/shared";
 import type { Prisma } from "@prisma/client";
-import { prisma } from "../../lib/prisma.js";
 import { NotFoundError } from "../../lib/errors.js";
+import { requireChannelAccess, requireWorkspaceMembership } from "../../lib/permissions.js";
+import { prisma } from "../../lib/prisma.js";
 import {
   emitNotificationCreated,
   emitNotificationDismissed,
   emitNotificationRead,
 } from "../../websocket/emitter.js";
 import { getNotificationPreferences } from "../settings/preferences.service.js";
-import {
-  mapPriority,
-  previewFromContent,
-  toNotificationDTO,
-} from "./notification.mapper.js";
-import { resolveNotificationPolicy, type MuteState } from "./policy.resolver.js";
-import {
-  bumpChannelUnread,
-  getUnreadSummary,
-  publishUnreadSummary,
-} from "./unread.service.js";
-import {
-  requireChannelAccess,
-  requireWorkspaceMembership,
-} from "../../lib/permissions.js";
 import { appendSyncEvent, dispatchSyncEvent } from "../sync/sync.service.js";
+import { mapPriority, previewFromContent, toNotificationDTO } from "./notification.mapper.js";
+import { type MuteState, resolveNotificationPolicy } from "./policy.resolver.js";
+import { bumpChannelUnread, getUnreadSummary, publishUnreadSummary } from "./unread.service.js";
 
 export interface CreateNotificationInput {
   userId: string;
@@ -59,21 +48,15 @@ async function loadMuteState(
     where: {
       userId,
       OR: [
-        ...(workspaceId
-          ? [{ targetType: "workspace" as const, targetId: workspaceId }]
-          : []),
-        ...(channelId
-          ? [{ targetType: "channel" as const, targetId: channelId }]
-          : []),
+        ...(workspaceId ? [{ targetType: "workspace" as const, targetId: workspaceId }] : []),
+        ...(channelId ? [{ targetType: "channel" as const, targetId: channelId }] : []),
       ],
     },
   });
 
   const active = (targetType: "workspace" | "channel", targetId?: string | null) => {
     if (!targetId) return false;
-    const mute = mutes.find(
-      (item) => item.targetType === targetType && item.targetId === targetId,
-    );
+    const mute = mutes.find((item) => item.targetType === targetType && item.targetId === targetId);
     if (!mute) return false;
     if (mute.mutedUntil && mute.mutedUntil <= now) return false;
     return true;
@@ -327,7 +310,7 @@ export async function listNotifications(
   });
 
   const page = rows.slice(0, query.limit);
-  const nextCursor = rows.length > query.limit ? page[page.length - 1]?.id ?? null : null;
+  const nextCursor = rows.length > query.limit ? (page[page.length - 1]?.id ?? null) : null;
   return {
     notifications: page.map(toNotificationDTO),
     nextCursor,
@@ -359,10 +342,7 @@ export async function markNotificationsRead(
   return summary;
 }
 
-export async function dismissNotification(
-  userId: string,
-  notificationId: string,
-): Promise<void> {
+export async function dismissNotification(userId: string, notificationId: string): Promise<void> {
   const existing = await prisma.notification.findFirst({
     where: { id: notificationId, userId },
   });
@@ -386,8 +366,7 @@ export async function muteTarget(
   } else {
     await requireChannelAccess(userId, targetId);
   }
-  const mutedUntil =
-    minutes === null ? null : new Date(Date.now() + minutes * 60_000);
+  const mutedUntil = minutes === null ? null : new Date(Date.now() + minutes * 60_000);
   const eventId = await prisma.$transaction(async (tx) => {
     const mute = await tx.notificationMute.upsert({
       where: {

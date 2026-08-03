@@ -4,11 +4,7 @@ import { api } from "../../../lib/api.js";
 import { useChatStore } from "../../../store/chat.js";
 import { useWorkspaceSettingsStore } from "../../../store/workspaceSettings.js";
 import { Button } from "../../ui/Button.js";
-import {
-  ConfirmDialog,
-  SettingsRow,
-  SettingsSection,
-} from "../SettingsControls.js";
+import { ConfirmDialog, SettingsRow, SettingsSection } from "../SettingsControls.js";
 
 export function WorkspacesSection() {
   const { t } = useTranslation();
@@ -44,9 +40,7 @@ export function WorkspacesSection() {
       title={t("settings.nav.workspaces", { defaultValue: "Workspaces" })}
       description="Switch workspaces or open workspace administration for the active one."
     >
-      {error && (
-        <p className="border-b border-border px-4 py-3 text-xs text-danger">{error}</p>
-      )}
+      {error && <p className="border-b border-border px-4 py-3 text-xs text-danger">{error}</p>}
       {workspaces.length === 0 ? (
         <p className="px-4 py-4 text-sm text-content-muted">You are not in any workspace.</p>
       ) : (
@@ -54,9 +48,7 @@ export function WorkspacesSection() {
           <SettingsRow
             key={workspace.id}
             label={workspace.name}
-            description={
-              workspace.id === activeWorkspaceId ? "Currently active" : workspace.slug
-            }
+            description={workspace.id === activeWorkspaceId ? "Currently active" : workspace.slug}
           >
             <div className="flex flex-wrap gap-2">
               {workspace.id !== activeWorkspaceId && (
@@ -69,19 +61,11 @@ export function WorkspacesSection() {
                 </Button>
               )}
               {workspace.id === activeWorkspaceId && (
-                <Button
-                  size="sm"
-                  variant="subtle"
-                  onClick={() => openWorkspaceSettings()}
-                >
+                <Button size="sm" variant="subtle" onClick={() => openWorkspaceSettings()}>
                   Manage
                 </Button>
               )}
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => setConfirmLeave(workspace.id)}
-              >
+              <Button size="sm" variant="ghost" onClick={() => setConfirmLeave(workspace.id)}>
                 Leave
               </Button>
             </div>

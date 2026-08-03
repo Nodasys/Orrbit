@@ -53,7 +53,12 @@ export function cropMatchesOutputDimensions(
   return Math.abs(widthRatio - heightRatio) <= tolerance;
 }
 
-export function applyZoomDelta(currentZoom: number, delta: number, minZoom: number, maxZoom: number): number {
+export function applyZoomDelta(
+  currentZoom: number,
+  delta: number,
+  minZoom: number,
+  maxZoom: number,
+): number {
   return clamp(currentZoom + delta, minZoom, maxZoom);
 }
 

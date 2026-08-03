@@ -1,7 +1,7 @@
 import {
-  SECURITY_LABELS,
-  conversationSecurityStatus,
   type ConversationSecurityMode,
+  conversationSecurityStatus,
+  SECURITY_LABELS,
 } from "@orrbit/shared";
 
 export function ConversationSecurityStatus({

@@ -1,24 +1,21 @@
+import { type MediaAttachmentDTO, VOICE_PLAYBACK_SPEEDS } from "@orrbit/shared";
 import {
+  type PointerEvent as ReactPointerEvent,
   useEffect,
   useMemo,
   useRef,
   useState,
-  type PointerEvent as ReactPointerEvent,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { VOICE_PLAYBACK_SPEEDS, type MediaAttachmentDTO } from "@orrbit/shared";
-import { useAuthenticatedMediaUrl } from "../media/useAuthenticatedMediaUrl.js";
+import { cn } from "../../lib/cn.js";
+import { selectAllowsMediaPlayback, useAppActivityStore } from "../../store/app-activity.js";
 import {
   claimMediaPlayback,
   registerMediaElement,
   releaseMediaPlayback,
 } from "../media/media-playback.js";
-import {
-  selectAllowsMediaPlayback,
-  useAppActivityStore,
-} from "../../store/app-activity.js";
+import { useAuthenticatedMediaUrl } from "../media/useAuthenticatedMediaUrl.js";
 import { Icon } from "../ui/Icons.js";
-import { cn } from "../../lib/cn.js";
 import { voiceProgress } from "./voice-progress.js";
 
 const BAR_COUNT = 40;
@@ -136,8 +133,7 @@ export function VoiceMessagePlayer({
 }) {
   const { t } = useTranslation();
   const canPlay = Boolean(attachment.urls.primary || attachment.urls.original);
-  const processing =
-    attachment.status === "queued" || attachment.status === "processing";
+  const processing = attachment.status === "queued" || attachment.status === "processing";
   const { url, loading } = useAuthenticatedMediaUrl(
     attachment.id,
     attachment.urls.primary ? "primary" : "original",
@@ -210,13 +206,13 @@ export function VoiceMessagePlayer({
     setCurrent(0);
     setDuration(metaSec);
     setPlaying(false);
-  }, [url, metaSec]);
+  }, [metaSec]);
 
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
     return registerMediaElement(audio);
-  }, [url]);
+  }, []);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -280,7 +276,7 @@ export function VoiceMessagePlayer({
     };
     // ensureUnlocked / pullTime / startRaf are stable enough for this element lifecycle
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url, metaSec]);
+  }, [url, metaSec, pullTime, startRaf, stopRaf, ensureUnlocked]);
 
   const seekRatio = (clientX: number) => {
     const el = trackRef.current;

@@ -1,7 +1,4 @@
-import { create } from "zustand";
 import {
-  LIMITS,
-  SOCKET_EVENTS,
   type AssignConversationInput,
   type ConversationAssignmentUpdateDTO,
   type ConversationDTO,
@@ -16,10 +13,13 @@ import {
   type CreateConversationInput,
   type CreateConversationMessageInput,
   type LabelDTO,
+  LIMITS,
   type ListConversationsQuery,
+  SOCKET_EVENTS,
   type TeamDTO,
   type UpdateConversationInput,
 } from "@orrbit/shared";
+import { create } from "zustand";
 import { api } from "../lib/api.js";
 import { socketManager } from "../lib/socket.js";
 

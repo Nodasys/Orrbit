@@ -3,10 +3,7 @@ import { after, describe, test } from "node:test";
 import { directParticipantKey } from "@orrbit/shared";
 import { prisma } from "../../lib/prisma.js";
 import { blockUser } from "./block.service.js";
-import {
-  acceptContactRequest,
-  sendContactRequest,
-} from "./contact.service.js";
+import { acceptContactRequest, sendContactRequest } from "./contact.service.js";
 import { resolveOrCreateDirect } from "./conversation.service.js";
 import { searchUsers } from "./user-search.service.js";
 
@@ -170,23 +167,16 @@ describe("global user discovery database flow", () => {
     await assert.rejects(
       sendContactRequest(alice.id, rejecting.id),
       (cause: unknown) =>
-        cause instanceof Error &&
-        "code" in cause &&
-        cause.code === "CONTACT_REQUEST_NOT_ALLOWED",
+        cause instanceof Error && "code" in cause && cause.code === "CONTACT_REQUEST_NOT_ALLOWED",
     );
 
     await blockUser(bob.id, alice.id);
     await assert.rejects(
       sendContactRequest(alice.id, bob.id),
       (cause: unknown) =>
-        cause instanceof Error &&
-        "code" in cause &&
-        cause.code === "USER_BLOCKED",
+        cause instanceof Error && "code" in cause && cause.code === "USER_BLOCKED",
     );
-    await assert.rejects(
-      resolveOrCreateDirect(alice.id, { userId: bob.id }),
-      /blocked/i,
-    );
+    await assert.rejects(resolveOrCreateDirect(alice.id, { userId: bob.id }), /blocked/i);
     const blockedSearch = await searchUsers(alice.id, {
       q: bob.username,
       limit: 20,

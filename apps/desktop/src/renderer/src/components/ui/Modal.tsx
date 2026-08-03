@@ -56,16 +56,12 @@ export function Modal({ open, title, onClose, children, footer }: ModalProps) {
           <h2 className="text-base font-semibold text-content">{title}</h2>
           <Button variant="ghost" size="sm" onClick={onClose} className="px-2">
             <span className="sr-only">{t("common.close", { defaultValue: "Close" })}</span>
-            <span aria-hidden="true">
-            ✕
-            </span>
+            <span aria-hidden="true">✕</span>
           </Button>
         </div>
         <div className="px-5 py-4">{children}</div>
         {footer && (
-          <div className="flex justify-end gap-2 border-t border-border px-5 py-3">
-            {footer}
-          </div>
+          <div className="flex justify-end gap-2 border-t border-border px-5 py-3">{footer}</div>
         )}
       </div>
     </div>

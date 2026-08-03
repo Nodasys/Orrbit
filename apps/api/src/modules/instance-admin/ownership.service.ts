@@ -1,10 +1,10 @@
 import { BUILTIN_INSTANCE_ROLE_KEYS } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { loadInstanceAuthSubject } from "../../lib/instance-authorization.js";
 import { verifyPassword } from "../../lib/password.js";
+import { prisma } from "../../lib/prisma.js";
 import { recordSecurityAudit } from "../../lib/security-audit.js";
 import { getBuiltinRoleId } from "./instance-roles.seed.js";
-import { loadInstanceAuthSubject } from "../../lib/instance-authorization.js";
 
 export async function transferInstanceOwnership(
   actorId: string,

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { after, test } from "node:test";
 import { randomUUID } from "node:crypto";
-import { prisma, disconnectPrisma } from "../../lib/prisma.js";
+import { after, test } from "node:test";
+import { disconnectPrisma, prisma } from "../../lib/prisma.js";
 import { disconnectRedis } from "../../lib/redis.js";
 import { appendSyncEvent } from "./sync.service.js";
 
@@ -27,10 +27,7 @@ test("sync event rolls back with its business transaction and sequences are mono
       throw new Error("rollback");
     }),
   );
-  assert.equal(
-    await prisma.syncEvent.count({ where: { entityId: rolledBackEntityId } }),
-    0,
-  );
+  assert.equal(await prisma.syncEvent.count({ where: { entityId: rolledBackEntityId } }), 0);
 
   const first = await prisma.$transaction((tx) =>
     appendSyncEvent(tx, {

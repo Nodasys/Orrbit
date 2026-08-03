@@ -1,4 +1,3 @@
-import { create } from "zustand";
 import type {
   InstallationCompleteDTO,
   InstallationProgressDTO,
@@ -8,6 +7,7 @@ import type {
   NetworkOptionsDTO,
   StorageOptionDTO,
 } from "@orrbit/shared";
+import { create } from "zustand";
 import { api } from "../lib/api.js";
 import { useAuthStore } from "./auth.js";
 
@@ -133,7 +133,10 @@ export const useSetupStore = create<SetupState>((set, get) => ({
   },
 
   async saveStorage(mode, customPath) {
-    const status = await api.saveInstallationStorage({ mode, customPath }, get().installationSessionToken);
+    const status = await api.saveInstallationStorage(
+      { mode, customPath },
+      get().installationSessionToken,
+    );
     set({ status, error: null });
   },
 

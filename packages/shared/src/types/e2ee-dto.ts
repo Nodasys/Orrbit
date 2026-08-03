@@ -1,6 +1,4 @@
-import type {
-  E2eeReadinessCheck,
-} from "../constants/security.js";
+import type { E2eeReadinessCheck } from "../constants/security.js";
 
 export type CryptographicDeviceState =
   | "INCOMPLETE"
@@ -28,9 +26,7 @@ export interface CryptographicDeviceDirectoryDTO {
   version: string;
   devices: CryptographicDeviceDTO[];
   eligibleDeviceIds: string[];
-  limitation:
-    "foundation_only_no_protocol_material"
-    | "protocol_device_directory";
+  limitation: "foundation_only_no_protocol_material" | "protocol_device_directory";
 }
 
 export interface E2eeReadinessDTO {

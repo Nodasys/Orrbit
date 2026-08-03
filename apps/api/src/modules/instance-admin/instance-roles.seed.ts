@@ -1,11 +1,11 @@
 import {
+  ADMINISTRATOR_DEFAULT_PERMISSIONS,
+  ALL_INSTANCE_PERMISSIONS,
   BUILTIN_INSTANCE_ROLE_KEYS,
   INSTANCE_ROLE_POSITIONS,
-  ADMINISTRATOR_DEFAULT_PERMISSIONS,
-  MEMBER_DEFAULT_PERMISSIONS,
-  ALL_INSTANCE_PERMISSIONS,
-  permissionRecord,
   type InstancePermission,
+  MEMBER_DEFAULT_PERMISSIONS,
+  permissionRecord,
 } from "@orrbit/shared";
 import { prisma } from "../../lib/prisma.js";
 

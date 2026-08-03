@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { StartupCancelledError, StartupCoordinator } from "./startup-coordinator.js";
 import { StartupTimeoutError } from "./startup-control.js";
+import { StartupCancelledError, StartupCoordinator } from "./startup-coordinator.js";
 
 const deferred = <T>() => {
   let resolve!: (value: T) => void;

@@ -1,15 +1,9 @@
+import type { ConversationPriority, ConversationStatus } from "@orrbit/shared";
+import { CONVERSATION_PRIORITIES, CONVERSATION_STATUSES } from "@orrbit/shared";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import type {
-  ConversationPriority,
-  ConversationStatus,
-} from "@orrbit/shared";
-import {
-  CONVERSATION_PRIORITIES,
-  CONVERSATION_STATUSES,
-} from "@orrbit/shared";
-import { useConversationStore } from "../../store/conversations.js";
 import { cn } from "../../lib/cn.js";
+import { useConversationStore } from "../../store/conversations.js";
 
 interface ConversationFilterPanelProps {
   open: boolean;
@@ -171,7 +165,9 @@ function FilterOption({
       onClick={onClick}
       className={cn(
         "flex w-full items-center rounded px-2 py-1 text-left text-[11px]",
-        active ? "bg-selected font-medium text-selected-fg" : "text-content-muted hover:bg-bg-hover",
+        active
+          ? "bg-selected font-medium text-selected-fg"
+          : "text-content-muted hover:bg-bg-hover",
       )}
     >
       {label}

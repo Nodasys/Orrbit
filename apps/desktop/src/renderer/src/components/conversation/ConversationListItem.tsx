@@ -1,5 +1,5 @@
-import { useTranslation } from "react-i18next";
 import type { ConversationSummaryDTO } from "@orrbit/shared";
+import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
 import { Avatar } from "../ui/Avatar.js";
 import { LabelBadge, PriorityBadge, StatusBadge } from "../ui/ConversationBadges.js";
@@ -17,7 +17,8 @@ export function ConversationListItem({
 }) {
   const { t } = useTranslation();
   const owner = conversation.assignment.user ?? conversation.createdBy;
-  const preview = conversation.lastMessage?.content ?? conversation.description ?? t("conversations.noMessages");
+  const preview =
+    conversation.lastMessage?.content ?? conversation.description ?? t("conversations.noMessages");
 
   return (
     <div
@@ -76,7 +77,9 @@ export function ConversationListItem({
               }}
               className="ml-auto hidden rounded border border-border bg-bg-raised px-1.5 py-0.5 text-[9px] text-content-muted hover:border-brand hover:text-content group-hover:inline group-focus-within:inline"
             >
-              {conversation.status === "resolved" ? t("conversations.reopen") : t("conversations.markResolved")}
+              {conversation.status === "resolved"
+                ? t("conversations.reopen")
+                : t("conversations.markResolved")}
             </button>
           </div>
         </div>
@@ -93,5 +96,7 @@ function formatRelative(value: string): string {
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours}h`;
   const days = Math.floor(hours / 24);
-  return days < 7 ? `${days}d` : new Date(value).toLocaleDateString([], { month: "short", day: "numeric" });
+  return days < 7
+    ? `${days}d`
+    : new Date(value).toLocaleDateString([], { month: "short", day: "numeric" });
 }

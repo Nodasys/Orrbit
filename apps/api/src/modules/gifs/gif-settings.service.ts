@@ -5,12 +5,12 @@ import type {
   UpdateWorkspaceGifSettingsInput,
   WorkspaceGifSettingsDTO,
 } from "@orrbit/shared";
-import { env } from "../../config/env.js";
-import { WORKSPACE_PERMISSIONS, roleAtLeast } from "@orrbit/shared";
+import { roleAtLeast, WORKSPACE_PERMISSIONS } from "@orrbit/shared";
 import type { WorkspaceGifSettings } from "@prisma/client";
+import { env } from "../../config/env.js";
 import { encryptString } from "../../lib/encryption.js";
-import { prisma } from "../../lib/prisma.js";
 import { requireWorkspaceMembership, requireWorkspacePermission } from "../../lib/permissions.js";
+import { prisma } from "../../lib/prisma.js";
 import { recordAuditEvent } from "../settings/audit.service.js";
 import { getStorageUsedBytes } from "./gif-library.service.js";
 import { GiphyGifProvider } from "./providers/giphy.provider.js";

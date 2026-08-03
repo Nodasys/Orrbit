@@ -1,4 +1,3 @@
-import type { MediaCategory } from "../constants/media.js";
 import type {
   AttachmentSearchFilter,
   BulkDownloadStatus,
@@ -6,6 +5,7 @@ import type {
   DataSaverMode,
   DocumentTaskStatus,
 } from "../constants/discovery.js";
+import type { MediaCategory } from "../constants/media.js";
 import type { MediaAttachmentDTO } from "./media-dto.js";
 
 export interface DocumentCapabilitiesDTO {

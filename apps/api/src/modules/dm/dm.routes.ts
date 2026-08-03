@@ -1,4 +1,3 @@
-import type { FastifyInstance } from "fastify";
 import {
   contactRequestSchema,
   createDmMessageSchema,
@@ -11,9 +10,10 @@ import {
   dmReportSchema,
   dmSearchQuerySchema,
   dmThreadFollowSchema,
+  dmTransferOwnershipSchema,
   forwardDmMessagesSchema,
-  groupMemberSchema,
   globalUserSearchQuerySchema,
+  groupMemberSchema,
   listDmConversationsQuerySchema,
   listDmMessagesQuerySchema,
   markDmReadSchema,
@@ -22,35 +22,35 @@ import {
   resolveDirectConversationSchema,
   saveMessageSchema,
   toggleDmReactionSchema,
-  dmTransferOwnershipSchema,
   updateDmMessageSchema,
   updateGroupSchema,
 } from "@orrbit/shared";
-import { authenticate, requireUser } from "../../middlewares/authenticate.js";
-import { enforceDualRateLimit, enforceRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
+import type { FastifyInstance } from "fastify";
 import { TooManyRequestsError } from "../../lib/errors.js";
+import { enforceDualRateLimit, enforceRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
 import { recordSecurityAudit } from "../../lib/security-audit.js";
-import * as conversationService from "./conversation.service.js";
-import * as messageService from "./message.service.js";
-import * as readService from "./read.service.js";
-import * as reactionService from "./reaction.service.js";
-import * as requestService from "./request.service.js";
-import * as contactService from "./contact.service.js";
+import { authenticate, requireUser } from "../../middlewares/authenticate.js";
+import { clientDescriptorFromHeaders } from "../compatibility/compatibility.service.js";
 import * as blockService from "./block.service.js";
-import * as groupService from "./group.service.js";
+import { getDmCapabilities } from "./capabilities.service.js";
+import * as contactService from "./contact.service.js";
+import * as conversationService from "./conversation.service.js";
 import * as draftService from "./draft.service.js";
+import * as forwardService from "./forward.service.js";
+import * as groupService from "./group.service.js";
+import * as messageService from "./message.service.js";
 import * as pinService from "./pin.service.js";
+import { loadDmPrivacy } from "./privacy.resolver.js";
+import * as profileExtras from "./profile-extras.service.js";
+import * as reactionService from "./reaction.service.js";
+import * as readService from "./read.service.js";
+import * as requestService from "./request.service.js";
+import * as revisionService from "./revision.service.js";
 import * as savedService from "./saved.service.js";
 import * as searchService from "./search.service.js";
-import * as profileExtras from "./profile-extras.service.js";
-import * as revisionService from "./revision.service.js";
-import * as forwardService from "./forward.service.js";
 import * as threadService from "./thread.service.js";
-import { getDmCapabilities } from "./capabilities.service.js";
-import { loadDmPrivacy } from "./privacy.resolver.js";
 import { setDmTyping } from "./typing.service.js";
 import * as userSearchService from "./user-search.service.js";
-import { clientDescriptorFromHeaders } from "../compatibility/compatibility.service.js";
 
 export async function dmRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", authenticate);
@@ -77,10 +77,7 @@ export async function dmRoutes(app: FastifyInstance): Promise<void> {
       }
       throw cause;
     }
-    return userSearchService.searchUsers(
-      user.id,
-      globalUserSearchQuerySchema.parse(request.query),
-    );
+    return userSearchService.searchUsers(user.id, globalUserSearchQuerySchema.parse(request.query));
   });
 
   app.get("/dm/conversations", async (request) => {
@@ -465,10 +462,7 @@ export async function dmRoutes(app: FastifyInstance): Promise<void> {
 
   app.post("/reports", async (request) => {
     await enforceRateLimit(rateLimitKey("content-report", requireUser(request).id), 10, 3600);
-    return profileExtras.createReport(
-      requireUser(request).id,
-      dmReportSchema.parse(request.body),
-    );
+    return profileExtras.createReport(requireUser(request).id, dmReportSchema.parse(request.body));
   });
 
   app.get("/dm/privacy", async (request) => loadDmPrivacy(requireUser(request).id));

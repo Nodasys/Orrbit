@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { prisma } from "../lib/prisma.js";
-import { ensureBuiltinInstanceRoles } from "../modules/instance-admin/instance-roles.seed.js";
 import { completeOnboarding, login, register } from "../modules/auth/auth.service.js";
 import { verifyEmail } from "../modules/auth/email-verification.service.js";
 import { confirmPasswordReset } from "../modules/auth/password-recovery.service.js";
+import { ensureBuiltinInstanceRoles } from "../modules/instance-admin/instance-roles.seed.js";
 
 const suffix = Date.now().toString(36);
 const email = `entry-${suffix}@example.test`;
@@ -59,10 +59,7 @@ describe("entry account lifecycle", { concurrency: 1 }, () => {
     assert.ok(persistedUser.termsAcceptedAt);
     assert.equal(persistedUser.termsVersion, "2026-07");
     assert.equal(await prisma.user.count({ where: { email } }), 1);
-    assert.equal(
-      await prisma.registrationOperation.count({ where: { operationKey } }),
-      1,
-    );
+    assert.equal(await prisma.registrationOperation.count({ where: { operationKey } }), 1);
 
     const signedIn = await login({ identifier: email, password: input.password }, metadata);
     assert.equal(signedIn.user.id, first.user.id);
@@ -97,10 +94,7 @@ describe("entry account lifecycle", { concurrency: 1 }, () => {
       }),
       0,
     );
-    const signedInAfterReset = await login(
-      { identifier: email, password: nextPassword },
-      metadata,
-    );
+    const signedInAfterReset = await login({ identifier: email, password: nextPassword }, metadata);
     assert.equal(signedInAfterReset.user.id, first.user.id);
 
     const verificationToken = `verify-${suffix}-abcdefghijklmnop`;
@@ -164,8 +158,7 @@ describe("entry account lifecycle", { concurrency: 1 }, () => {
       1,
     );
     assert.equal(
-      (await prisma.workspaceInvite.findUniqueOrThrow({ where: { id: invitation.id } }))
-        .usesCount,
+      (await prisma.workspaceInvite.findUniqueOrThrow({ where: { id: invitation.id } })).usesCount,
       1,
     );
     const rejectedEmail = `rejected-${suffix}@example.test`;

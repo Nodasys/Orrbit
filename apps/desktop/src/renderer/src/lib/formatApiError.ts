@@ -14,8 +14,8 @@ export function formatApiErrorMessage(error: unknown, fallback: string): string 
       fieldErrors?: Record<string, string[]>;
       formErrors?: string[];
     };
-    const fieldMessages = Object.entries(flattened.fieldErrors ?? {}).flatMap(
-      ([field, messages]) => messages.map((message) => `${field}: ${message}`),
+    const fieldMessages = Object.entries(flattened.fieldErrors ?? {}).flatMap(([field, messages]) =>
+      messages.map((message) => `${field}: ${message}`),
     );
     if (fieldMessages.length > 0) return fieldMessages.join(" · ");
     if (flattened.formErrors?.length) return flattened.formErrors.join(" · ");

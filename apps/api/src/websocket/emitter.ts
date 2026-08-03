@@ -1,5 +1,3 @@
-import type { Server as IOServer } from "socket.io";
-import { SOCKET_EVENTS } from "@orrbit/shared";
 import type {
   ConversationAssignmentUpdateDTO,
   ConversationLabelsUpdateDTO,
@@ -9,11 +7,13 @@ import type {
   MessageDTO,
   NotificationDTO,
   ReactionUpdatedDTO,
+  SyncEventDTO,
   ThreadSummaryUpdateDTO,
   UnreadSummaryDTO,
   UpdateProgressDTO,
-  SyncEventDTO,
 } from "@orrbit/shared";
+import { SOCKET_EVENTS } from "@orrbit/shared";
+import type { Server as IOServer } from "socket.io";
 
 /**
  * Thin indirection over the Socket.IO server so services (REST or socket

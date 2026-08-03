@@ -1,6 +1,5 @@
 import type { GifSearchResultDTO } from "@orrbit/shared";
-import { gifSearchQuerySchema } from "@orrbit/shared";
-import { WORKSPACE_PERMISSIONS } from "@orrbit/shared";
+import { gifSearchQuerySchema, WORKSPACE_PERMISSIONS } from "@orrbit/shared";
 import { requireWorkspacePermission } from "../../lib/permissions.js";
 import {
   dedupeInFlight,
@@ -9,10 +8,10 @@ import {
   enforceGifWorkspaceDailyCap,
   enforceGifWorkspaceHourlyCap,
   readGifCache,
-  searchCacheKey,
   SEARCH_CACHE_SECONDS,
-  trendingCacheKey,
+  searchCacheKey,
   TRENDING_CACHE_SECONDS,
+  trendingCacheKey,
   writeGifCache,
 } from "./gif-quota.service.js";
 import { InternalGifProvider } from "./providers/internal.provider.js";
@@ -111,11 +110,7 @@ async function runExternalSearch(
     context.effectiveSource === "giphy";
 
   if (isExternal) {
-    await enforceGifUserRateLimit(
-      workspaceId,
-      userId,
-      context.settings.searchLimitPerMinute,
-    );
+    await enforceGifUserRateLimit(workspaceId, userId, context.settings.searchLimitPerMinute);
     await enforceGifWorkspaceHourlyCap(workspaceId, context.settings.hourlyRequestCap);
     await enforceGifWorkspaceDailyCap(workspaceId, context.settings.dailyRequestCap);
     await enforceGifGlobalHourlyCap();

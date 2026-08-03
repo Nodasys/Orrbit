@@ -1,21 +1,15 @@
-import {
-  CLIENT_CAPABILITIES,
-  E2EE_READINESS,
-  isE2eeProductionReady,
-} from "@orrbit/shared";
+import { CLIENT_CAPABILITIES, E2EE_READINESS, isE2eeProductionReady } from "@orrbit/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import { AppError } from "../../lib/errors.js";
 import { recordSecurityAudit } from "../../lib/security-audit.js";
 import { getInstalledVersion } from "../../lib/version.js";
+import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import {
   assertExplicitClientCapabilities,
   clientDescriptorFromHeaders,
 } from "../compatibility/compatibility.service.js";
-import {
-  isFeatureEnabled,
-} from "../feature-flags/feature-flag.service.js";
+import { isFeatureEnabled } from "../feature-flags/feature-flag.service.js";
 import {
   listCryptographicDevices,
   registerFoundationDevice,
@@ -64,11 +58,7 @@ async function requireFoundationClient(
       action: "e2ee.foundation_access_blocked",
       metadata: { reason: "foundation_feature_disabled" },
     });
-    throw new AppError(
-      503,
-      "E2EE_FOUNDATION_DISABLED",
-      "The E2EE foundation is disabled.",
-    );
+    throw new AppError(503, "E2EE_FOUNDATION_DISABLED", "The E2EE foundation is disabled.");
   }
 }
 
@@ -115,19 +105,12 @@ export async function e2eeRoutes(app: FastifyInstance): Promise<void> {
     const user = requireUser(request);
     const userId = user.id;
     await requireFoundationClient(request.headers, userId);
-    return registerFoundationDevice(
-      userId,
-      deviceInput.parse(request.body),
-      user.sessionId,
-    );
+    return registerFoundationDevice(userId, deviceInput.parse(request.body), user.sessionId);
   });
 
   app.post("/e2ee/devices/:deviceId/revoke", async (request) => {
     const userId = requireUser(request).id;
     await requireFoundationClient(request.headers, userId);
-    return revokeCryptographicDevice(
-      userId,
-      deviceParams.parse(request.params).deviceId,
-    );
+    return revokeCryptographicDevice(userId, deviceParams.parse(request.params).deviceId);
   });
 }

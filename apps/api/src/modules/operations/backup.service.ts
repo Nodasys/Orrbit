@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
 import {
@@ -6,8 +7,8 @@ import {
   copyFile,
   mkdir,
   open,
-  readFile,
   readdir,
+  readFile,
   rename,
   rm,
   stat,
@@ -16,11 +17,10 @@ import {
 } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { spawn } from "node:child_process";
 import * as tar from "tar";
 import { env } from "../../config/env.js";
-import { getInstalledVersion } from "../../lib/version.js";
 import { recordSecurityAudit } from "../../lib/security-audit.js";
+import { getInstalledVersion } from "../../lib/version.js";
 
 const moduleRoot = dirname(fileURLToPath(import.meta.url));
 const apiRoot = resolve(moduleRoot, "../../..");
@@ -46,7 +46,12 @@ export interface BackupManifest {
   archiveSizeBytes: number;
   archiveSha256: string;
   remoteCopiedAt: string | null;
-  lastRestoreTest?: { at: string; result: "passed" | "failed"; durationMs: number; reason?: string };
+  lastRestoreTest?: {
+    at: string;
+    result: "passed" | "failed";
+    durationMs: number;
+    reason?: string;
+  };
 }
 
 let activeOperation: string | null = null;
@@ -79,9 +84,7 @@ async function exists(path: string): Promise<boolean> {
 }
 
 async function storageEntries(path: string): Promise<string[]> {
-  return (await readdir(path)).filter(
-    (name) => !/^\.(?:restore|recovery|failed)-/.test(name),
-  );
+  return (await readdir(path)).filter((name) => !/^\.(?:restore|recovery|failed)-/.test(name));
 }
 
 async function run(
@@ -147,7 +150,10 @@ async function schemaVersion(): Promise<string> {
   return output || "none";
 }
 
-async function component(name: string, file: string): Promise<BackupManifest["components"][number]> {
+async function component(
+  name: string,
+  file: string,
+): Promise<BackupManifest["components"][number]> {
   const info = await stat(file);
   return { name, file: name, sizeBytes: info.size, sha256: await sha256(file) };
 }
@@ -175,7 +181,9 @@ async function acquire(operation: string): Promise<() => Promise<void>> {
   }
   if (!handle) throw new Error("Another backup or restore operation is running");
   activeOperation = operation;
-  await handle.writeFile(JSON.stringify({ operation, pid: process.pid, startedAt: new Date().toISOString() }));
+  await handle.writeFile(
+    JSON.stringify({ operation, pid: process.pid, startedAt: new Date().toISOString() }),
+  );
   await handle.close();
   return async () => {
     activeOperation = null;
@@ -197,26 +205,34 @@ export async function createBackup(
     const secretFile = await passphraseFile();
     await mkdir(staging, { recursive: true, mode: 0o700 });
     if (
-      (env.STORAGE_DRIVER === "s3" || env.ATTACHMENTS_STORAGE_DRIVER === "s3")
-      && !env.BACKUP_STORAGE_SOURCE
+      (env.STORAGE_DRIVER === "s3" || env.ATTACHMENTS_STORAGE_DRIVER === "s3") &&
+      !env.BACKUP_STORAGE_SOURCE
     ) {
       throw new Error("BACKUP_STORAGE_SOURCE is required for object-backed media");
     }
     const remoteStorageSize = env.BACKUP_STORAGE_SOURCE
-      ? JSON.parse(await run("rclone", ["size", "--json", env.BACKUP_STORAGE_SOURCE])) as { bytes?: number }
+      ? (JSON.parse(await run("rclone", ["size", "--json", env.BACKUP_STORAGE_SOURCE])) as {
+          bytes?: number;
+        })
       : null;
     const [databaseBytesRaw, storageBytesRaw, free] = await Promise.all([
-      run("psql", [databaseUrl(), "-At", "-v", "ON_ERROR_STOP=1", "-c", "SELECT pg_database_size(current_database())"]),
+      run("psql", [
+        databaseUrl(),
+        "-At",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-c",
+        "SELECT pg_database_size(current_database())",
+      ]),
       env.BACKUP_STORAGE_SOURCE
         ? String(remoteStorageSize?.bytes ?? 0)
-        : exists(storageRoot).then((present) => present ? run("du", ["-sb", storageRoot]) : "0"),
+        : exists(storageRoot).then((present) => (present ? run("du", ["-sb", storageRoot]) : "0")),
       statfs(backupRoot),
     ]);
     const databaseBytes = Number(databaseBytesRaw);
     const storageBytes = Number(storageBytesRaw.split(/\s+/)[0] ?? 0);
     const requiredBytes = Math.ceil(
-      (databaseBytes + storageBytes) * (env.BACKUP_STORAGE_SOURCE ? 5 : 4)
-      + 64 * 1024 * 1024,
+      (databaseBytes + storageBytes) * (env.BACKUP_STORAGE_SOURCE ? 5 : 4) + 64 * 1024 * 1024,
     );
     if (!hasSufficientDiskSpace(free.bavail * free.bsize, requiredBytes)) {
       throw new Error(`Insufficient disk space for backup: need ${requiredBytes} bytes`);
@@ -251,7 +267,9 @@ export async function createBackup(
 
     const configDir = join(staging, "config");
     await mkdir(configDir);
-    const configuredPaths = env.BACKUP_CONFIG_PATHS.split(",").map((value) => value.trim()).filter(Boolean);
+    const configuredPaths = env.BACKUP_CONFIG_PATHS.split(",")
+      .map((value) => value.trim())
+      .filter(Boolean);
     const candidates = [
       resolve(apiRoot, "../../VERSION"),
       resolve(apiRoot, "prisma/schema.prisma"),
@@ -267,7 +285,10 @@ export async function createBackup(
     }
     await writeFile(join(configDir, "index.json"), JSON.stringify(configIndex, null, 2));
     const configArchive = join(staging, "config.tar");
-    await tar.create({ file: configArchive, cwd: configDir, portable: true }, await readdir(configDir));
+    await tar.create(
+      { file: configArchive, cwd: configDir, portable: true },
+      await readdir(configDir),
+    );
 
     const components = await Promise.all([
       component("database.dump", databaseDump),
@@ -298,10 +319,12 @@ export async function createBackup(
     await writeFile(join(staging, "manifest.json"), JSON.stringify(innerManifest, null, 2), {
       mode: 0o600,
     });
-    await tar.create(
-      { file: plainArchive, cwd: staging, portable: true },
-      ["database.dump", "storage.tar", "config.tar", "manifest.json"],
-    );
+    await tar.create({ file: plainArchive, cwd: staging, portable: true }, [
+      "database.dump",
+      "storage.tar",
+      "config.tar",
+      "manifest.json",
+    ]);
     await run("openssl", [
       "enc",
       "-aes-256-cbc",
@@ -327,11 +350,7 @@ export async function createBackup(
       remoteCopiedAt: null,
     };
     const sidecarPath = join(backupRoot, `${backupId}.manifest.json`);
-    await writeFile(
-      sidecarPath,
-      JSON.stringify(manifest, null, 2),
-      { mode: 0o600 },
-    );
+    await writeFile(sidecarPath, JSON.stringify(manifest, null, 2), { mode: 0o600 });
     await verifyBackup(backupId, false);
     if (env.BACKUP_REMOTE_DEST) {
       const remoteRoot = env.BACKUP_REMOTE_DEST.replace(/\/$/, "");
@@ -386,7 +405,9 @@ export async function createBackup(
   }
 }
 
-async function extractVerified(backupId: string): Promise<{ directory: string; manifest: BackupManifest }> {
+async function extractVerified(
+  backupId: string,
+): Promise<{ directory: string; manifest: BackupManifest }> {
   const manifestPath = join(backupRoot, `${backupId}.manifest.json`);
   const encryptedPath = join(backupRoot, `${backupId}.orrbit`);
   const parsed: unknown = JSON.parse(await readFile(manifestPath, "utf8"));
@@ -507,15 +528,19 @@ export async function restoreTest(backupId: string): Promise<BackupManifest> {
       const current = JSON.parse(await readFile(manifestPath, "utf8")) as BackupManifest;
       await writeFile(
         manifestPath,
-        JSON.stringify({
-          ...current,
-          lastRestoreTest: {
-            at: new Date().toISOString(),
-            result: "failed",
-            durationMs: Date.now() - started,
-            reason: error instanceof Error ? error.message.slice(0, 500) : "Restore test failed",
+        JSON.stringify(
+          {
+            ...current,
+            lastRestoreTest: {
+              at: new Date().toISOString(),
+              result: "failed",
+              durationMs: Date.now() - started,
+              reason: error instanceof Error ? error.message.slice(0, 500) : "Restore test failed",
+            },
           },
-        }, null, 2),
+          null,
+          2,
+        ),
         { mode: 0o600 },
       );
     }
@@ -543,7 +568,10 @@ export async function restoreBackup(
   const release = await acquire(`restore:${backupId}`);
   let directory: string | null = null;
   const currentDatabase = validateDatabaseName(new URL(databaseUrl()).pathname.slice(1));
-  const restoredDatabase = derivedDatabaseName(currentDatabase, `restore_${randomBytes(5).toString("hex")}`);
+  const restoredDatabase = derivedDatabaseName(
+    currentDatabase,
+    `restore_${randomBytes(5).toString("hex")}`,
+  );
   const recoveryDatabase = derivedDatabaseName(currentDatabase, `recovery_${Date.now()}`);
   const failedDatabase = derivedDatabaseName(currentDatabase, `failed_${Date.now()}`);
   let recoveryStorage: string | null = null;
@@ -588,10 +616,12 @@ export async function restoreBackup(
     if (options.restoreStorage !== false) {
       await mkdir(storageRoot, { recursive: true, mode: 0o700 });
       const storageFree = await statfs(storageRoot);
-      const storageComponent = result.manifest.components.find((item) => item.name === "storage.tar");
+      const storageComponent = result.manifest.components.find(
+        (item) => item.name === "storage.tar",
+      );
       if (
-        !storageComponent
-        || !hasSufficientDiskSpace(
+        !storageComponent ||
+        !hasSufficientDiskSpace(
           storageFree.bavail * storageFree.bsize,
           storageComponent.sizeBytes * 2,
         )
@@ -601,7 +631,11 @@ export async function restoreBackup(
       restoredStorage = join(storageRoot, `.restore-${Date.now()}`);
       recoveryStorage = join(storageRoot, `.recovery-${Date.now()}`);
       await mkdir(restoredStorage, { recursive: true, mode: 0o700 });
-      await tar.extract({ file: join(directory, "storage.tar"), cwd: restoredStorage, strict: true });
+      await tar.extract({
+        file: join(directory, "storage.tar"),
+        cwd: restoredStorage,
+        strict: true,
+      });
       restoredStorageEntries = await storageEntries(restoredStorage);
     }
 
@@ -630,7 +664,9 @@ export async function restoreBackup(
       const restoredConfig = join(directory, "config");
       await mkdir(restoredConfig);
       await tar.extract({ file: join(directory, "config.tar"), cwd: restoredConfig, strict: true });
-      const index = JSON.parse(await readFile(join(restoredConfig, "index.json"), "utf8")) as Array<{
+      const index = JSON.parse(
+        await readFile(join(restoredConfig, "index.json"), "utf8"),
+      ) as Array<{
         source: string;
         file: string;
       }>;
@@ -644,9 +680,13 @@ export async function restoreBackup(
         const allowed = [
           resolve(apiRoot, "../../VERSION"),
           resolve(apiRoot, "prisma/schema.prisma"),
-          ...env.BACKUP_CONFIG_PATHS.split(",").map((value) => value.trim()).filter(Boolean).map((value) => resolve(value)),
+          ...env.BACKUP_CONFIG_PATHS.split(",")
+            .map((value) => value.trim())
+            .filter(Boolean)
+            .map((value) => resolve(value)),
         ];
-        if (!allowed.includes(source)) throw new Error("Backup contains an unapproved config target");
+        if (!allowed.includes(source))
+          throw new Error("Backup contains an unapproved config target");
         const previous = (await exists(source)) ? join(rollbackDir, item.file) : null;
         if (previous) await copyFile(source, previous);
         await copyFile(join(restoredConfig, item.file), source);
@@ -666,7 +706,9 @@ export async function restoreBackup(
         if (item.previous) await copyFile(item.previous, item.target);
         else await rm(item.target, { force: true });
       } catch (rollbackError) {
-        rollbackErrors.push(rollbackError instanceof Error ? rollbackError.message : "config rollback failed");
+        rollbackErrors.push(
+          rollbackError instanceof Error ? rollbackError.message : "config rollback failed",
+        );
       }
     }
     if ((storageOriginalMoved || storageSwapped) && recoveryStorage) {
@@ -686,7 +728,9 @@ export async function restoreBackup(
         if (failedStorage) await rm(failedStorage, { recursive: true, force: true });
         await rm(recoveryStorage, { recursive: true, force: true });
       } catch (rollbackError) {
-        rollbackErrors.push(rollbackError instanceof Error ? rollbackError.message : "storage rollback failed");
+        rollbackErrors.push(
+          rollbackError instanceof Error ? rollbackError.message : "storage rollback failed",
+        );
       }
     }
     if (databaseSwapped) {
@@ -706,7 +750,9 @@ export async function restoreBackup(
           `DROP DATABASE "${failedDatabase}" WITH (FORCE)`,
         ]);
       } catch (rollbackError) {
-        rollbackErrors.push(rollbackError instanceof Error ? rollbackError.message : "database rollback failed");
+        rollbackErrors.push(
+          rollbackError instanceof Error ? rollbackError.message : "database rollback failed",
+        );
       }
     }
     await run("psql", [
@@ -845,10 +891,9 @@ export async function runScheduledBackupIfDue(now = new Date()): Promise<BackupM
   }
   const backup = await createBackup("scheduled", false);
   const lastPassed = backups.find((item) => item.lastRestoreTest?.result === "passed");
-  const restoreTestAge =
-    lastPassed?.lastRestoreTest
-      ? now.getTime() - new Date(lastPassed.lastRestoreTest.at).getTime()
-      : Infinity;
+  const restoreTestAge = lastPassed?.lastRestoreTest
+    ? now.getTime() - new Date(lastPassed.lastRestoreTest.at).getTime()
+    : Infinity;
   if (restoreTestAge > env.BACKUP_RESTORE_TEST_DAYS * 86_400_000) {
     await restoreTest(backup.backupId);
     return (await listBackups()).find((item) => item.backupId === backup.backupId) ?? backup;

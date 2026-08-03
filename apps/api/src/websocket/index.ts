@@ -1,64 +1,64 @@
 import type { Server as HttpServer } from "node:http";
-import { Server as IOServer, type Socket } from "socket.io";
-import type { DefaultEventsMap } from "socket.io";
 import {
   CLIENT_CAPABILITIES,
-  SOCKET_EVENTS,
+  type ClientCapability,
+  type CompatibilityDTO,
   channelJoinPayloadSchema,
   channelLeavePayloadSchema,
   conversationAssignmentUpdatePayloadSchema,
   conversationMessageSendPayloadSchema,
   conversationRoomPayloadSchema,
   conversationStatusUpdatePayloadSchema,
+  createDmMessageSchema,
   messageSendPayloadSchema,
   presenceActivityUpdatePayloadSchema,
   presenceManualUpdatePayloadSchema,
   reactionTogglePayloadSchema,
+  SOCKET_EVENTS,
   threadReplySendPayloadSchema,
   threadRoomPayloadSchema,
   threadTypingPayloadSchema,
   typingPayloadSchema,
   workspaceJoinPayloadSchema,
-  type ClientCapability,
-  type CompatibilityDTO,
 } from "@orrbit/shared";
+import type { DefaultEventsMap } from "socket.io";
+import { Server as IOServer, type Socket } from "socket.io";
+import { z } from "zod";
 import { corsOrigins } from "../config/env.js";
-import { verifyAccessToken } from "../lib/tokens.js";
-import { prisma } from "../lib/prisma.js";
+import { gauge, increment } from "../lib/metrics.js";
 import {
   requireChannelAccess,
   requireConversationAccess,
   requireWorkspaceMembership,
 } from "../lib/permissions.js";
+import { prisma } from "../lib/prisma.js";
+import { enforceDualRateLimit, rateLimitKey } from "../lib/rate-limit.js";
+import { verifyAccessToken } from "../lib/tokens.js";
+import {
+  clientDescriptorFromHeaders,
+  evaluateCompatibility,
+} from "../modules/compatibility/compatibility.service.js";
 import * as conversationService from "../modules/conversations/conversation.service.js";
+import { requireActiveDmMember } from "../modules/dm/dm-access.js";
+import { dmRoom } from "../modules/dm/dm-emitter.js";
+import * as dmMessageService from "../modules/dm/message.service.js";
+import { listPresenceViewerIds } from "../modules/dm/privacy.resolver.js";
+import * as dmReactionService from "../modules/dm/reaction.service.js";
+import { setDmTyping } from "../modules/dm/typing.service.js";
 import * as messageService from "../modules/messages/message.service.js";
 import * as reactionService from "../modules/messages/reaction.service.js";
-import { addConnection, removeConnection } from "./presence.js";
+import { assertWritesAllowed } from "../modules/operations/operations.service.js";
+import * as presenceService from "../modules/presence/presence.service.js";
 import {
   channelRoom,
   conversationRoom,
+  emitPresenceUpdated,
   registerIO,
   threadRoom,
   userRoom,
   workspaceRoom,
 } from "./emitter.js";
-import * as presenceService from "../modules/presence/presence.service.js";
-import { emitPresenceUpdated } from "./emitter.js";
-import { listPresenceViewerIds } from "../modules/dm/privacy.resolver.js";
-import { z } from "zod";
-import * as dmMessageService from "../modules/dm/message.service.js";
-import * as dmReactionService from "../modules/dm/reaction.service.js";
-import { setDmTyping } from "../modules/dm/typing.service.js";
-import { requireActiveDmMember } from "../modules/dm/dm-access.js";
-import { dmRoom } from "../modules/dm/dm-emitter.js";
-import { createDmMessageSchema } from "@orrbit/shared";
-import { assertWritesAllowed } from "../modules/operations/operations.service.js";
-import { increment, gauge } from "../lib/metrics.js";
-import { enforceDualRateLimit, rateLimitKey } from "../lib/rate-limit.js";
-import {
-  clientDescriptorFromHeaders,
-  evaluateCompatibility,
-} from "../modules/compatibility/compatibility.service.js";
+import { addConnection, removeConnection } from "./presence.js";
 
 interface SocketData {
   userId: string;

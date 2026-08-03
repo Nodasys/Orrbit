@@ -1,6 +1,6 @@
+import { randomBytes } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { randomBytes } from "node:crypto";
 import { env } from "../../../config/env.js";
 import { BadRequestError } from "../../../lib/errors.js";
 import { getMediaTempRoot } from "../storage/index.js";
@@ -83,7 +83,16 @@ export async function processVideoBuffer(
           env.MEDIA_PROCESSING_TIMEOUT_MS,
         );
         onProgress?.(80);
-        await runProcess("ffmpeg", ["-y", "-i", outputPath, "-frames:v", "1", "-q:v", "4", posterPath]);
+        await runProcess("ffmpeg", [
+          "-y",
+          "-i",
+          outputPath,
+          "-frames:v",
+          "1",
+          "-q:v",
+          "4",
+          posterPath,
+        ]);
         const primary = await readFile(outputPath);
         const poster = await readFile(posterPath);
         return {
@@ -133,7 +142,18 @@ export async function processVideoBuffer(
       env.MEDIA_PROCESSING_TIMEOUT_MS,
     );
     onProgress?.(85);
-    await runProcess("ffmpeg", ["-y", "-ss", "00:00:01", "-i", inputPath, "-frames:v", "1", "-q:v", "4", posterPath]);
+    await runProcess("ffmpeg", [
+      "-y",
+      "-ss",
+      "00:00:01",
+      "-i",
+      inputPath,
+      "-frames:v",
+      "1",
+      "-q:v",
+      "4",
+      posterPath,
+    ]);
     const primary = await readFile(outputPath);
     const poster = await readFile(posterPath);
     onProgress?.(95);

@@ -49,11 +49,7 @@ export function normalizeGlobalAccelerator(value: unknown): string | null {
     .filter((modifier) => modifiers.has(modifier))
     .concat(key)
     .join("+");
-  if (
-    normalized === "Alt+F4" ||
-    normalized === "Ctrl+Alt+Delete" ||
-    normalized === "Super+L"
-  ) {
+  if (normalized === "Alt+F4" || normalized === "Ctrl+Alt+Delete" || normalized === "Super+L") {
     return null;
   }
   return normalized;

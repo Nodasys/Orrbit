@@ -4,21 +4,25 @@ import {
   type BrowserWindow,
   dialog,
   Menu,
-  nativeImage,
-  Notification,
-  screen,
-  Tray,
   type MenuItemConstructorOptions,
   type NativeImage,
+  Notification,
+  nativeImage,
   type Rectangle,
+  screen,
   type Task,
+  Tray,
 } from "electron";
 import type { DesktopNativeAction, MachineSettings } from "../preload/bridge-types.js";
+import { DESKTOP_INTEGRATION_CHANNELS } from "./desktop-integration-channels.js";
 import {
   aggregateByteProgress,
+  type ByteProgress,
   badgeLabel,
   DEFAULT_DESKTOP_STATE,
+  type DesktopRendererState,
   isNotificationPauseActive,
+  type ManualPresence,
   pauseEnd,
   pauseRemaining,
   sanitizeDesktopState,
@@ -26,12 +30,8 @@ import {
   tooltipFor,
   visibleRecentConversations,
   windowCloseAction,
-  type ByteProgress,
-  type DesktopRendererState,
-  type ManualPresence,
 } from "./desktop-integration-core.js";
 import { onMachineSettingsChanged, updateMachineSettings } from "./machine-settings.js";
-import { DESKTOP_INTEGRATION_CHANNELS } from "./desktop-integration-channels.js";
 
 const STATUS_LABELS: Record<ManualPresence, string> = {
   online: "Online",

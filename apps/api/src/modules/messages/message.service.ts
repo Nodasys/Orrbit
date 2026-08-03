@@ -1,55 +1,54 @@
+import type { CreateGifMessageInput, ListThreadRepliesQuery } from "@orrbit/shared";
 import {
-  LIMITS,
-  WORKSPACE_PERMISSIONS,
-  excerptForSnapshot,
-  redactSpoilers,
   type CreateMessageInput,
+  excerptForSnapshot,
+  LIMITS,
   type ListMessagesQuery,
   type MessageDTO,
   type MessagePageDTO,
+  redactSpoilers,
   type UpdateMessageInput,
+  WORKSPACE_PERMISSIONS,
 } from "@orrbit/shared";
 import type { Prisma } from "@prisma/client";
+import { env } from "../../config/env.js";
+import { enforceMessageAbuse } from "../../lib/abuse.js";
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { toMessageDTO } from "../../lib/mappers.js";
+import { decryptMessageContent, toEncryptedMessageFields } from "../../lib/message-crypto.js";
 import {
   getIdempotentMessageId,
   rememberIdempotentMessageId,
 } from "../../lib/message-idempotency.js";
-import { prisma } from "../../lib/prisma.js";
 import { increment } from "../../lib/metrics.js";
-import { toMessageDTO } from "../../lib/mappers.js";
-import { decryptMessageContent, toEncryptedMessageFields } from "../../lib/message-crypto.js";
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
-import { env } from "../../config/env.js";
-import { enforceMessageAbuse } from "../../lib/abuse.js";
-import {
-  assertCanEditChannelMessage,
-  createRevisionFromChannelMessage,
-} from "./revision.service.js";
 import {
   requireChannelAccess,
   requireChannelPermission,
   requireWorkspacePermission,
   requireWorkspaceUsers,
 } from "../../lib/permissions.js";
+import { prisma } from "../../lib/prisma.js";
+import { assertInternalGifExists, recordInternalGifUse } from "../gifs/gif-library.service.js";
+import { recordRecentGif } from "../gifs/gif-recent.service.js";
+import { resolveGifContext } from "../gifs/providers/resolve.js";
+import { attachLinkPreviewsToMessage } from "../links/link-preview.service.js";
+import { indexMessageLinks } from "../links/message-link.service.js";
 import { appendSyncEvent, dispatchSyncEvent } from "../sync/sync.service.js";
 import {
   getAccessibleChannelIds,
   getMemberDisplayNames,
   mentionMessageSelect,
 } from "./mention.service.js";
-import { attachLinkPreviewsToMessage } from "../links/link-preview.service.js";
-import { indexMessageLinks } from "../links/message-link.service.js";
-import type { CreateGifMessageInput } from "@orrbit/shared";
-import { assertInternalGifExists, recordInternalGifUse } from "../gifs/gif-library.service.js";
-import { recordRecentGif } from "../gifs/gif-recent.service.js";
-import { resolveGifContext } from "../gifs/providers/resolve.js";
+import {
+  assertCanEditChannelMessage,
+  createRevisionFromChannelMessage,
+} from "./revision.service.js";
 import {
   getThreadParticipants,
   getThreadUnreadCount,
   markThreadRead,
   upsertThreadParticipant,
 } from "./thread.service.js";
-import type { ListThreadRepliesQuery } from "@orrbit/shared";
 
 type MentionMessageRow = Prisma.MessageGetPayload<{ select: typeof mentionMessageSelect }>;
 

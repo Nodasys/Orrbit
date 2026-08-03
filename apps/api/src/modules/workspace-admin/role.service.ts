@@ -4,13 +4,13 @@ import type {
   WorkspaceRoleDefinitionDTO,
 } from "@orrbit/shared";
 import { Prisma } from "@prisma/client";
-import { prisma } from "../../lib/prisma.js";
 import { ConflictError, NotFoundError } from "../../lib/errors.js";
 import {
+  requireCanGrantPermissions,
   requireWorkspaceMembership,
   requireWorkspacePermission,
-  requireCanGrantPermissions,
 } from "../../lib/permissions.js";
+import { prisma } from "../../lib/prisma.js";
 import { recordAuditEvent } from "../settings/audit.service.js";
 import { appendSyncEvent, dispatchSyncEvent } from "../sync/sync.service.js";
 

@@ -93,7 +93,11 @@ export function isUnsafeToRestart(input: {
   );
 }
 
-export function wouldDowngrade(candidate: string, current: string, isNewer: (a: string, b: string) => boolean): boolean {
+export function wouldDowngrade(
+  candidate: string,
+  current: string,
+  isNewer: (a: string, b: string) => boolean,
+): boolean {
   if (candidate === current) return false;
   return !isNewer(candidate, current);
 }

@@ -1,4 +1,3 @@
-import type { FastifyInstance } from "fastify";
 import {
   channelIdParamSchema,
   createGifMessageSchema,
@@ -12,16 +11,17 @@ import {
   updateMessageSchema,
   workspaceIdParamSchema,
 } from "@orrbit/shared";
+import type { FastifyInstance } from "fastify";
+import { enforceDualRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
+import { listUserEmojiUsage } from "./emoji-usage.service.js";
+import * as forwardService from "./forward.service.js";
+import { listMentionsForUser } from "./mention.service.js";
 import * as messageService from "./message.service.js";
+import * as pinService from "./pin.service.js";
 import * as reactionService from "./reaction.service.js";
 import * as revisionService from "./revision.service.js";
-import * as forwardService from "./forward.service.js";
-import * as pinService from "./pin.service.js";
 import * as savedService from "./saved.service.js";
-import { listUserEmojiUsage } from "./emoji-usage.service.js";
-import { listMentionsForUser } from "./mention.service.js";
-import { enforceDualRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
 
 export async function messageRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", authenticate);

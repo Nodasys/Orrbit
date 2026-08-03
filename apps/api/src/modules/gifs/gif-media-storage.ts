@@ -7,9 +7,8 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { dirname } from "node:path";
 import { env } from "../../config/env.js";
 
 const apiRoot = dirname(fileURLToPath(import.meta.url));
@@ -81,7 +80,11 @@ export function validateGifSignature(buffer: Buffer, mimeType: string): boolean 
     return buffer.length >= 6 && buffer.subarray(0, 3).toString() === "GIF";
   }
   if (mimeType === "image/webp") {
-    return buffer.length >= 12 && buffer.subarray(0, 4).toString() === "RIFF" && buffer.subarray(8, 12).toString() === "WEBP";
+    return (
+      buffer.length >= 12 &&
+      buffer.subarray(0, 4).toString() === "RIFF" &&
+      buffer.subarray(8, 12).toString() === "WEBP"
+    );
   }
   return false;
 }
@@ -90,8 +93,11 @@ export function isAllowedGifUrl(url: string): boolean {
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== "https:") return false;
-    if (parsed.hostname === "media.giphy.com" || parsed.hostname.endsWith(".giphy.com")) return true;
-    return parsed.hostname.endsWith(env.PUBLIC_BASE_URL.replace(/^https?:\/\//, "").split(":")[0] ?? "");
+    if (parsed.hostname === "media.giphy.com" || parsed.hostname.endsWith(".giphy.com"))
+      return true;
+    return parsed.hostname.endsWith(
+      env.PUBLIC_BASE_URL.replace(/^https?:\/\//, "").split(":")[0] ?? "",
+    );
   } catch {
     return false;
   }

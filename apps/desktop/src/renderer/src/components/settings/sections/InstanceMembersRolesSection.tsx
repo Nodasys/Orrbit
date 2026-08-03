@@ -1,5 +1,3 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useTranslation } from "react-i18next";
 import {
   BUILTIN_INSTANCE_ROLE_KEYS,
   INSTANCE_PERMISSION_GROUPS,
@@ -10,6 +8,8 @@ import {
   type InstanceRoleDTO,
   type RegistrationPolicyDTO,
 } from "@orrbit/shared";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { api } from "../../../lib/api.js";
 import { useAuthStore } from "../../../store/auth.js";
 import { Avatar } from "../../ui/Avatar.js";
@@ -34,8 +34,7 @@ export function InstanceMembersRolesSection() {
   const [roleDraft, setRoleDraft] = useState<Record<string, boolean>>({});
   const [roleDirty, setRoleDirty] = useState(false);
   const [savingRole, setSavingRole] = useState(false);
-  const [registrationPolicy, setRegistrationPolicy] =
-    useState<RegistrationPolicyDTO>("open");
+  const [registrationPolicy, setRegistrationPolicy] = useState<RegistrationPolicyDTO>("open");
 
   const canViewUsers = myPermissions.has(INSTANCE_PERMISSIONS.VIEW_USERS);
   const canViewRoles = myPermissions.has(INSTANCE_PERMISSIONS.VIEW_ROLES);
@@ -109,7 +108,7 @@ export function InstanceMembersRolesSection() {
     }
     setRoleDraft({ ...selectedRole.permissions });
     setRoleDirty(false);
-  }, [selectedRole?.id, selectedRole?.permissions]);
+  }, [selectedRole?.id, selectedRole?.permissions, selectedRole]);
 
   const togglePermission = (permission: InstancePermission, enabled: boolean) => {
     if (!selectedRole || selectedRole.builtInKey === BUILTIN_INSTANCE_ROLE_KEYS.OWNER) return;
@@ -239,9 +238,7 @@ export function InstanceMembersRolesSection() {
                   className="h-10 rounded-lg border border-border bg-bg px-3 text-sm text-content"
                   value={registrationPolicy}
                   onChange={(event) =>
-                    void changeRegistrationPolicy(
-                      event.target.value as RegistrationPolicyDTO,
-                    )
+                    void changeRegistrationPolicy(event.target.value as RegistrationPolicyDTO)
                   }
                 >
                   <option value="open">
@@ -287,7 +284,11 @@ export function InstanceMembersRolesSection() {
                 className="flex flex-col gap-3 border-b border-border px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex items-center gap-3">
-                  <Avatar name={member.displayName ?? member.username} avatarUrl={member.avatarUrl} size={32} />
+                  <Avatar
+                    name={member.displayName ?? member.username}
+                    avatarUrl={member.avatarUrl}
+                    size={32}
+                  />
                   <div>
                     <p className="text-sm font-medium text-content">
                       {member.displayName ?? member.username}
@@ -340,11 +341,18 @@ export function InstanceMembersRolesSection() {
                         })}
                     </div>
                   )}
-                  {canDisableUsers && !member.isInstanceOwner && !member.disabledAt && member.id !== currentUser?.id && (
-                    <Button size="sm" variant="ghost" onClick={() => void disableMember(member.id)}>
-                      {t("instancePermissions.disableMember", { defaultValue: "Disable" })}
-                    </Button>
-                  )}
+                  {canDisableUsers &&
+                    !member.isInstanceOwner &&
+                    !member.disabledAt &&
+                    member.id !== currentUser?.id && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => void disableMember(member.id)}
+                      >
+                        {t("instancePermissions.disableMember", { defaultValue: "Disable" })}
+                      </Button>
+                    )}
                 </div>
               </div>
             ))
@@ -370,7 +378,9 @@ export function InstanceMembersRolesSection() {
           <div className="px-4 py-4">
             {!selectedRole ? (
               <p className="text-sm text-content-muted">
-                {t("instancePermissions.selectRole", { defaultValue: "Select a role to edit permissions." })}
+                {t("instancePermissions.selectRole", {
+                  defaultValue: "Select a role to edit permissions.",
+                })}
               </p>
             ) : selectedRole.builtInKey === BUILTIN_INSTANCE_ROLE_KEYS.OWNER ? (
               <p className="text-sm text-content-muted">
@@ -388,7 +398,11 @@ export function InstanceMembersRolesSection() {
                     )}
                   </div>
                   {roleDirty && canManageRoles && (
-                    <Button size="sm" loading={savingRole} onClick={() => void saveRolePermissions()}>
+                    <Button
+                      size="sm"
+                      loading={savingRole}
+                      onClick={() => void saveRolePermissions()}
+                    >
                       {t("common.save", { defaultValue: "Save" })}
                     </Button>
                   )}
@@ -412,7 +426,9 @@ export function InstanceMembersRolesSection() {
                               className="mt-0.5"
                               checked={Boolean(roleDraft[permission])}
                               disabled={!canToggle}
-                              onChange={(event) => togglePermission(permission, event.target.checked)}
+                              onChange={(event) =>
+                                togglePermission(permission, event.target.checked)
+                              }
                             />
                             <span>
                               <span className="block text-sm text-content">

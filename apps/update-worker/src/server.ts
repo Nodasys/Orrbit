@@ -1,11 +1,11 @@
-import Fastify from "fastify";
+import type { UpdateConfigDTO } from "@orrbit/shared";
 import {
-  updateCancelSchema,
   selectUpdateChannelSchema,
+  updateCancelSchema,
   updateCheckQuerySchema,
   updateInstallSchema,
 } from "@orrbit/shared";
-import type { UpdateConfigDTO } from "@orrbit/shared";
+import Fastify from "fastify";
 import { z } from "zod";
 import { config } from "./config.js";
 import { logger } from "./logger.js";
@@ -16,7 +16,12 @@ const patchConfigSchema = z
   .object({
     enabled: z.boolean().optional(),
     automaticChecksEnabled: z.boolean().optional(),
-    checkIntervalHours: z.coerce.number().int().positive().max(24 * 30).optional(),
+    checkIntervalHours: z.coerce
+      .number()
+      .int()
+      .positive()
+      .max(24 * 30)
+      .optional(),
     channel: selectUpdateChannelSchema.shape.channel.optional(),
     manifestSource: z.enum(["local", "http"]).optional(),
     automaticRollbackEnabled: z.boolean().optional(),
@@ -27,9 +32,7 @@ const patchConfigSchema = z
     message: "At least one config field must be provided",
   });
 
-function toConfigDto(
-  stored: Awaited<ReturnType<typeof fileStore.loadConfig>>,
-): UpdateConfigDTO {
+function toConfigDto(stored: Awaited<ReturnType<typeof fileStore.loadConfig>>): UpdateConfigDTO {
   return {
     enabled: stored.enabled,
     automaticChecksEnabled: stored.automaticChecksEnabled,
@@ -122,9 +125,13 @@ export async function buildServer() {
   });
 
   app.get("/internal/history", async (request) => {
-    const limit = z.coerce.number().int().positive().max(200).default(50).parse(
-      (request.query as { limit?: string })?.limit,
-    );
+    const limit = z.coerce
+      .number()
+      .int()
+      .positive()
+      .max(200)
+      .default(50)
+      .parse((request.query as { limit?: string })?.limit);
     return fileStore.readHistory(limit);
   });
 

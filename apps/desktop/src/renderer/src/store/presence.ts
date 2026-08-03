@@ -1,5 +1,5 @@
-import { create } from "zustand";
 import type { ManualPresenceStatus } from "@orrbit/shared";
+import { create } from "zustand";
 import { api } from "../lib/api.js";
 import { useAuthStore } from "./auth.js";
 import { useChatStore } from "./chat.js";
@@ -12,9 +12,7 @@ interface PresenceState {
   setStatus: (status: ManualPresenceStatus) => Promise<void>;
 }
 
-function applyPresence(
-  presence: Awaited<ReturnType<typeof api.getUserPresence>>,
-): void {
+function applyPresence(presence: Awaited<ReturnType<typeof api.getUserPresence>>): void {
   const user = useAuthStore.getState().user;
   if (user) {
     useChatStore.setState((state) => ({

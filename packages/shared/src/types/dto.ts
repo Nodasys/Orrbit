@@ -1,11 +1,3 @@
-import type { WorkspaceRoleName } from "../constants/roles.js";
-import type { ChannelType, PresenceStatus } from "../constants/limits.js";
-import type {
-  ActivityState,
-  DisplayPresenceStatus,
-  ManualPresenceStatus,
-  UserPresenceStatus,
-} from "../constants/presence.js";
 import type {
   ConversationKind,
   ConversationMessageType,
@@ -14,6 +6,14 @@ import type {
   ConversationStatus,
   WorkflowColorKey,
 } from "../constants/conversations.js";
+import type { ChannelType, PresenceStatus } from "../constants/limits.js";
+import type {
+  ActivityState,
+  DisplayPresenceStatus,
+  ManualPresenceStatus,
+  UserPresenceStatus,
+} from "../constants/presence.js";
+import type { WorkspaceRoleName } from "../constants/roles.js";
 
 /** Serialized shapes returned by the API and emitted over sockets. */
 
@@ -164,10 +164,7 @@ export interface SettingsCapabilitiesDTO {
     localJsonExport: true;
     twoFactorAuthentication: true;
   };
-  unavailable: Record<
-    string,
-    { available: false; reason: string }
-  >;
+  unavailable: Record<string, { available: false; reason: string }>;
 }
 
 export interface AuthTokensDTO {

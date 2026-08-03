@@ -1,20 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { dmConversationTitle, useDmStore, type DmTypingUser } from "../../store/dm.js";
+import { visibleDmPresence } from "../../lib/dm-presence.js";
 import { filesFromDataTransfer, isFileDrag } from "../../lib/file-drag.js";
+import { type DmTypingUser, dmConversationTitle, useDmStore } from "../../store/dm.js";
+import { ConversationContentPanel } from "../discovery/ConversationContentPanel.js";
+import { PresenceDot, presenceLabelKey } from "../presence/PresenceDot.js";
+import { ConversationSecurityStatus } from "../security/ConversationSecurityStatus.js";
 import { Avatar } from "../ui/Avatar.js";
 import { Icon } from "../ui/Icons.js";
 import { Spinner } from "../ui/Spinner.js";
 import { DmComposer } from "./DmComposer.js";
+import { DmForwardPicker } from "./DmForwardPicker.js";
 import { DmMessageList } from "./DmMessageList.js";
 import { DmSelectionBar } from "./DmSelectionBar.js";
+import { DmFavoritesPanel, DmPinnedPanel } from "./DmSidePanels.js";
 import { DmThreadPanel } from "./DmThreadPanel.js";
-import { DmForwardPicker } from "./DmForwardPicker.js";
-import { DmPinnedPanel, DmFavoritesPanel } from "./DmSidePanels.js";
-import { ConversationContentPanel } from "../discovery/ConversationContentPanel.js";
-import { ConversationSecurityStatus } from "../security/ConversationSecurityStatus.js";
-import { PresenceDot, presenceLabelKey } from "../presence/PresenceDot.js";
-import { visibleDmPresence } from "../../lib/dm-presence.js";
 
 const EMPTY_TYPING: DmTypingUser[] = [];
 
@@ -42,7 +42,7 @@ export function DmConversationView() {
     dragDepth.current = 0;
     setDragOver(false);
     setIncomingFiles(null);
-  }, [activeConversationId]);
+  }, []);
 
   if (!activeConversationId) {
     return (

@@ -1,19 +1,13 @@
-import type { ChangeUsernameInput, UsernameCheckResult } from "@orrbit/shared";
+import type { ChangeUsernameInput, UserDTO, UsernameCheckResult } from "@orrbit/shared";
 import {
   USERNAME_CHANGE_COOLDOWN_MS,
   USERNAME_MAX_LENGTH,
   validateUsernameFormat,
 } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
-import {
-  BadRequestError,
-  ConflictError,
-  ForbiddenError,
-  NotFoundError,
-} from "../../lib/errors.js";
-import { recordSecurityAudit } from "../../lib/security-audit.js";
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { toUserDTO } from "../../lib/mappers.js";
-import type { UserDTO } from "@orrbit/shared";
+import { prisma } from "../../lib/prisma.js";
+import { recordSecurityAudit } from "../../lib/security-audit.js";
 
 function suggestionCandidates(base: string): string[] {
   const trimmed = base.slice(0, USERNAME_MAX_LENGTH - 3);
@@ -47,14 +41,13 @@ async function buildSuggestions(canonicalBase: string): Promise<string[]> {
   return suggestions;
 }
 
-export async function checkUsernameAvailability(
-  rawUsername: string,
-): Promise<UsernameCheckResult> {
+export async function checkUsernameAvailability(rawUsername: string): Promise<UsernameCheckResult> {
   const validation = validateUsernameFormat(rawUsername);
   const canonicalUsername = validation.canonicalUsername ?? rawUsername;
 
   if (!validation.valid) {
-    const reason = validation.reason === "INVALID_USERNAME" ? "INVALID_USERNAME" : validation.reason;
+    const reason =
+      validation.reason === "INVALID_USERNAME" ? "INVALID_USERNAME" : validation.reason;
     const suggestions = await buildSuggestions(
       canonicalUsername.replace(/[^a-z0-9_]/g, "").slice(0, USERNAME_MAX_LENGTH) || "user",
     );
@@ -100,13 +93,8 @@ export async function changeUsername(
   });
   if (!user) throw new NotFoundError("User not found");
 
-  if (
-    user.usernameChangeAvailableAt &&
-    user.usernameChangeAvailableAt.getTime() > Date.now()
-  ) {
-    throw new ForbiddenError(
-      "Username can only be changed once every 30 days",
-    );
+  if (user.usernameChangeAvailableAt && user.usernameChangeAvailableAt.getTime() > Date.now()) {
+    throw new ForbiddenError("Username can only be changed once every 30 days");
   }
 
   const validation = validateUsernameFormat(input.username);

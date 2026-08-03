@@ -11,10 +11,7 @@ test("percentage rollout assignment is stable, bounded, and rule input is strict
   const first = deterministicRolloutBucket("experimentalSearch", accountId);
   assert.equal(first, deterministicRolloutBucket("experimentalSearch", accountId));
   assert.ok(first >= 0 && first < 10_000);
-  assert.notEqual(
-    first,
-    deterministicRolloutBucket("experimentalSearch.v2", accountId),
-  );
+  assert.notEqual(first, deterministicRolloutBucket("experimentalSearch.v2", accountId));
   assert.equal(
     featureFlagRuleSchema.parse({
       enabled: true,

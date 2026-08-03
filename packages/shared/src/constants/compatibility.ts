@@ -19,14 +19,12 @@ export const CLIENT_CAPABILITIES = {
   E2EE_ENVELOPE_FORMAT_V1: "e2ee_envelope_format_v1",
   E2EE_ATTACHMENT_FORMAT_V1: "e2ee_attachment_format_v1",
   LOCAL_ENCRYPTED_SEARCH_V1: "local_encrypted_search_v1",
-  GENERIC_ENCRYPTED_NOTIFICATIONS_V1:
-    "generic_encrypted_notifications_v1",
+  GENERIC_ENCRYPTED_NOTIFICATIONS_V1: "generic_encrypted_notifications_v1",
   CRYPTOGRAPHIC_DEVICE_APPROVAL_V1: "cryptographic_device_approval_v1",
   E2EE_RECOVERY_FORMAT_V1: "e2ee_recovery_format_v1",
 } as const;
 
-export type ClientCapability =
-  (typeof CLIENT_CAPABILITIES)[keyof typeof CLIENT_CAPABILITIES];
+export type ClientCapability = (typeof CLIENT_CAPABILITIES)[keyof typeof CLIENT_CAPABILITIES];
 
 export const ORRBIT_DESKTOP_CAPABILITIES: readonly ClientCapability[] = [
   CLIENT_CAPABILITIES.MESSAGE_EDITING,

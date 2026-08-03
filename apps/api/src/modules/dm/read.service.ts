@@ -21,9 +21,7 @@ export async function bumpDmUnread(
 
   for (const member of members) {
     const muted =
-      member.notificationMode === "muted" &&
-      member.mutedUntil &&
-      member.mutedUntil > new Date();
+      member.notificationMode === "muted" && member.mutedUntil && member.mutedUntil > new Date();
     const countImportant = !(muted && member.muteBadge === false);
 
     await prisma.dmMember.update({

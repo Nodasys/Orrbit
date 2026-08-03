@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
+import { cn } from "../../lib/cn.js";
 import { useSettingsStore } from "../../store/settings.js";
 import { useUiStore } from "../../store/ui.js";
-import { cn } from "../../lib/cn.js";
 import { Icon } from "../ui/Icons.js";
 
 interface LayoutPanelControlsProps {
@@ -29,19 +29,13 @@ export function LayoutPanelControls({
       <button
         type="button"
         title={
-          operationsDeskCollapsed
-            ? t("layout.showOperationsDesk")
-            : t("layout.hideOperationsDesk")
+          operationsDeskCollapsed ? t("layout.showOperationsDesk") : t("layout.hideOperationsDesk")
         }
         aria-label={
-          operationsDeskCollapsed
-            ? t("layout.showOperationsDesk")
-            : t("layout.hideOperationsDesk")
+          operationsDeskCollapsed ? t("layout.showOperationsDesk") : t("layout.hideOperationsDesk")
         }
         aria-pressed={!operationsDeskCollapsed}
-        onClick={() =>
-          void updateMachine({ operationsDeskCollapsed: !operationsDeskCollapsed })
-        }
+        onClick={() => void updateMachine({ operationsDeskCollapsed: !operationsDeskCollapsed })}
         className={cn(
           "rounded-md border border-border p-1.5 text-content-faint transition-colors hover:bg-bg-hover hover:text-content",
           !operationsDeskCollapsed && "text-content",
@@ -52,12 +46,8 @@ export function LayoutPanelControls({
       {showMembersToggle && (
         <button
           type="button"
-          title={
-            showMemberList ? t("layout.hideMembers") : t("layout.showMembers")
-          }
-          aria-label={
-            showMemberList ? t("layout.hideMembers") : t("layout.showMembers")
-          }
+          title={showMemberList ? t("layout.hideMembers") : t("layout.showMembers")}
+          aria-label={showMemberList ? t("layout.hideMembers") : t("layout.showMembers")}
           aria-pressed={showMemberList}
           onClick={() => void updateMachine({ showMemberList: !showMemberList })}
           className={cn(

@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { useDmStore, dmConversationTitle } from "../../store/dm.js";
+import { dmConversationTitle, useDmStore } from "../../store/dm.js";
 import { Button } from "../ui/Button.js";
 
 export function DmForwardPicker() {

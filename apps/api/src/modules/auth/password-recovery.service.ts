@@ -1,10 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
-import { prisma } from "../../lib/prisma.js";
+import { smtpConfigured } from "../../config/env.js";
+import { passwordResetLink, sendEmail } from "../../lib/email.js";
 import { BadRequestError } from "../../lib/errors.js";
 import { hashPassword } from "../../lib/password.js";
-import { passwordResetLink, sendEmail } from "../../lib/email.js";
+import { prisma } from "../../lib/prisma.js";
 import { recordSecurityAudit } from "../../lib/security-audit.js";
-import { smtpConfigured } from "../../config/env.js";
 
 const RESET_TTL_MS = 60 * 60 * 1000;
 

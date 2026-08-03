@@ -1,22 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "../../ui/Button.js";
-import { SettingsRow, SettingsSection } from "../SettingsControls.js";
-import { listCommands } from "../../../commands/registry.js";
-import { effectiveChord, findConflicts, bindingsForPlatform } from "../../../commands/bindings.js";
+import { bindingsForPlatform, effectiveChord, findConflicts } from "../../../commands/bindings.js";
 import { useCommandBindingsStore } from "../../../commands/bindings-store.js";
+import { fuzzyScore } from "../../../commands/fuzzy.js";
 import {
-  formatChord,
   chordFromEvent,
   detectPlatform,
+  formatChord,
   isDangerousOsChord,
   isModifierOnlyEvent,
 } from "../../../commands/keys.js";
+import { listCommands } from "../../../commands/registry.js";
 import type { CommandCategory, CommandDefinition, KeyChord } from "../../../commands/types.js";
-import { fuzzyScore } from "../../../commands/fuzzy.js";
 import { cn } from "../../../lib/cn.js";
 import { fieldClass } from "../../../lib/fieldStyles.js";
 import { useSettingsStore } from "../../../store/settings.js";
+import { Button } from "../../ui/Button.js";
+import { SettingsRow, SettingsSection } from "../SettingsControls.js";
 
 const CATEGORIES: CommandCategory[] = [
   "application",
@@ -143,8 +143,15 @@ export function KeyboardShortcutsSection() {
         const chord = formatChord(effectiveChord(command, overrides, platform), platform);
         return (
           !query.trim() ||
-          fuzzyScore(query, label, description, command.id, chord, command.category, ...(command.keywords ?? [])) >
-            0
+          fuzzyScore(
+            query,
+            label,
+            description,
+            command.id,
+            chord,
+            command.category,
+            ...(command.keywords ?? []),
+          ) > 0
         );
       })
       .sort((a, b) => a.category.localeCompare(b.category) || a.id.localeCompare(b.id));
@@ -190,7 +197,9 @@ export function KeyboardShortcutsSection() {
           className={fieldClass}
           aria-label={t("commands.settings.category", { defaultValue: "Category" })}
         >
-          <option value="all">{t("commands.settings.allCategories", { defaultValue: "All" })}</option>
+          <option value="all">
+            {t("commands.settings.allCategories", { defaultValue: "All" })}
+          </option>
           {CATEGORIES.map((id) => (
             <option key={id} value={id}>
               {t(`commands.categories.${id}`, { defaultValue: id })}
@@ -265,9 +274,12 @@ export function KeyboardShortcutsSection() {
           <p>
             {t("commands.settings.conflict", {
               defaultValue: "This shortcut is already used by “{{label}}”.",
-              label: t(listCommands().find((c) => c.id === conflict.others[0]?.commandId)?.labelKey ?? "", {
-                defaultValue: conflict.others[0]?.commandId,
-              }),
+              label: t(
+                listCommands().find((c) => c.id === conflict.others[0]?.commandId)?.labelKey ?? "",
+                {
+                  defaultValue: conflict.others[0]?.commandId,
+                },
+              ),
             })}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -282,9 +294,7 @@ export function KeyboardShortcutsSection() {
                 const target = listCommands().find((c) => c.id === conflict.commandId);
                 const other = listCommands().find((c) => c.id === conflict.others[0]?.commandId);
                 const exclusive =
-                  target &&
-                  other &&
-                  !target.contexts.some((ctx) => other.contexts.includes(ctx));
+                  target && other && !target.contexts.some((ctx) => other.contexts.includes(ctx));
                 if (exclusive) {
                   setOverride(conflict.commandId, conflict.chord);
                   setConflict(null);

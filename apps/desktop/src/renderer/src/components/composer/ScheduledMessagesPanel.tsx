@@ -1,6 +1,6 @@
+import type { ScheduledMessageDTO } from "@orrbit/shared";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ScheduledMessageDTO } from "@orrbit/shared";
 import { api } from "../../lib/api.js";
 
 export function ScheduledMessagesPanel({
@@ -29,10 +29,14 @@ export function ScheduledMessagesPanel({
 
   useEffect(() => {
     reload();
-  }, [channelId, dmConversationId]);
+  }, [reload]);
 
   if (loading) {
-    return <p className="p-3 text-[12px] text-content-faint">{t("common.loading", { defaultValue: "Loading…" })}</p>;
+    return (
+      <p className="p-3 text-[12px] text-content-faint">
+        {t("common.loading", { defaultValue: "Loading…" })}
+      </p>
+    );
   }
 
   if (items.length === 0) {
@@ -47,7 +51,9 @@ export function ScheduledMessagesPanel({
     <div className="space-y-2 p-3">
       {items.map((item) => (
         <div key={item.id} className="rounded-md border border-border bg-bg-panel px-3 py-2">
-          <p className="truncate text-sm text-content">{item.content || t("composer.attachmentsOnly", { defaultValue: "Attachments" })}</p>
+          <p className="truncate text-sm text-content">
+            {item.content || t("composer.attachmentsOnly", { defaultValue: "Attachments" })}
+          </p>
           <p className="mt-1 text-[11px] text-content-faint">
             {new Date(item.scheduledFor).toLocaleString()} · {item.status}
             {item.failureReason ? ` · ${item.failureReason}` : ""}

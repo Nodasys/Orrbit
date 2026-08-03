@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Modal } from "../ui/Modal.js";
-import { Input } from "../ui/Input.js";
-import { selectFieldClass } from "../../lib/fieldStyles.js";
 import { cn } from "../../lib/cn.js";
+import { selectFieldClass } from "../../lib/fieldStyles.js";
 import { Button } from "../ui/Button.js";
+import { Input } from "../ui/Input.js";
+import { Modal } from "../ui/Modal.js";
 
 export function ConfirmDialog({
   open,
@@ -104,8 +104,12 @@ export function WorkspaceSettingsModal({
       onClose={onClose}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>{t("common.cancel")}</Button>
-          <Button loading={submitting} onClick={() => void submit()}>{t("common.save")}</Button>
+          <Button variant="ghost" onClick={onClose}>
+            {t("common.cancel")}
+          </Button>
+          <Button loading={submitting} onClick={() => void submit()}>
+            {t("common.save")}
+          </Button>
         </>
       }
     >
@@ -187,8 +191,12 @@ export function ChannelSettingsModal({
       onClose={onClose}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>{t("common.cancel")}</Button>
-          <Button loading={submitting} onClick={() => void submit()}>{t("common.save")}</Button>
+          <Button variant="ghost" onClick={onClose}>
+            {t("common.cancel")}
+          </Button>
+          <Button loading={submitting} onClick={() => void submit()}>
+            {t("common.save")}
+          </Button>
         </>
       }
     >
@@ -281,8 +289,12 @@ export function EditWorkspaceProfileModal({
           <Button variant="ghost" onClick={() => void reset()} disabled={submitting}>
             {t("contextMenus.resetToDefault")}
           </Button>
-          <Button variant="ghost" onClick={onClose}>{t("common.cancel")}</Button>
-          <Button loading={submitting} onClick={() => void submit()}>{t("common.save")}</Button>
+          <Button variant="ghost" onClick={onClose}>
+            {t("common.cancel")}
+          </Button>
+          <Button loading={submitting} onClick={() => void submit()}>
+            {t("common.save")}
+          </Button>
         </>
       }
     >

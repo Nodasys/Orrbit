@@ -1,14 +1,14 @@
 import type { MediaVariantKind } from "@orrbit/shared";
 import { MEDIA_INLINE_SAFE_MIME } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
-import { ForbiddenError, NotFoundError } from "../../lib/errors.js";
-import { requireActiveDmMember } from "../dm/dm-access.js";
-import { requireChannelAccess } from "../../lib/permissions.js";
-import { getStorageAdapter } from "./storage/index.js";
 import type { FastifyReply } from "fastify";
-import { enforceDualRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
-import { parseByteRange } from "./delivery-policy.js";
+import { ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { increment } from "../../lib/metrics.js";
+import { requireChannelAccess } from "../../lib/permissions.js";
+import { prisma } from "../../lib/prisma.js";
+import { enforceDualRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
+import { requireActiveDmMember } from "../dm/dm-access.js";
+import { parseByteRange } from "./delivery-policy.js";
+import { getStorageAdapter } from "./storage/index.js";
 
 const VARIANT_FIELD: Record<
   MediaVariantKind,
@@ -76,10 +76,11 @@ export async function assertCanAccessAttachment(userId: string, attachmentId: st
 }
 
 function safeContentDisposition(filename: string, inline: boolean): string {
-  const ascii = filename
-    .replace(/[^\x20-\x7e]/g, "_")
-    .replace(/["\\\r\n]/g, "_")
-    .slice(0, 150) || "file";
+  const ascii =
+    filename
+      .replace(/[^\x20-\x7e]/g, "_")
+      .replace(/["\\\r\n]/g, "_")
+      .slice(0, 150) || "file";
   return `${inline ? "inline" : "attachment"}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
 }
 

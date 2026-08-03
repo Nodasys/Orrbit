@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { describe, test } from "node:test";
 import {
   canAutoDownload,
   DEFAULT_DESKTOP_UPDATE_PREFERENCES,
@@ -12,15 +12,12 @@ import {
   shouldSkipAutoCheck,
   wouldDowngrade,
 } from "./desktop-updates-policy.js";
-import { isNewerVersion } from "./desktop-updates-version.js";
 import { verifyUpdatePackage } from "./desktop-updates-verify.js";
+import { isNewerVersion } from "./desktop-updates-version.js";
 
 describe("desktop update policy", () => {
   test("skips auto-check when disabled or too recent", () => {
-    assert.equal(
-      shouldSkipAutoCheck({ autoCheck: false, lastCheckedAt: null }),
-      true,
-    );
+    assert.equal(shouldSkipAutoCheck({ autoCheck: false, lastCheckedAt: null }), true);
     assert.equal(
       shouldSkipAutoCheck({
         autoCheck: true,
@@ -51,10 +48,7 @@ describe("desktop update policy", () => {
     assert.equal(canAutoDownload(base), true);
     assert.equal(canAutoDownload({ ...base, onBattery: true }), false);
     assert.equal(canAutoDownload({ ...base, metered: true }), false);
-    assert.equal(
-      canAutoDownload({ ...base, metered: true, downloadOnMetered: true }),
-      true,
-    );
+    assert.equal(canAutoDownload({ ...base, metered: true, downloadOnMetered: true }), true);
   });
 
   test("default install behavior is ask", () => {

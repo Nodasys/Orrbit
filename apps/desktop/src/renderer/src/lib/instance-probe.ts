@@ -1,8 +1,8 @@
 import type { InstanceBootstrapDTO } from "@orrbit/shared";
 import {
+  normalizeInstanceUrl,
   ORRBIT_API_COMPATIBILITY_VERSION,
   ORRBIT_PRODUCT_ID,
-  normalizeInstanceUrl,
 } from "@orrbit/shared";
 import { config } from "./config.js";
 

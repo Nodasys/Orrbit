@@ -50,9 +50,15 @@ async function main(): Promise<void> {
     },
   });
 
-  const owners = await prisma.user.findMany({ where: { isInstanceOwner: true }, select: { id: true } });
+  const owners = await prisma.user.findMany({
+    where: { isInstanceOwner: true },
+    select: { id: true },
+  });
   if (owners.length > 0) {
-    await prisma.user.updateMany({ where: { isInstanceOwner: true }, data: { isInstanceOwner: false } });
+    await prisma.user.updateMany({
+      where: { isInstanceOwner: true },
+      data: { isInstanceOwner: false },
+    });
     console.log(`Cleared instance owner flag on ${owners.length} account(s).`);
   }
 

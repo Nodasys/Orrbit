@@ -1,12 +1,9 @@
-import i18n from "../i18n/index.js";
 import type { ChannelDTO, WorkspaceDTO, WorkspaceMemberDTO } from "@orrbit/shared";
-import {
-  hasEffectiveWorkspacePermission,
-  WORKSPACE_PERMISSIONS,
-} from "@orrbit/shared";
-import type { ContextMenuEntry } from "../store/contextMenu.js";
+import { hasEffectiveWorkspacePermission, WORKSPACE_PERMISSIONS } from "@orrbit/shared";
+import i18n from "../i18n/index.js";
 import { useAuthStore } from "../store/auth.js";
 import { useChatStore } from "../store/chat.js";
+import type { ContextMenuEntry } from "../store/contextMenu.js";
 import { useDmStore } from "../store/dm.js";
 import { useUiStore } from "../store/ui.js";
 import { useWorkspaceSettingsStore } from "../store/workspaceSettings.js";
@@ -43,9 +40,7 @@ function currentWorkspace(): WorkspaceDTO | null {
 
 function canManageWorkspace(permission: string): boolean {
   const workspace = currentWorkspace();
-  return workspace
-    ? hasEffectiveWorkspacePermission(workspace, permission)
-    : false;
+  return workspace ? hasEffectiveWorkspacePermission(workspace, permission) : false;
 }
 
 function isOwner(): boolean {
@@ -249,9 +244,7 @@ export function buildMemberContextMenu(member: WorkspaceMemberDTO): ContextMenuE
   const currentUserId = useAuthStore.getState().user?.id;
   const isSelf = member.user.id === currentUserId;
   const canManage =
-    canManageWorkspace(WORKSPACE_PERMISSIONS.MANAGE_MEMBERS) &&
-    !isSelf &&
-    member.role !== "owner";
+    canManageWorkspace(WORKSPACE_PERMISSIONS.MANAGE_MEMBERS) && !isSelf && member.role !== "owner";
 
   if (isSelf) {
     return buildPersonalContextMenu();

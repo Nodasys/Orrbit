@@ -1,15 +1,11 @@
-import {
-  BrowserWindow,
-  type IpcMain,
-  type IpcMainInvokeEvent,
-} from "electron";
+import { BrowserWindow, type IpcMain, type IpcMainInvokeEvent } from "electron";
 import { E2EE_CHANNELS } from "../ipc-channels.js";
+import { diagnosticLog } from "./diagnostics.js";
+import { isTrustedE2eeIpcContext } from "./e2ee-ipc-core.js";
 import {
   getE2eeFoundationStorageStatus,
   initializeE2eeFoundationState,
 } from "./e2ee-state-store.js";
-import { isTrustedE2eeIpcContext } from "./e2ee-ipc-core.js";
-import { diagnosticLog } from "./diagnostics.js";
 
 function assertTrustedSender(
   event: IpcMainInvokeEvent,
@@ -39,8 +35,7 @@ function validateFoundationIdentity(value: unknown): asserts value is {
   deviceDirectoryVersion: string;
 } {
   const item = value as Record<string, unknown> | null;
-  const uuid =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if (
     !item ||
     typeof item.accountId !== "string" ||
@@ -50,8 +45,7 @@ function validateFoundationIdentity(value: unknown): asserts value is {
     typeof item.deviceDirectoryVersion !== "string" ||
     !/^(0|[1-9][0-9]{0,19})$/.test(item.deviceDirectoryVersion) ||
     Object.keys(item).some(
-      (key) =>
-        !["accountId", "deviceId", "deviceDirectoryVersion"].includes(key),
+      (key) => !["accountId", "deviceId", "deviceDirectoryVersion"].includes(key),
     )
   ) {
     throw new Error("Invalid E2EE foundation payload");
@@ -72,24 +66,20 @@ export function registerE2eeFoundationHandlers(
       productionReady: false as const,
     };
   });
-  ipcMain.handle(
-    E2EE_CHANNELS.INITIALIZE_FOUNDATION,
-    async (event, value: unknown) => {
-      assertTrustedSender(event, getMainWindow());
-      validateFoundationIdentity(value);
-      try {
-        await initializeE2eeFoundationState(value);
-      } catch (error) {
-        diagnosticLog("warn", "e2ee-foundation-initialization-failed", {
-          code:
-            error instanceof Error &&
-            /^(E2EE_[A-Z_]+)$/.test(error.message)
-              ? error.message
-              : "E2EE_FOUNDATION_INITIALIZATION_FAILED",
-        });
-        throw error;
-      }
-      return { ok: true as const };
-    },
-  );
+  ipcMain.handle(E2EE_CHANNELS.INITIALIZE_FOUNDATION, async (event, value: unknown) => {
+    assertTrustedSender(event, getMainWindow());
+    validateFoundationIdentity(value);
+    try {
+      await initializeE2eeFoundationState(value);
+    } catch (error) {
+      diagnosticLog("warn", "e2ee-foundation-initialization-failed", {
+        code:
+          error instanceof Error && /^(E2EE_[A-Z_]+)$/.test(error.message)
+            ? error.message
+            : "E2EE_FOUNDATION_INITIALIZATION_FAILED",
+      });
+      throw error;
+    }
+    return { ok: true as const };
+  });
 }

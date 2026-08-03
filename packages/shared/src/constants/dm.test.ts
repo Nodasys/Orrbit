@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { directParticipantKey, DM_LIMITS } from "./dm.js";
-import { dmPrivacySettingsSchema, createDmMessageSchema } from "../schemas/dm.js";
+import { createDmMessageSchema, dmPrivacySettingsSchema } from "../schemas/dm.js";
+import { DM_LIMITS, directParticipantKey } from "./dm.js";
 
 describe("dm participant key uniqueness", () => {
   test("is order-independent", () => {
@@ -31,9 +31,7 @@ describe("dm privacy schema", () => {
 
 describe("dm message schema", () => {
   test("requires clientMessageId for idempotency", () => {
-    assert.throws(() =>
-      createDmMessageSchema.parse({ content: "hello" }),
-    );
+    assert.throws(() => createDmMessageSchema.parse({ content: "hello" }));
     const ok = createDmMessageSchema.parse({
       content: "hello",
       clientMessageId: "client-msg-12345678",

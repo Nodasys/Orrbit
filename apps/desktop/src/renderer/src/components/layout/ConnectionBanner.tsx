@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
+import { cn } from "../../lib/cn.js";
 import { useConnectionStore } from "../../store/connection.js";
 import { Button } from "../ui/Button.js";
-import { cn } from "../../lib/cn.js";
 
 export function ConnectionBanner() {
   const { t } = useTranslation();

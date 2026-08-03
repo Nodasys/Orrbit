@@ -1,7 +1,7 @@
 import {
   DISPLAY_PRESENCE_STATUSES,
-  normalizeDisplayPresence,
   type DisplayPresenceStatus,
+  normalizeDisplayPresence,
 } from "@orrbit/shared";
 
 export function visibleDmPresence(value: string | null): DisplayPresenceStatus | null {

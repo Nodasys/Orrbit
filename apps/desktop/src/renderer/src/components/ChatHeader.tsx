@@ -1,12 +1,12 @@
 import type { ChannelDTO } from "@orrbit/shared";
 import { useTranslation } from "react-i18next";
-import { useUiStore } from "../store/ui.js";
 import { useChatStore } from "../store/chat.js";
 import { useSettingsStore } from "../store/settings.js";
-import { Icon } from "./ui/Icons.js";
+import { useUiStore } from "../store/ui.js";
 import { CollapsiblePanelToggle } from "./layout/CollapsiblePanelToggle.js";
 import { LayoutPanelControls } from "./layout/LayoutPanelControls.js";
 import { ConversationSecurityStatus } from "./security/ConversationSecurityStatus.js";
+import { Icon } from "./ui/Icons.js";
 
 export function ChatHeader({ channel }: { channel: ChannelDTO }) {
   const { t } = useTranslation();

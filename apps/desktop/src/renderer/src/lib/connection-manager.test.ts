@@ -32,13 +32,34 @@ describe("canSendMessages", () => {
 
 describe("connection backoff", () => {
   test("uses bounded exponential delays with jitter", () => {
-    assert.equal(computeBackoffDelayMs(1, () => 0), 1_000);
-    assert.equal(computeBackoffDelayMs(2, () => 0), 2_000);
-    assert.equal(computeBackoffDelayMs(3, () => 0), 4_000);
-    assert.equal(computeBackoffDelayMs(4, () => 0), 8_000);
-    assert.equal(computeBackoffDelayMs(5, () => 0), 15_000);
-    assert.equal(computeBackoffDelayMs(6, () => 0), 30_000);
-    assert.equal(computeBackoffDelayMs(99, () => 0), 30_000);
+    assert.equal(
+      computeBackoffDelayMs(1, () => 0),
+      1_000,
+    );
+    assert.equal(
+      computeBackoffDelayMs(2, () => 0),
+      2_000,
+    );
+    assert.equal(
+      computeBackoffDelayMs(3, () => 0),
+      4_000,
+    );
+    assert.equal(
+      computeBackoffDelayMs(4, () => 0),
+      8_000,
+    );
+    assert.equal(
+      computeBackoffDelayMs(5, () => 0),
+      15_000,
+    );
+    assert.equal(
+      computeBackoffDelayMs(6, () => 0),
+      30_000,
+    );
+    assert.equal(
+      computeBackoffDelayMs(99, () => 0),
+      30_000,
+    );
     assert.ok(computeBackoffDelayMs(1, () => 0) >= 1_000);
     assert.ok(computeBackoffDelayMs(1, () => 0.999) <= 1_399);
   });

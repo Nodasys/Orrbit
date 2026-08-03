@@ -1,20 +1,15 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { useTranslation } from "react-i18next";
 import type { MediaAttachmentDTO } from "@orrbit/shared";
-import { useAuthenticatedMediaUrl } from "./useAuthenticatedMediaUrl.js";
-import {
-  clampPan,
-  clampZoomScale,
-  computeFitScale,
-  zoomPercent,
-} from "./image-viewer-math.js";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { cn } from "../../lib/cn.js";
+import { useToastStore } from "../../store/toast.js";
+import { openContextMenu } from "../context-menu/ContextMenu.js";
+import { Icon } from "../ui/Icons.js";
 import { downloadMediaAttachment } from "./download-media.js";
+import { clampPan, clampZoomScale, computeFitScale, zoomPercent } from "./image-viewer-math.js";
 import { buildMediaAttachmentMenu } from "./media-context-menu.js";
 import { pauseActiveMediaPlayback } from "./media-playback.js";
-import { openContextMenu } from "../context-menu/ContextMenu.js";
-import { useToastStore } from "../../store/toast.js";
-import { Icon } from "../ui/Icons.js";
-import { cn } from "../../lib/cn.js";
+import { useAuthenticatedMediaUrl } from "./useAuthenticatedMediaUrl.js";
 
 function viewerVariant(attachment: MediaAttachmentDTO) {
   if (attachment.urls.fullscreen) return "fullscreen" as const;
@@ -45,11 +40,7 @@ export function ImageViewer({
         attachment.urls.preview ||
         attachment.urls.fullscreen),
   );
-  const { url, loading, error } = useAuthenticatedMediaUrl(
-    attachment?.id,
-    variant,
-    canLoad,
-  );
+  const { url, loading, error } = useAuthenticatedMediaUrl(attachment?.id, variant, canLoad);
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -81,7 +72,7 @@ export function ImageViewer({
     setNatural({ w: 0, h: 0 });
     setScale(1);
     setOffset({ x: 0, y: 0 });
-  }, [index, attachment?.id]);
+  }, []);
 
   useEffect(() => {
     recalculateFit();
@@ -109,15 +100,7 @@ export function ImageViewer({
       setScale(clamped);
       setOffset((current) => {
         if (originX == null || originY == null || !viewportRef.current) {
-          return clampPan(
-            current,
-            clamped,
-            fitScale,
-            natural.w,
-            natural.h,
-            viewport.w,
-            viewport.h,
-          );
+          return clampPan(current, clamped, fitScale, natural.w, natural.h, viewport.w, viewport.h);
         }
         const rect = viewportRef.current.getBoundingClientRect();
         const cx = originX - rect.left - rect.width / 2;
@@ -138,9 +121,7 @@ export function ImageViewer({
       const target = event.target as HTMLElement | null;
       if (
         target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.isContentEditable)
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
       ) {
         return;
       }
@@ -200,9 +181,7 @@ export function ImageViewer({
   const takenAt = new Date(attachment.createdAt);
   const metaBits = [
     formatBytes(sizeBytes),
-    attachment.width && attachment.height
-      ? `${attachment.width}×${attachment.height}`
-      : null,
+    attachment.width && attachment.height ? `${attachment.width}×${attachment.height}` : null,
     attachment.fileExtension ? attachment.fileExtension.toUpperCase() : null,
     attachment.mimeType?.split("/")[1]?.toUpperCase() ?? null,
   ].filter(Boolean);
@@ -242,18 +221,13 @@ export function ImageViewer({
                 <span className="text-white/30" aria-hidden>
                   ·
                 </span>
-                <span>
-                  {t("media.counter", { current: index + 1, total: attachments.length })}
-                </span>
+                <span>{t("media.counter", { current: index + 1, total: attachments.length })}</span>
               </span>
             )}
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1 rounded-xl border border-white/10 bg-overlay/35 px-1.5 py-1 backdrop-blur-md">
-          <ToolbarButton
-            label={t("media.download")}
-            onClick={() => void onDownload("optimized")}
-          >
+          <ToolbarButton label={t("media.download")} onClick={() => void onDownload("optimized")}>
             <Icon name="download" size={18} />
           </ToolbarButton>
           {hasOriginal && (

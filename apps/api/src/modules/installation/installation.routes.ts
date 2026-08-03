@@ -1,4 +1,3 @@
-import type { FastifyInstance, FastifyRequest } from "fastify";
 import {
   installationBackupSchema,
   installationInstanceSchema,
@@ -8,8 +7,9 @@ import {
   installationStartupSchema,
   installationStorageSchema,
 } from "@orrbit/shared";
-import { verifyAccessToken } from "../../lib/tokens.js";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { ForbiddenError } from "../../lib/errors.js";
+import { verifyAccessToken } from "../../lib/tokens.js";
 import * as installationService from "./installation.service.js";
 
 function getInstallationToken(request: FastifyRequest): string | undefined {

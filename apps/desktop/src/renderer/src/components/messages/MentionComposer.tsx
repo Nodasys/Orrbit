@@ -1,17 +1,29 @@
-import { forwardRef, useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
 import type { ChannelDTO, DisplayPresenceStatus, WorkspaceMemberDTO } from "@orrbit/shared";
-import { isValidWorkspaceMember, resolveWorkspaceMemberName, applySpoilerRanges } from "@orrbit/shared";
-import { cn } from "../../lib/cn.js";
-import { composerInputClass } from "../../lib/fieldStyles.js";
-import { Avatar } from "../ui/Avatar.js";
-import { PresenceDot } from "../presence/PresenceDot.js";
-import { Icon } from "../ui/Icons.js";
+import {
+  applySpoilerRanges,
+  isValidWorkspaceMember,
+  resolveWorkspaceMemberName,
+} from "@orrbit/shared";
+import {
+  forwardRef,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useTranslation } from "react-i18next";
 import {
   COMPOSER_COMMAND_EVENT,
   type ComposerCommandName,
   wrapMarkdown,
 } from "../../commands/composer-bridge.js";
+import { cn } from "../../lib/cn.js";
+import { composerInputClass } from "../../lib/fieldStyles.js";
+import { PresenceDot } from "../presence/PresenceDot.js";
+import { Avatar } from "../ui/Avatar.js";
+import { Icon } from "../ui/Icons.js";
 
 type SpoilerRange = { id: string; start: number; end: number; text: string };
 
@@ -115,22 +127,23 @@ export const MentionComposer = forwardRef<MentionComposerHandle, MentionComposer
     const trigger = menuDismissed ? null : getTrigger(value, cursor);
 
     const validMembers = useMemo(
-      () => members.filter((member) => {
-        if (!isValidWorkspaceMember(member)) {
-          if (import.meta.env.DEV) {
-            console.warn("[Orrbit] Skipping malformed workspace member in mention autocomplete", member);
+      () =>
+        members.filter((member) => {
+          if (!isValidWorkspaceMember(member)) {
+            if (import.meta.env.DEV) {
+              console.warn(
+                "[Orrbit] Skipping malformed workspace member in mention autocomplete",
+                member,
+              );
+            }
+            return false;
           }
-          return false;
-        }
-        return true;
-      }),
+          return true;
+        }),
       [members],
     );
 
-    const validChannels = useMemo(
-      () => channels.filter(isValidChannel),
-      [channels],
-    );
+    const validChannels = useMemo(() => channels.filter(isValidChannel), [channels]);
 
     const suggestions = useMemo((): Suggestion[] => {
       if (!trigger) return [];
@@ -159,14 +172,15 @@ export const MentionComposer = forwardRef<MentionComposerHandle, MentionComposer
           kind: "channel" as const,
           id: channel.id,
           label: `#${channel.name}`,
-          subtitle: channel.type === "private" ? t("composer.privateChannel") : t("composer.publicChannel"),
+          subtitle:
+            channel.type === "private" ? t("composer.privateChannel") : t("composer.publicChannel"),
         }));
     }, [trigger, validMembers, validChannels, t]);
 
     useEffect(() => {
       setActiveIndex(0);
       setMenuDismissed(false);
-    }, [trigger?.query, trigger?.type]);
+    }, []);
 
     const applySuggestion = (suggestion: Suggestion) => {
       if (!trigger || !textareaRef.current) return;
@@ -250,13 +264,9 @@ export const MentionComposer = forwardRef<MentionComposerHandle, MentionComposer
     };
 
     useImperativeHandle(ref, () => ({ submit, insertAtCaret, wrapSelectionAsSpoiler }), [
-      value,
-      disabled,
-      mentionedUserIds,
-      mentionedChannelIds,
-      spoilerRanges,
-      onSubmit,
-      onChange,
+      submit,
+      wrapSelectionAsSpoiler,
+      insertAtCaret,
     ]);
 
     useEffect(() => {
@@ -326,146 +336,148 @@ export const MentionComposer = forwardRef<MentionComposerHandle, MentionComposer
           </div>
         )}
         <div className="relative flex min-w-0 flex-1 items-center">
-        <textarea
-          ref={textareaRef}
-          value={value}
-          rows={rows}
-          disabled={disabled}
-          placeholder={placeholder}
-          aria-label={t("composer.messageInput", { defaultValue: "Message" })}
-          role="combobox"
-          aria-autocomplete="list"
-          aria-expanded={menuOpen}
-          aria-controls={menuOpen ? listId : undefined}
-          aria-activedescendant={
-            menuOpen && suggestions[activeIndex]
-              ? `${listId}-${activeIndex}`
-              : undefined
-          }
-          onChange={(event) => {
-            const next = event.target.value;
-            setSpoilerRanges((prev) => remapSpoilerRanges(prev, next));
-            onChange(next);
-            setCursor(event.target.selectionStart ?? next.length);
-            onKeyActivity?.();
-          }}
-          onSelect={(event) => {
-            const el = event.target as HTMLTextAreaElement;
-            cachedSelection.current = {
-              start: el.selectionStart ?? 0,
-              end: el.selectionEnd ?? 0,
-            };
-            setCursor(el.selectionStart ?? value.length);
-          }}
-          onClick={(event) => {
-            const el = event.target as HTMLTextAreaElement;
-            cachedSelection.current = {
-              start: el.selectionStart ?? 0,
-              end: el.selectionEnd ?? 0,
-            };
-            setCursor(el.selectionStart ?? value.length);
-          }}
-          onKeyUp={(event) => {
-            const el = event.target as HTMLTextAreaElement;
-            cachedSelection.current = {
-              start: el.selectionStart ?? 0,
-              end: el.selectionEnd ?? 0,
-            };
-            setCursor(el.selectionStart ?? value.length);
-          }}
-          onKeyDown={(event) => {
-            if (menuOpen) {
-              if (event.key === "ArrowDown" && suggestions.length > 0) {
-                event.preventDefault();
-                setActiveIndex((index) => (index + 1) % suggestions.length);
-                return;
-              }
-              if (event.key === "ArrowUp" && suggestions.length > 0) {
-                event.preventDefault();
-                setActiveIndex((index) => (index - 1 + suggestions.length) % suggestions.length);
-                return;
-              }
-              if ((event.key === "Enter" || event.key === "Tab") && suggestions.length > 0) {
-                event.preventDefault();
-                const suggestion = suggestions[activeIndex];
-                if (suggestion) applySuggestion(suggestion);
-                return;
-              }
-              if (event.key === "Escape") {
-                event.preventDefault();
-                setMenuDismissed(true);
-                return;
-              }
+          <textarea
+            ref={textareaRef}
+            value={value}
+            rows={rows}
+            disabled={disabled}
+            placeholder={placeholder}
+            aria-label={t("composer.messageInput", { defaultValue: "Message" })}
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={menuOpen}
+            aria-controls={menuOpen ? listId : undefined}
+            aria-activedescendant={
+              menuOpen && suggestions[activeIndex] ? `${listId}-${activeIndex}` : undefined
             }
-            if (event.key === "Enter" && !event.shiftKey) {
-              event.preventDefault();
-              submit();
-            }
-          }}
-          className={composerInputClass}
-        />
+            onChange={(event) => {
+              const next = event.target.value;
+              setSpoilerRanges((prev) => remapSpoilerRanges(prev, next));
+              onChange(next);
+              setCursor(event.target.selectionStart ?? next.length);
+              onKeyActivity?.();
+            }}
+            onSelect={(event) => {
+              const el = event.target as HTMLTextAreaElement;
+              cachedSelection.current = {
+                start: el.selectionStart ?? 0,
+                end: el.selectionEnd ?? 0,
+              };
+              setCursor(el.selectionStart ?? value.length);
+            }}
+            onClick={(event) => {
+              const el = event.target as HTMLTextAreaElement;
+              cachedSelection.current = {
+                start: el.selectionStart ?? 0,
+                end: el.selectionEnd ?? 0,
+              };
+              setCursor(el.selectionStart ?? value.length);
+            }}
+            onKeyUp={(event) => {
+              const el = event.target as HTMLTextAreaElement;
+              cachedSelection.current = {
+                start: el.selectionStart ?? 0,
+                end: el.selectionEnd ?? 0,
+              };
+              setCursor(el.selectionStart ?? value.length);
+            }}
+            onKeyDown={(event) => {
+              if (menuOpen) {
+                if (event.key === "ArrowDown" && suggestions.length > 0) {
+                  event.preventDefault();
+                  setActiveIndex((index) => (index + 1) % suggestions.length);
+                  return;
+                }
+                if (event.key === "ArrowUp" && suggestions.length > 0) {
+                  event.preventDefault();
+                  setActiveIndex((index) => (index - 1 + suggestions.length) % suggestions.length);
+                  return;
+                }
+                if ((event.key === "Enter" || event.key === "Tab") && suggestions.length > 0) {
+                  event.preventDefault();
+                  const suggestion = suggestions[activeIndex];
+                  if (suggestion) applySuggestion(suggestion);
+                  return;
+                }
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  setMenuDismissed(true);
+                  return;
+                }
+              }
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                submit();
+              }
+            }}
+            className={composerInputClass}
+          />
 
-        {menuOpen && (
-          <div className="absolute bottom-full left-0 z-20 mb-2 w-72 overflow-hidden rounded-md border border-border bg-bg-panel shadow-lg">
-            <div className="border-b border-border px-3 py-2 text-[11px] uppercase tracking-wide text-content-faint">
-              {trigger?.type === "user"
-                ? t("composer.mentionUser")
-                : t("composer.channelReference")}
-            </div>
-            {suggestions.length > 0 ? (
-              <ul id={listId} role="listbox" className="max-h-56 overflow-y-auto py-1">
-                {suggestions.map((suggestion, index) => (
-                  <li key={`${suggestion.kind}-${suggestion.id}`}>
-                    <button
-                      id={`${listId}-${index}`}
-                      type="button"
-                      role="option"
-                      aria-selected={index === activeIndex}
-                      onMouseDown={(event) => {
-                        event.preventDefault();
-                        applySuggestion(suggestion);
-                      }}
-                      className={cn(
-                        "flex w-full items-center gap-2 px-3 py-2 text-left text-sm",
-                        index === activeIndex
-                          ? "bg-bg-hover text-content"
-                          : "text-content-muted hover:bg-bg-hover hover:text-content",
-                      )}
-                    >
-                      {suggestion.kind === "user" ? (
-                        <>
-                          <Avatar name={suggestion.label} avatarUrl={suggestion.avatarUrl} size={24} />
+          {menuOpen && (
+            <div className="absolute bottom-full left-0 z-20 mb-2 w-72 overflow-hidden rounded-md border border-border bg-bg-panel shadow-lg">
+              <div className="border-b border-border px-3 py-2 text-[11px] uppercase tracking-wide text-content-faint">
+                {trigger?.type === "user"
+                  ? t("composer.mentionUser")
+                  : t("composer.channelReference")}
+              </div>
+              {suggestions.length > 0 ? (
+                <ul id={listId} role="listbox" className="max-h-56 overflow-y-auto py-1">
+                  {suggestions.map((suggestion, index) => (
+                    <li key={`${suggestion.kind}-${suggestion.id}`}>
+                      <button
+                        id={`${listId}-${index}`}
+                        type="button"
+                        role="option"
+                        aria-selected={index === activeIndex}
+                        onMouseDown={(event) => {
+                          event.preventDefault();
+                          applySuggestion(suggestion);
+                        }}
+                        className={cn(
+                          "flex w-full items-center gap-2 px-3 py-2 text-left text-sm",
+                          index === activeIndex
+                            ? "bg-bg-hover text-content"
+                            : "text-content-muted hover:bg-bg-hover hover:text-content",
+                        )}
+                      >
+                        {suggestion.kind === "user" ? (
+                          <>
+                            <Avatar
+                              name={suggestion.label}
+                              avatarUrl={suggestion.avatarUrl}
+                              size={24}
+                            />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate font-medium">{suggestion.label}</span>
+                              <span className="block truncate text-xs text-content-faint">
+                                {suggestion.subtitle}
+                              </span>
+                            </span>
+                            {suggestion.presenceStatus && (
+                              <PresenceDot status={suggestion.presenceStatus} size={8} />
+                            )}
+                          </>
+                        ) : (
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate font-medium">{suggestion.label}</span>
+                            <span className="block truncate font-medium text-brand">
+                              {suggestion.label}
+                            </span>
                             <span className="block truncate text-xs text-content-faint">
                               {suggestion.subtitle}
                             </span>
                           </span>
-                          {suggestion.presenceStatus && (
-                            <PresenceDot status={suggestion.presenceStatus} size={8} />
-                          )}
-                        </>
-                      ) : (
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium text-brand">
-                            {suggestion.label}
-                          </span>
-                          <span className="block truncate text-xs text-content-faint">
-                            {suggestion.subtitle}
-                          </span>
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="px-3 py-3 text-sm text-content-faint">
-                {trigger?.query ? t("composer.noResults") : t("composer.typeToSearch")}
-              </div>
-            )}
-          </div>
-        )}
+                        )}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="px-3 py-3 text-sm text-content-faint">
+                  {trigger?.query ? t("composer.noResults") : t("composer.typeToSearch")}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     );

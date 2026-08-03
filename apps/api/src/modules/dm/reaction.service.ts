@@ -1,9 +1,9 @@
-import { normalizeReactionEmoji, type DmMessageDTO } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
+import { type DmMessageDTO, normalizeReactionEmoji } from "@orrbit/shared";
 import { BadRequestError } from "../../lib/errors.js";
+import { prisma } from "../../lib/prisma.js";
 import { requireDmMessageAccess } from "./dm-access.js";
-import { mapDmReactions } from "./dm-mapper.js";
 import { emitDmReactionUpdated } from "./dm-emitter.js";
+import { mapDmReactions } from "./dm-mapper.js";
 
 export async function toggleDmReaction(
   userId: string,

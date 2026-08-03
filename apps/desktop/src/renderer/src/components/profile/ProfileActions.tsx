@@ -1,6 +1,6 @@
+import type { CompactProfileDTO, ProfileAvailableAction } from "@orrbit/shared";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { CompactProfileDTO, ProfileAvailableAction } from "@orrbit/shared";
 import { api } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
 import { useDmStore } from "../../store/dm.js";
@@ -65,7 +65,11 @@ export function ProfilePrimaryActions({
           variant="ghost"
           size="sm"
           className={btn}
-          onClick={() => void run(async () => { await api.sendDmContactRequest(profile.id); })}
+          onClick={() =>
+            void run(async () => {
+              await api.sendDmContactRequest(profile.id);
+            })
+          }
         >
           {t("profile.addContact", { defaultValue: "Add contact" })}
         </Button>
@@ -91,7 +95,11 @@ export function ProfilePrimaryActions({
           variant="ghost"
           size="sm"
           className={btn}
-          onClick={() => void run(async () => { await api.unblockDmUser(profile.id); })}
+          onClick={() =>
+            void run(async () => {
+              await api.unblockDmUser(profile.id);
+            })
+          }
         >
           {t("profile.unblock", { defaultValue: "Unblock" })}
         </Button>
@@ -235,7 +243,12 @@ export function ProfileMoreMenu({ profile }: { profile: CompactProfileDTO }) {
 
   return (
     <div className="relative">
-      <Button variant="ghost" size="sm" className="justify-start" onClick={() => setOpen((v) => !v)}>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="justify-start"
+        onClick={() => setOpen((v) => !v)}
+      >
         {t("profile.more", { defaultValue: "More" })}
         {copied && (
           <span className="ml-2 text-[10px] text-success">

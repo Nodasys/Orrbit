@@ -1,24 +1,24 @@
 import {
-  DM_LIMITS,
-  directParticipantKey,
   type CreateGroupConversationInput,
+  DM_LIMITS,
   type DmConversationDetailDTO,
   type DmConversationPageDTO,
+  directParticipantKey,
   type ListDmConversationsQuery,
   type ResolveDirectConversationInput,
 } from "@orrbit/shared";
 import { Prisma } from "@prisma/client";
-import { prisma } from "../../lib/prisma.js";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
-import { canMessageDirectly, canSeePresence, listSharedWorkspaces } from "./privacy.resolver.js";
+import { prisma } from "../../lib/prisma.js";
 import { assertNotBlocked, getBlockState, requireActiveDmMember } from "./dm-access.js";
+import { emitDmConversationCreated, emitDmConversationUpdated } from "./dm-emitter.js";
 import {
   loadNicknames,
   previewFromEncrypted,
   toConversationListItem,
   toDmUserSummary,
 } from "./dm-mapper.js";
-import { emitDmConversationCreated, emitDmConversationUpdated } from "./dm-emitter.js";
+import { canMessageDirectly, canSeePresence, listSharedWorkspaces } from "./privacy.resolver.js";
 
 const userSelect = {
   id: true,

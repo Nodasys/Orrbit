@@ -1,4 +1,4 @@
-import { SOCKET_EVENTS, type MediaAttachmentDTO } from "@orrbit/shared";
+import { type MediaAttachmentDTO, SOCKET_EVENTS } from "@orrbit/shared";
 import { channelRoom, getIO } from "../../websocket/emitter.js";
 
 export function emitMediaAttachmentUpdated(

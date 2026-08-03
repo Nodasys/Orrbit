@@ -51,8 +51,7 @@ export async function listAuditEvents(input: {
     events: page.map((row) => ({
       id: row.id,
       actorId: row.actorId,
-      actorDisplayName:
-        row.actor?.displayName ?? row.actor?.username ?? null,
+      actorDisplayName: row.actor?.displayName ?? row.actor?.username ?? null,
       actorAvatarUrl: row.actor?.avatarUrl ?? null,
       workspaceId: row.workspaceId,
       action: row.action,
@@ -61,6 +60,6 @@ export async function listAuditEvents(input: {
       metadata: row.metadata as Record<string, unknown>,
       createdAt: row.createdAt.toISOString(),
     })),
-    nextCursor: hasMore ? page.at(-1)?.id ?? null : null,
+    nextCursor: hasMore ? (page.at(-1)?.id ?? null) : null,
   };
 }

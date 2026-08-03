@@ -1,11 +1,7 @@
 import { create } from "zustand";
-import type { CommandBindingOverride, KeyChord } from "./types.js";
-import {
-  exportBindingsDocument,
-  migrateOverrides,
-  parseBindingsDocument,
-} from "./bindings.js";
+import { exportBindingsDocument, migrateOverrides, parseBindingsDocument } from "./bindings.js";
 import { listCommands } from "./registry.js";
+import type { CommandBindingOverride, KeyChord } from "./types.js";
 
 const STORAGE_KEY = "orrbit.commandBindings.v1";
 
@@ -36,10 +32,7 @@ function readLocal(): CommandBindingOverride[] {
 
 function writeLocal(overrides: CommandBindingOverride[]): void {
   try {
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify(exportBindingsDocument(overrides)),
-    );
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(exportBindingsDocument(overrides)));
   } catch {
     /* ignore */
   }
@@ -72,7 +65,9 @@ export const useCommandBindingsStore = create<CommandBindingsState>((set, get) =
 
   resetCategory(category) {
     const ids = new Set(
-      listCommands().filter((c) => c.category === category).map((c) => c.id),
+      listCommands()
+        .filter((c) => c.category === category)
+        .map((c) => c.id),
     );
     const overrides = get().overrides.filter((item) => !ids.has(item.commandId));
     writeLocal(overrides);

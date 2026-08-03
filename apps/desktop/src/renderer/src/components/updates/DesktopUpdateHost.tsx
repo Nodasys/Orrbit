@@ -13,17 +13,17 @@ import type {
   DesktopInstallBehavior,
   DesktopUpdateStatus,
 } from "../../../../preload/bridge-types.js";
-import { getTransferActivity } from "../../lib/transfer-scheduler.js";
+import { cn } from "../../lib/cn.js";
 import { outbox } from "../../lib/outbox.js";
+import { getTransferActivity } from "../../lib/transfer-scheduler.js";
 import { useAppActivityStore } from "../../store/app-activity.js";
 import { useUiStore } from "../../store/ui.js";
-import { cn } from "../../lib/cn.js";
 import { Button } from "../ui/Button.js";
 import { Icon } from "../ui/Icons.js";
 import {
+  type DesktopUpdatePresentation,
   INSTALL_BEHAVIOR_TRANSLATION_KEYS,
   resolveDesktopUpdatePresentation,
-  type DesktopUpdatePresentation,
 } from "./desktop-update-presentation.js";
 
 interface DesktopUpdateContextValue {

@@ -1,8 +1,8 @@
 import type { DmSavedMessageDTO } from "@orrbit/shared";
 import { prisma } from "../../lib/prisma.js";
 import { requireDmMessageAccess } from "./dm-access.js";
-import { previewFromEncrypted } from "./dm-mapper.js";
 import { emitDmSaveUpdated } from "./dm-emitter.js";
+import { previewFromEncrypted } from "./dm-mapper.js";
 
 export async function saveMessage(
   userId: string,

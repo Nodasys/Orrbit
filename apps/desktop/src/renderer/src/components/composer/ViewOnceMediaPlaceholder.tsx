@@ -1,6 +1,6 @@
+import type { TemporaryPolicyDTO } from "@orrbit/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { TemporaryPolicyDTO } from "@orrbit/shared";
 import { api } from "../../lib/api.js";
 
 export function ViewOnceMediaPlaceholder({

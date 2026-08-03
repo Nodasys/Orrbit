@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { ORRBIT_PRODUCT_ID } from "@orrbit/shared";
 import { prisma } from "../lib/prisma.js";
 import { getInstanceBootstrap } from "../modules/instance/instance-bootstrap.service.js";
-import { ORRBIT_PRODUCT_ID } from "@orrbit/shared";
 import { assertDestructiveTestDatabase } from "./destructive-test-database.js";
 
 assertDestructiveTestDatabase();

@@ -1,6 +1,6 @@
 import type { ChannelDraftDTO, ChannelDraftInput } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
 import { requireChannelAccess } from "../../lib/permissions.js";
+import { prisma } from "../../lib/prisma.js";
 
 export async function getChannelDraft(
   userId: string,

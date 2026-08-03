@@ -1,8 +1,8 @@
 import {
-  DM_LIMITS,
-  NOTIFICATION_TYPES,
-  directParticipantKey,
   type ContactDTO,
+  DM_LIMITS,
+  directParticipantKey,
+  NOTIFICATION_TYPES,
 } from "@orrbit/shared";
 import { Prisma } from "@prisma/client";
 import { AppError, NotFoundError } from "../../lib/errors.js";
@@ -11,8 +11,10 @@ import { createNotification } from "../notifications/notification.service.js";
 import { getBlockState } from "./dm-access.js";
 import { emitDmContactUpdated, emitDmRelationshipUpdated } from "./dm-emitter.js";
 import { toDmUserSummary } from "./dm-mapper.js";
-import { canSendContactRequest as privacyAllowsContactRequest } from "./privacy.resolver.js";
-import { canSeePresence } from "./privacy.resolver.js";
+import {
+  canSeePresence,
+  canSendContactRequest as privacyAllowsContactRequest,
+} from "./privacy.resolver.js";
 
 const userSelect = {
   id: true,

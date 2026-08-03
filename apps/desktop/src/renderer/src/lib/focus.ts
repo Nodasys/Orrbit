@@ -41,10 +41,7 @@ export function nextListIndex(
   return (current - 1 + length) % length;
 }
 
-export function moveMessageFocus(
-  current: HTMLElement,
-  key: string,
-): boolean {
+export function moveMessageFocus(current: HTMLElement, key: string): boolean {
   if (!["ArrowUp", "ArrowDown", "Home", "End"].includes(key)) return false;
   const scope = current.parentElement;
   if (!scope) return false;

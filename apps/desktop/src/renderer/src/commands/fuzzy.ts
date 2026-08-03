@@ -1,7 +1,10 @@
 /** Lightweight fuzzy score: subsequence match with word-boundary bonus. */
 
 function normalize(text: string): string {
-  return text.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+  return text
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "");
 }
 
 export function fuzzyScore(query: string, ...fields: string[]): number {

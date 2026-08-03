@@ -1,10 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { access, copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
-import { statfs } from "node:fs/promises";
+import { access, copyFile, mkdir, readFile, stat, statfs, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import * as tar from "tar";
-import { backupArchiveFor, paths } from "../paths.js";
 import { logger } from "../logger.js";
+import { backupArchiveFor, paths } from "../paths.js";
 
 export interface BackupMetadata {
   backupId: string;
@@ -74,9 +73,8 @@ export async function createBackup(previousVersion: string): Promise<BackupMetad
   if (!response.ok) {
     throw new Error(`Full pre-update backup failed (${response.status})`);
   }
-  const fullDataBackupId = (
-    (await response.json()) as { backup?: { backupId?: string } }
-  ).backup?.backupId;
+  const fullDataBackupId = ((await response.json()) as { backup?: { backupId?: string } }).backup
+    ?.backupId;
   if (!fullDataBackupId) throw new Error("Full pre-update backup returned no identifier");
 
   const backupId = randomUUID();
@@ -94,7 +92,10 @@ export async function createBackup(previousVersion: string): Promise<BackupMetad
 
   for (const entry of BACKUP_ENTRIES) {
     if (await fileExists(entry.path)) {
-      const target = join(tempDir, `${entry.label}${entry.path.endsWith(".yml") ? ".yml" : ".txt"}`);
+      const target = join(
+        tempDir,
+        `${entry.label}${entry.path.endsWith(".yml") ? ".yml" : ".txt"}`,
+      );
       if (entry.label === "env" || entry.label === "version" || entry.label === "deploy") {
         await copyFile(entry.path, target);
       } else {

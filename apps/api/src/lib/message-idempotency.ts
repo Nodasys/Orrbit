@@ -20,10 +20,12 @@ export async function rememberIdempotentMessageId(
   clientMessageId: string,
   messageId: string,
 ): Promise<void> {
-  await redis.set(
-    idempotencyKey(userId, channelId, clientMessageId),
-    messageId,
-    "EX",
-    IDEMPOTENCY_TTL_SECONDS,
-  ).catch(() => undefined);
+  await redis
+    .set(
+      idempotencyKey(userId, channelId, clientMessageId),
+      messageId,
+      "EX",
+      IDEMPOTENCY_TTL_SECONDS,
+    )
+    .catch(() => undefined);
 }

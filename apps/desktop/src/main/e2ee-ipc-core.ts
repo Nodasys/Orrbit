@@ -17,10 +17,7 @@ export function isTrustedE2eeIpcContext(input: {
     const expected = new URL(input.expectedUrl);
     if (sender.protocol !== expected.protocol) return false;
     if (sender.protocol === "file:") return sender.href === expected.href;
-    return (
-      ["http:", "https:"].includes(sender.protocol) &&
-      sender.origin === expected.origin
-    );
+    return ["http:", "https:"].includes(sender.protocol) && sender.origin === expected.origin;
   } catch {
     return false;
   }

@@ -1,6 +1,6 @@
-import { MEDIA_LIMITS, type DmMessageDTO, type MessageDTO } from "@orrbit/shared";
+import { type DmMessageDTO, MEDIA_LIMITS, type MessageDTO } from "@orrbit/shared";
 import type { OfflineOutboxRecord } from "../../../preload/bridge-types.js";
-import { api, ApiError } from "./api.js";
+import { ApiError, api } from "./api.js";
 import { computeBackoffDelayMs } from "./connection-backoff.js";
 import { connectionManager } from "./connection-manager.js";
 import { isPermanentOutboxError, nextOutboxBatch } from "./outbox-core.js";
@@ -61,9 +61,7 @@ class Outbox {
   hasPending(kind: OfflineOutboxRecord["kind"], targetId: string): boolean {
     return [...this.records.values()].some(
       (record) =>
-        record.kind === kind &&
-        record.targetId === targetId &&
-        record.state !== "cancelled",
+        record.kind === kind && record.targetId === targetId && record.state !== "cancelled",
     );
   }
 
@@ -75,9 +73,7 @@ class Outbox {
       this.records = new Map(
         stored.outbox.map((record) => [
           record.clientMessageId,
-          record.state === "sending"
-            ? { ...record, state: "queued" as const }
-            : record,
+          record.state === "sending" ? { ...record, state: "queued" as const } : record,
         ]),
       );
       this.emit({ type: "hydrated", records: [...this.records.values()] });
@@ -133,10 +129,7 @@ class Outbox {
       updatedAt: new Date().toISOString(),
     };
     this.records.set(clientMessageId, cancelled);
-    await window.orrbit.offline.deleteOutbox(
-      cancelled.accountId,
-      cancelled.clientMessageId,
-    );
+    await window.orrbit.offline.deleteOutbox(cancelled.accountId, cancelled.clientMessageId);
     await Promise.all(
       (cancelled.payload.localAttachmentIds ?? []).map((id) =>
         window.orrbit.offline.deleteFile(cancelled.accountId, id),
@@ -261,9 +254,7 @@ class Outbox {
         this.records.set(sending.clientMessageId, sending);
         await window.orrbit.offline.putOutbox(sending);
         await Promise.all(
-          localAttachmentIds.map((id) =>
-            window.orrbit.offline.deleteFile(sending.accountId, id),
-          ),
+          localAttachmentIds.map((id) => window.orrbit.offline.deleteFile(sending.accountId, id)),
         );
       }
       const payload = {
@@ -276,16 +267,11 @@ class Outbox {
           ? await api.createMessage(sending.targetId, payload)
           : await api.createDmMessage(sending.targetId, payload);
       if (this.accountId !== sending.accountId) return;
-      await window.orrbit.offline.deleteOutbox(
-        sending.accountId,
-        sending.clientMessageId,
-      );
+      await window.orrbit.offline.deleteOutbox(sending.accountId, sending.clientMessageId);
       this.records.delete(sending.clientMessageId);
       this.lastAcknowledgedAt = new Date().toISOString();
       await Promise.all(
-        localAttachmentIds.map((id) =>
-          window.orrbit.offline.deleteFile(sending.accountId, id),
-        ),
+        localAttachmentIds.map((id) => window.orrbit.offline.deleteFile(sending.accountId, id)),
       );
       this.emit({ type: "sent", record: sending, message });
     } catch (error) {
@@ -298,10 +284,7 @@ class Outbox {
         ...sending,
         state: permanent || exhausted ? "failed" : "queued",
         retryCount,
-        nextRetryAt:
-          permanent || exhausted
-            ? null
-            : new Date(Date.now() + delay).toISOString(),
+        nextRetryAt: permanent || exhausted ? null : new Date(Date.now() + delay).toISOString(),
         lastErrorCode:
           error instanceof ApiError
             ? error.code
@@ -328,10 +311,13 @@ class Outbox {
       this.timer = null;
       return;
     }
-    this.timer = window.setTimeout(() => {
-      this.timer = null;
-      void this.flush();
-    }, Math.max(0, next - Date.now()));
+    this.timer = window.setTimeout(
+      () => {
+        this.timer = null;
+        void this.flush();
+      },
+      Math.max(0, next - Date.now()),
+    );
   }
 
   private emit(event: OutboxEvent): void {

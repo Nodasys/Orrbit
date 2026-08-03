@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  type AppActivityState,
   allowsDecorativeVisualWork,
   allowsMediaPlayback,
   allowsMediaPreload,
   allowsNonessentialPolling,
   isAppFocused,
   isAppOccluded,
-  type AppActivityState,
 } from "./app-activity.js";
 
 const states: AppActivityState[] = [

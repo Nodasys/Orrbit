@@ -2,7 +2,7 @@ import type { InstallationWizardStep } from "@orrbit/shared";
 import { BUILTIN_INSTANCE_ROLE_KEYS } from "@orrbit/shared";
 import { prisma } from "../../lib/prisma.js";
 import { getBuiltinRoleId } from "../instance-admin/instance-roles.seed.js";
-import { WIZARD_STEP_ORDER, stateIndex } from "./installation-state.js";
+import { stateIndex, WIZARD_STEP_ORDER } from "./installation-state.js";
 
 export interface SetupValidationFailure {
   code: string;
@@ -103,22 +103,46 @@ export async function validateInstallationReady(): Promise<SetupValidationFailur
   }
 
   if (!row.selectedLanguage) {
-    return { code: "SETUP_LANGUAGE_MISSING", step: "language", message: "Language has not been configured." };
+    return {
+      code: "SETUP_LANGUAGE_MISSING",
+      step: "language",
+      message: "Language has not been configured.",
+    };
   }
   if (!row.instanceConfig) {
-    return { code: "SETUP_INSTANCE_MISSING", step: "instance", message: "Instance settings have not been saved." };
+    return {
+      code: "SETUP_INSTANCE_MISSING",
+      step: "instance",
+      message: "Instance settings have not been saved.",
+    };
   }
   if (!row.storageConfig) {
-    return { code: "SETUP_STORAGE_MISSING", step: "storage", message: "Storage has not been configured." };
+    return {
+      code: "SETUP_STORAGE_MISSING",
+      step: "storage",
+      message: "Storage has not been configured.",
+    };
   }
   if (!row.networkConfig) {
-    return { code: "SETUP_NETWORK_MISSING", step: "network", message: "Network settings have not been saved." };
+    return {
+      code: "SETUP_NETWORK_MISSING",
+      step: "network",
+      message: "Network settings have not been saved.",
+    };
   }
   if (!row.startupConfig) {
-    return { code: "SETUP_STARTUP_MISSING", step: "startup", message: "Startup settings have not been saved." };
+    return {
+      code: "SETUP_STARTUP_MISSING",
+      step: "startup",
+      message: "Startup settings have not been saved.",
+    };
   }
   if (!row.backupConfig) {
-    return { code: "SETUP_BACKUP_MISSING", step: "backup", message: "Backup settings have not been saved." };
+    return {
+      code: "SETUP_BACKUP_MISSING",
+      step: "backup",
+      message: "Backup settings have not been saved.",
+    };
   }
 
   for (const step of REQUIRED_WIZARD_STEPS) {

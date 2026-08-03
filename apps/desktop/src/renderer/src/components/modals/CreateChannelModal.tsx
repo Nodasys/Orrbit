@@ -1,19 +1,13 @@
+import type { ChannelType } from "@orrbit/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ChannelType } from "@orrbit/shared";
-import { useChatStore } from "../../store/chat.js";
-import { Modal } from "../ui/Modal.js";
-import { Input } from "../ui/Input.js";
-import { Button } from "../ui/Button.js";
 import { cn } from "../../lib/cn.js";
+import { useChatStore } from "../../store/chat.js";
+import { Button } from "../ui/Button.js";
+import { Input } from "../ui/Input.js";
+import { Modal } from "../ui/Modal.js";
 
-export function CreateChannelModal({
-  open,
-  onClose,
-}: {
-  open: boolean;
-  onClose: () => void;
-}) {
+export function CreateChannelModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const createChannel = useChatStore((s) => s.createChannel);
   const [name, setName] = useState("");
@@ -86,7 +80,9 @@ export function CreateChannelModal({
           onChange={(e) => setTopic(e.target.value)}
         />
         <div className="flex flex-col gap-1.5">
-          <span className="text-xs font-medium text-content-muted">{t("modals.createChannel.visibility")}</span>
+          <span className="text-xs font-medium text-content-muted">
+            {t("modals.createChannel.visibility")}
+          </span>
           <div className="grid grid-cols-2 gap-2">
             {(["public", "private"] as ChannelType[]).map((option) => (
               <button

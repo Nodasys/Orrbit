@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useTranslation } from "react-i18next";
 import data from "@emoji-mart/data";
-import { cn } from "../../lib/cn.js";
 import { QUICK_REACTION_EMOJIS } from "@orrbit/shared";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { cn } from "../../lib/cn.js";
 
 type EmojiMartEmoji = {
   id: string;
@@ -56,12 +56,7 @@ interface EmojiPickerProps {
   className?: string;
 }
 
-export function EmojiPicker({
-  mode,
-  recentEmojis = [],
-  onSelect,
-  className,
-}: EmojiPickerProps) {
+export function EmojiPicker({ mode, recentEmojis = [], onSelect, className }: EmojiPickerProps) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("people");
@@ -88,7 +83,12 @@ export function EmojiPicker({
   const recent = recentEmojis.slice(0, 24);
 
   return (
-    <div className={cn("flex w-80 flex-col overflow-hidden rounded-md border border-border bg-bg-panel shadow-xl", className)}>
+    <div
+      className={cn(
+        "flex w-80 flex-col overflow-hidden rounded-md border border-border bg-bg-panel shadow-xl",
+        className,
+      )}
+    >
       {mode === "react" && (
         <div className="flex gap-1 border-b border-border px-2 py-2">
           {QUICK_REACTION_EMOJIS.map((emoji) => (

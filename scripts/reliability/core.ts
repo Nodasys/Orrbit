@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 
 export const RELIABILITY_ENVIRONMENTS = [
@@ -148,9 +148,7 @@ export async function runCommand(input: {
 }): Promise<{ exitCode: number; durationMs: number; log: string[]; timedOut: boolean }> {
   const started = performance.now();
   const npmCli =
-    input.command === "npm" && process.platform === "win32"
-      ? process.env.npm_execpath
-      : undefined;
+    input.command === "npm" && process.platform === "win32" ? process.env.npm_execpath : undefined;
   const executable = npmCli ? process.execPath : input.command;
   const commandArgs = npmCli ? [npmCli, ...(input.args ?? [])] : (input.args ?? []);
   return new Promise((resolveRun) => {

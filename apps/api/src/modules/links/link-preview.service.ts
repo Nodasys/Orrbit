@@ -1,19 +1,24 @@
 import dns from "node:dns/promises";
 import net from "node:net";
-import { extractUrls, isSafeExternalUrl, type LinkPreviewDTO, type LinkPreviewStatus } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
-import { redis } from "../../lib/redis.js";
-import { enforceRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
+import {
+  extractUrls,
+  isSafeExternalUrl,
+  type LinkPreviewDTO,
+  type LinkPreviewStatus,
+} from "@orrbit/shared";
 import { BadRequestError } from "../../lib/errors.js";
-import { emitMessageUpdated } from "../../websocket/emitter.js";
 import { toMessageDTO } from "../../lib/mappers.js";
+import { prisma } from "../../lib/prisma.js";
+import { enforceRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
+import { redis } from "../../lib/redis.js";
+import { getInstalledVersion } from "../../lib/version.js";
+import { emitMessageUpdated } from "../../websocket/emitter.js";
+import { isFeatureEnabled } from "../feature-flags/feature-flag.service.js";
 import {
   getAccessibleChannelIds,
   getMemberDisplayNames,
   mentionMessageSelect,
 } from "../messages/mention.service.js";
-import { isFeatureEnabled } from "../feature-flags/feature-flag.service.js";
-import { getInstalledVersion } from "../../lib/version.js";
 
 const PREVIEW_USER_AGENT = "OrrbitLinkPreview/1.0";
 const MAX_REDIRECTS = 3;
@@ -22,11 +27,7 @@ const MAX_BODY_BYTES = 512_000;
 const CACHE_TTL_SECONDS = 86_400;
 const PREVIEW_EXPIRY_HOURS = 24;
 
-const BLOCKED_HOSTS = new Set([
-  "localhost",
-  "metadata.google.internal",
-  "metadata.google",
-]);
+const BLOCKED_HOSTS = new Set(["localhost", "metadata.google.internal", "metadata.google"]);
 
 function isPrivateIPv4(ip: string): boolean {
   const parts = ip.split(".").map(Number);
@@ -101,28 +102,19 @@ function parseMetaTags(html: string): {
 } {
   const og = (prop: string) => {
     const forward = html.match(
-      new RegExp(
-        `<meta[^>]+property=["']og:${prop}["'][^>]+content=["']([^"']+)["']`,
-        "i",
-      ),
+      new RegExp(`<meta[^>]+property=["']og:${prop}["'][^>]+content=["']([^"']+)["']`, "i"),
     );
     if (forward?.[1]) return forward[1];
     const reverse = html.match(
-      new RegExp(
-        `<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:${prop}["']`,
-        "i",
-      ),
+      new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:${prop}["']`, "i"),
     );
     return reverse?.[1];
   };
 
-  const title =
-    og("title") ?? html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] ?? undefined;
+  const title = og("title") ?? html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] ?? undefined;
   const description =
     og("description") ??
-    html.match(
-      /<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i,
-    )?.[1];
+    html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i)?.[1];
   const imageUrl = og("image");
 
   return {
@@ -159,10 +151,7 @@ async function fetchHtmlWithRedirects(startUrl: URL): Promise<string | null> {
       }
 
       const contentType = response.headers.get("content-type") ?? "";
-      if (
-        !contentType.includes("text/html") &&
-        !contentType.includes("application/xhtml")
-      ) {
+      if (!contentType.includes("text/html") && !contentType.includes("application/xhtml")) {
         return null;
       }
 
@@ -213,11 +202,7 @@ function toLinkPreviewDTO(row: {
 }
 
 async function cachePreview(dto: LinkPreviewDTO, normalizedUrl: string): Promise<void> {
-  await redis.setex(
-    `linkpreview:${normalizedUrl}`,
-    CACHE_TTL_SECONDS,
-    JSON.stringify(dto),
-  );
+  await redis.setex(`linkpreview:${normalizedUrl}`, CACHE_TTL_SECONDS, JSON.stringify(dto));
 }
 
 function buildFailedPreview(urlStr: string, reason?: string): LinkPreviewDTO {

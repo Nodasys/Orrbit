@@ -7,15 +7,9 @@ import {
   WORKSPACE_NOTIFY_MODES,
 } from "../constants/notifications.js";
 
-const notificationTypeSchema = z.enum(
-  Object.values(NOTIFICATION_TYPES) as [string, ...string[]],
-);
+const notificationTypeSchema = z.enum(Object.values(NOTIFICATION_TYPES) as [string, ...string[]]);
 
-export const previewPrivacySchema = z.enum([
-  "full",
-  "sender_only",
-  "generic",
-]);
+export const previewPrivacySchema = z.enum(["full", "sender_only", "generic"]);
 
 export const notificationPreferencesSchema = z
   .object({
@@ -54,23 +48,15 @@ export const notificationPreferencesSchema = z
       .nullable()
       .default(null),
     workspaceOverrides: z
-      .record(
-        z.string().uuid(),
-        z.union([z.boolean(), z.enum(WORKSPACE_NOTIFY_MODES)]),
-      )
+      .record(z.string().uuid(), z.union([z.boolean(), z.enum(WORKSPACE_NOTIFY_MODES)]))
       .default({}),
     channelOverrides: z
-      .record(
-        z.string().uuid(),
-        z.union([z.boolean(), z.enum(CHANNEL_NOTIFY_MODES)]),
-      )
+      .record(z.string().uuid(), z.union([z.boolean(), z.enum(CHANNEL_NOTIFY_MODES)]))
       .default({}),
   })
   .strict();
 
-export type NotificationPreferencesInput = z.infer<
-  typeof notificationPreferencesSchema
->;
+export type NotificationPreferencesInput = z.infer<typeof notificationPreferencesSchema>;
 
 export const listNotificationsQuerySchema = z.object({
   cursor: z.string().uuid().optional(),
@@ -144,9 +130,7 @@ export const notificationDTOSchema = z.object({
   actorUserId: z.string().uuid().nullable(),
   titleKey: z.string(),
   preview: z.string().nullable(),
-  conversationSecurityMode: z
-    .enum(["SERVER_ENCRYPTED", "END_TO_END_ENCRYPTED"])
-    .nullable(),
+  conversationSecurityMode: z.enum(["SERVER_ENCRYPTED", "END_TO_END_ENCRYPTED"]).nullable(),
   createdAt: z.string().datetime(),
   readAt: z.string().datetime().nullable(),
   dismissedAt: z.string().datetime().nullable(),

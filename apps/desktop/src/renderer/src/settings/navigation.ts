@@ -15,52 +15,233 @@ export interface SettingsNavItem {
 
 export const SETTINGS_NAV: SettingsNavItem[] = [
   // ACCOUNT
-  { id: "account.myAccount", category: "account", labelKey: "settings.nav.myAccount", keywords: ["profile", "email", "phone", "user id", "account"] },
-  { id: "account.profile", category: "account", labelKey: "settings.nav.profile", keywords: ["banner", "bio", "avatar", "display name"] },
-  { id: "account.security", category: "account", labelKey: "settings.nav.security", keywords: ["password", "sessions", "devices", "2fa", "two factor"] },
-  { id: "account.privacy", category: "account", labelKey: "settings.nav.privacy", keywords: ["visibility", "dm", "read receipts", "typing"] },
-  { id: "account.connections", category: "account", labelKey: "settings.nav.connections", keywords: ["connected apps", "oauth", "links"], featureFlag: "connectedApps", showWhenDisabled: true },
+  {
+    id: "account.myAccount",
+    category: "account",
+    labelKey: "settings.nav.myAccount",
+    keywords: ["profile", "email", "phone", "user id", "account"],
+  },
+  {
+    id: "account.profile",
+    category: "account",
+    labelKey: "settings.nav.profile",
+    keywords: ["banner", "bio", "avatar", "display name"],
+  },
+  {
+    id: "account.security",
+    category: "account",
+    labelKey: "settings.nav.security",
+    keywords: ["password", "sessions", "devices", "2fa", "two factor"],
+  },
+  {
+    id: "account.privacy",
+    category: "account",
+    labelKey: "settings.nav.privacy",
+    keywords: ["visibility", "dm", "read receipts", "typing"],
+  },
+  {
+    id: "account.connections",
+    category: "account",
+    labelKey: "settings.nav.connections",
+    keywords: ["connected apps", "oauth", "links"],
+    featureFlag: "connectedApps",
+    showWhenDisabled: true,
+  },
 
   // APPLICATION
-  { id: "application.appearance", category: "application", labelKey: "settings.nav.appearance", keywords: ["theme", "accent", "density", "zoom", "font"] },
-  { id: "application.accessibility", category: "application", labelKey: "settings.nav.accessibility", keywords: ["contrast", "motion", "focus", "dyslexia", "color blind"] },
-  { id: "application.language", category: "application", labelKey: "settings.nav.language", keywords: ["locale", "timezone", "format", "region", "spellcheck"] },
-  { id: "application.notifications", category: "application", labelKey: "settings.nav.notifications", keywords: ["alerts", "mentions", "dnd", "desktop", "badge"] },
-  { id: "application.windows", category: "application", labelKey: "settings.nav.windowsBackground", keywords: ["windows", "tray", "taskbar", "startup", "background", "close"] },
-  { id: "application.sounds", category: "application", labelKey: "settings.nav.sounds", keywords: ["volume", "audio", "mute", "preset"] },
-  { id: "application.voiceVideo", category: "application", labelKey: "settings.nav.voiceVideo", keywords: ["microphone", "camera", "speaker", "calls"], featureFlag: "voiceCalls", showWhenDisabled: true },
-  { id: "application.textMedia", category: "application", labelKey: "settings.nav.textMedia", keywords: ["markdown", "preview", "emoji", "gif", "data saver", "messages", "media"] },
-  { id: "application.performance", category: "application", labelKey: "desktopSystems.performance.title", keywords: ["battery", "network", "data usage", "downloads", "performance", "power"] },
-  { id: "application.advanced", category: "application", labelKey: "settings.nav.advanced", keywords: ["developer", "debug", "cache", "hardware"] },
+  {
+    id: "application.appearance",
+    category: "application",
+    labelKey: "settings.nav.appearance",
+    keywords: ["theme", "accent", "density", "zoom", "font"],
+  },
+  {
+    id: "application.accessibility",
+    category: "application",
+    labelKey: "settings.nav.accessibility",
+    keywords: ["contrast", "motion", "focus", "dyslexia", "color blind"],
+  },
+  {
+    id: "application.language",
+    category: "application",
+    labelKey: "settings.nav.language",
+    keywords: ["locale", "timezone", "format", "region", "spellcheck"],
+  },
+  {
+    id: "application.notifications",
+    category: "application",
+    labelKey: "settings.nav.notifications",
+    keywords: ["alerts", "mentions", "dnd", "desktop", "badge"],
+  },
+  {
+    id: "application.windows",
+    category: "application",
+    labelKey: "settings.nav.windowsBackground",
+    keywords: ["windows", "tray", "taskbar", "startup", "background", "close"],
+  },
+  {
+    id: "application.sounds",
+    category: "application",
+    labelKey: "settings.nav.sounds",
+    keywords: ["volume", "audio", "mute", "preset"],
+  },
+  {
+    id: "application.voiceVideo",
+    category: "application",
+    labelKey: "settings.nav.voiceVideo",
+    keywords: ["microphone", "camera", "speaker", "calls"],
+    featureFlag: "voiceCalls",
+    showWhenDisabled: true,
+  },
+  {
+    id: "application.textMedia",
+    category: "application",
+    labelKey: "settings.nav.textMedia",
+    keywords: ["markdown", "preview", "emoji", "gif", "data saver", "messages", "media"],
+  },
+  {
+    id: "application.performance",
+    category: "application",
+    labelKey: "desktopSystems.performance.title",
+    keywords: ["battery", "network", "data usage", "downloads", "performance", "power"],
+  },
+  {
+    id: "application.advanced",
+    category: "application",
+    labelKey: "settings.nav.advanced",
+    keywords: ["developer", "debug", "cache", "hardware"],
+  },
 
   // WORKSPACES
-  { id: "workspace.workspaces", category: "workspaces", labelKey: "settings.nav.workspaces", keywords: ["switch", "leave", "create", "workspace"] },
-  { id: "workspace.integrations", category: "workspaces", labelKey: "settings.nav.integrations", keywords: ["slack", "webhook", "bot"], featureFlag: "integrations", showWhenDisabled: true },
+  {
+    id: "workspace.workspaces",
+    category: "workspaces",
+    labelKey: "settings.nav.workspaces",
+    keywords: ["switch", "leave", "create", "workspace"],
+  },
+  {
+    id: "workspace.integrations",
+    category: "workspaces",
+    labelKey: "settings.nav.integrations",
+    keywords: ["slack", "webhook", "bot"],
+    featureFlag: "integrations",
+    showWhenDisabled: true,
+  },
 
   // DATA
-  { id: "data.storage", category: "data", labelKey: "settings.nav.dataStorage", keywords: ["cache", "download", "storage"] },
-  { id: "data.backups", category: "data", labelKey: "settings.nav.backups", keywords: ["backup", "restore"], featureFlag: "backupsUi", showWhenDisabled: true },
-  { id: "data.activity", category: "data", labelKey: "settings.nav.activityHistory", keywords: ["audit", "login", "security", "history"] },
-  { id: "data.export", category: "data", labelKey: "settings.nav.exportData", keywords: ["download", "json", "gdpr", "export"] },
+  {
+    id: "data.storage",
+    category: "data",
+    labelKey: "settings.nav.dataStorage",
+    keywords: ["cache", "download", "storage"],
+  },
+  {
+    id: "data.backups",
+    category: "data",
+    labelKey: "settings.nav.backups",
+    keywords: ["backup", "restore"],
+    featureFlag: "backupsUi",
+    showWhenDisabled: true,
+  },
+  {
+    id: "data.activity",
+    category: "data",
+    labelKey: "settings.nav.activityHistory",
+    keywords: ["audit", "login", "security", "history"],
+  },
+  {
+    id: "data.export",
+    category: "data",
+    labelKey: "settings.nav.exportData",
+    keywords: ["download", "json", "gdpr", "export"],
+  },
 
   // APPLICATION MANAGEMENT
-  { id: "management.updates", category: "management", labelKey: "settings.nav.updates", keywords: ["update", "version", "release", "upgrade"] },
-  { id: "management.diagnostics", category: "management", labelKey: "settings.nav.diagnostics", keywords: ["logs", "connection", "debug", "diagnose"] },
-  { id: "management.about", category: "management", labelKey: "settings.nav.about", keywords: ["version", "license", "build", "orrbit"] },
+  {
+    id: "management.updates",
+    category: "management",
+    labelKey: "settings.nav.updates",
+    keywords: ["update", "version", "release", "upgrade"],
+  },
+  {
+    id: "management.diagnostics",
+    category: "management",
+    labelKey: "settings.nav.diagnostics",
+    keywords: ["logs", "connection", "debug", "diagnose"],
+  },
+  {
+    id: "management.about",
+    category: "management",
+    labelKey: "settings.nav.about",
+    keywords: ["version", "license", "build", "orrbit"],
+  },
 
   // HELP
-  { id: "help.center", category: "help", labelKey: "settings.nav.helpCenter", keywords: ["support", "documentation", "docs"] },
-  { id: "help.shortcuts", category: "help", labelKey: "settings.nav.keyboardShortcuts", keywords: ["hotkeys", "shortcuts", "command palette", "bindings"] },
-  { id: "help.report", category: "help", labelKey: "settings.nav.reportProblem", keywords: ["bug", "issue", "report"] },
-  { id: "help.featureRequests", category: "help", labelKey: "settings.nav.featureRequests", keywords: ["idea", "request", "feedback"], featureFlag: "featureRequests", showWhenDisabled: true },
-  { id: "help.status", category: "help", labelKey: "settings.nav.systemStatus", keywords: ["uptime", "status", "outage"], featureFlag: "systemStatus" },
+  {
+    id: "help.center",
+    category: "help",
+    labelKey: "settings.nav.helpCenter",
+    keywords: ["support", "documentation", "docs"],
+  },
+  {
+    id: "help.shortcuts",
+    category: "help",
+    labelKey: "settings.nav.keyboardShortcuts",
+    keywords: ["hotkeys", "shortcuts", "command palette", "bindings"],
+  },
+  {
+    id: "help.report",
+    category: "help",
+    labelKey: "settings.nav.reportProblem",
+    keywords: ["bug", "issue", "report"],
+  },
+  {
+    id: "help.featureRequests",
+    category: "help",
+    labelKey: "settings.nav.featureRequests",
+    keywords: ["idea", "request", "feedback"],
+    featureFlag: "featureRequests",
+    showWhenDisabled: true,
+  },
+  {
+    id: "help.status",
+    category: "help",
+    labelKey: "settings.nav.systemStatus",
+    keywords: ["uptime", "status", "outage"],
+    featureFlag: "systemStatus",
+  },
 
   // LEGAL
-  { id: "legal.privacy", category: "legal", labelKey: "settings.nav.privacyPolicy", keywords: ["gdpr", "privacy policy", "data"] },
-  { id: "legal.terms", category: "legal", labelKey: "settings.nav.termsOfService", keywords: ["tos", "terms", "conditions"] },
-  { id: "legal.licenses", category: "legal", labelKey: "settings.nav.openSourceLicenses", keywords: ["oss", "license", "dependencies", "npm"] },
-  { id: "legal.notices", category: "legal", labelKey: "settings.nav.thirdPartyNotices", keywords: ["fonts", "assets", "notices"] },
-  { id: "legal.information", category: "legal", labelKey: "settings.nav.legalInformation", keywords: ["publisher", "copyright", "hosting", "jurisdiction"] },
+  {
+    id: "legal.privacy",
+    category: "legal",
+    labelKey: "settings.nav.privacyPolicy",
+    keywords: ["gdpr", "privacy policy", "data"],
+  },
+  {
+    id: "legal.terms",
+    category: "legal",
+    labelKey: "settings.nav.termsOfService",
+    keywords: ["tos", "terms", "conditions"],
+  },
+  {
+    id: "legal.licenses",
+    category: "legal",
+    labelKey: "settings.nav.openSourceLicenses",
+    keywords: ["oss", "license", "dependencies", "npm"],
+  },
+  {
+    id: "legal.notices",
+    category: "legal",
+    labelKey: "settings.nav.thirdPartyNotices",
+    keywords: ["fonts", "assets", "notices"],
+  },
+  {
+    id: "legal.information",
+    category: "legal",
+    labelKey: "settings.nav.legalInformation",
+    keywords: ["publisher", "copyright", "hosting", "jurisdiction"],
+  },
 ];
 
 export const SETTINGS_CATEGORIES = [

@@ -1,16 +1,16 @@
 import { app, BrowserWindow } from "electron";
 import { DEEP_LINK_CHANNELS } from "../ipc-channels.js";
 import {
-  findDeepLink,
-  isAuthDeepLink,
-  parseOrrbitDeepLink,
   type AuthDeepLinkAction,
   type DeepLinkCommand,
   type DeepLinkPayload,
+  findDeepLink,
+  isAuthDeepLink,
+  parseOrrbitDeepLink,
 } from "./deep-link-url.js";
 
-export { findDeepLink, isAuthDeepLink, parseOrrbitDeepLink };
 export type { AuthDeepLinkAction, DeepLinkCommand, DeepLinkPayload };
+export { findDeepLink, isAuthDeepLink, parseOrrbitDeepLink };
 
 const PENDING_TTL_MS = 10 * 60 * 1_000;
 let pending: { payload: DeepLinkPayload; expiresAt: number } | null = null;
@@ -39,9 +39,7 @@ export function flushPendingDeepLink(window: BrowserWindow): void {
 }
 
 export function consumePendingDeepLink(): DeepLinkPayload | null {
-  const payload = pending?.expiresAt && pending.expiresAt > Date.now()
-    ? pending.payload
-    : null;
+  const payload = pending?.expiresAt && pending.expiresAt > Date.now() ? pending.payload : null;
   pending = null;
   return payload;
 }

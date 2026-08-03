@@ -1,31 +1,31 @@
+import { type MessageDTO, QUICK_REACTION_EMOJIS } from "@orrbit/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { QUICK_REACTION_EMOJIS, type MessageDTO } from "@orrbit/shared";
+import { cn } from "../lib/cn.js";
+import { openModal } from "../lib/contextMenus.js";
+import { textareaClass } from "../lib/fieldStyles.js";
+import { moveMessageFocus } from "../lib/focus.js";
+import { useAuthStore } from "../store/auth.js";
+import { useChatStore } from "../store/chat.js";
+import type { ContextMenuEntry } from "../store/contextMenu.js";
+import { buildReplyTarget, useMessageUiStore } from "../store/messageUi.js";
+import { useSettingsStore } from "../store/settings.js";
+import { useThreadStore } from "../store/thread.js";
+import { profileAnchorFromEvent, useUserProfileStore } from "../store/userProfile.js";
+import { openContextMenu } from "./context-menu/ContextMenu.js";
+import { QuotationBlock } from "./dm/QuotationBlock.js";
+import { DmMediaAttachments } from "./media/DmMediaAttachments.js";
+import { ChannelRevisionModal } from "./messages/ChannelRevisionModal.js";
+import { EmojiPickerPopover } from "./messages/EmojiPicker.js";
+import { GifMessage } from "./messages/GifMessage.js";
+import { InlineReplyQuote } from "./messages/InlineReplyQuote.js";
+import { MessageContent } from "./messages/MessageContent.js";
+import { MessageLinkPreviews } from "./messages/MessageLinkPreviews.js";
+import { MessageReactions } from "./messages/MessageReactions.js";
+import { ThreadSummary } from "./messages/ThreadSummary.js";
 import { Avatar } from "./ui/Avatar.js";
 import { Button } from "./ui/Button.js";
 import { Icon } from "./ui/Icons.js";
-import { useChatStore } from "../store/chat.js";
-import { useAuthStore } from "../store/auth.js";
-import { useUserProfileStore, profileAnchorFromEvent } from "../store/userProfile.js";
-import { useMessageUiStore, buildReplyTarget } from "../store/messageUi.js";
-import { useThreadStore } from "../store/thread.js";
-import { MessageContent } from "./messages/MessageContent.js";
-import { DmMediaAttachments } from "./media/DmMediaAttachments.js";
-import { GifMessage } from "./messages/GifMessage.js";
-import { MessageLinkPreviews } from "./messages/MessageLinkPreviews.js";
-import { InlineReplyQuote } from "./messages/InlineReplyQuote.js";
-import { ThreadSummary } from "./messages/ThreadSummary.js";
-import { MessageReactions } from "./messages/MessageReactions.js";
-import { EmojiPickerPopover } from "./messages/EmojiPicker.js";
-import { QuotationBlock } from "./dm/QuotationBlock.js";
-import { ChannelRevisionModal } from "./messages/ChannelRevisionModal.js";
-import { openContextMenu } from "./context-menu/ContextMenu.js";
-import { openModal } from "../lib/contextMenus.js";
-import type { ContextMenuEntry } from "../store/contextMenu.js";
-import { textareaClass } from "../lib/fieldStyles.js";
-import { cn } from "../lib/cn.js";
-import { moveMessageFocus } from "../lib/focus.js";
-import { useSettingsStore } from "../store/settings.js";
 
 interface MessageItemProps {
   message: MessageDTO;
@@ -69,9 +69,7 @@ export function MessageItem({
   const setHighlightMessageId = useMessageUiStore((s) => s.setHighlightMessageId);
   const openThread = useThreadStore((s) => s.openThread);
   const currentUserId = useAuthStore((s) => s.user?.id ?? null);
-  const linkPreviewsEnabled = useSettingsStore(
-    (s) => s.preferenceDocument.textMedia.linkPreviews,
-  );
+  const linkPreviewsEnabled = useSettingsStore((s) => s.preferenceDocument.textMedia.linkPreviews);
   const gifAutoplay = useSettingsStore((s) => s.preferenceDocument.textMedia.gifAutoplay);
   const authorName = getMemberDisplayName(message.author.id, message.author.displayName);
   const [editing, setEditing] = useState(false);
@@ -154,14 +152,12 @@ export function MessageItem({
     entries.push({
       type: "action",
       label: message.savedByMe ? t("message.unfavorite") : t("message.favorite"),
-      onClick: () =>
-        void (message.savedByMe ? unsaveMessage(message.id) : saveMessage(message.id)),
+      onClick: () => void (message.savedByMe ? unsaveMessage(message.id) : saveMessage(message.id)),
     });
     entries.push({
       type: "action",
       label: message.pinnedByMe ? t("message.unpin") : t("message.pin"),
-      onClick: () =>
-        void (message.pinnedByMe ? unpinMessage(message.id) : pinMessage(message.id)),
+      onClick: () => void (message.pinnedByMe ? unpinMessage(message.id) : pinMessage(message.id)),
     });
     entries.push({
       type: "action",
@@ -179,8 +175,7 @@ export function MessageItem({
         type: "action",
         label: t("message.delete"),
         danger: true,
-        onClick: () =>
-          openModal({ type: "confirm-delete-channel-message", messageId: message.id }),
+        onClick: () => openModal({ type: "confirm-delete-channel-message", messageId: message.id }),
       });
     }
     openContextMenu(event, entries);
@@ -334,10 +329,7 @@ export function MessageItem({
               )}
             </p>
             {(message.attachments?.length ?? 0) > 0 && (
-              <DmMediaAttachments
-                attachments={message.attachments}
-                temporary={message.temporary}
-              />
+              <DmMediaAttachments attachments={message.attachments} temporary={message.temporary} />
             )}
             {isOwn && message.deliveryState === "sending" && (
               <p className="mt-0.5 text-xs text-content-faint">{t("message.sending")}</p>
@@ -380,10 +372,7 @@ export function MessageItem({
         />
 
         {!inThread && message.thread && (
-          <ThreadSummary
-            summary={message.thread}
-            onOpen={() => void openThread(message.id)}
-          />
+          <ThreadSummary summary={message.thread} onOpen={() => void openThread(message.id)} />
         )}
       </div>
 

@@ -2,6 +2,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { IpcMain } from "electron";
 import { app } from "electron";
+import { INSTANCE_CONNECTION_CHANNELS } from "../ipc-channels.js";
 import { diagnosticLog } from "./diagnostics.js";
 import {
   classifyInstanceHost,
@@ -10,7 +11,6 @@ import {
   repairInstanceConnectionSettings,
   type SavedInstanceConnection,
 } from "./instance-connection-core.js";
-import { INSTANCE_CONNECTION_CHANNELS } from "../ipc-channels.js";
 
 export type {
   InstanceConnectionSettings,

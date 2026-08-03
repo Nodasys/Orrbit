@@ -39,11 +39,8 @@ export function coalesceAppearance(machineAppearance: AppearanceMode): Appearanc
   const local = readAppearanceLocal();
   if (!local) return machineAppearance;
   const machineLegacy =
-    machineAppearance === "system" ||
-    machineAppearance === "light" ||
-    machineAppearance === "dark";
-  const localExtended =
-    local !== "system" && local !== "light" && local !== "dark";
+    machineAppearance === "system" || machineAppearance === "light" || machineAppearance === "dark";
+  const localExtended = local !== "system" && local !== "light" && local !== "dark";
   if (machineLegacy && localExtended) return local;
   return machineAppearance;
 }
@@ -112,9 +109,7 @@ function withAccent(tokens: ThemeTokens, accentHex: string): ThemeTokens {
 function paint(settings: MachineSettings, prefersDark: boolean): void {
   const appearance = settings.appearance as ThemeId;
   let tokens = getThemeTokens(appearance, prefersDark);
-  const accent = isSafeAccent(settings.accentColor)
-    ? settings.accentColor
-    : "#f97316";
+  const accent = isSafeAccent(settings.accentColor) ? settings.accentColor : "#f97316";
   tokens = withAccent(tokens, accent);
   const borders = applyBorderIntensity(tokens, settings.borderIntensity ?? "normal");
   tokens = { ...tokens, ...borders };

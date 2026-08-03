@@ -1,40 +1,40 @@
+import { formatAuditEvent, humanizeAction } from "@orrbit/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { formatAuditEvent, humanizeAction } from "@orrbit/shared";
 import type {
   AppMetadata,
+  DesktopUpdateStatus,
   DiagnosticReport,
   DiagnosticsSnapshot,
-  DesktopUpdateStatus,
   GlobalShortcutStatus,
   OfflineAccountState,
   RecoveryStatus,
 } from "../../../../../preload/bridge-types.js";
-import { featureReason, isFeatureEnabled } from "../../../lib/feature-flags.js";
-import {
-  PUBLISHER_PLACEHOLDERS,
-  detectHostingMode,
-  hostingResponsibilityCopy,
-} from "../../../settings/hosting-legal.js";
-import { useSettingsStore } from "../../../store/settings.js";
-import { useStartupStore } from "../../../store/startup.js";
-import { useUiStore } from "../../../store/ui.js";
-import { useAuthStore } from "../../../store/auth.js";
-import { useAppActivityStore } from "../../../store/app-activity.js";
-import { connectionManager, type ConnectionSnapshot } from "../../../lib/connection-manager.js";
-import { offlineAccountId } from "../../../lib/offline-account.js";
-import { config } from "../../../lib/config.js";
-import { outbox } from "../../../lib/outbox.js";
 import {
   api,
   type OperationsBackup,
   type OperationsOverview,
   type OperationsReliabilityRun,
 } from "../../../lib/api.js";
+import { config } from "../../../lib/config.js";
+import { type ConnectionSnapshot, connectionManager } from "../../../lib/connection-manager.js";
+import { featureReason, isFeatureEnabled } from "../../../lib/feature-flags.js";
+import { offlineAccountId } from "../../../lib/offline-account.js";
+import { outbox } from "../../../lib/outbox.js";
+import {
+  detectHostingMode,
+  hostingResponsibilityCopy,
+  PUBLISHER_PLACEHOLDERS,
+} from "../../../settings/hosting-legal.js";
+import { useAppActivityStore } from "../../../store/app-activity.js";
+import { useAuthStore } from "../../../store/auth.js";
+import { useSettingsStore } from "../../../store/settings.js";
+import { useStartupStore } from "../../../store/startup.js";
+import { useUiStore } from "../../../store/ui.js";
+import { SystemStatusView } from "../../status/SystemStatusView.js";
 import { Button } from "../../ui/Button.js";
 import { OrrbitLogo } from "../../ui/OrrbitLogo.js";
 import { Spinner } from "../../ui/Spinner.js";
-import { SystemStatusView } from "../../status/SystemStatusView.js";
 import {
   ComingLaterRow,
   SaveFeedback,
@@ -117,7 +117,7 @@ export function BackupsSection() {
     void load().catch((error) =>
       setFeedback(error instanceof Error ? error.message : "Operator data unavailable"),
     );
-  }, []);
+  }, [load]);
 
   const run = async (name: string, action: () => Promise<unknown>) => {
     setBusy(name);

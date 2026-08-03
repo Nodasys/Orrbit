@@ -9,10 +9,10 @@ import type {
   DmUserSummaryDTO,
 } from "@orrbit/shared";
 import { excerptForSnapshot, redactSpoilers } from "@orrbit/shared";
+import type { MediaAttachment } from "@prisma/client";
 import { decryptMessageContent } from "../../lib/message-crypto.js";
 import { prisma } from "../../lib/prisma.js";
 import { toMediaAttachmentDTO } from "../media/media-mapper.js";
-import type { MediaAttachment } from "@prisma/client";
 
 type UserRow = {
   id: string;

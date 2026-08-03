@@ -5,14 +5,11 @@ import type {
   WorkspaceInviteDTO,
 } from "@orrbit/shared";
 import { WORKSPACE_PERMISSIONS } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
-import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
-import {
-  requireWorkspaceMembership,
-  requireWorkspacePermission,
-} from "../../lib/permissions.js";
-import { recordAuditEvent } from "../settings/audit.service.js";
 import { decryptString, encryptString } from "../../lib/encryption.js";
+import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { requireWorkspaceMembership, requireWorkspacePermission } from "../../lib/permissions.js";
+import { prisma } from "../../lib/prisma.js";
+import { recordAuditEvent } from "../settings/audit.service.js";
 
 function inviteExpirationDate(expiresIn: CreateWorkspaceInviteInput["expiresIn"]): Date | null {
   const now = Date.now();
@@ -109,10 +106,7 @@ function toInviteDTO(invite: {
     code: decryptedInviteCode(invite),
     createdBy: {
       id: invite.createdBy.id,
-      displayName:
-        invite.createdBy.displayName ??
-        invite.createdBy.username ??
-        invite.createdBy.id,
+      displayName: invite.createdBy.displayName ?? invite.createdBy.username ?? invite.createdBy.id,
     },
     expiresAt: invite.expiresAt?.toISOString() ?? null,
     maxUses: invite.maxUses,
@@ -156,11 +150,7 @@ export async function listInvites(
   userId: string,
   workspaceId: string,
 ): Promise<WorkspaceInviteDTO[]> {
-  await requireWorkspacePermission(
-    userId,
-    workspaceId,
-    WORKSPACE_PERMISSIONS.MANAGE_INVITES,
-  );
+  await requireWorkspacePermission(userId, workspaceId, WORKSPACE_PERMISSIONS.MANAGE_INVITES);
   const invites = await prisma.workspaceInvite.findMany({
     where: { workspaceId, revokedAt: null },
     orderBy: { createdAt: "desc" },
@@ -179,11 +169,7 @@ export async function createInvite(
   workspaceId: string,
   input: CreateWorkspaceInviteInput,
 ): Promise<WorkspaceInviteDTO> {
-  await requireWorkspacePermission(
-    userId,
-    workspaceId,
-    WORKSPACE_PERMISSIONS.CREATE_INVITES,
-  );
+  await requireWorkspacePermission(userId, workspaceId, WORKSPACE_PERMISSIONS.CREATE_INVITES);
   if (input.expiresIn === "never") {
     const membership = await requireWorkspaceMembership(userId, workspaceId);
     if (membership.role !== "owner") {
@@ -225,11 +211,7 @@ export async function revokeInvite(
   workspaceId: string,
   inviteId: string,
 ): Promise<void> {
-  await requireWorkspacePermission(
-    userId,
-    workspaceId,
-    WORKSPACE_PERMISSIONS.MANAGE_INVITES,
-  );
+  await requireWorkspacePermission(userId, workspaceId, WORKSPACE_PERMISSIONS.MANAGE_INVITES);
   const invite = await prisma.workspaceInvite.findFirst({
     where: { id: inviteId, workspaceId },
     select: { id: true, revokedAt: true },
@@ -279,8 +261,7 @@ export async function getInvitePreview(code: string): Promise<InvitePreviewDTO> 
 
   const expired = invite.expiresAt ? invite.expiresAt.getTime() < Date.now() : false;
   const revoked = invite.revokedAt !== null;
-  const maxUsesReached =
-    invite.maxUses !== null && invite.usesCount >= invite.maxUses;
+  const maxUsesReached = invite.maxUses !== null && invite.usesCount >= invite.maxUses;
 
   return {
     workspaceName: invite.workspace.name,

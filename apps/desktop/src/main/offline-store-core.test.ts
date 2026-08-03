@@ -1,16 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  OFFLINE_CACHE_LIMIT,
-  emptyOfflineStore,
-  recoverOfflineStore,
   clearOfflineAccount,
+  emptyOfflineStore,
+  OFFLINE_CACHE_LIMIT,
+  recoverOfflineStore,
   validateDraft,
   validateOutbox,
 } from "./offline-store-core.js";
 
-const accountId =
-  "http%3A%2F%2Flocalhost%3A4000%2Fapi|11111111-1111-4111-8111-111111111111";
+const accountId = "http%3A%2F%2Flocalhost%3A4000%2Fapi|11111111-1111-4111-8111-111111111111";
 const targetId = "22222222-2222-4222-8222-222222222222";
 const now = "2026-07-27T12:00:00.000Z";
 
@@ -85,8 +84,7 @@ test("rejects oversized or cross-boundary records and bounds caches", () => {
 });
 
 test("clearing one account preserves every other encrypted account partition", () => {
-  const otherAccountId =
-    "http%3A%2F%2Flocalhost%3A4000%2Fapi|44444444-4444-4444-8444-444444444444";
+  const otherAccountId = "http%3A%2F%2Flocalhost%3A4000%2Fapi|44444444-4444-4444-8444-444444444444";
   const state = emptyOfflineStore();
   state.accounts[accountId] = { drafts: [], outbox: [], cache: [], attachments: [] };
   state.accounts[otherAccountId] = {

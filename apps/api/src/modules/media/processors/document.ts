@@ -1,5 +1,5 @@
-import { BadRequestError } from "../../../lib/errors.js";
 import { MEDIA_LIMITS } from "@orrbit/shared";
+import { BadRequestError } from "../../../lib/errors.js";
 import { looksLikeZip } from "../mime.js";
 
 export interface DocumentInspectResult {

@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
-import { useChatStore } from "../store/chat.js";
 import { cn } from "../lib/cn.js";
-import { Spinner } from "./ui/Spinner.js";
-import { UserStatusBar } from "./UserStatusBar.js";
+import { useChatStore } from "../store/chat.js";
 import { CreateChannelModal } from "./modals/CreateChannelModal.js";
+import { UserStatusBar } from "./UserStatusBar.js";
+import { Spinner } from "./ui/Spinner.js";
 
 export function ChannelSidebar() {
   const workspaces = useChatStore((s) => s.workspaces);
@@ -67,7 +67,9 @@ export function ChannelSidebar() {
                         : "text-content-muted hover:bg-bg-hover hover:text-content",
                     )}
                   >
-                    <span className="text-content-faint" aria-hidden="true">#</span>
+                    <span className="text-content-faint" aria-hidden="true">
+                      #
+                    </span>
                     <span className="truncate">{channel.name}</span>
                     {channel.type === "private" && (
                       <span className="ml-auto text-[9px] uppercase text-content-faint">

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -9,10 +9,7 @@ test("claim checker rejects production claims and permits explicit negation", as
   const root = await mkdtemp(join(tmpdir(), "orrbit-claims-"));
   try {
     await mkdir(join(root, "docs"), { recursive: true });
-    await writeFile(
-      join(root, "README.md"),
-      "Orrbit is end-to-end encrypted\n",
-    );
+    await writeFile(join(root, "README.md"), "Orrbit is end-to-end encrypted\n");
     await writeFile(
       join(root, "docs", "security.md"),
       "Orrbit is not currently end-to-end encrypted.\n",

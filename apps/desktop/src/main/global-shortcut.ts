@@ -1,12 +1,9 @@
 import { app, BrowserWindow, globalShortcut, screen } from "electron";
 import { GLOBAL_SHORTCUT_CHANNELS } from "../ipc-channels.js";
-import type {
-  GlobalShortcutStatus,
-  MachineSettings,
-} from "../preload/bridge-types.js";
-import { onMachineSettingsChanged } from "./machine-settings.js";
-import { normalizeGlobalAccelerator } from "./global-shortcut-core.js";
+import type { GlobalShortcutStatus, MachineSettings } from "../preload/bridge-types.js";
 import { diagnosticLog } from "./diagnostics.js";
+import { normalizeGlobalAccelerator } from "./global-shortcut-core.js";
+import { onMachineSettingsChanged } from "./machine-settings.js";
 
 let currentAccelerator: string | null = null;
 let currentStatus: GlobalShortcutStatus = {
@@ -73,10 +70,7 @@ function apply(settings: MachineSettings, getWindow: () => BrowserWindow): void 
     });
     return;
   }
-  if (
-    !app.isPackaged &&
-    process.env["ORRBIT_ENABLE_GLOBAL_SHORTCUT"] !== "true"
-  ) {
+  if (!app.isPackaged && process.env["ORRBIT_ENABLE_GLOBAL_SHORTCUT"] !== "true") {
     publish({
       enabled: true,
       accelerator,
@@ -85,9 +79,7 @@ function apply(settings: MachineSettings, getWindow: () => BrowserWindow): void 
     });
     return;
   }
-  const registered = globalShortcut.register(accelerator, () =>
-    revealOnActiveDisplay(getWindow()),
-  );
+  const registered = globalShortcut.register(accelerator, () => revealOnActiveDisplay(getWindow()));
   if (registered) currentAccelerator = accelerator;
   publish({
     enabled: true,

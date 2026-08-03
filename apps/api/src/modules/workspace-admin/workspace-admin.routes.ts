@@ -1,18 +1,18 @@
-import type { FastifyInstance } from "fastify";
 import {
   addWorkspaceMemberSchema,
   createWorkspaceRoleSchema,
   memberListQuerySchema,
   settingsPageQuerySchema,
-  updateWorkspaceMemberSchema,
   updateWorkspaceMemberProfileSchema,
+  updateWorkspaceMemberSchema,
   updateWorkspaceRoleSchema,
   workspaceIdParamSchema,
   workspaceMemberParamsSchema,
   workspaceRoleParamsSchema,
 } from "@orrbit/shared";
-import { authenticate, requireUser } from "../../middlewares/authenticate.js";
+import type { FastifyInstance } from "fastify";
 import { requireWorkspacePermission } from "../../lib/permissions.js";
+import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import { listAuditEvents } from "../settings/audit.service.js";
 import * as memberService from "./member.service.js";
 import * as roleService from "./role.service.js";
@@ -51,9 +51,7 @@ export async function workspaceAdminRoutes(app: FastifyInstance): Promise<void> 
   });
 
   app.patch("/workspaces/:workspaceId/members/:memberId", async (request) => {
-    const { workspaceId, memberId } = workspaceMemberParamsSchema.parse(
-      request.params,
-    );
+    const { workspaceId, memberId } = workspaceMemberParamsSchema.parse(request.params);
     const member = await memberService.updateMember(
       requireUser(request).id,
       workspaceId,
@@ -63,20 +61,11 @@ export async function workspaceAdminRoutes(app: FastifyInstance): Promise<void> 
     return { member };
   });
 
-  app.delete(
-    "/workspaces/:workspaceId/members/:memberId",
-    async (request, reply) => {
-      const { workspaceId, memberId } = workspaceMemberParamsSchema.parse(
-        request.params,
-      );
-      await memberService.removeMember(
-        requireUser(request).id,
-        workspaceId,
-        memberId,
-      );
-      return reply.status(204).send();
-    },
-  );
+  app.delete("/workspaces/:workspaceId/members/:memberId", async (request, reply) => {
+    const { workspaceId, memberId } = workspaceMemberParamsSchema.parse(request.params);
+    await memberService.removeMember(requireUser(request).id, workspaceId, memberId);
+    return reply.status(204).send();
+  });
 
   app.post("/workspaces/:workspaceId/leave", async (request, reply) => {
     const { workspaceId } = workspaceIdParamSchema.parse(request.params);
@@ -102,9 +91,7 @@ export async function workspaceAdminRoutes(app: FastifyInstance): Promise<void> 
   });
 
   app.patch("/workspaces/:workspaceId/roles/:roleId", async (request) => {
-    const { workspaceId, roleId } = workspaceRoleParamsSchema.parse(
-      request.params,
-    );
+    const { workspaceId, roleId } = workspaceRoleParamsSchema.parse(request.params);
     const role = await roleService.updateRole(
       requireUser(request).id,
       workspaceId,
@@ -115,9 +102,7 @@ export async function workspaceAdminRoutes(app: FastifyInstance): Promise<void> 
   });
 
   app.delete("/workspaces/:workspaceId/roles/:roleId", async (request, reply) => {
-    const { workspaceId, roleId } = workspaceRoleParamsSchema.parse(
-      request.params,
-    );
+    const { workspaceId, roleId } = workspaceRoleParamsSchema.parse(request.params);
     await roleService.deleteRole(requireUser(request).id, workspaceId, roleId);
     return reply.status(204).send();
   });

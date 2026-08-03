@@ -1,10 +1,10 @@
-import { useTranslation } from "react-i18next";
 import type {
   ConversationPriority,
   ConversationStatus,
   LabelDTO,
   WorkflowColorKey,
 } from "@orrbit/shared";
+import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
 
 const colorClasses: Record<WorkflowColorKey, string> = {
@@ -37,7 +37,9 @@ const badgeBase =
   "inline-flex h-5 items-center rounded border px-1.5 text-[10px] font-semibold capitalize leading-none tracking-wide";
 
 export function LabelBadge({ label, className }: { label: LabelDTO; className?: string }) {
-  return <span className={cn(badgeBase, colorClasses[label.colorKey], className)}>{label.name}</span>;
+  return (
+    <span className={cn(badgeBase, colorClasses[label.colorKey], className)}>{label.name}</span>
+  );
 }
 
 export function PriorityBadge({
@@ -48,7 +50,11 @@ export function PriorityBadge({
   className?: string;
 }) {
   const { t } = useTranslation();
-  return <span className={cn(badgeBase, priorityClasses[priority], className)}>{t(`priority.${priority}`)}</span>;
+  return (
+    <span className={cn(badgeBase, priorityClasses[priority], className)}>
+      {t(`priority.${priority}`)}
+    </span>
+  );
 }
 
 export function StatusBadge({
@@ -59,5 +65,7 @@ export function StatusBadge({
   className?: string;
 }) {
   const { t } = useTranslation();
-  return <span className={cn(badgeBase, statusClasses[status], className)}>{t(`status.${status}`)}</span>;
+  return (
+    <span className={cn(badgeBase, statusClasses[status], className)}>{t(`status.${status}`)}</span>
+  );
 }

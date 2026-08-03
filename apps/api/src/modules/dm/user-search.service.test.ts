@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { globalUserSearchQuerySchema } from "@orrbit/shared";
-import {
-  relationshipForSearch,
-  searchMatchRank,
-} from "./user-search.service.js";
+import { relationshipForSearch, searchMatchRank } from "./user-search.service.js";
 
 describe("global user discovery contract", () => {
   test("ranks exact, prefix, partial username, then display name", () => {

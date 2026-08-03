@@ -1,8 +1,7 @@
+import { BadRequestError, NotFoundError } from "../../lib/errors.js";
+import { requireChannelAccess } from "../../lib/permissions.js";
 import { prisma } from "../../lib/prisma.js";
 import { requireActiveDmMember } from "./dm-access.js";
-import { NotFoundError } from "../../lib/errors.js";
-import { BadRequestError } from "../../lib/errors.js";
-import { requireChannelAccess } from "../../lib/permissions.js";
 
 export async function setNickname(
   ownerId: string,
@@ -34,10 +33,7 @@ export async function setPrivateNote(
   return { targetId: row.targetId, note: row.note };
 }
 
-export async function getPrivateNote(
-  ownerId: string,
-  targetId: string,
-): Promise<string | null> {
+export async function getPrivateNote(ownerId: string, targetId: string): Promise<string | null> {
   const row = await prisma.userPrivateNote.findUnique({
     where: { ownerId_targetId: { ownerId, targetId } },
   });

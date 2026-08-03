@@ -1,8 +1,8 @@
 import {
   appendFile,
   mkdir,
-  readFile,
   readdir,
+  readFile,
   rename,
   rm,
   stat,
@@ -10,18 +10,17 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { app, dialog, Notification, session, shell, type IpcMain } from "electron";
+import { app, dialog, type IpcMain, Notification, session, shell } from "electron";
 import { DIAGNOSTICS_CHANNELS } from "../ipc-channels.js";
 import type {
-  DiagnosticReport,
   DiagnosticRepairAction,
+  DiagnosticReport,
   DiagnosticsSnapshot,
   StartupDiagnosticEvent,
 } from "../preload/bridge-types.js";
 import { getAppActivityState } from "./app-activity.js";
 import { getRecoveryStatus } from "./app-recovery.js";
 import { getDesktopUpdateStatus } from "./desktop-updates.js";
-import { readMachineSettings } from "./machine-settings.js";
 import {
   buildDiagnosticReport,
   isDiagnosticRepairAction,
@@ -30,6 +29,7 @@ import {
   shouldRotateLog,
 } from "./diagnostics-core.js";
 import { getE2eeFoundationStorageStatus } from "./e2ee-state-store.js";
+import { readMachineSettings } from "./machine-settings.js";
 
 const MAX_LOG_BYTES = 1024 * 1024;
 const RETAINED_LOGS = 5;

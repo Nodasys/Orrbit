@@ -1,10 +1,7 @@
 import { z } from "zod";
 import { LIMITS } from "../constants/limits.js";
 import { USERNAME_MAX_LENGTH, USERNAME_MIN_LENGTH } from "../constants/usernames.js";
-import {
-  normalizeUsernameForLookup,
-  validateUsernameFormat,
-} from "../utils/username.js";
+import { normalizeUsernameForLookup, validateUsernameFormat } from "../utils/username.js";
 
 export { normalizeUsernameForLookup, validateUsernameFormat } from "../utils/username.js";
 
@@ -111,10 +108,7 @@ export const passwordResetRequestSchema = z.object({
 export const passwordResetConfirmSchema = z
   .object({
     token: z.string().min(16).max(512),
-    password: z
-      .string()
-      .min(LIMITS.PASSWORD_MIN)
-      .max(LIMITS.PASSWORD_MAX),
+    password: z.string().min(LIMITS.PASSWORD_MIN).max(LIMITS.PASSWORD_MAX),
     passwordConfirm: z.string().max(LIMITS.PASSWORD_MAX),
   })
   .refine((value) => value.password === value.passwordConfirm, {
@@ -132,8 +126,6 @@ export type Login2faInput = z.infer<typeof login2faSchema>;
 export type RefreshInput = z.infer<typeof refreshSchema>;
 export type LogoutInput = z.infer<typeof logoutSchema>;
 export type ChangeUsernameInput = z.infer<typeof changeUsernameSchema>;
-export type ResendEmailVerificationInput = z.infer<
-  typeof resendEmailVerificationSchema
->;
+export type ResendEmailVerificationInput = z.infer<typeof resendEmailVerificationSchema>;
 export type PasswordResetRequestInput = z.infer<typeof passwordResetRequestSchema>;
 export type PasswordResetConfirmInput = z.infer<typeof passwordResetConfirmSchema>;

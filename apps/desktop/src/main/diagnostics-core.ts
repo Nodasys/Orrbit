@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { redactSensitive, redactText } from "@orrbit/shared";
 import type {
-  DiagnosticReport,
   DiagnosticRepairAction,
+  DiagnosticReport,
   DiagnosticsSnapshot,
 } from "../preload/bridge-types.js";
 
@@ -18,7 +18,9 @@ export const DIAGNOSTIC_REPAIR_ACTIONS = new Set<DiagnosticRepairAction>([
 ]);
 
 export function isDiagnosticRepairAction(value: unknown): value is DiagnosticRepairAction {
-  return typeof value === "string" && DIAGNOSTIC_REPAIR_ACTIONS.has(value as DiagnosticRepairAction);
+  return (
+    typeof value === "string" && DIAGNOSTIC_REPAIR_ACTIONS.has(value as DiagnosticRepairAction)
+  );
 }
 
 export function sanitizeDiagnosticText(value: string): string {
@@ -41,16 +43,12 @@ export function sanitizeDiagnosticValue(
   if (depth >= 8 || seen.has(centrallyRedacted)) return "[REDACTED]";
   seen.add(centrallyRedacted);
   if (Array.isArray(centrallyRedacted)) {
-    return centrallyRedacted.map((item) =>
-      sanitizeDiagnosticValue(item, depth + 1, seen),
-    );
+    return centrallyRedacted.map((item) => sanitizeDiagnosticValue(item, depth + 1, seen));
   }
   return Object.fromEntries(
     Object.entries(centrallyRedacted).map(([key, item]) => [
       key,
-      PRIVATE_KEY.test(key)
-        ? "[REDACTED]"
-        : sanitizeDiagnosticValue(item, depth + 1, seen),
+      PRIVATE_KEY.test(key) ? "[REDACTED]" : sanitizeDiagnosticValue(item, depth + 1, seen),
     ]),
   );
 }

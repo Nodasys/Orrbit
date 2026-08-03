@@ -1,28 +1,13 @@
+import { timingSafeEqual } from "node:crypto";
+import { CLIENT_CAPABILITIES, INSTANCE_PERMISSIONS } from "@orrbit/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { CLIENT_CAPABILITIES, INSTANCE_PERMISSIONS } from "@orrbit/shared";
 import { env } from "../../config/env.js";
-import { authenticate } from "../../middlewares/authenticate.js";
-import { enforceRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
 import { renderPrometheus } from "../../lib/metrics.js";
-import { timingSafeEqual } from "node:crypto";
-import { recordSecurityAudit } from "../../lib/security-audit.js";
-import {
-  createBackup,
-  listBackups,
-  restoreTest,
-  verifyBackup,
-} from "./backup.service.js";
-import {
-  auditOperatorAction,
-  getOperationsOverview,
-  requireOperator,
-  requireOperatorReauthentication,
-  setMaintenance,
-} from "./operations.service.js";
-import { runMediaCleanup } from "../media/cleanup.service.js";
 import { prisma } from "../../lib/prisma.js";
-import { getMediaSettings } from "../media/quota.service.js";
+import { enforceRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
+import { recordSecurityAudit } from "../../lib/security-audit.js";
+import { authenticate } from "../../middlewares/authenticate.js";
 import {
   featureFlagRuleSchema,
   listFeatureFlagAudit,
@@ -30,10 +15,17 @@ import {
   updateFeatureFlag,
 } from "../feature-flags/feature-flag.service.js";
 import { enqueueDailyRetention } from "../lifecycle/retention.service.js";
+import { runMediaCleanup } from "../media/cleanup.service.js";
+import { getMediaSettings } from "../media/quota.service.js";
+import { createBackup, listBackups, restoreTest, verifyBackup } from "./backup.service.js";
 import {
-  getReliabilityResult,
-  listReliabilityResults,
-} from "./reliability-results.service.js";
+  auditOperatorAction,
+  getOperationsOverview,
+  requireOperator,
+  requireOperatorReauthentication,
+  setMaintenance,
+} from "./operations.service.js";
+import { getReliabilityResult, listReliabilityResults } from "./reliability-results.service.js";
 
 const reauthSchema = z.object({
   password: z.string().min(1).max(200),
@@ -414,7 +406,13 @@ export async function operationsRoutes(app: FastifyInstance): Promise<void> {
         await auditOperatorAction(request, "operator.backup_verified", params.backupId, "success");
         return { backup };
       } catch (error) {
-        await auditOperatorAction(request, "operator.backup_verified", params.backupId, "failure", error instanceof Error ? error.message : "Verification failed");
+        await auditOperatorAction(
+          request,
+          "operator.backup_verified",
+          params.backupId,
+          "failure",
+          error instanceof Error ? error.message : "Verification failed",
+        );
         throw error;
       }
     });
@@ -427,7 +425,13 @@ export async function operationsRoutes(app: FastifyInstance): Promise<void> {
         await auditOperatorAction(request, "operator.restore_test", params.backupId, "success");
         return { backup };
       } catch (error) {
-        await auditOperatorAction(request, "operator.restore_test", params.backupId, "failure", error instanceof Error ? error.message : "Restore test failed");
+        await auditOperatorAction(
+          request,
+          "operator.restore_test",
+          params.backupId,
+          "failure",
+          error instanceof Error ? error.message : "Restore test failed",
+        );
         throw error;
       }
     });

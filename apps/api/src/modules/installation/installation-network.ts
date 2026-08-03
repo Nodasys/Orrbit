@@ -1,9 +1,8 @@
+import { mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { hostname, networkInterfaces } from "node:os";
-import { writeFile, mkdir } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { dirname } from "node:path";
 import type { NetworkOptionsDTO, NetworkTestResultDTO } from "@orrbit/shared";
 import { env } from "../../config/env.js";
 
@@ -25,7 +24,11 @@ function localIpAddress(): string | null {
   return null;
 }
 
-export function buildAccessUrl(localNetworkAccess: boolean, port: number, customHost?: string): string {
+export function buildAccessUrl(
+  localNetworkAccess: boolean,
+  port: number,
+  customHost?: string,
+): string {
   if (!localNetworkAccess) {
     return `http://localhost:${port}`;
   }
@@ -64,7 +67,12 @@ export async function testNetwork(config: {
 }): Promise<NetworkTestResultDTO> {
   const port = config.port ?? env.API_PORT;
   if (port < 1024 || port > 65535) {
-    return { ok: false, message: "The selected port is not valid", accessUrl: null, qrCodeDataUrl: null };
+    return {
+      ok: false,
+      message: "The selected port is not valid",
+      accessUrl: null,
+      qrCodeDataUrl: null,
+    };
   }
   const available = await isPortAvailable(port);
   if (!available && port !== env.API_PORT) {

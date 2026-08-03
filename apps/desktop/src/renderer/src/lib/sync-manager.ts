@@ -1,9 +1,11 @@
 import { SOCKET_EVENTS, type SyncEventDTO, type SyncScopeDTO } from "@orrbit/shared";
-import { api, ApiError } from "./api.js";
+import { ApiError, api } from "./api.js";
 import { socketManager } from "./socket.js";
 import { classifySyncSequence } from "./sync-core.js";
 
-type Listener = (event: SyncEventDTO | { type: "sync.snapshot"; payload: unknown }) => void | Promise<void>;
+type Listener = (
+  event: SyncEventDTO | { type: "sync.snapshot"; payload: unknown },
+) => void | Promise<void>;
 
 class SyncManager {
   private accountId: string | null = null;

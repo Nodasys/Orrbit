@@ -1,12 +1,12 @@
-import { io, type Socket } from "socket.io-client";
 import {
-  SOCKET_EVENTS,
   type AssignConversationInput,
   type ConversationMessageType,
   type ConversationStatus,
   type ManualPresenceStatus,
+  SOCKET_EVENTS,
   type UpdateProgressDTO,
 } from "@orrbit/shared";
+import { io, type Socket } from "socket.io-client";
 import { config } from "./config.js";
 import { DmRoomSubscriptions } from "./socket-subscriptions.js";
 

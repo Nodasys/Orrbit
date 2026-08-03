@@ -22,5 +22,4 @@ export const USERNAME_CHANGE_COOLDOWN_DAYS = 30;
 export const USERNAME_PATTERN = /^[a-z](?:[a-z0-9]|_(?!_)){1,18}[a-z0-9]$/;
 
 /** Username change cooldown in milliseconds. */
-export const USERNAME_CHANGE_COOLDOWN_MS =
-  USERNAME_CHANGE_COOLDOWN_DAYS * 24 * 60 * 60 * 1000;
+export const USERNAME_CHANGE_COOLDOWN_MS = USERNAME_CHANGE_COOLDOWN_DAYS * 24 * 60 * 60 * 1000;

@@ -1,6 +1,6 @@
+import type { ChannelPinnedMessageDTO, ChannelSavedMessageDTO } from "@orrbit/shared";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ChannelPinnedMessageDTO, ChannelSavedMessageDTO } from "@orrbit/shared";
 import { api } from "../../lib/api.js";
 import { useChatStore } from "../../store/chat.js";
 import { useMessageUiStore } from "../../store/messageUi.js";

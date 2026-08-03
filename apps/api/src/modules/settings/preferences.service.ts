@@ -1,6 +1,6 @@
 import {
-  notificationPreferencesSchema,
   type NotificationPreferencesInput,
+  notificationPreferencesSchema,
   type UpdatePreferencesInput,
 } from "@orrbit/shared";
 import type { Prisma } from "@prisma/client";
@@ -18,10 +18,7 @@ export async function getPreferences(userId: string) {
   };
 }
 
-export async function updatePreferences(
-  userId: string,
-  input: UpdatePreferencesInput,
-) {
+export async function updatePreferences(userId: string, input: UpdatePreferencesInput) {
   const value = await prisma.userPreference.upsert({
     where: { userId },
     create: {

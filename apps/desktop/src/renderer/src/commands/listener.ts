@@ -1,13 +1,13 @@
-import { isFeatureEnabled, type FeatureFlagId } from "../lib/feature-flags.js";
+import { type FeatureFlagId, isFeatureEnabled } from "../lib/feature-flags.js";
+import { useMessageUiStore } from "../store/messageUi.js";
 import { useSettingsStore } from "../store/settings.js";
 import { useUiStore } from "../store/ui.js";
-import { useMessageUiStore } from "../store/messageUi.js";
-import { useCommandBindingsStore } from "./bindings-store.js";
-import { useCommandPaletteStore } from "./palette-store.js";
 import { buildChordIndex, chordKey, effectiveChord } from "./bindings.js";
+import { useCommandBindingsStore } from "./bindings-store.js";
 import { isEditableTarget, resolveActiveContexts, sortContextsByPriority } from "./context.js";
 import { runDismissStack } from "./dismiss.js";
 import { chordFromEvent, detectPlatform } from "./keys.js";
+import { useCommandPaletteStore } from "./palette-store.js";
 import { getCommand, listCommands } from "./registry.js";
 import type { CommandContextId, CommandExecutionContext } from "./types.js";
 import { CONTEXT_PRIORITY } from "./types.js";

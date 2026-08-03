@@ -28,10 +28,7 @@ export function nextOutboxBatch(
     if (record.state === "cancelled") continue;
     if (targets.has(target)) continue;
     targets.add(target);
-    if (
-      record.state !== "queued" ||
-      (record.nextRetryAt && Date.parse(record.nextRetryAt) > now)
-    ) {
+    if (record.state !== "queued" || (record.nextRetryAt && Date.parse(record.nextRetryAt) > now)) {
       continue;
     }
     result.push(record);

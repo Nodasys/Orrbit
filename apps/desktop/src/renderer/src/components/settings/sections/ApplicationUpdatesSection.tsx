@@ -1,5 +1,3 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useTranslation } from "react-i18next";
 import type {
   UpdateAvailabilityDTO,
   UpdateConfigDTO,
@@ -7,13 +5,15 @@ import type {
   UpdateProgressDTO,
 } from "@orrbit/shared";
 import { UPDATE_CHANNELS } from "@orrbit/shared";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type {
   DesktopInstallBehavior,
   DesktopUpdateChannel,
   DesktopUpdateHistoryEntry,
   DesktopUpdateStatus,
 } from "../../../../../preload/bridge-types.js";
-import { api, ApiError } from "../../../lib/api.js";
+import { ApiError, api } from "../../../lib/api.js";
 import { socketManager } from "../../../lib/socket.js";
 import {
   selectAllowsNonessentialPolling,
@@ -27,9 +27,9 @@ import {
 } from "../../updates/desktop-update-presentation.js";
 import {
   ConfirmDialog,
+  SelectRow,
   SettingsRow,
   SettingsSection,
-  SelectRow,
   ToggleRow,
 } from "../SettingsControls.js";
 

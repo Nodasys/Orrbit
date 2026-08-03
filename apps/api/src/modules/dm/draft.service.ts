@@ -44,10 +44,7 @@ export async function upsertDraft(
   };
 }
 
-export async function getDraft(
-  userId: string,
-  conversationId: string,
-): Promise<DmDraftDTO | null> {
+export async function getDraft(userId: string, conversationId: string): Promise<DmDraftDTO | null> {
   await requireActiveDmMember(userId, conversationId);
   const row = await prisma.dmDraft.findUnique({
     where: { userId_conversationId: { userId, conversationId } },

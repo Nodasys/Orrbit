@@ -11,10 +11,7 @@ import {
 
 describe("spoilers", () => {
   test("redacts tag spoilers", () => {
-    assert.equal(
-      redactSpoilers("hello [spoiler]secret[/spoiler] world"),
-      "hello [spoiler] world",
-    );
+    assert.equal(redactSpoilers("hello [spoiler]secret[/spoiler] world"), "hello [spoiler] world");
   });
 
   test("redacts legacy pipe spoilers", () => {

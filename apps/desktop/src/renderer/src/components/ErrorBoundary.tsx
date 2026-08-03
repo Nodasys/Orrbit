@@ -1,6 +1,6 @@
+import { redactSensitive } from "@orrbit/shared";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { redactSensitive } from "@orrbit/shared";
 
 interface ErrorBoundaryProps {
   children: ReactNode;

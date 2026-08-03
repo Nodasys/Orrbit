@@ -406,10 +406,7 @@ export function resolveThemeId(
   return appearance;
 }
 
-export function getThemeTokens(
-  appearance: ThemeId,
-  prefersDark: boolean,
-): ThemeTokens {
+export function getThemeTokens(appearance: ThemeId, prefersDark: boolean): ThemeTokens {
   const id = resolveThemeId(appearance, prefersDark);
   return THEME_BY_ID[id]?.tokens ?? darkBase;
 }
@@ -528,7 +525,8 @@ export function assertThemeContrast(themeId: Exclude<ThemeId, "system"> = "light
   const selected = contrastRatio(tokens.selectedFg, tokens.selected);
   if (body < 4.5) throw new Error(`${themeId}: content/bg contrast ${body.toFixed(2)} < 4.5`);
   if (muted < 3) throw new Error(`${themeId}: muted/bg contrast ${muted.toFixed(2)} < 3`);
-  if (brandBtn < 3) throw new Error(`${themeId}: brandFg/brand contrast ${brandBtn.toFixed(2)} < 3`);
+  if (brandBtn < 3)
+    throw new Error(`${themeId}: brandFg/brand contrast ${brandBtn.toFixed(2)} < 3`);
   if (selected < 3) throw new Error(`${themeId}: selected contrast ${selected.toFixed(2)} < 3`);
 }
 

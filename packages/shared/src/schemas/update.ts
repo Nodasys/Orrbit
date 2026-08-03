@@ -65,7 +65,11 @@ export const updateManifestSchema = z.object({
   fullSystemRestartRequired: z.boolean().default(false),
   migrations: z.array(updateMigrationSchema).default([]),
   signature: updateSignatureSchema.optional(),
-  minimumFreeStorageBytes: z.coerce.number().int().positive().default(512 * 1024 * 1024),
+  minimumFreeStorageBytes: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(512 * 1024 * 1024),
 });
 
 export const selectUpdateChannelSchema = z.object({

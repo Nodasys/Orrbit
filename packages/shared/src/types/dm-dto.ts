@@ -8,9 +8,9 @@ import type {
   DmRequestStatus,
   DmSystemKind,
 } from "../constants/dm.js";
-import type { ProfileRelationshipState } from "./profile-dto.js";
-import type { MediaAttachmentDTO } from "./media-dto.js";
 import type { ConversationSecurityMode } from "../constants/security.js";
+import type { MediaAttachmentDTO } from "./media-dto.js";
+import type { ProfileRelationshipState } from "./profile-dto.js";
 
 export interface DmUserSummaryDTO {
   id: string;

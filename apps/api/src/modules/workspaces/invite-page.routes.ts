@@ -1,5 +1,5 @@
-import type { FastifyInstance } from "fastify";
 import { inviteCodeParamSchema } from "@orrbit/shared";
+import type { FastifyInstance } from "fastify";
 import { publicBaseUrl } from "../../config/env.js";
 import { enforceDualRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
 import { getInvitePreview } from "./invite.service.js";
