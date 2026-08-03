@@ -16,6 +16,7 @@ test("deployment releases Caddy UDP 443 before starting LiveKit", async () => {
   assert.match(compose, /caddy:[\s\S]*?network_mode: host/);
   assert.match(compose, /livekit:[\s\S]*?network_mode: host/);
   assert.doesNotMatch(compose, /com\.docker\.network\.bridge\.name/);
+  assert.match(compose, /networks:\s+app:\s+name: orrbit_app/);
   assert.match(await readFile("deploy/vps/Caddyfile", "utf8"), /reverse_proxy 127\.0\.0\.1:7880/);
   assert.match(liveKitSetup, /udp_port: 7882-7892/);
   assert.doesNotMatch(liveKitSetup, /port_range_(start|end)/);
