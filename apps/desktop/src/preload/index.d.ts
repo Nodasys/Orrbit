@@ -20,6 +20,7 @@ import type {
   DiagnosticRepairAction,
   DiagnosticReport,
   DiagnosticsSnapshot,
+  DisplayMediaSource,
   E2eeFoundationStatus,
   GlobalShortcutStatus,
   InstanceConnectionSettings,
@@ -92,6 +93,10 @@ export interface OrrbitBridgeApi {
     set: (patch: Partial<MachineSettings>) => Promise<MachineSettings>;
     reset: () => Promise<MachineSettings>;
     subscribe: (listener: (settings: MachineSettings) => void) => () => void;
+  };
+  media: {
+    listDisplaySources: () => Promise<DisplayMediaSource[]>;
+    selectDisplaySource: (id: string, shareAudio: boolean) => Promise<{ ok: true }>;
   };
   offline: {
     load: (accountId: string) => Promise<OfflineAccountState>;

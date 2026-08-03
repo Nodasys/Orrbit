@@ -238,7 +238,7 @@ app.whenReady().then(async () => {
   registerRecoveryHandlers(ipcMain, markDesktopUpdateHealthy);
   registerDiagnosticsHandlers(ipcMain);
   registerMachineSettingsHandlers(ipcMain);
-  registerMediaSecurity(() => mainWindow);
+  registerMediaSecurity(ipcMain, () => mainWindow);
   registerInstanceConnectionHandlers(ipcMain);
   registerExternalLinkHandlers(ipcMain);
   registerDesktopNotificationHandlers();
