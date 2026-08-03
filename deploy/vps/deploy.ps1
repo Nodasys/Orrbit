@@ -26,13 +26,9 @@ $bootstrap = Join-Path $repo "deploy/vps/bootstrap-vps.sh"
 $remoteArchive = "/tmp/orrbit-$release.tar.gz"
 
 try {
-  $files = & git -C $repo ls-files -co --exclude-standard |
-    Where-Object {
-      $_ -notmatch '(^|/)\.env($|\.)' -and
-      $_ -notmatch '^updates/packages/' -and
-      $_ -notmatch '^\.codex-tmp/'
-    }
-  $files | & tar -czf $archive -C $repo -T -
+  & git -C $repo archive --format=tar.gz --output=$archive HEAD -- . `
+    ':(exclude).env*' ':(exclude)**/.env*' `
+    ':(exclude)updates/packages' ':(exclude).codex-tmp'
   if ($LASTEXITCODE -ne 0) { throw "Could not create deployment archive." }
   if ((& tar -tzf $archive) -notcontains "apps/api/src/modules/media/storage/index.ts") {
     throw "Deployment archive is missing the API storage module."
