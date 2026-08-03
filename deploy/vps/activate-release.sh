@@ -41,6 +41,9 @@ if docker inspect -f '{{.State.Health.Status}}' orrbit-api 2>/dev/null | grep -q
 fi
 
 "${compose[@]}" up -d postgres redis media-redis
+# Recreate only Caddy first so the old HTTP/3 mapping releases UDP 443 while
+# the existing API remains available over TCP 443.
+"${compose[@]}" up -d --no-deps caddy
 "${compose[@]}" up -d livekit
 livekit_healthy() {
   local state status
@@ -64,7 +67,7 @@ fi
 if ! "${compose[@]}" run --rm --no-deps api npx prisma migrate deploy; then
   if [[ -n "$previous_dir" ]]; then
     export ORRBIT_RELEASE="$previous_id"
-    docker compose --env-file "$ENV_FILE" -f "$previous_dir/deploy/vps/docker-compose.yml" up -d api media-worker
+    docker compose --env-file "$ENV_FILE" -f "$previous_dir/deploy/vps/docker-compose.yml" up -d --remove-orphans
   fi
   exit 1
 fi
