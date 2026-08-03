@@ -1698,6 +1698,8 @@
     "connect": {
       "title": "Connect to Orrbit",
       "description": "Find an Orrbit instance on your network or enter its address.",
+      "hostedServer": "Connect to Orrbit server",
+      "orLocal": "Or use a local instance",
       "addressLabel": "Instance address",
       "addressPlaceholder": "192.168.1.10:4000 or orrbit.local",
       "discovered": "Discovered nearby",
