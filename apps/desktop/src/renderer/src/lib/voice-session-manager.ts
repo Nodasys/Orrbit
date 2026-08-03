@@ -5,6 +5,9 @@ import {
   ScreenSharePresets,
   Track,
   VideoPresets,
+  type AudioCaptureOptions,
+  type LocalAudioTrack,
+  type LocalParticipant,
   type Participant,
   type RemoteAudioTrack,
 } from "livekit-client";
@@ -183,7 +186,6 @@ class VoiceSessionManager {
         echoCancellation: this.settings.echoCancellation,
         noiseSuppression: this.settings.noiseSuppression,
         autoGainControl: this.settings.autoGainControl,
-        processor: this.audioProcessor,
       },
       videoCaptureDefaults: {
         deviceId: this.settings.videoDeviceId ?? undefined,
@@ -246,7 +248,17 @@ class VoiceSessionManager {
   async setMuted(muted: boolean): Promise<void> {
     if (!this.room) return;
     if (!muted && this.snapshot.serverMuted) throw new Error("A moderator muted your microphone");
-    await this.room.localParticipant.setMicrophoneEnabled(!muted, this.audioCaptureOptions());
+    const participant = this.room.localParticipant;
+    if (muted || participant.getTrackPublication(Track.Source.Microphone)) {
+      await participant.setMicrophoneEnabled(!muted, this.audioCaptureOptions());
+    } else {
+      if (!this.audioProcessor) throw new Error("The microphone processor is unavailable");
+      await publishProcessedMicrophone(
+        participant,
+        this.audioCaptureOptions(),
+        this.audioProcessor,
+      );
+    }
     this.patch({ selfMuted: muted });
     this.refreshParticipants();
   }
@@ -628,6 +640,25 @@ export function shouldSuppressRemoteAudio(
   participantMutedLocally: boolean,
 ): boolean {
   return selfDeafened || serverDeafened || participantMutedLocally;
+}
+
+export async function publishProcessedMicrophone(
+  participant: LocalParticipant,
+  options: AudioCaptureOptions,
+  processor: VoiceAudioProcessor,
+): Promise<void> {
+  const [track] = await participant.createTracks({ audio: options, video: false });
+  if (!track || track.kind !== Track.Kind.Audio) {
+    track?.stop();
+    throw new Error("The selected microphone did not provide an audio track");
+  }
+  try {
+    await (track as LocalAudioTrack).setProcessor(processor);
+    await participant.publishTrack(track);
+  } catch (error) {
+    track.stop();
+    throw error;
+  }
 }
 
 function emptyMediaSummary(): VoiceMediaSummary {
