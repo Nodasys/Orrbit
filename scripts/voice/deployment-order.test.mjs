@@ -11,6 +11,9 @@ test("deployment releases Caddy UDP 443 before starting LiveKit", async () => {
   const startLiveKit = activation.indexOf("up -d livekit");
   assert.ok(releaseUdp >= 0 && releaseUdp < startLiveKit);
   assert.equal(compose.includes('"443:443/udp"'), false);
+  assert.match(compose, /caddy:[\s\S]*?network_mode: host/);
+  assert.match(compose, /livekit:[\s\S]*?network_mode: host/);
+  assert.match(await readFile("deploy/vps/Caddyfile", "utf8"), /reverse_proxy 127\.0\.0\.1:7880/);
   assert.match(deploy, /git -C \$repo archive/);
   assert.doesNotMatch(deploy, /git -C \$repo ls-files/);
   assert.match(attributes, /^\*\.sh text eol=lf$/m);

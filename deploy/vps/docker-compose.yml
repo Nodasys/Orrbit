@@ -186,21 +186,17 @@ services:
     image: caddy:2.10.2-alpine
     container_name: orrbit-caddy
     restart: unless-stopped
+    network_mode: host
     depends_on:
       api:
         condition: service_healthy
     environment:
       ORRBIT_DOMAIN: ${ORRBIT_DOMAIN:?ORRBIT_DOMAIN is required}
-    ports:
-      - "80:80"
-      - "443:443"
-    extra_hosts: ["host.docker.internal:host-gateway"]
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ${ORRBIT_DATA_DIR}/caddy/data:/data
       - ${ORRBIT_DATA_DIR}/caddy/config:/config
       - ${ORRBIT_DATA_DIR}/desktop-updates:/srv/desktop-updates:ro
-    networks: [app]
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:2019/config/"]
       interval: 30s
