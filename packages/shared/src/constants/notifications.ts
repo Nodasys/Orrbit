@@ -40,6 +40,8 @@ export const NOTIFICATION_TYPES = {
   SESSION_REVOKED: "SESSION_REVOKED",
   UPDATE_AVAILABLE: "UPDATE_AVAILABLE",
   BACKUP_FAILED: "BACKUP_FAILED",
+  VOICE_CALL_INCOMING: "VOICE_CALL_INCOMING",
+  VOICE_CALL_MISSED: "VOICE_CALL_MISSED",
 } as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[keyof typeof NOTIFICATION_TYPES];
@@ -259,10 +261,28 @@ export const NOTIFICATION_TYPE_REGISTRY: Record<NotificationType, NotificationTy
     persistByDefault: true,
     implemented: true,
   },
+  VOICE_CALL_INCOMING: {
+    type: "VOICE_CALL_INCOMING",
+    category: "messaging",
+    priority: "urgent",
+    countsAsImportant: true,
+    persistByDefault: true,
+    implemented: true,
+  },
+  VOICE_CALL_MISSED: {
+    type: "VOICE_CALL_MISSED",
+    category: "messaging",
+    priority: "high",
+    countsAsImportant: true,
+    persistByDefault: true,
+    implemented: true,
+  },
 };
 
 /** Dedup precedence: higher wins when one message triggers multiple reasons. */
 export const NOTIFICATION_TYPE_PRECEDENCE: NotificationType[] = [
+  "VOICE_CALL_INCOMING",
+  "VOICE_CALL_MISSED",
   "PERSONAL_MENTION",
   "CONVERSATION_MENTION",
   "DIRECT_MESSAGE",

@@ -14,6 +14,7 @@ import type {
   UserPresenceStatus,
 } from "../constants/presence.js";
 import type { WorkspaceRoleName } from "../constants/roles.js";
+import type { ChannelKind } from "../constants/voice.js";
 
 /** Serialized shapes returned by the API and emitted over sockets. */
 
@@ -242,6 +243,24 @@ export interface ChannelDTO {
   name: string;
   topic: string | null;
   type: ChannelType;
+  kind: ChannelKind;
+  categoryId: string | null;
+  position: number;
+  userLimit: number | null;
+  voiceBitrate: number;
+  voiceRegion: string | null;
+  videoEnabled: boolean;
+  screenShareEnabled: boolean;
+  textChannelId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ChannelCategoryDTO {
+  id: string;
+  workspaceId: string;
+  name: string;
+  position: number;
   createdAt: string;
   updatedAt: string;
 }

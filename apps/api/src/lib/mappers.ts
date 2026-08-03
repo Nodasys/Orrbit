@@ -106,6 +106,15 @@ type ChannelRow = {
   name: string;
   topic: string | null;
   type: "public" | "private";
+  kind: "TEXT" | "VOICE" | "STAGE";
+  categoryId: string | null;
+  position: number;
+  userLimit: number | null;
+  voiceBitrate: number;
+  voiceRegion: string | null;
+  videoEnabled: boolean;
+  screenShareEnabled: boolean;
+  textChannelId: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -117,6 +126,15 @@ export function toChannelDTO(channel: ChannelRow): ChannelDTO {
     name: channel.name,
     topic: channel.topic,
     type: channel.type,
+    kind: channel.kind,
+    categoryId: channel.categoryId,
+    position: channel.position,
+    userLimit: channel.userLimit,
+    voiceBitrate: channel.voiceBitrate,
+    voiceRegion: channel.voiceRegion,
+    videoEnabled: channel.videoEnabled,
+    screenShareEnabled: channel.screenShareEnabled,
+    textChannelId: channel.textChannelId,
     createdAt: channel.createdAt.toISOString(),
     updatedAt: channel.updatedAt.toISOString(),
   };

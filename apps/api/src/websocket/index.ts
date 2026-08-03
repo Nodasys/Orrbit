@@ -19,6 +19,7 @@ import {
   threadRoomPayloadSchema,
   threadTypingPayloadSchema,
   typingPayloadSchema,
+  voiceStateUpdatePayloadSchema,
   workspaceJoinPayloadSchema,
 } from "@orrbit/shared";
 import type { DefaultEventsMap } from "socket.io";
@@ -49,6 +50,7 @@ import * as messageService from "../modules/messages/message.service.js";
 import * as reactionService from "../modules/messages/reaction.service.js";
 import { assertWritesAllowed } from "../modules/operations/operations.service.js";
 import * as presenceService from "../modules/presence/presence.service.js";
+import { updateVoiceClientState } from "../modules/voice/voice-presence.service.js";
 import {
   channelRoom,
   conversationRoom,
@@ -581,6 +583,16 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
         payload.emoji,
       );
       ack?.({ ok: true, reactions });
+    } catch (err) {
+      emitError(socket, err, ack);
+    }
+  });
+
+  socket.on(SOCKET_EVENTS.VOICE_STATE_UPDATE, async (raw, ack?: (res: unknown) => void) => {
+    try {
+      const payload = voiceStateUpdatePayloadSchema.parse(raw);
+      await updateVoiceClientState(userId, payload);
+      ack?.({ ok: true });
     } catch (err) {
       emitError(socket, err, ack);
     }

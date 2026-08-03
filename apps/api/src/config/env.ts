@@ -237,6 +237,19 @@ const envSchema = z.object({
     .default("false")
     .transform((value) => value === "true" || value === "1"),
 
+  // Self-hosted realtime voice/video. Secrets are optional while disabled so
+  // migrations and text-only recovery remain operable.
+  VOICE_ENABLED: z
+    .string()
+    .optional()
+    .default("false")
+    .transform((value) => value === "true" || value === "1"),
+  LIVEKIT_API_URL: z.string().url().default("http://127.0.0.1:7880"),
+  LIVEKIT_WS_URL: z.string().url().default("ws://127.0.0.1:7880"),
+  LIVEKIT_API_KEY: z.string().min(6).optional(),
+  LIVEKIT_API_SECRET: z.string().min(32).optional(),
+  VOICE_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(600).default(300),
+
   // DM advanced messaging
   DM_EDITING_ENABLED: z
     .string()
@@ -349,6 +362,14 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
+
+if (env.VOICE_ENABLED && (!env.LIVEKIT_API_KEY || !env.LIVEKIT_API_SECRET)) {
+  throw new Error("LIVEKIT_API_KEY and LIVEKIT_API_SECRET are required when VOICE_ENABLED=true");
+}
+
+export const voiceConfigured = Boolean(
+  env.VOICE_ENABLED && env.LIVEKIT_API_KEY && env.LIVEKIT_API_SECRET,
+);
 
 export const corsOrigins = env.CORS_ORIGIN.split(",")
   .map((o) => o.trim())

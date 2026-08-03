@@ -91,6 +91,17 @@ export const presenceActivityUpdatePayloadSchema = z.object({
   activityState: z.enum(["active", "idle"] as const),
 });
 
+export const voiceStateUpdatePayloadSchema = z.object({
+  channelId: z.string().uuid().nullable().optional(),
+  callId: z.string().uuid().nullable().optional(),
+  microphonePublished: z.boolean(),
+  cameraPublished: z.boolean(),
+  screenSharePublished: z.boolean(),
+  screenShareAudioPublished: z.boolean(),
+  speaking: z.boolean(),
+  connectionQuality: z.enum(["unknown", "poor", "good", "excellent"]),
+});
+
 export const conversationRoomPayloadSchema = z.object({
   conversationId: z.string().uuid(),
 });

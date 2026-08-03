@@ -35,6 +35,7 @@ export const SOCKET_EVENTS = {
   DM_TYPING_START: "dm:typing:start",
   DM_TYPING_STOP: "dm:typing:stop",
   DM_REACTION_TOGGLE: "dm:reaction:toggle",
+  VOICE_STATE_UPDATE: "voice:state:update",
 
   // server -> client
   MESSAGE_NEW: "message:new",
@@ -99,6 +100,12 @@ export const SOCKET_EVENTS = {
   DM_SAVE_UPDATED: "dm.save.updated",
   DM_THREAD_SUMMARY_UPDATED: "dm.thread.summary_updated",
   DM_THREAD_REPLY_CREATED: "dm.thread.reply_created",
+
+  // voice/video calls (server -> client)
+  VOICE_PRESENCE_UPDATED: "voice:presence:updated",
+  VOICE_CALL_UPDATED: "voice:call:updated",
+  VOICE_CALL_INCOMING: "voice:call:incoming",
+  VOICE_MODERATION_UPDATED: "voice:moderation:updated",
 
   // media processing
   MEDIA_ATTACHMENT_UPDATED: "media.attachment.updated",
