@@ -3,6 +3,10 @@ import test from "node:test";
 import jwt from "jsonwebtoken";
 
 test("participant tokens are short-lived, room-scoped, and non-administrative", async () => {
+  process.env.DATABASE_URL = "postgresql://voice_test:voice_test@127.0.0.1:5432/voice_test";
+  process.env.REDIS_URL = "redis://127.0.0.1:6379";
+  process.env.JWT_ACCESS_SECRET = "voice-test-access-secret-0123456789abcdef";
+  process.env.JWT_REFRESH_SECRET = "voice-test-refresh-secret-0123456789abcdef";
   process.env.VOICE_ENABLED = "true";
   process.env.LIVEKIT_API_KEY = "LKtestvoice01";
   process.env.LIVEKIT_API_SECRET =
