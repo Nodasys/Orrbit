@@ -137,6 +137,7 @@ export function createDesktopManifest({
   sha256,
   signature,
   packageSizeBytes,
+  minimumSupportedVersion = currentVersion,
   publishedAt = new Date().toISOString(),
 }) {
   return {
@@ -145,7 +146,7 @@ export function createDesktopManifest({
     version,
     buildNumber: Math.floor(new Date(publishedAt).getTime() / 1_000),
     publishedAt,
-    minimumSupportedVersion: currentVersion,
+    minimumSupportedVersion,
     supportedArchitectures: ["x64"],
     releaseNotes: notes,
     downloadUrl,
@@ -639,6 +640,7 @@ export async function main(argv = process.argv.slice(2)) {
           sha256,
           signature,
           packageSizeBytes,
+          minimumSupportedVersion: process.env.ORRBIT_MIN_SUPPORTED_VERSION || "0.1.0",
         }),
         privateKey,
       );
