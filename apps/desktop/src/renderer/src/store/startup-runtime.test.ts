@@ -20,6 +20,7 @@ const bootstrap: InstanceBootstrapDTO = {
 };
 const user = { id: "user", onboardingVersion: 1 } as UserDTO;
 const connection: InstanceConnectionSettings = {
+  schemaVersion: 2,
   activeInstanceId: "default",
   instances: [
     {
@@ -29,6 +30,7 @@ const connection: InstanceConnectionSettings = {
       instanceName: "Orrbit",
       // Reproduces the stale packaged-profile metadata that caused remote retry loops.
       isLocal: true,
+      origin: "default",
       lastConnectedAt: null,
     },
   ],
@@ -119,4 +121,36 @@ test("a remote instance with stale isLocal metadata never enters the 42-second r
     ),
     true,
   );
+});
+
+test("a legacy loopback instance gets one probe and a real error, never the localhost retry loop", async () => {
+  // Regression for the 0.1.4 desktop failure: a localhost instance persisted
+  // by an old profile must not trigger LOCAL_WAIT_ATTEMPTS retries ending in a
+  // generic STARTUP_STAGE_TIMEOUT.
+  diagnostics.length = 0;
+  restoredSession = null;
+  connection.activeInstanceId = "legacy-local";
+  connection.instances = [
+    {
+      id: "legacy-local",
+      baseUrl: "http://localhost:4000",
+      apiBaseUrl: "http://localhost:4000/api",
+      instanceName: null,
+      isLocal: true,
+      origin: "legacy",
+      lastConnectedAt: null,
+    },
+  ];
+  let probes = 0;
+  globalThis.fetch = async () => {
+    probes += 1;
+    throw new TypeError("connection refused");
+  };
+
+  await useStartupStore.getState().initialize();
+
+  assert.equal(probes, 1, "no repeated localhost probes for a non-explicit local instance");
+  assert.equal(useStartupStore.getState().route, "unreachable");
+  assert.equal(useStartupStore.getState().failedStage, "checking_instance");
+  assert.notEqual(useStartupStore.getState().errorCode, "STARTUP_STAGE_TIMEOUT");
 });

@@ -348,16 +348,20 @@ export type DesktopUpdateEvent =
   | { type: "update-ready"; version: string }
   | { type: "prepare-install"; version: string };
 
+export type InstanceOrigin = "user" | "default" | "legacy";
+
 export interface SavedInstanceConnection {
   id: string;
   baseUrl: string;
   apiBaseUrl: string;
   instanceName: string | null;
   isLocal: boolean;
+  origin: InstanceOrigin;
   lastConnectedAt: string | null;
 }
 
 export interface InstanceConnectionSettings {
+  schemaVersion: 2;
   activeInstanceId: string | null;
   instances: SavedInstanceConnection[];
 }

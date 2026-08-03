@@ -2,72 +2,63 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { IpcMain } from "electron";
 import { app } from "electron";
+import { diagnosticLog } from "./diagnostics.js";
+import {
+  classifyInstanceHost,
+  DEFAULT_INSTANCE_CONNECTION_SETTINGS,
+  type InstanceConnectionSettings,
+  repairInstanceConnectionSettings,
+  type SavedInstanceConnection,
+} from "./instance-connection-core.js";
 import { INSTANCE_CONNECTION_CHANNELS } from "../ipc-channels.js";
 
-export interface SavedInstanceConnection {
-  id: string;
-  baseUrl: string;
-  apiBaseUrl: string;
-  instanceName: string | null;
-  isLocal: boolean;
-  lastConnectedAt: string | null;
-}
-
-export interface InstanceConnectionSettings {
-  activeInstanceId: string | null;
-  instances: SavedInstanceConnection[];
-}
-
-export const DEFAULT_INSTANCE_CONNECTION_SETTINGS: InstanceConnectionSettings = {
-  activeInstanceId: null,
-  instances: [],
-};
+export type {
+  InstanceConnectionSettings,
+  InstanceOrigin,
+  SavedInstanceConnection,
+} from "./instance-connection-core.js";
+export { DEFAULT_INSTANCE_CONNECTION_SETTINGS } from "./instance-connection-core.js";
 
 const SETTINGS_FILE = () => join(app.getPath("userData"), "instance-connection.json");
 let writeQueue = Promise.resolve();
 
-function asString(value: unknown): string {
-  return typeof value === "string" ? value.trim() : "";
-}
-
-function sanitizeInstance(value: unknown): SavedInstanceConnection | null {
-  if (!value || typeof value !== "object") return null;
-  const candidate = value as Partial<SavedInstanceConnection>;
-  const baseUrl = asString(candidate.baseUrl);
-  const apiBaseUrl = asString(candidate.apiBaseUrl);
-  const id = asString(candidate.id);
-  if (!id || !baseUrl || !apiBaseUrl) return null;
-  return {
-    id,
-    baseUrl,
-    apiBaseUrl,
-    instanceName: typeof candidate.instanceName === "string" ? candidate.instanceName : null,
-    isLocal: candidate.isLocal === true,
-    lastConnectedAt: typeof candidate.lastConnectedAt === "string" ? candidate.lastConnectedAt : null,
-  };
-}
-
-export function sanitizeInstanceConnectionSettings(value: unknown): InstanceConnectionSettings {
-  if (!value || typeof value !== "object") return { ...DEFAULT_INSTANCE_CONNECTION_SETTINGS };
-  const candidate = value as Partial<InstanceConnectionSettings>;
-  const instances = Array.isArray(candidate.instances)
-    ? candidate.instances.map(sanitizeInstance).filter((item): item is SavedInstanceConnection => item !== null)
-    : [];
-  const activeInstanceId = asString(candidate.activeInstanceId) || null;
-  return {
-    activeInstanceId: activeInstanceId && instances.some((item) => item.id === activeInstanceId)
-      ? activeInstanceId
-      : instances[0]?.id ?? null,
-    instances,
-  };
+async function preserveUnreadableFile(suffix: string, contents: string): Promise<void> {
+  try {
+    await writeFile(`${SETTINGS_FILE()}.${suffix}`, contents, { encoding: "utf8", mode: 0o600 });
+  } catch {
+    // Best effort: the backup must never block startup.
+  }
 }
 
 export async function readInstanceConnectionSettings(): Promise<InstanceConnectionSettings> {
+  let text: string;
   try {
-    return sanitizeInstanceConnectionSettings(JSON.parse(await readFile(SETTINGS_FILE(), "utf8")));
+    text = await readFile(SETTINGS_FILE(), "utf8");
   } catch {
     return { ...DEFAULT_INSTANCE_CONNECTION_SETTINGS };
   }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    // Keep the corrupt payload for diagnostics instead of silently erasing it.
+    await preserveUnreadableFile("corrupt", text);
+    diagnosticLog("warn", "instance-config-corrupt", { packaged: app.isPackaged });
+    return { ...DEFAULT_INSTANCE_CONNECTION_SETTINGS };
+  }
+
+  const { settings, repairs, upgraded } = repairInstanceConnectionSettings(parsed, app.isPackaged);
+  if (repairs.length > 0 || upgraded) {
+    await preserveUnreadableFile("backup", text);
+    await queueWrite(settings);
+    diagnosticLog("info", "instance-config-repaired", {
+      packaged: app.isPackaged,
+      upgraded,
+      repairs,
+    });
+  }
+  return settings;
 }
 
 async function persist(settings: InstanceConnectionSettings): Promise<void> {
@@ -82,16 +73,39 @@ async function persist(settings: InstanceConnectionSettings): Promise<void> {
 }
 
 function queueWrite(settings: InstanceConnectionSettings): Promise<void> {
-  writeQueue = writeQueue.then(() => persist(settings), () => persist(settings));
+  writeQueue = writeQueue.then(
+    () => persist(settings),
+    () => persist(settings),
+  );
   return writeQueue;
 }
 
+function sanitizeSettingsInput(value: unknown): InstanceConnectionSettings {
+  return repairInstanceConnectionSettings(value, app.isPackaged).settings;
+}
+
+function activeSummary(settings: InstanceConnectionSettings): Record<string, unknown> {
+  const active = settings.instances.find((item) => item.id === settings.activeInstanceId) ?? null;
+  return {
+    packaged: app.isPackaged,
+    schemaVersion: settings.schemaVersion,
+    instanceCount: settings.instances.length,
+    activeOrigin: active?.origin ?? null,
+    activeHostKind: active ? classifyInstanceHost(active.baseUrl) : null,
+    activeHostname: active ? new URL(active.baseUrl).hostname : null,
+  };
+}
+
 export function registerInstanceConnectionHandlers(ipcMain: IpcMain): void {
-  ipcMain.handle(INSTANCE_CONNECTION_CHANNELS.GET, () => readInstanceConnectionSettings());
+  ipcMain.handle(INSTANCE_CONNECTION_CHANNELS.GET, async () => {
+    const settings = await readInstanceConnectionSettings();
+    diagnosticLog("info", "instance-config-loaded", activeSummary(settings));
+    return settings;
+  });
   ipcMain.handle(
     INSTANCE_CONNECTION_CHANNELS.SET,
     async (_event, next: InstanceConnectionSettings) => {
-      const sanitized = sanitizeInstanceConnectionSettings(next);
+      const sanitized = sanitizeSettingsInput(next);
       await queueWrite(sanitized);
       return sanitized;
     },
@@ -100,7 +114,7 @@ export function registerInstanceConnectionHandlers(ipcMain: IpcMain): void {
     INSTANCE_CONNECTION_CHANNELS.SET_ACTIVE,
     async (_event, instanceId: string | null) => {
       const current = await readInstanceConnectionSettings();
-      const next = sanitizeInstanceConnectionSettings({
+      const next = sanitizeSettingsInput({
         ...current,
         activeInstanceId: instanceId,
       });
@@ -111,16 +125,21 @@ export function registerInstanceConnectionHandlers(ipcMain: IpcMain): void {
   ipcMain.handle(
     INSTANCE_CONNECTION_CHANNELS.ADD,
     async (_event, instance: SavedInstanceConnection) => {
-      const sanitized = sanitizeInstance(instance);
-      if (!sanitized) return readInstanceConnectionSettings();
       const current = await readInstanceConnectionSettings();
-      const instances = [
-        sanitized,
-        ...current.instances.filter((item) => item.id !== sanitized.id),
-      ];
-      const next = sanitizeInstanceConnectionSettings({
-        activeInstanceId: sanitized.id,
-        instances,
+      const incoming = repairInstanceConnectionSettings(
+        { activeInstanceId: instance?.id ?? null, instances: [instance] },
+        app.isPackaged,
+      );
+      if (incoming.settings.instances.length === 0) return current;
+      const existing = current.instances.find((item) => item.id === instance?.id) ?? null;
+      const next = sanitizeSettingsInput({
+        activeInstanceId: instance?.id ?? null,
+        instances: [
+          // Instances added over IPC come from explicit user flows; keep a
+          // previously recorded origin when the entry is only being refreshed.
+          { ...instance, origin: existing?.origin ?? instance?.origin ?? "user" },
+          ...current.instances.filter((item) => item.id !== instance?.id),
+        ],
       });
       await queueWrite(next);
       return next;
@@ -129,8 +148,11 @@ export function registerInstanceConnectionHandlers(ipcMain: IpcMain): void {
   ipcMain.handle(INSTANCE_CONNECTION_CHANNELS.REMOVE, async (_event, instanceId: string) => {
     const current = await readInstanceConnectionSettings();
     const instances = current.instances.filter((item) => item.id !== instanceId);
-    const next = sanitizeInstanceConnectionSettings({
-      activeInstanceId: current.activeInstanceId === instanceId ? instances[0]?.id ?? null : current.activeInstanceId,
+    const next = sanitizeSettingsInput({
+      activeInstanceId:
+        current.activeInstanceId === instanceId
+          ? (instances[0]?.id ?? null)
+          : current.activeInstanceId,
       instances,
     });
     await queueWrite(next);

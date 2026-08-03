@@ -10,6 +10,7 @@ import { config, setRuntimeEndpoints } from "../lib/config.js";
 import {
   localDiscoveryCandidates,
   isLocalInstanceAddress,
+  isLoopbackInstanceAddress,
   normalizeInstanceAddress,
   probeInstance,
   type InstanceProbeResult,
@@ -169,20 +170,24 @@ async function migrateDefaultConnectionIfNeeded(
   if (settings.instances.length > 0) return settings;
   const parsed = normalizeInstanceAddress(config.defaultApiUrl);
   if (!parsed) return settings;
+  // A production build must never adopt a loopback default silently — a
+  // misbuilt bundle falls through to the connect screen instead.
+  if (import.meta.env.PROD && isLoopbackInstanceAddress(parsed.baseUrl)) return settings;
   const migrated: SavedInstanceConnection = {
     id: config.defaultApiUrl,
     baseUrl: parsed.baseUrl,
     apiBaseUrl: parsed.apiBaseUrl,
     instanceName: null,
     isLocal: isLocalInstanceAddress(parsed.baseUrl),
+    origin: "default",
     lastConnectedAt: null,
   };
-  const next = {
+  const next: InstanceConnectionSettings = {
+    schemaVersion: 2,
     activeInstanceId: migrated.id,
     instances: [migrated],
   };
-  await window.orrbit.instance.setConnection(next);
-  return next;
+  return window.orrbit.instance.setConnection(next);
 }
 
 function mapProbeFailure(result: Extract<InstanceProbeResult, { ok: false }>): StartupPhase {
@@ -245,7 +250,9 @@ export const useStartupStore = create<StartupState>((set, get) => {
     setRuntimeEndpoints(active.baseUrl);
     const destinationHostname = hostnameOf(active.baseUrl);
     const local = isLocalInstanceAddress(active.baseUrl);
-    const attempts = local ? LOCAL_WAIT_ATTEMPTS : 1;
+    // Only wait for a local instance to boot when the user explicitly chose
+    // it; a migrated or legacy entry gets one probe and a real error screen.
+    const attempts = local && active.origin === "user" ? LOCAL_WAIT_ATTEMPTS : 1;
     const deadline = Date.now() + STARTUP_DEADLINE_MS;
     let lastFailure: Extract<InstanceProbeResult, { ok: false }> | null = null;
 
@@ -531,6 +538,7 @@ export const useStartupStore = create<StartupState>((set, get) => {
         apiBaseUrl: parsed.apiBaseUrl,
         instanceName: probe.bootstrap.instanceName,
         isLocal: isLocalInstanceAddress(parsed.baseUrl),
+        origin: "user",
         lastConnectedAt: new Date().toISOString(),
       };
 

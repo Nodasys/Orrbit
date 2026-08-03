@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { InstanceBootstrapDTO } from "@orrbit/shared";
 import { resolveDeepLinkRoute } from "../lib/startup-routing.js";
-import { isLocalInstanceAddress } from "../lib/instance-probe.js";
+import { isLocalInstanceAddress, isLoopbackInstanceAddress } from "../lib/instance-probe.js";
 
 const bootstrap: InstanceBootstrapDTO = {
   product: "orrbit",
@@ -48,4 +48,13 @@ test("derives retry locality from the URL instead of stale profile metadata", ()
   assert.equal(isLocalInstanceAddress("http://localhost:4000"), true);
   assert.equal(isLocalInstanceAddress("http://orrbit.local:4000"), true);
   assert.equal(isLocalInstanceAddress("http://192.168.1.20:4000"), true);
+});
+
+test("loopback detection separates localhost from LAN self-hosting", () => {
+  assert.equal(isLoopbackInstanceAddress("http://localhost:4000"), true);
+  assert.equal(isLoopbackInstanceAddress("http://127.0.0.1:4000"), true);
+  assert.equal(isLoopbackInstanceAddress("http://[::1]:4000"), true);
+  assert.equal(isLoopbackInstanceAddress("http://192.168.1.20:4000"), false);
+  assert.equal(isLoopbackInstanceAddress("https://vmi3475237.contaboserver.net"), false);
+  assert.equal(isLoopbackInstanceAddress("not a url"), false);
 });
