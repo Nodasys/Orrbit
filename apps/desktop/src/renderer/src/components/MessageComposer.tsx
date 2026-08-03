@@ -124,6 +124,21 @@ export function MessageComposer({
     void api.getComposerCapabilities().then((r) => setCapabilities(r.capabilities));
   }, []);
 
+  const stopTyping = () => {
+    if (typingRef.current) {
+      typingRef.current = false;
+      if (threadRootMessageId) {
+        socketManager.threadTypingStop(channelId, threadRootMessageId);
+      } else {
+        socketManager.typingStop(channelId);
+      }
+    }
+    if (stopTimer.current) {
+      clearTimeout(stopTimer.current);
+      stopTimer.current = null;
+    }
+  };
+
   useEffect(() => {
     setValue("");
     setScheduleFor(null);
@@ -292,20 +307,6 @@ export function MessageComposer({
     stopTimer.current = setTimeout(stopTyping, 2500);
   };
 
-  const stopTyping = () => {
-    if (typingRef.current) {
-      typingRef.current = false;
-      if (threadRootMessageId) {
-        socketManager.threadTypingStop(channelId, threadRootMessageId);
-      } else {
-        socketManager.typingStop(channelId);
-      }
-    }
-    if (stopTimer.current) {
-      clearTimeout(stopTimer.current);
-      stopTimer.current = null;
-    }
-  };
 
   const submit = (payload: {
     content: string;

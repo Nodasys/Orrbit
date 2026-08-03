@@ -13,7 +13,7 @@ import {
   type WorkspaceInviteDTO,
   type WorkspaceMemberDTO,
 } from "@orrbit/shared";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
@@ -943,7 +943,7 @@ function RolesSection() {
     try {
       const list = await api.listWorkspaceRoles(workspaceId);
       setCustomRoles(list);
-      if (list.length > 0 && !selectedRoleId) {
+      if (list.length > 0 && !selectedRoleId && list[0]?.id) {
         setSelectedRoleId(list[0].id);
       }
     } catch {
@@ -1022,6 +1022,7 @@ function RolesSection() {
       const created = await api.createWorkspaceRole(workspaceId, {
         name: "New Role",
         color: "#8b5cf6",
+        sortOrder: customRoles.length + 1,
         permissions: { "send.messages": true, "view.channels": true },
       });
       setCustomRoles((prev) => [...prev, created]);
@@ -1368,8 +1369,10 @@ function RolesSection() {
         description={t("workspaceSettings.deleteRoleConfirm")}
         confirmLabel={t("workspaceSettings.deleteRole")}
         destructive
-        onClose={() => setDeletePendingId(null)}
-        onConfirm={() => deletePendingId && void handleDeleteRole(deletePendingId)}
+        onClose={() => { setDeletePendingId(null); }}
+        onConfirm={() => {
+          if (deletePendingId) void handleDeleteRole(deletePendingId);
+        }}
       />
     </div>
   );

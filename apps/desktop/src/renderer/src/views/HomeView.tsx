@@ -180,7 +180,7 @@ export function HomeView() {
 
   const userName = currentUser?.displayName || currentUser?.username || "User";
   const userHandle = currentUser?.username ? `@${currentUser.username}` : "";
-  const userPresence = visibleDmPresence(currentUser?.presenceStatus ?? null) ?? "online";
+  const userPresence = "online";
 
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-bg-panel">
@@ -857,14 +857,14 @@ export function HomeView() {
                     )}
                   >
                     <div className="flex items-center justify-between gap-1">
-                      <span className="truncate text-xs font-semibold text-content">
-                        {item.title}
+                      <span className="truncate text-xs font-semibold capitalize text-content">
+                        {item.type.replace(/_/g, " ")}
                       </span>
                       <span className="shrink-0 text-[10px] text-content-faint">
                         {formatRelativeTime(item.createdAt)}
                       </span>
                     </div>
-                    <p className="line-clamp-2 text-[11px] text-content-muted">{item.body}</p>
+                    <p className="line-clamp-2 text-[11px] text-content-muted">{item.preview ?? item.type}</p>
                   </button>
                 ))}
               </div>

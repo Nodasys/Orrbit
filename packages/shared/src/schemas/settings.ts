@@ -142,19 +142,20 @@ export const addWorkspaceMemberSchema = z
   })
   .strict();
 
-export const updateWorkspaceMemberSchema = z
-  .object({
-    role: z.enum(WORKSPACE_ROLES).optional(),
-    customRoleId: z.string().uuid().nullable().optional(),
-  })
-  .strict()
-  .refine((value) => Object.keys(value).length > 0, "No member changes provided");
-
 export const permissionDocumentSchema = z
   .record(z.boolean())
   .refine((value) => Object.keys(value).length <= 100, {
     message: "A role can define at most 100 permissions",
   });
+
+export const updateWorkspaceMemberSchema = z
+  .object({
+    role: z.enum(WORKSPACE_ROLES).optional(),
+    customRoleId: z.string().uuid().nullable().optional(),
+    customPermissions: permissionDocumentSchema.nullable().optional(),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, "No member changes provided");
 
 export const createWorkspaceRoleSchema = z
   .object({

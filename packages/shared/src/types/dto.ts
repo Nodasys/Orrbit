@@ -85,6 +85,7 @@ export interface WorkspaceMemberDTO {
   id: string;
   role: WorkspaceRoleName;
   customRoleId: string | null;
+  customPermissions?: Record<string, boolean> | null;
   user: UserDTO;
   workspaceDisplayName: string | null;
   presenceStatus: DisplayPresenceStatus;

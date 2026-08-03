@@ -74,6 +74,12 @@ export function VoiceRecorder({
   const previewAudioRef = useRef<HTMLAudioElement | null>(null);
   const levels = useLiveLevels(liveStream, recording);
 
+  const stopTracks = () => {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    setLiveStream(null);
+  };
+
   useEffect(() => {
     return () => {
       stopTracks();
@@ -81,12 +87,6 @@ export function VoiceRecorder({
       if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
   }, [previewUrl, stopTracks]);
-
-  const stopTracks = () => {
-    streamRef.current?.getTracks().forEach((track) => track.stop());
-    streamRef.current = null;
-    setLiveStream(null);
-  };
 
   const start = async () => {
     if (disabled || recording) return;

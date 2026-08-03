@@ -115,6 +115,17 @@ export function DmComposer({
     setValue(draft?.content ?? "");
   }, [draft?.content]);
 
+  const stopTyping = () => {
+    if (typingRef.current) {
+      typingRef.current = false;
+      typingStop(conversationId);
+    }
+    if (stopTimer.current) {
+      clearTimeout(stopTimer.current);
+      stopTimer.current = null;
+    }
+  };
+
   useEffect(() => {
     return () => stopTyping();
   }, [stopTyping]);
@@ -234,16 +245,6 @@ export function DmComposer({
     stopTimer.current = setTimeout(stopTyping, 2500);
   };
 
-  const stopTyping = () => {
-    if (typingRef.current) {
-      typingRef.current = false;
-      typingStop(conversationId);
-    }
-    if (stopTimer.current) {
-      clearTimeout(stopTimer.current);
-      stopTimer.current = null;
-    }
-  };
 
   const submit = () => {
     const content = applySpoilerRanges(value, spoilerRanges).trim();
