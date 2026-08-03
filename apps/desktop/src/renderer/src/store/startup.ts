@@ -542,6 +542,9 @@ export const useStartupStore = create<StartupState>((set, get) => {
         lastConnectedAt: new Date().toISOString(),
       };
 
+      await import("../lib/voice-session-manager.js").then(({ voiceSessionManager }) =>
+        voiceSessionManager.disconnect(),
+      );
       await window.orrbit.session.clear();
       api.setTokens(null);
       useAuthStore.setState({
@@ -621,6 +624,9 @@ export const useStartupStore = create<StartupState>((set, get) => {
 
     async useAnotherInstance() {
       startupCoordinator.cancel("instance_switch");
+      await import("../lib/voice-session-manager.js").then(({ voiceSessionManager }) =>
+        voiceSessionManager.disconnect(),
+      );
       await window.orrbit.session.clear();
       api.setTokens(null);
       useAuthStore.setState({

@@ -28,6 +28,7 @@ import {
 } from "../lib/preferences.js";
 import { type SocketState, socketManager } from "../lib/socket.js";
 import { isThemeId } from "../lib/themes.js";
+import { voiceSessionManager } from "../lib/voice-session-manager.js";
 import { useAuthStore } from "./auth.js";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
@@ -225,6 +226,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           : withCoalescedAppearance(saved);
       applyMachine(machine);
       set({ machine, saveState: "saved" });
+      await voiceSessionManager.applySettings(machine);
       return true;
     } catch (error) {
       if (previous.appearance) persistAppearanceLocal(previous.appearance);

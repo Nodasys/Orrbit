@@ -65,6 +65,7 @@ test("diagnostic reports remove credentials, private content, email, and home pa
       messages: { content: "private message", drafts: ["hidden"] },
       update: { email: "person@example.com" },
       resourcePolicy: {},
+      voice: {},
     },
     [{ message: "token=abc", body: "notification text" }],
     { id: "safe-id", now: diagnostics.generatedAt },

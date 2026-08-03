@@ -21,7 +21,8 @@ export type BorderIntensity = "subtle" | "normal" | "strong";
 export type ColorBlindFilter = "none" | "protanopia" | "deuteranopia" | "tritanopia";
 export type DateFormat = "mdy" | "dmy" | "ymd";
 export type TimeFormat = "12h" | "24h";
-export type VideoQuality = "auto" | "720p" | "1080p";
+export type VideoQuality = "data-saver" | "auto" | "720p" | "1080p";
+export type ScreenShareQuality = "smooth" | "balanced" | "text" | "high";
 export type CloseBehavior = "tray" | "taskbar" | "quit" | "ask";
 export type NotificationPrivacy = "preview" | "sender" | "generic";
 export type ManualPresence = "online" | "away" | "do_not_disturb" | "invisible";
@@ -105,9 +106,14 @@ export interface MachineSettings {
   echoCancellation: boolean;
   autoGainControl: boolean;
   pushToTalk: boolean;
+  pushToTalkAccelerator: string;
+  pushToTalkReleaseDelayMs: number;
   voiceActivityDetection: boolean;
+  automaticSensitivity: boolean;
+  voiceActivitySensitivity: number;
   backgroundBlur: boolean;
   videoQuality: VideoQuality;
+  screenShareQuality: ScreenShareQuality;
   hardwareAcceleration: boolean;
   developerMode: boolean;
   masterSoundEnabled: boolean;
@@ -245,6 +251,7 @@ export interface DiagnosticReport {
     messages: Record<string, unknown>;
     update: Record<string, unknown>;
     resourcePolicy: Record<string, unknown>;
+    voice: Record<string, unknown>;
   };
   recentLogs: Array<Record<string, unknown>>;
 }

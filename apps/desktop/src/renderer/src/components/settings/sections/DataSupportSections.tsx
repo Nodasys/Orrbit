@@ -21,6 +21,7 @@ import { type ConnectionSnapshot, connectionManager } from "../../../lib/connect
 import { featureReason, isFeatureEnabled } from "../../../lib/feature-flags.js";
 import { offlineAccountId } from "../../../lib/offline-account.js";
 import { outbox } from "../../../lib/outbox.js";
+import { voiceSessionManager } from "../../../lib/voice-session-manager.js";
 import {
   detectHostingMode,
   hostingResponsibilityCopy,
@@ -524,6 +525,7 @@ export function DiagnosticsSection() {
         }
       : {},
     resourcePolicy: policy,
+    voice: voiceSessionManager.getDiagnostics(),
   });
 
   const runConnectionTest = async () => {

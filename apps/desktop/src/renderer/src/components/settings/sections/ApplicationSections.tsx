@@ -1,9 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { GlobalShortcutStatus } from "../../../../../preload/bridge-types.js";
 import { useDataSaver } from "../../../hooks/useDataSaver.js";
 import { config } from "../../../lib/config.js";
-import { featureReason, isFeatureEnabled } from "../../../lib/feature-flags.js";
 import { playTestSound } from "../../../lib/sound.js";
 import { SAFE_ACCENT_OPTIONS } from "../../../lib/themes.js";
 import { useAppActivityStore } from "../../../store/app-activity.js";
@@ -747,27 +746,328 @@ export function DevicesSection() {
 
 export function VoiceVideoSection() {
   const { t } = useTranslation();
-  const calls = isFeatureEnabled("voiceCalls") || isFeatureEnabled("videoCalls");
+  const machine = useSettingsStore((state) => state.machine);
+  const updateMachine = useSettingsStore((state) => state.updateMachine);
+  const saveState = useSettingsStore((state) => state.saveState);
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  const [micLevel, setMicLevel] = useState(0);
+  const [testingMic, setTestingMic] = useState(false);
+  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
+  const [mediaError, setMediaError] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const micTestCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    const refresh = () => void navigator.mediaDevices.enumerateDevices().then(setDevices);
+    refresh();
+    navigator.mediaDevices.addEventListener("devicechange", refresh);
+    return () => navigator.mediaDevices.removeEventListener("devicechange", refresh);
+  }, []);
+
+  useEffect(() => {
+    if (videoRef.current) videoRef.current.srcObject = cameraStream;
+    return () => cameraStream?.getTracks().forEach((track) => track.stop());
+  }, [cameraStream]);
+
+  useEffect(
+    () => () => {
+      micTestCleanupRef.current?.();
+      micTestCleanupRef.current = null;
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!machine || devices.length === 0) return;
+    const patch: Partial<typeof machine> = {};
+    const missing = (kind: MediaDeviceKind, id: string | null) => {
+      const candidates = devices.filter((device) => device.kind === kind && device.deviceId);
+      return Boolean(
+        id && candidates.length > 0 && !candidates.some((device) => device.deviceId === id),
+      );
+    };
+    if (missing("audioinput", machine.inputDeviceId)) patch.inputDeviceId = null;
+    if (missing("audiooutput", machine.outputDeviceId)) patch.outputDeviceId = null;
+    if (missing("videoinput", machine.videoDeviceId)) patch.videoDeviceId = null;
+    if (Object.keys(patch).length > 0) void updateMachine(patch);
+  }, [devices, machine, updateMachine]);
+
+  if (!machine) return null;
+  const shortcutConflict =
+    machine.pushToTalk &&
+    machine.pushToTalkAccelerator.trim().toLowerCase() ===
+      machine.globalShortcutAccelerator.trim().toLowerCase();
+  const options = (kind: MediaDeviceKind) => [
+    { value: "", label: "System default" },
+    ...devices
+      .filter((device) => device.kind === kind)
+      .map((device, index) => ({
+        value: device.deviceId,
+        label: device.label || `${kind} ${index + 1}`,
+      })),
+  ];
+
+  const testMicrophone = async () => {
+    if (testingMic) return;
+    setMediaError(null);
+    setTestingMic(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          deviceId: machine.inputDeviceId ? { exact: machine.inputDeviceId } : undefined,
+          echoCancellation: machine.echoCancellation,
+          noiseSuppression: machine.noiseSuppression,
+          autoGainControl: machine.autoGainControl,
+        },
+      });
+      const context = new AudioContext();
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 256;
+      context.createMediaStreamSource(stream).connect(analyser);
+      const samples = new Uint8Array(analyser.frequencyBinCount);
+      const started = Date.now();
+      let timer = 0;
+      const stop = () => {
+        window.clearInterval(timer);
+        stream.getTracks().forEach((track) => track.stop());
+        void context.close();
+        micTestCleanupRef.current = null;
+      };
+      micTestCleanupRef.current = stop;
+      timer = window.setInterval(() => {
+        analyser.getByteFrequencyData(samples);
+        setMicLevel(Math.min(1, Math.max(...samples) / 180));
+        if (Date.now() - started > 8_000) {
+          stop();
+          setMicLevel(0);
+          setTestingMic(false);
+        }
+      }, 60);
+    } catch (error) {
+      setTestingMic(false);
+      setMediaError(error instanceof Error ? error.message : "Microphone test failed");
+    }
+  };
+
+  const testOutput = async () => {
+    const context = new AudioContext();
+    const withSink = context as AudioContext & { setSinkId?: (id: string) => Promise<void> };
+    if (machine.outputDeviceId && withSink.setSinkId)
+      await withSink.setSinkId(machine.outputDeviceId);
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    gain.gain.value = machine.outputVolume * 0.15;
+    oscillator.connect(gain).connect(context.destination);
+    oscillator.frequency.value = 440;
+    oscillator.start();
+    oscillator.stop(context.currentTime + 0.45);
+    oscillator.addEventListener("ended", () => void context.close(), { once: true });
+  };
+
+  const toggleCameraTest = async () => {
+    if (cameraStream) {
+      cameraStream.getTracks().forEach((track) => track.stop());
+      setCameraStream(null);
+      return;
+    }
+    try {
+      setCameraStream(
+        await navigator.mediaDevices.getUserMedia({
+          video: { deviceId: machine.videoDeviceId ? { exact: machine.videoDeviceId } : undefined },
+        }),
+      );
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : "Camera test failed");
+    }
+  };
+
   return (
     <SettingsSection
       title={t("settings.nav.voiceVideo", { defaultValue: "Voice and video" })}
-      description="Call device preferences."
+      description="Device preferences and WebRTC processing. Tests capture media only while active."
+      action={<SaveFeedback state={saveState} />}
     >
-      {!calls ? (
-        <>
-          <ComingLaterRow label="Microphone" reason={featureReason("voiceCalls")} />
-          <ComingLaterRow label="Speaker" reason={featureReason("voiceCalls")} />
-          <ComingLaterRow label="Camera" reason={featureReason("videoCalls")} />
-          <ComingLaterRow
-            label="Call quality and processing"
-            reason={featureReason("voiceCalls")}
-          />
-        </>
-      ) : (
-        <p className="px-4 py-4 text-sm text-content-muted">
-          Voice and video settings will appear here.
+      <SelectRow
+        label="Microphone"
+        value={machine.inputDeviceId ?? ""}
+        options={options("audioinput")}
+        onChange={(inputDeviceId) => void updateMachine({ inputDeviceId: inputDeviceId || null })}
+      />
+      <SettingsRow label="Microphone test" description="Stops automatically after eight seconds.">
+        <div className="flex w-full items-center gap-3">
+          <Button
+            size="sm"
+            variant="subtle"
+            onClick={() => void testMicrophone()}
+            disabled={testingMic}
+          >
+            {testingMic ? "Listening…" : "Test"}
+          </Button>
+          <div
+            className="h-2 flex-1 overflow-hidden rounded-full bg-border"
+            role="meter"
+            aria-label="Microphone input level"
+            aria-valuenow={Math.round(micLevel * 100)}
+          >
+            <div
+              className="h-full bg-brand transition-[width]"
+              style={{ width: `${micLevel * 100}%` }}
+            />
+          </div>
+        </div>
+      </SettingsRow>
+      <SliderRow
+        label="Input volume"
+        value={machine.inputVolume}
+        min={0}
+        max={1}
+        step={0.05}
+        formatValue={(value) => `${Math.round(value * 100)}%`}
+        onChange={(inputVolume) => void updateMachine({ inputVolume })}
+      />
+      <SelectRow
+        label="Speaker"
+        value={machine.outputDeviceId ?? ""}
+        options={options("audiooutput")}
+        onChange={(outputDeviceId) =>
+          void updateMachine({ outputDeviceId: outputDeviceId || null })
+        }
+      />
+      <SliderRow
+        label="Output volume"
+        value={machine.outputVolume}
+        min={0}
+        max={1}
+        step={0.05}
+        formatValue={(value) => `${Math.round(value * 100)}%`}
+        onChange={(outputVolume) => void updateMachine({ outputVolume })}
+      />
+      <SettingsRow label="Output test">
+        <Button size="sm" variant="subtle" onClick={() => void testOutput()}>
+          Play tone
+        </Button>
+      </SettingsRow>
+      <SelectRow
+        label="Camera"
+        value={machine.videoDeviceId ?? ""}
+        options={options("videoinput")}
+        onChange={(videoDeviceId) => void updateMachine({ videoDeviceId: videoDeviceId || null })}
+      />
+      <SettingsRow label="Camera preview">
+        <div className="flex items-center gap-3">
+          {cameraStream && (
+            <video
+              ref={videoRef}
+              autoPlay
+              muted
+              playsInline
+              className="h-20 w-32 -scale-x-100 rounded-md bg-black object-cover"
+            />
+          )}
+          <Button size="sm" variant="subtle" onClick={() => void toggleCameraTest()}>
+            {cameraStream ? "Stop" : "Preview"}
+          </Button>
+        </div>
+      </SettingsRow>
+      <SelectRow
+        label="Camera quality"
+        value={machine.videoQuality}
+        options={[
+          { value: "data-saver", label: "Data saver (360p)" },
+          { value: "auto", label: "Automatic" },
+          { value: "720p", label: "Standard (720p)" },
+          { value: "1080p", label: "High quality (1080p)" },
+        ]}
+        onChange={(videoQuality) =>
+          void updateMachine({ videoQuality: videoQuality as typeof machine.videoQuality })
+        }
+      />
+      <SelectRow
+        label="Screen-share quality"
+        value={machine.screenShareQuality}
+        options={[
+          { value: "smooth", label: "Smooth" },
+          { value: "balanced", label: "Balanced" },
+          { value: "text", label: "Readable text" },
+          { value: "high", label: "High quality" },
+        ]}
+        onChange={(screenShareQuality) =>
+          void updateMachine({
+            screenShareQuality: screenShareQuality as typeof machine.screenShareQuality,
+          })
+        }
+      />
+      <ToggleRow
+        label="Echo cancellation"
+        checked={machine.echoCancellation}
+        onChange={(echoCancellation) => void updateMachine({ echoCancellation })}
+      />
+      <ToggleRow
+        label="Noise suppression"
+        checked={machine.noiseSuppression}
+        onChange={(noiseSuppression) => void updateMachine({ noiseSuppression })}
+      />
+      <ToggleRow
+        label="Automatic gain control"
+        checked={machine.autoGainControl}
+        onChange={(autoGainControl) => void updateMachine({ autoGainControl })}
+      />
+      <ToggleRow
+        label="Voice activity detection"
+        checked={machine.voiceActivityDetection}
+        onChange={(voiceActivityDetection) => void updateMachine({ voiceActivityDetection })}
+      />
+      <ToggleRow
+        label="Automatic sensitivity"
+        checked={machine.automaticSensitivity}
+        onChange={(automaticSensitivity) => void updateMachine({ automaticSensitivity })}
+      />
+      <SliderRow
+        label="Voice sensitivity"
+        disabled={machine.automaticSensitivity}
+        value={machine.voiceActivitySensitivity}
+        min={0}
+        max={1}
+        step={0.05}
+        formatValue={(value) => `${Math.round(value * 100)}%`}
+        onChange={(voiceActivitySensitivity) => void updateMachine({ voiceActivitySensitivity })}
+      />
+      <ToggleRow
+        label="Push to talk"
+        description="Hold the configured key while Orrbit is focused."
+        checked={machine.pushToTalk}
+        onChange={(pushToTalk) => void updateMachine({ pushToTalk })}
+      />
+      <TextFieldRow
+        label="Push-to-talk key"
+        value={machine.pushToTalkAccelerator}
+        disabled={!machine.pushToTalk}
+        onChange={(pushToTalkAccelerator) => void updateMachine({ pushToTalkAccelerator })}
+      />
+      <SliderRow
+        label="Release delay"
+        disabled={!machine.pushToTalk}
+        value={machine.pushToTalkReleaseDelayMs}
+        min={0}
+        max={2_000}
+        step={20}
+        formatValue={(value) => `${value} ms`}
+        onChange={(pushToTalkReleaseDelayMs) => void updateMachine({ pushToTalkReleaseDelayMs })}
+      />
+      {shortcutConflict && (
+        <p role="alert" className="px-4 text-xs text-danger-fg">
+          Push-to-talk must not use the same shortcut as the global Orrbit shortcut.
         </p>
       )}
+      {mediaError && (
+        <p role="alert" className="px-4 pb-4 text-xs text-danger-fg">
+          {mediaError}
+        </p>
+      )}
+      <p className="px-4 pb-4 text-[11px] leading-5 text-content-faint">
+        Voice and video are encrypted in transit and routed through the Orrbit media server.
+        End-to-end encryption and recording are not enabled.
+      </p>
     </SettingsSection>
   );
 }

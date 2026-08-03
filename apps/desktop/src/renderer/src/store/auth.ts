@@ -265,6 +265,9 @@ export const useAuthStore = create<AuthState>((set, get) => {
     },
 
     async logout(options) {
+      await import("../lib/voice-session-manager.js").then(({ voiceSessionManager }) =>
+        voiceSessionManager.disconnect(),
+      );
       const userId = get().user?.id ?? null;
       if (options?.eraseLocalData && userId) {
         await window.orrbit.offline.clearAccount(offlineAccountId(userId));

@@ -1369,7 +1369,9 @@ function RolesSection() {
         description={t("workspaceSettings.deleteRoleConfirm")}
         confirmLabel={t("workspaceSettings.deleteRole")}
         destructive
-        onClose={() => { setDeletePendingId(null); }}
+        onClose={() => {
+          setDeletePendingId(null);
+        }}
         onConfirm={() => {
           if (deletePendingId) void handleDeleteRole(deletePendingId);
         }}
@@ -1397,7 +1399,15 @@ function ChannelsSection() {
     const trimmed = name.trim();
     if (!trimmed) return;
     setCreating(true);
-    const input: CreateChannelInput = { name: trimmed, type: "public" };
+    const input: CreateChannelInput = {
+      name: trimmed,
+      type: "public",
+      kind: "TEXT",
+      position: 0,
+      voiceBitrate: 64_000,
+      videoEnabled: true,
+      screenShareEnabled: true,
+    };
     await createChannel(input);
     setName("");
     setCreating(false);

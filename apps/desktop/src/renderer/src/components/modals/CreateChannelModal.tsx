@@ -1,4 +1,4 @@
-import type { ChannelType } from "@orrbit/shared";
+import type { ChannelKind, ChannelType } from "@orrbit/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
@@ -13,6 +13,7 @@ export function CreateChannelModal({ open, onClose }: { open: boolean; onClose: 
   const [name, setName] = useState("");
   const [topic, setTopic] = useState("");
   const [type, setType] = useState<ChannelType>("public");
+  const [kind, setKind] = useState<ChannelKind>("TEXT");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -20,6 +21,7 @@ export function CreateChannelModal({ open, onClose }: { open: boolean; onClose: 
     setName("");
     setTopic("");
     setType("public");
+    setKind("TEXT");
     setError(null);
   };
 
@@ -40,6 +42,11 @@ export function CreateChannelModal({ open, onClose }: { open: boolean; onClose: 
       name: normalized,
       topic: topic.trim() || null,
       type,
+      kind,
+      position: 0,
+      voiceBitrate: 64_000,
+      videoEnabled: true,
+      screenShareEnabled: true,
     });
     setSubmitting(false);
     if (channel) handleClose();
@@ -63,6 +70,25 @@ export function CreateChannelModal({ open, onClose }: { open: boolean; onClose: 
       }
     >
       <div className="flex flex-col gap-4">
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Channel kind">
+          {(["TEXT", "VOICE"] as ChannelKind[]).map((option) => (
+            <button
+              key={option}
+              type="button"
+              role="radio"
+              aria-checked={kind === option}
+              onClick={() => setKind(option)}
+              className={cn(
+                "rounded-md border px-3 py-2 text-left text-sm",
+                kind === option
+                  ? "border-brand bg-selected text-selected-fg"
+                  : "border-border text-content-muted hover:border-content-faint",
+              )}
+            >
+              <span className="font-medium">{option === "TEXT" ? "# Text" : "◖ Voice"}</span>
+            </button>
+          ))}
+        </div>
         <Input
           id="channel-name"
           label={t("modals.createChannel.name")}
