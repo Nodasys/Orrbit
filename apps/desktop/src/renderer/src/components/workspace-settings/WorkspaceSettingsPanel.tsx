@@ -330,6 +330,60 @@ function OverviewSection() {
   );
 }
 
+const PERMISSION_GROUPS = [
+  {
+    titleKey: "workspaceSettings.categoryWorkspace",
+    items: [
+      { key: "manage.workspace", name: "Manage Workspace", desc: "Allows changing workspace name, icon, and visibility settings." },
+      { key: "manage.roles", name: "Manage Roles & Permissions", desc: "Allows creating, editing, and deleting custom roles and permissions." },
+      { key: "view.audit", name: "View Audit Log", desc: "Allows viewing administrative security logs and audit history." },
+      { key: "manage.gif.provider", name: "Manage Integrations", desc: "Configure GIF providers, bots, and workspace integrations." },
+    ],
+  },
+  {
+    titleKey: "workspaceSettings.categoryMembers",
+    items: [
+      { key: "manage.members", name: "Manage Members", desc: "Allows kicking members or updating member roles." },
+      { key: "create.invites", name: "Create Invites", desc: "Allows creating invite links to invite new members." },
+      { key: "manage.invites", name: "Manage & Revoke Invites", desc: "Allows viewing active invites and revoking existing invitation links." },
+    ],
+  },
+  {
+    titleKey: "workspaceSettings.categoryMessages",
+    items: [
+      { key: "manage.channels", name: "Manage Channels", desc: "Allows creating, editing, and deleting public or private channels." },
+      { key: "send.messages", name: "Send Messages", desc: "Allows sending text, emojis, and attachments in channels." },
+      { key: "view.channels", name: "View Channels", desc: "Allows viewing channel lists and reading public channels." },
+      { key: "read.message_history", name: "Read Message History", desc: "Allows reading past message history in channels." },
+      { key: "delete.messages", name: "Delete Messages", desc: "Allows deleting messages sent by any member." },
+      { key: "manage.messages", name: "Manage Messages", desc: "Allows pinning messages and managing message threads." },
+      { key: "upload.files", name: "Upload Files & Media", desc: "Allows uploading attachments, images, and files in chat." },
+      { key: "download.files", name: "Download Files", desc: "Allows downloading attachments shared by members." },
+      { key: "use.mentions", name: "Use Mentions (@everyone / @role)", desc: "Allows notifying all channel members or specific roles." },
+      { key: "create.threads", name: "Create Threads", desc: "Allows creating discussion threads on existing messages." },
+    ],
+  },
+  {
+    titleKey: "workspaceSettings.categoryMedia",
+    items: [
+      { key: "use.gifs", name: "Use GIFs & Emojis", desc: "Allows using built-in GIF search and custom workspace emojis." },
+      { key: "upload.gifs", name: "Upload Custom Emojis/GIFs", desc: "Allows uploading new custom emojis to the workspace." },
+      { key: "manage.gifs", name: "Manage Emojis/GIFs", desc: "Allows deleting or moderating custom emojis and GIFs." },
+    ],
+  },
+];
+
+const PRESET_ROLE_COLORS = [
+  "#8B5CF6", // Purple
+  "#EC4899", // Pink
+  "#EF4444", // Red
+  "#F59E0B", // Amber
+  "#10B981", // Emerald
+  "#06B6D4", // Cyan
+  "#3B82F6", // Blue
+  "#6366F1", // Indigo
+];
+
 function MembersSection() {
   const { t } = useTranslation();
   const workspaceId = useChatStore((s) => s.activeWorkspaceId);
@@ -338,26 +392,75 @@ function MembersSection() {
   );
   const removeWorkspaceMember = useChatStore((s) => s.removeWorkspaceMember);
   const [members, setMembers] = useState<WorkspaceMemberDTO[]>([]);
+  const [customRoles, setCustomRoles] = useState<import("@orrbit/shared").WorkspaceRoleDefinitionDTO[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
 
-  useEffect(() => {
+  // Member overrides modal state
+  const [overrideMember, setOverrideMember] = useState<WorkspaceMemberDTO | null>(null);
+  const [customPerms, setCustomPerms] = useState<Record<string, boolean>>({});
+  const [savingOverrides, setSavingOverrides] = useState(false);
+
+  const loadData = useCallback(async () => {
     if (!workspaceId) return;
     setLoading(true);
-    void api
-      .listWorkspaceMembers(workspaceId, { search: search || undefined, limit: 100 })
-      .then((page) => setMembers(page.members))
-      .catch((err) => setError(err instanceof Error ? err.message : t("common.error")))
-      .finally(() => setLoading(false));
+    try {
+      const [page, rolesList] = await Promise.all([
+        api.listWorkspaceMembers(workspaceId, { search: search || undefined, limit: 100 }),
+        api.listWorkspaceRoles(workspaceId).catch(() => []),
+      ]);
+      setMembers(page.members);
+      setCustomRoles(rolesList);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("common.error"));
+    } finally {
+      setLoading(false);
+    }
   }, [workspaceId, search, t]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
 
   const canManage = workspace ? roleAtLeast(workspace.role, "admin") : false;
 
+  const openOverrides = (member: WorkspaceMemberDTO) => {
+    setOverrideMember(member);
+    const existing = (member.customPermissions as Record<string, boolean>) || {};
+    setCustomPerms({ ...existing });
+  };
+
+  const setPermOverrideState = (permKey: string, state: "allow" | "deny" | "inherit") => {
+    setCustomPerms((prev) => {
+      const next = { ...prev };
+      if (state === "allow") next[permKey] = true;
+      else if (state === "deny") next[permKey] = false;
+      else delete next[permKey];
+      return next;
+    });
+  };
+
+  const saveMemberOverrides = async () => {
+    if (!workspaceId || !overrideMember) return;
+    setSavingOverrides(true);
+    try {
+      const updated = await api.updateWorkspaceMember(workspaceId, overrideMember.id, {
+        customPermissions: customPerms,
+      });
+      setMembers((list) => list.map((m) => (m.id === updated.id ? updated : m)));
+      setOverrideMember(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("common.error"));
+    } finally {
+      setSavingOverrides(false);
+    }
+  };
+
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-4">
+    <div className="mx-auto w-full max-w-3xl space-y-4">
       <div>
         <h3 className="text-base font-semibold text-content">{t("workspaceSettings.members")}</h3>
         <p className="mt-1 text-sm text-content-muted">
@@ -376,41 +479,168 @@ function MembersSection() {
       ) : members.length === 0 ? (
         <p className="text-sm text-content-muted">{t("workspaceSettings.noResults")}</p>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-border">
-          {members.map((member) => (
-            <div
-              key={member.id}
-              className="flex min-w-0 items-center justify-between gap-3 border-b border-border px-4 py-3 last:border-b-0"
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                <Avatar
-                  name={member.user.displayName}
-                  avatarUrl={member.user.avatarUrl}
-                  size={32}
-                />
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-content">
-                    {member.workspaceDisplayName ?? member.user.displayName}
-                  </p>
-                  <p className="truncate text-xs text-content-faint">
-                    {member.user.username ? `@${member.user.username}` : member.user.email}
+        <div className="overflow-hidden rounded-lg border border-border bg-bg-panel">
+          {members.map((member) => {
+            const hasOverrides = member.customPermissions && Object.keys(member.customPermissions).length > 0;
+            return (
+              <div
+                key={member.id}
+                className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 last:border-b-0"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <Avatar
+                    name={member.user.displayName}
+                    avatarUrl={member.user.avatarUrl}
+                    size={36}
+                  />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p className="truncate text-sm font-semibold text-content">
+                        {member.workspaceDisplayName ?? member.user.displayName}
+                      </p>
+                      <span className="rounded bg-brand/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand border border-brand/20">
+                        {member.role}
+                      </span>
+                    </div>
+                    <p className="truncate text-xs text-content-faint">
+                      {member.user.username ? `@${member.user.username}` : member.user.email}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {canManage && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => openOverrides(member)}
+                      className={cn(
+                        "text-xs border border-border/60",
+                        hasOverrides && "border-brand/40 bg-brand/10 text-brand font-medium",
+                      )}
+                    >
+                      {t("workspaceSettings.overridePermissions")}
+                      {hasOverrides && " (Active)"}
+                    </Button>
+                  )}
+
+                  {canManage && member.role !== "owner" && (
+                    <Button size="sm" variant="ghost" onClick={() => setPendingRemoveId(member.id)} className="text-danger hover:bg-danger/10">
+                      {t("workspaceSettings.removeMember")}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Member Custom Permissions Override Modal */}
+      {overrideMember && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-xl border border-border bg-bg-raised shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between border-b border-border px-5 py-4 bg-bg-panel">
+              <div className="flex items-center gap-3">
+                <Avatar name={overrideMember.user.displayName} avatarUrl={overrideMember.user.avatarUrl} size={36} />
+                <div>
+                  <h4 className="text-sm font-bold text-content">
+                    {t("workspaceSettings.memberOverrides")} — {overrideMember.user.displayName}
+                  </h4>
+                  <p className="text-xs text-content-muted">
+                    Set specific permission overrides for this member regardless of their role.
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="rounded bg-bg-hover px-2 py-0.5 text-xs capitalize text-content-muted">
-                  {member.role}
-                </span>
-                {canManage && member.role !== "owner" && (
-                  <Button size="sm" variant="ghost" onClick={() => setPendingRemoveId(member.id)}>
-                    {t("workspaceSettings.removeMember")}
-                  </Button>
-                )}
+              <button
+                type="button"
+                onClick={() => setOverrideMember(null)}
+                className="rounded-md p-1.5 text-content-faint hover:bg-bg-hover hover:text-content"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto p-5 space-y-5">
+              {PERMISSION_GROUPS.map((group) => (
+                <div key={group.titleKey} className="space-y-2">
+                  <h5 className="text-xs font-bold uppercase tracking-wider text-brand">
+                    {t(group.titleKey)}
+                  </h5>
+                  <div className="divide-y divide-border/60 rounded-lg border border-border bg-bg-panel">
+                    {group.items.map((perm) => {
+                      const val = customPerms[perm.key];
+                      const currentState = val === true ? "allow" : val === false ? "deny" : "inherit";
+                      return (
+                        <div key={perm.key} className="flex items-center justify-between gap-4 px-4 py-3">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-semibold text-content">{perm.name}</p>
+                            <p className="text-[11px] text-content-muted">{perm.desc}</p>
+                          </div>
+
+                          <div className="flex items-center gap-1 shrink-0 bg-bg-raised p-1 rounded-md border border-border/60">
+                            <button
+                              type="button"
+                              onClick={() => setPermOverrideState(perm.key, "allow")}
+                              className={cn(
+                                "px-2.5 py-1 text-[10px] font-bold uppercase rounded transition-colors",
+                                currentState === "allow"
+                                  ? "bg-emerald-500 text-white shadow-sm"
+                                  : "text-content-faint hover:text-content",
+                              )}
+                            >
+                              {t("workspaceSettings.allow")}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPermOverrideState(perm.key, "inherit")}
+                              className={cn(
+                                "px-2.5 py-1 text-[10px] font-bold uppercase rounded transition-colors",
+                                currentState === "inherit"
+                                  ? "bg-bg-hover text-content shadow-sm font-bold"
+                                  : "text-content-faint hover:text-content",
+                              )}
+                            >
+                              {t("workspaceSettings.inherit")}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPermOverrideState(perm.key, "deny")}
+                              className={cn(
+                                "px-2.5 py-1 text-[10px] font-bold uppercase rounded transition-colors",
+                                currentState === "deny"
+                                  ? "bg-rose-500 text-white shadow-sm"
+                                  : "text-content-faint hover:text-content",
+                              )}
+                            >
+                              {t("workspaceSettings.deny")}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-between border-t border-border px-5 py-3 bg-bg-panel">
+              <span className="text-xs text-content-faint">
+                {Object.keys(customPerms).length} custom override(s) active
+              </span>
+              <div className="flex gap-2">
+                <Button variant="ghost" size="sm" onClick={() => setOverrideMember(null)}>
+                  {t("common.cancel")}
+                </Button>
+                <Button size="sm" loading={savingOverrides} onClick={() => void saveMemberOverrides()}>
+                  {t("common.save")}
+                </Button>
               </div>
             </div>
-          ))}
+          </div>
         </div>
       )}
+
       <ConfirmDialog
         open={pendingRemoveId !== null}
         title={t("workspaceSettings.removeMember")}
@@ -584,42 +814,423 @@ function InvitationsSection() {
 
 function RolesSection() {
   const { t } = useTranslation();
-  const roles = useMemo(
-    () =>
-      (["owner", "admin", "member"] as const).map((role) => ({
-        role,
-        permissions: ROLE_PERMISSION_LIST[role],
-      })),
-    [],
+  const workspaceId = useChatStore((s) => s.activeWorkspaceId);
+  const workspace = useChatStore(
+    (s) => s.workspaces.find((item) => item.id === s.activeWorkspaceId) ?? null,
   );
+  const canManage = workspace ? roleAtLeast(workspace.role, "admin") : false;
 
-  const labelForPermission = (permission: string) => {
-    const entry = Object.entries(WORKSPACE_PERMISSIONS).find(([, value]) => value === permission);
-    return entry?.[0] ?? permission;
+  const [customRoles, setCustomRoles] = useState<import("@orrbit/shared").WorkspaceRoleDefinitionDTO[]>([]);
+  const [selectedRoleId, setSelectedRoleId] = useState<string>("custom_mod");
+  const [activeTab, setActiveTab] = useState<"display" | "permissions">("display");
+  const [permSearch, setPermSearch] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Active Role Form State
+  const [roleName, setRoleName] = useState("");
+  const [roleColor, setRoleColor] = useState("#8b5cf6");
+  const [permissions, setPermissions] = useState<Record<string, boolean>>({});
+  const [deletePendingId, setDeletePendingId] = useState<string | null>(null);
+
+  const fetchRoles = useCallback(async () => {
+    if (!workspaceId) return;
+    setLoading(true);
+    try {
+      const list = await api.listWorkspaceRoles(workspaceId);
+      setCustomRoles(list);
+      if (list.length > 0 && !selectedRoleId) {
+        setSelectedRoleId(list[0].id);
+      }
+    } catch {
+      /* ignore */
+    } finally {
+      setLoading(false);
+    }
+  }, [workspaceId, selectedRoleId]);
+
+  useEffect(() => {
+    void fetchRoles();
+  }, [fetchRoles]);
+
+  const allRolesList = useMemo(() => {
+    const defaultRoles: Array<{ id: string; name: string; color: string; isBuiltIn: boolean; memberCount?: number; permissions: Record<string, boolean> }> = [
+      {
+        id: "role_owner",
+        name: "Owner",
+        color: "#f59e0b",
+        isBuiltIn: true,
+        permissions: WORKSPACE_PERMISSIONS ? Object.values(WORKSPACE_PERMISSIONS).reduce((acc, p) => ({ ...acc, [p]: true }), {}) : {},
+      },
+      {
+        id: "role_admin",
+        name: "Admin",
+        color: "#ec4899",
+        isBuiltIn: true,
+        permissions: ROLE_PERMISSION_LIST.admin.reduce((acc, p) => ({ ...acc, [p]: true }), {}),
+      },
+      {
+        id: "role_member",
+        name: "Member",
+        color: "#6b7280",
+        isBuiltIn: true,
+        permissions: ROLE_PERMISSION_LIST.member.reduce((acc, p) => ({ ...acc, [p]: true }), {}),
+      },
+    ];
+
+    const custom = customRoles.map((r) => ({
+      id: r.id,
+      name: r.name,
+      color: r.color,
+      isBuiltIn: false,
+      memberCount: r.memberCount,
+      permissions: r.permissions || {},
+    }));
+
+    return [...defaultRoles, ...custom];
+  }, [customRoles]);
+
+  const activeRole = useMemo(() => {
+    return allRolesList.find((r) => r.id === selectedRoleId) ?? allRolesList[0];
+  }, [allRolesList, selectedRoleId]);
+
+  useEffect(() => {
+    if (activeRole) {
+      setRoleName(activeRole.name);
+      setRoleColor(activeRole.color);
+      setPermissions({ ...activeRole.permissions });
+    }
+  }, [activeRole]);
+
+  const handleCreateRole = async () => {
+    if (!workspaceId) return;
+    setCreating(true);
+    try {
+      const created = await api.createWorkspaceRole(workspaceId, {
+        name: "New Role",
+        color: "#8b5cf6",
+        permissions: { "send.messages": true, "view.channels": true },
+      });
+      setCustomRoles((prev) => [...prev, created]);
+      setSelectedRoleId(created.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("common.error"));
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleSaveRole = async () => {
+    if (!workspaceId || !activeRole || activeRole.isBuiltIn) return;
+    setSaving(true);
+    try {
+      const updated = await api.updateWorkspaceRole(workspaceId, activeRole.id, {
+        name: roleName.trim(),
+        color: roleColor,
+        permissions,
+      });
+      setCustomRoles((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("common.error"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteRole = async (roleId: string) => {
+    if (!workspaceId) return;
+    try {
+      await api.deleteWorkspaceRole(workspaceId, roleId);
+      setCustomRoles((prev) => prev.filter((r) => r.id !== roleId));
+      setSelectedRoleId("role_member");
+      setDeletePendingId(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("common.error"));
+    }
+  };
+
+  const togglePermission = (key: string) => {
+    if (activeRole?.isBuiltIn) return;
+    setPermissions((prev) => ({
+      ...prev,
+      [key]: !prev[key],
+    }));
   };
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-4">
-      <div>
-        <h3 className="text-base font-semibold text-content">
-          {t("workspaceSettings.rolesPermissions")}
-        </h3>
-        <p className="mt-1 text-sm text-content-muted">{t("workspaceSettings.rolesDescription")}</p>
+    <div className="mx-auto w-full max-w-4xl space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-base font-bold text-content">{t("workspaceSettings.rolesPermissions")}</h3>
+          <p className="mt-0.5 text-xs text-content-muted">{t("workspaceSettings.rolesDescription")}</p>
+        </div>
+        {canManage && (
+          <Button size="sm" loading={creating} onClick={() => void handleCreateRole()} className="bg-brand text-brand-fg">
+            + {t("workspaceSettings.createRole")}
+          </Button>
+        )}
       </div>
-      <div className="space-y-3">
-        {roles.map((item) => (
-          <div key={item.role} className="rounded-lg border border-border p-4">
-            <p className="text-sm font-semibold capitalize text-content">{item.role}</p>
-            <ul className="mt-2 grid gap-1 sm:grid-cols-2">
-              {item.permissions.map((permission) => (
-                <li key={permission} className="text-xs text-content-muted">
-                  {labelForPermission(permission)}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+
+      {error && <p className="text-xs text-danger">{error}</p>}
+
+      {/* Main Discord-style 2-Column Roles Inspector */}
+      <div className="grid grid-cols-1 md:grid-cols-[220px_1fr] gap-4 rounded-xl border border-border bg-bg-panel overflow-hidden shadow-sm">
+        {/* Left Roles List Sidebar */}
+        <div className="border-r border-border bg-bg-raised p-2 space-y-1">
+          <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-content-faint">
+            Roles ({allRolesList.length})
+          </p>
+          {allRolesList.map((role) => (
+            <button
+              type="button"
+              key={role.id}
+              onClick={() => setSelectedRoleId(role.id)}
+              className={cn(
+                "flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition-all",
+                selectedRoleId === role.id
+                  ? "bg-bg-hover text-content font-bold shadow-sm"
+                  : "text-content-muted hover:bg-bg-hover/60 hover:text-content",
+              )}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="h-3 w-3 shrink-0 rounded-full border border-black/20" style={{ backgroundColor: role.color }} />
+                <span className="truncate">{role.name}</span>
+              </div>
+
+              {role.isBuiltIn ? (
+                <span className="text-[9px] font-semibold text-content-faint uppercase bg-bg-panel px-1.5 py-0.5 rounded">
+                  System
+                </span>
+              ) : (
+                <span className="text-[10px] font-semibold text-content-faint">
+                  {role.memberCount ?? 0}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+
+        {/* Right Role Settings Inspector */}
+        <div className="flex flex-col min-w-0 p-4 md:p-6 space-y-5 bg-bg-panel">
+          {activeRole ? (
+            <>
+              {/* Header & Tabs */}
+              <div className="flex flex-wrap items-center justify-between border-b border-border pb-4 gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="h-5 w-5 rounded-full border border-black/20" style={{ backgroundColor: roleColor }} />
+                  <div>
+                    <h4 className="text-base font-bold text-content flex items-center gap-2">
+                      <span>{activeRole.name}</span>
+                      {activeRole.isBuiltIn && (
+                        <span className="text-[10px] font-semibold bg-bg-raised text-content-muted px-2 py-0.5 rounded border border-border">
+                          Built-in Role
+                        </span>
+                      )}
+                    </h4>
+                  </div>
+                </div>
+
+                {!activeRole.isBuiltIn && canManage && (
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setDeletePendingId(activeRole.id)}
+                      className="text-danger hover:bg-danger/10 text-xs"
+                    >
+                      {t("workspaceSettings.deleteRole")}
+                    </Button>
+                    <Button size="sm" loading={saving} onClick={() => void handleSaveRole()} className="bg-brand text-brand-fg text-xs">
+                      {t("common.save")}
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              {/* Inspector Sub-Tabs */}
+              <div className="flex items-center gap-2 border-b border-border/60 pb-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("display")}
+                  className={cn(
+                    "px-3 py-1 text-xs font-semibold rounded-md transition-colors",
+                    activeTab === "display"
+                      ? "bg-brand/15 text-brand"
+                      : "text-content-faint hover:text-content hover:bg-bg-hover",
+                  )}
+                >
+                  {t("workspaceSettings.displayTab")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("permissions")}
+                  className={cn(
+                    "px-3 py-1 text-xs font-semibold rounded-md transition-colors",
+                    activeTab === "permissions"
+                      ? "bg-brand/15 text-brand"
+                      : "text-content-faint hover:text-content hover:bg-bg-hover",
+                  )}
+                >
+                  {t("workspaceSettings.permissionsTab")}
+                </button>
+              </div>
+
+              {/* Tab 1: Display & Style */}
+              {activeTab === "display" && (
+                <div className="space-y-4 max-w-lg">
+                  <div>
+                    <label className="text-xs font-medium text-content-muted mb-1.5 block">
+                      {t("workspaceSettings.roleName")}
+                    </label>
+                    <input
+                      type="text"
+                      disabled={activeRole.isBuiltIn}
+                      value={roleName}
+                      onChange={(e) => setRoleName(e.target.value)}
+                      className={cn(fieldClass, "h-9 text-sm")}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-medium text-content-muted mb-1.5 block">
+                      {t("workspaceSettings.roleColor")}
+                    </label>
+                    <div className="flex flex-wrap items-center gap-2 mb-2">
+                      {PRESET_ROLE_COLORS.map((color) => (
+                        <button
+                          type="button"
+                          key={color}
+                          disabled={activeRole.isBuiltIn}
+                          onClick={() => setRoleColor(color)}
+                          className={cn(
+                            "h-7 w-7 rounded-full border transition-transform hover:scale-110",
+                            roleColor === color ? "ring-2 ring-brand ring-offset-2 ring-offset-bg-panel scale-110" : "border-black/20",
+                          )}
+                          style={{ backgroundColor: color }}
+                        />
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        disabled={activeRole.isBuiltIn}
+                        value={roleColor}
+                        onChange={(e) => setRoleColor(e.target.value)}
+                        className="h-8 w-10 cursor-pointer rounded border border-border bg-transparent p-0"
+                      />
+                      <input
+                        type="text"
+                        disabled={activeRole.isBuiltIn}
+                        value={roleColor}
+                        onChange={(e) => setRoleColor(e.target.value)}
+                        className={cn(fieldClass, "h-8 text-xs font-mono uppercase w-28")}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Live Badge Preview Card */}
+                  <div className="rounded-lg border border-border/80 bg-bg-raised p-3 space-y-1">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-content-faint">
+                      Live Chat Badge Preview
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold" style={{ color: roleColor }}>
+                        Alex (@alex)
+                      </span>
+                      <span
+                        className="rounded px-2 py-0.5 text-[10px] font-bold text-white shadow-sm"
+                        style={{ backgroundColor: roleColor }}
+                      >
+                        {roleName || "Role"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Tab 2: Permissions Editor */}
+              {activeTab === "permissions" && (
+                <div className="space-y-4">
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={permSearch}
+                      onChange={(e) => setPermSearch(e.target.value)}
+                      placeholder={t("workspaceSettings.searchPermissions")}
+                      className={cn(fieldClass, "h-9 pl-3 text-xs")}
+                    />
+                  </div>
+
+                  <div className="space-y-4 max-h-[50vh] overflow-y-auto pr-1">
+                    {PERMISSION_GROUPS.map((group) => {
+                      const items = group.items.filter((item) =>
+                        !permSearch ||
+                        item.name.toLowerCase().includes(permSearch.toLowerCase()) ||
+                        item.desc.toLowerCase().includes(permSearch.toLowerCase()),
+                      );
+                      if (items.length === 0) return null;
+                      return (
+                        <div key={group.titleKey} className="space-y-2">
+                          <h5 className="text-[11px] font-bold uppercase tracking-wider text-brand">
+                            {t(group.titleKey)}
+                          </h5>
+                          <div className="divide-y divide-border/60 rounded-lg border border-border bg-bg-raised">
+                            {items.map((item) => {
+                              const enabled = Boolean(permissions[item.key]);
+                              return (
+                                <div key={item.key} className="flex items-center justify-between gap-4 p-3">
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-xs font-semibold text-content">{item.name}</p>
+                                    <p className="text-[11px] text-content-muted">{item.desc}</p>
+                                  </div>
+
+                                  <button
+                                    type="button"
+                                    role="switch"
+                                    aria-checked={enabled}
+                                    disabled={activeRole.isBuiltIn || !canManage}
+                                    onClick={() => togglePermission(item.key)}
+                                    className={cn(
+                                      "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors",
+                                      enabled ? "bg-emerald-500" : "bg-border",
+                                      (activeRole.isBuiltIn || !canManage) && "opacity-60 cursor-not-allowed",
+                                    )}
+                                  >
+                                    <span
+                                      className={cn(
+                                        "pointer-events-none block h-4 w-4 rounded-full bg-white shadow-sm transition-transform",
+                                        enabled ? "translate-x-4" : "translate-x-0.5",
+                                      )}
+                                    />
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <p className="text-xs text-content-faint">Select a role to inspect settings.</p>
+          )}
+        </div>
       </div>
+
+      <ConfirmDialog
+        open={deletePendingId !== null}
+        title={t("workspaceSettings.deleteRole")}
+        description={t("workspaceSettings.deleteRoleConfirm")}
+        confirmLabel={t("workspaceSettings.deleteRole")}
+        destructive
+        onClose={() => setDeletePendingId(null)}
+        onConfirm={() => deletePendingId && void handleDeleteRole(deletePendingId)}
+      />
     </div>
   );
 }

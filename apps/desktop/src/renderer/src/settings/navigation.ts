@@ -35,7 +35,6 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
 
   // WORKSPACES
   { id: "workspace.workspaces", category: "workspaces", labelKey: "settings.nav.workspaces", keywords: ["switch", "leave", "create", "workspace"] },
-  { id: "instance.membersRoles", category: "workspaces", labelKey: "settings.nav.membersRoles", keywords: ["members", "roles", "permissions", "owner", "admin", "instance"] },
   { id: "workspace.integrations", category: "workspaces", labelKey: "settings.nav.integrations", keywords: ["slack", "webhook", "bot"], featureFlag: "integrations", showWhenDisabled: true },
 
   // DATA
@@ -81,8 +80,6 @@ export const SETTINGS_SECTION_ALIASES: Record<string, string> = {
   "support.help": "help.center",
   "support.report": "help.report",
   "support.about": "management.about",
-  "workspace.members": "instance.membersRoles",
-  "workspace.roles": "instance.membersRoles",
 };
 
 export function resolveSettingsSectionId(id: string): string {
