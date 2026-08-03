@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/Button.js";
 import { Input } from "../../components/ui/Input.js";
+import { config } from "../../lib/config.js";
 import { useStartupStore } from "../../store/startup.js";
 import { StartupLayout } from "./StartupLayout.js";
 
@@ -32,20 +33,34 @@ export function ConnectView() {
       title={t("startup.connect.title")}
       description={t("startup.connect.description")}
     >
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <Input
-          label={t("startup.connect.addressLabel")}
-          placeholder={t("startup.connect.addressPlaceholder")}
-          value={address}
-          onChange={(event) => setAddress(event.target.value)}
-          autoFocus
-          required
-        />
-        {errorMessage && <p className="text-sm text-danger">{errorMessage}</p>}
-        <Button type="submit" className="w-full" loading={probing}>
-          {t("startup.actions.connect")}
+      <div className="flex flex-col gap-4">
+        <Button
+          type="button"
+          className="w-full"
+          loading={probing}
+          onClick={() => void connectToAddress(config.defaultApiUrl)}
+        >
+          {t("startup.connect.hostedServer")}
         </Button>
-      </form>
+
+        <p className="text-center text-xs font-medium uppercase tracking-wide text-content-muted">
+          {t("startup.connect.orLocal")}
+        </p>
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <Input
+            label={t("startup.connect.addressLabel")}
+            placeholder={t("startup.connect.addressPlaceholder")}
+            value={address}
+            onChange={(event) => setAddress(event.target.value)}
+            required
+          />
+          {errorMessage && <p className="text-sm text-danger">{errorMessage}</p>}
+          <Button type="submit" className="w-full" variant="subtle" loading={probing}>
+            {t("startup.actions.connect")}
+          </Button>
+        </form>
+      </div>
 
       {discoveredInstances.length > 0 && (
         <div className="mt-6 space-y-2">
