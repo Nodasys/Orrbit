@@ -44,7 +44,7 @@ fi
 # Recreate only Caddy first so the old HTTP/3 mapping releases UDP 443 while
 # the existing API remains available over TCP 443.
 "${compose[@]}" up -d --no-deps caddy
-"${compose[@]}" up -d livekit
+"${compose[@]}" up -d --force-recreate livekit
 livekit_healthy() {
   local state status
   state="$(docker inspect -f '{{.State.Status}}' orrbit-livekit 2>/dev/null || echo missing)"

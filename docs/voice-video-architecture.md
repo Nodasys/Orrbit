@@ -48,16 +48,17 @@ publication are not granted to participants.
 | 443 | UDP | LiveKit | public | embedded TURN/UDP; Caddy HTTP/3 is disabled |
 | 5349 | TCP | LiveKit | public | embedded TURN/TLS using the Orrbit certificate |
 | 7881 | TCP | LiveKit | public | encrypted ICE/TCP fallback |
-| 7882-7892 | UDP | LiveKit | public | ICE/UDP mux pool |
+| 7882-7892 | UDP | LiveKit | public | Shared ICE/UDP mux pool (one socket per vCPU minimum) |
 | 7880 | TCP | LiveKit | host/private | signaling and RoomService; only Caddy/API may reach it |
 | 6380 | TCP | media Redis | loopback/private | LiveKit coordination |
 | 6789 | TCP | LiveKit | host/private | Prometheus metrics |
 | 4000 | TCP | Orrbit API | loopback + Docker/private | local LiveKit webhook delivery |
 
 Caddy forwards only `/rtc*` to LiveKit. It does not proxy LiveKit RoomService/Twirp admin
-routes. PostgreSQL, application Redis, media Redis, metrics, and LiveKit port 7880 are not
-opened in UFW. The Contabo provider firewall must match the public rows above before
-acceptance; it was not accessible through SSH during the read-only audit.
+routes. The API reaches port 7880 only through its dedicated `orrbit-app0` bridge; UFW
+rejects other ingress. PostgreSQL, application Redis, media Redis, metrics, and LiveKit
+port 7880 remain private. The Contabo provider firewall must match the public rows above
+before acceptance; it was not accessible through SSH during the read-only audit.
 
 TURN/TLS on TCP 5349 and TURN/UDP on UDP 443 cover most difficult networks while keeping
 the existing TCP 443 HTTPS endpoint intact. A network that permits only outbound TCP 443

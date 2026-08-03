@@ -48,8 +48,7 @@ bind_addresses:
   - 0.0.0.0
 rtc:
   tcp_port: 7881
-  port_range_start: 7882
-  port_range_end: 7892
+  udp_port: 7882-7892
   use_external_ip: true
 redis:
   address: 127.0.0.1:6380
