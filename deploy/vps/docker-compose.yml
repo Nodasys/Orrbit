@@ -209,5 +209,6 @@ services:
 
 networks:
   app:
+    name: orrbit_app
   data:
     internal: true
