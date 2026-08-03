@@ -209,8 +209,5 @@ services:
 
 networks:
   app:
-    name: orrbit-app
-    driver_opts:
-      com.docker.network.bridge.name: orrbit-app0
   data:
     internal: true

@@ -20,6 +20,7 @@ case "$ACTION" in
   health)
     curl -fsS --max-time 5 http://127.0.0.1:7880/ >/dev/null
     curl -fsS --max-time 10 "https://$ORRBIT_DOMAIN/health" >/dev/null
+    docker exec orrbit-api node -e 'fetch("http://host.docker.internal:7880/", { signal: AbortSignal.timeout(5000) }).then((response) => { if (!response.ok) throw new Error(`HTTP ${response.status}`); }).catch((error) => { console.error(error.message); process.exit(1); })'
     docker exec -e REDISCLI_AUTH="$MEDIA_REDIS_PASSWORD" orrbit-media-redis redis-cli -h 127.0.0.1 -p 6380 ping | grep -qx PONG
     echo "Voice infrastructure is healthy."
     ;;
