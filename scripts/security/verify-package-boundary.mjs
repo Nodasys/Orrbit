@@ -10,6 +10,9 @@ const forbidden = [
   "LIVEKIT_API_KEY",
 ];
 const requiredMediaGuards = new Set([
+  "desktopCapturer",
+  "media:list-display-sources",
+  "media:select-display-source",
   "setPermissionCheckHandler",
   "setPermissionRequestHandler",
   "setDisplayMediaRequestHandler",

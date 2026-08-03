@@ -10,6 +10,7 @@ import {
   GLOBAL_SHORTCUT_CHANNELS,
   INSTANCE_CONNECTION_CHANNELS,
   MACHINE_CHANNELS,
+  MEDIA_CHANNELS,
   OFFLINE_CHANNELS,
   PRESENCE_IDLE_CHANNELS,
   RECOVERY_CHANNELS,
@@ -32,6 +33,7 @@ import type {
   DiagnosticRepairAction,
   DiagnosticReport,
   DiagnosticsSnapshot,
+  DisplayMediaSource,
   E2eeFoundationStatus,
   GlobalShortcutStatus,
   InstanceConnectionSettings,
@@ -97,6 +99,12 @@ const api = {
       ipcRenderer.on(MACHINE_CHANNELS.CHANGED, handler);
       return () => ipcRenderer.removeListener(MACHINE_CHANNELS.CHANGED, handler);
     },
+  },
+  media: {
+    listDisplaySources: (): Promise<DisplayMediaSource[]> =>
+      ipcRenderer.invoke(MEDIA_CHANNELS.LIST_DISPLAY_SOURCES),
+    selectDisplaySource: (id: string, shareAudio: boolean): Promise<{ ok: true }> =>
+      ipcRenderer.invoke(MEDIA_CHANNELS.SELECT_DISPLAY_SOURCE, { id, shareAudio }),
   },
   offline: {
     load: (accountId: string): Promise<OfflineAccountState> =>

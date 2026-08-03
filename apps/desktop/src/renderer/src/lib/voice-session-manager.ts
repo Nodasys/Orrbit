@@ -274,14 +274,14 @@ class VoiceSessionManager {
     this.refreshParticipants();
   }
 
-  async setScreenShare(enabled: boolean): Promise<void> {
+  async setScreenShare(enabled: boolean, shareAudio = false): Promise<void> {
     if (!this.room) return;
     const preset = screenResolution(this.settings?.screenShareQuality ?? "text");
     await this.room.localParticipant.setScreenShareEnabled(
       enabled,
       enabled
         ? {
-            audio: true,
+            audio: shareAudio,
             contentHint: this.settings?.screenShareQuality === "smooth" ? "motion" : "text",
             resolution: preset.resolution,
           }

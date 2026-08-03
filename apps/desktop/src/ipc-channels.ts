@@ -35,6 +35,11 @@ export const EXTERNAL_LINK_CHANNELS = {
   OPEN: "orrbit:open-external-url",
 } as const;
 
+export const MEDIA_CHANNELS = {
+  LIST_DISPLAY_SOURCES: "media:list-display-sources",
+  SELECT_DISPLAY_SOURCE: "media:select-display-source",
+} as const;
+
 export const BADGE_CHANNELS = {
   SET: "desktop:badge:set",
   NOTIFY: "desktop:notification:show",

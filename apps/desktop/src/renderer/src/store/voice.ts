@@ -6,6 +6,7 @@ import {
   type VoiceModerationResultDTO,
 } from "@orrbit/shared";
 import { create } from "zustand";
+import type { DisplayMediaSource } from "../../../preload/bridge-types.js";
 import { api } from "../lib/api.js";
 import { voiceSessionManager, type VoiceSessionSnapshot } from "../lib/voice-session-manager.js";
 import { socketManager } from "../lib/socket.js";
@@ -18,6 +19,10 @@ interface VoiceState {
   activeCall: VoiceCallDTO | null;
   initialized: boolean;
   error: string | null;
+  displaySources: DisplayMediaSource[];
+  displaySourcePickerOpen: boolean;
+  displaySourcePickerLoading: boolean;
+  displaySourceSelecting: boolean;
   initialize: () => () => void;
   joinChannel: (channelId: string, title: string) => Promise<boolean>;
   startCall: (conversationId: string, mode: VoiceCallMode, title: string) => Promise<boolean>;
@@ -36,6 +41,8 @@ interface VoiceState {
   setDeafened: (deafened: boolean) => Promise<void>;
   setCamera: (enabled: boolean) => Promise<void>;
   setScreenShare: (enabled: boolean) => Promise<void>;
+  selectDisplaySource: (id: string, shareAudio: boolean) => Promise<void>;
+  cancelDisplaySourcePicker: () => void;
   setParticipantMuted: (userId: string, muted: boolean) => void;
   setParticipantVolume: (userId: string, volume: number) => void;
   clearError: () => void;
@@ -48,6 +55,10 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
   activeCall: null,
   initialized: false,
   error: null,
+  displaySources: [],
+  displaySourcePickerOpen: false,
+  displaySourcePickerLoading: false,
+  displaySourceSelecting: false,
 
   initialize() {
     if (get().initialized) return () => undefined;
@@ -214,10 +225,47 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
     await voiceSessionManager.setCamera(enabled).catch((error) => set({ error: message(error) }));
   },
   async setScreenShare(enabled) {
-    await voiceSessionManager
-      .setScreenShare(enabled)
-      .catch((error) => set({ error: message(error) }));
+    if (!enabled) {
+      await voiceSessionManager
+        .setScreenShare(false)
+        .catch((error) => set({ error: message(error) }));
+      return;
+    }
+    set({ displaySourcePickerOpen: true, displaySourcePickerLoading: true, error: null });
+    try {
+      const displaySources = await window.orrbit.media.listDisplaySources();
+      if (displaySources.length === 0)
+        throw new Error("No screens or windows are available to share");
+      set({ displaySources, displaySourcePickerLoading: false });
+    } catch (error) {
+      set({
+        displaySourcePickerOpen: false,
+        displaySourcePickerLoading: false,
+        error: message(error),
+      });
+    }
   },
+  async selectDisplaySource(id, shareAudio) {
+    set({ displaySourceSelecting: true, error: null });
+    try {
+      await window.orrbit.media.selectDisplaySource(id, shareAudio);
+      await voiceSessionManager.setScreenShare(true, shareAudio);
+      set({
+        displaySourcePickerOpen: false,
+        displaySourceSelecting: false,
+        displaySources: [],
+      });
+    } catch (error) {
+      set({ displaySourceSelecting: false, error: message(error) });
+    }
+  },
+  cancelDisplaySourcePicker: () =>
+    set({
+      displaySourcePickerOpen: false,
+      displaySourcePickerLoading: false,
+      displaySourceSelecting: false,
+      displaySources: [],
+    }),
   setParticipantMuted: (userId, muted) => voiceSessionManager.setParticipantMuted(userId, muted),
   setParticipantVolume: (userId, volume) =>
     voiceSessionManager.setParticipantVolume(userId, volume),

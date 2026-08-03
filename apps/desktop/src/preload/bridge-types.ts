@@ -28,6 +28,14 @@ export type NotificationPrivacy = "preview" | "sender" | "generic";
 export type ManualPresence = "online" | "away" | "do_not_disturb" | "invisible";
 export type AppActivityState = "active" | "unfocused" | "hidden" | "minimized" | "system-suspended";
 
+export interface DisplayMediaSource {
+  id: string;
+  name: string;
+  kind: "screen" | "window";
+  thumbnail: string;
+  appIcon: string | null;
+}
+
 export interface RecentDesktopConversation {
   id: string;
   kind: "dm" | "channel";
