@@ -154,6 +154,9 @@ ufw allow OpenSSH
 ufw allow 80/tcp
 ufw allow 443/tcp
 ufw allow 443/udp
+ufw allow 5349/tcp
+ufw allow 7881/tcp
+ufw allow 7882:7892/udp
 ufw --force enable
 
 docker --version

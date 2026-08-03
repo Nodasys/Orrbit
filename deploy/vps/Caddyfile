@@ -1,3 +1,9 @@
+{
+	servers {
+		protocols h1 h2
+	}
+}
+
 {$ORRBIT_DOMAIN} {
 	encode zstd gzip
 
@@ -19,6 +25,11 @@
 	header @desktop_update_manifest {
 		Cache-Control "no-store"
 		Content-Type "application/json"
+	}
+
+	@livekit path /rtc /rtc/*
+	handle @livekit {
+		reverse_proxy host.docker.internal:7880
 	}
 	@desktop_update_installer path /desktop-updates/*.exe /desktop-updates/*/*.exe
 	header @desktop_update_installer {

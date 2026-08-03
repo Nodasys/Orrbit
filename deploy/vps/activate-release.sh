@@ -11,6 +11,8 @@ if [[ ! "$RELEASE_DIR" =~ ^/opt/orrbit/releases/[0-9]{14}-[0-9a-f]{7,40}$ || ! -
   exit 1
 fi
 
+ORRBIT_ROOT="$ORRBIT_ROOT" bash "$RELEASE_DIR/deploy/vps/prepare-livekit.sh"
+
 RELEASE_ID="${RELEASE_DIR##*/}"
 COMPOSE_FILE="$RELEASE_DIR/deploy/vps/docker-compose.yml"
 cd "$RELEASE_DIR"
@@ -38,7 +40,24 @@ if docker inspect -f '{{.State.Health.Status}}' orrbit-api 2>/dev/null | grep -q
   "${compose[@]}" exec -T api npx tsx src/modules/operations/backup.cli.ts create pre_update --protected
 fi
 
-"${compose[@]}" up -d postgres redis
+"${compose[@]}" up -d postgres redis media-redis
+"${compose[@]}" up -d livekit
+livekit_healthy() {
+  local state status
+  state="$(docker inspect -f '{{.State.Status}}' orrbit-livekit 2>/dev/null || echo missing)"
+  status="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:7880/ || true)"
+  echo "container=$state, HTTP ${status:-unreachable}"
+  [[ "$state" == running && "$status" == 200 ]]
+}
+if ! wait_until 120 "LiveKit health endpoint" livekit_healthy; then
+  "${compose[@]}" logs --tail=100 livekit media-redis >&2 || true
+  if [[ -n "$previous_dir" ]]; then
+    export ORRBIT_RELEASE="$previous_id"
+    docker compose --env-file "$ENV_FILE" -f "$previous_dir/deploy/vps/docker-compose.yml" up -d --remove-orphans
+  fi
+  exit 1
+fi
+
 "${compose[@]}" build api
 "${compose[@]}" stop api media-worker 2>/dev/null || true
 

@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: postgres:16.10-alpine
+    environment:
+      POSTGRES_USER: orrbit_test
+      POSTGRES_PASSWORD: orrbit_test_password
+      POSTGRES_DB: orrbit_voice_test
+    ports: ["127.0.0.1:55432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orrbit_test -d orrbit_voice_test"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  redis:
+    image: redis:7.4.5-alpine
+    ports: ["127.0.0.1:56379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  media-redis:
+    image: redis:7.4.5-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  livekit:
+    image: livekit/livekit-server:v1.13.5@sha256:3497163e15c48fef6e7830c78716f9e9d5edc28abf7aa90b61c86e93bbc306b1
+    command: ["--config", "/etc/livekit/livekit.yaml"]
+    depends_on:
+      media-redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:57880:57880"
+      - "127.0.0.1:57881:57881"
+      - "57882-57892:57882-57892/udp"
+    volumes:
+      - ./livekit.yaml:/etc/livekit/livekit.yaml:ro
+    security_opt: [no-new-privileges:true]

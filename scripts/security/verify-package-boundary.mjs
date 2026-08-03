@@ -6,7 +6,14 @@ const forbidden = [
   "experiments/e2ee-protocol-spike",
   "experiments\\e2ee-protocol-spike",
   "@orrbit/e2ee-protocol-spike",
+  "LIVEKIT_API_SECRET",
+  "LIVEKIT_API_KEY",
 ];
+const requiredMediaGuards = new Set([
+  "setPermissionCheckHandler",
+  "setPermissionRequestHandler",
+  "setDisplayMediaRequestHandler",
+]);
 
 async function files(path) {
   const entries = await readdir(path, { withFileTypes: true });
@@ -32,8 +39,17 @@ for (const path of await files(root)) {
   if (!/\.(asar|js|cjs|mjs|json)$/i.test(path)) continue;
   const content = await readFile(path);
   if (forbidden.some((marker) => content.includes(Buffer.from(marker)))) {
-    throw new Error(`Protocol spike marker found in package: ${path}`);
+    throw new Error(`Forbidden security-boundary marker found in package: ${path}`);
+  }
+  for (const marker of requiredMediaGuards) {
+    if (content.includes(Buffer.from(marker))) requiredMediaGuards.delete(marker);
   }
 }
 
-console.log("Packaged application contains no E2EE protocol-spike marker.");
+if (requiredMediaGuards.size > 0) {
+  throw new Error(
+    `Packaged media permission guards are missing: ${[...requiredMediaGuards].join(", ")}`,
+  );
+}
+
+console.log("Packaged security and media-permission boundaries are valid.");

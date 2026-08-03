@@ -59,9 +59,9 @@ jobs:
       ENCRYPTION_MASTER_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -74,6 +74,16 @@ jobs:
         run: npm run prisma:deploy --workspace @orrbit/api
       - name: Validate fresh, upgrade, and failure migrations
         run: npm run test:migrations
+      - name: Validate voice and video against disposable LiveKit
+        run: npm run test:voice:integration
+      - name: Validate production voice Docker configuration
+        env:
+          ORRBIT_CONFIG_DIR: /tmp/orrbit-config
+          ORRBIT_DATA_DIR: /tmp/orrbit-data
+        run: |
+          mkdir -p "$ORRBIT_CONFIG_DIR" "$ORRBIT_DATA_DIR"
+          cp deploy/vps/.env.example "$ORRBIT_CONFIG_DIR/.env"
+          docker compose --env-file deploy/vps/.env.example -f deploy/vps/docker-compose.yml config --quiet
       - name: Run backend regression tests
         run: npm run test:backend
       - name: Run E2EE foundation database test
