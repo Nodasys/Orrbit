@@ -157,6 +157,7 @@ ufw allow 443/udp
 ufw allow 5349/tcp
 ufw allow 7881/tcp
 ufw allow 7882:7892/udp
+ufw allow in on orrbit-app0 to any port 7880 proto tcp
 ufw --force enable
 
 docker --version
