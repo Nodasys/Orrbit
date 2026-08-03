@@ -44,7 +44,7 @@ try {
 
   & scp $archive "${SshHost}:$remoteArchive"
   if ($LASTEXITCODE -ne 0) { throw "Could not upload release." }
-  & ssh $SshHost "install -d -m 0755 -o orrbit -g orrbit '$RemoteRoot/releases/$release' && tar -xzf '$remoteArchive' -C '$RemoteRoot/releases/$release' && chown -R orrbit:orrbit '$RemoteRoot/releases/$release' && chmod -R go-w '$RemoteRoot/releases/$release' && rm -f '$remoteArchive' && cd '$RemoteRoot/releases/$release' && bash 'deploy/vps/configure-voice-firewall.sh' && sudo -u orrbit bash 'deploy/vps/activate-release.sh' '$RemoteRoot/releases/$release'"
+  & ssh $SshHost "install -d -m 0755 -o orrbit -g orrbit '$RemoteRoot/releases/$release' && tar -xzf '$remoteArchive' -C '$RemoteRoot/releases/$release' && chown -R orrbit:orrbit '$RemoteRoot/releases/$release' && chmod -R go-w '$RemoteRoot/releases/$release' && rm -f '$remoteArchive' && cd '$RemoteRoot/releases/$release' && bash 'deploy/vps/configure-voice-firewall.sh' && sudo -u orrbit bash 'deploy/vps/activate-release.sh' '$RemoteRoot/releases/$release' && bash 'deploy/vps/configure-voice-firewall.sh' && sudo -u orrbit bash 'deploy/vps/voice-ops.sh' health"
   if ($LASTEXITCODE -ne 0) { throw "Release activation failed; the previous application image was restored when available." }
 } finally {
   if (Test-Path -LiteralPath $archive) { Remove-Item -LiteralPath $archive -Force }

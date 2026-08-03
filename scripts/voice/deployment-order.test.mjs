@@ -15,12 +15,20 @@ test("deployment releases Caddy UDP 443 before starting LiveKit", async () => {
   assert.equal(compose.includes('"443:443/udp"'), false);
   assert.match(compose, /caddy:[\s\S]*?network_mode: host/);
   assert.match(compose, /livekit:[\s\S]*?network_mode: host/);
-  assert.match(compose, /com\.docker\.network\.bridge\.name: orrbit-app0/);
+  assert.doesNotMatch(compose, /com\.docker\.network\.bridge\.name/);
   assert.match(await readFile("deploy/vps/Caddyfile", "utf8"), /reverse_proxy 127\.0\.0\.1:7880/);
   assert.match(liveKitSetup, /udp_port: 7882-7892/);
   assert.doesNotMatch(liveKitSetup, /port_range_(start|end)/);
   assert.match(activation, /up -d --force-recreate livekit/);
-  assert.match(firewall, /allow in on orrbit-app0 to any port 7880 proto tcp/);
+  assert.match(
+    firewall,
+    /docker network inspect[\s\S]*allow in on "\$app_bridge" to any port 7880 proto tcp/,
+  );
+  assert.match(
+    await readFile("deploy/vps/voice-ops.sh", "utf8"),
+    /docker exec orrbit-api[\s\S]*host\.docker\.internal:7880/,
+  );
+  assert.equal((deploy.match(/configure-voice-firewall\.sh/g) ?? []).length, 2);
   assert.match(deploy, /git -C \$repo archive/);
   assert.doesNotMatch(deploy, /git -C \$repo ls-files/);
   assert.match(attributes, /^\*\.sh text eol=lf$/m);
