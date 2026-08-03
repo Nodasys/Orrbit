@@ -77,6 +77,12 @@ import type {
   UserSessionDTO,
   WorkspaceDTO,
   WorkspaceInviteDTO,
+  VoiceCallDTO,
+  VoiceCallMode,
+  VoiceChannelPresenceDTO,
+  VoiceJoinDTO,
+  VoiceModerationInput,
+  VoiceModerationResultDTO,
 } from "@orrbit/shared";
 import { config } from "./config.js";
 import { scheduleTransfer, type TransferPriority } from "./transfer-scheduler.js";
@@ -1079,6 +1085,61 @@ export class ApiClient {
       { method: "POST", body: JSON.stringify(input) },
     );
     return data.channel;
+  }
+
+  joinVoiceChannel(channelId: string): Promise<VoiceJoinDTO> {
+    return this.request(`/voice/channels/${channelId}/join`, { method: "POST" });
+  }
+
+  getVoiceChannelPresence(channelId: string): Promise<VoiceChannelPresenceDTO> {
+    return this.request(`/voice/channels/${channelId}/presence`);
+  }
+
+  moderateVoiceChannel(
+    channelId: string,
+    input: VoiceModerationInput,
+  ): Promise<VoiceModerationResultDTO> {
+    return this.request(`/voice/channels/${channelId}/moderate`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  startVoiceCall(conversationId: string, mode: VoiceCallMode): Promise<VoiceCallDTO> {
+    return this.request(`/voice/dm/${conversationId}/calls`, {
+      method: "POST",
+      body: JSON.stringify({ mode }),
+    });
+  }
+
+  listVoiceCalls(conversationId: string): Promise<VoiceCallDTO[]> {
+    return this.request<{ calls: VoiceCallDTO[] }>(`/voice/dm/${conversationId}/calls`).then(
+      (data) => data.calls,
+    );
+  }
+
+  getVoiceCall(callId: string): Promise<VoiceCallDTO> {
+    return this.request(`/voice/calls/${callId}`);
+  }
+
+  acceptVoiceCall(callId: string): Promise<VoiceCallDTO> {
+    return this.request(`/voice/calls/${callId}/accept`, { method: "POST" });
+  }
+
+  declineVoiceCall(callId: string): Promise<VoiceCallDTO> {
+    return this.request(`/voice/calls/${callId}/decline`, { method: "POST" });
+  }
+
+  joinVoiceCall(callId: string): Promise<VoiceJoinDTO> {
+    return this.request(`/voice/calls/${callId}/join`, { method: "POST" });
+  }
+
+  leaveVoiceCall(callId: string): Promise<VoiceCallDTO> {
+    return this.request(`/voice/calls/${callId}/leave`, { method: "POST" });
+  }
+
+  endVoiceCall(callId: string): Promise<VoiceCallDTO> {
+    return this.request(`/voice/calls/${callId}/end`, { method: "POST" });
   }
 
   async getChannel(channelId: string): Promise<ChannelDTO> {

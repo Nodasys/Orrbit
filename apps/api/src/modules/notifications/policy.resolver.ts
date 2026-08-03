@@ -78,7 +78,9 @@ function isMentionLike(type: NotificationType): boolean {
     type === "CONVERSATION_MENTION" ||
     type === "MESSAGE_REPLY" ||
     type === "DIRECT_MESSAGE" ||
-    type === "DM_MESSAGE_REQUEST"
+    type === "DM_MESSAGE_REQUEST" ||
+    type === "VOICE_CALL_INCOMING" ||
+    type === "VOICE_CALL_MISSED"
   );
 }
 
@@ -103,6 +105,8 @@ function typeEnabled(type: NotificationType, prefs: NotificationPreferencesInput
       return prefs.followedConversations;
     case "DIRECT_MESSAGE":
     case "DM_MESSAGE_REQUEST":
+    case "VOICE_CALL_INCOMING":
+    case "VOICE_CALL_MISSED":
       return prefs.directMessages;
     case "DM_CONTACT_REQUEST":
     case "DM_CONTACT_ACCEPTED":

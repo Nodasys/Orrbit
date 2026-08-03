@@ -10,6 +10,7 @@ import { ChannelSelectionBar } from "./messages/ChannelSelectionBar.js";
 import { ChannelFavoritesPanel, ChannelPinnedPanel } from "./messages/ChannelSidePanels.js";
 import { TypingIndicator } from "./TypingIndicator.js";
 import { Icon } from "./ui/Icons.js";
+import { VoiceChannelView } from "./voice/VoiceChannelView.js";
 
 export function ChatArea() {
   const { t } = useTranslation();
@@ -37,6 +38,8 @@ export function ChatArea() {
       </div>
     );
   }
+
+  if (channel.kind !== "TEXT") return <VoiceChannelView channel={channel} />;
 
   const onDragEnter = (event: React.DragEvent) => {
     if (!isFileDrag(event)) return;

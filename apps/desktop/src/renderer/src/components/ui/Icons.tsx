@@ -20,6 +20,8 @@ export type IconName =
   | "lock"
   | "menu"
   | "message"
+  | "mic"
+  | "micOff"
   | "pause"
   | "play"
   | "plus"
@@ -31,6 +33,11 @@ export type IconName =
   | "smile"
   | "spark"
   | "team"
+  | "phone"
+  | "phoneOff"
+  | "video"
+  | "screen"
+  | "headphones"
   | "timer"
   | "user"
   | "volume"
@@ -120,6 +127,17 @@ const paths: Record<IconName, React.ReactNode> = {
   ),
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   message: <path d="M4 5h16v12H8l-4 4z" />,
+  mic: (
+    <>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" />
+    </>
+  ),
+  micOff: (
+    <>
+      <path d="M9 9v2a3 3 0 0 0 5 2M15 8V6a3 3 0 0 0-5.6-1.5M5 11a7 7 0 0 0 11.5 5.4M19 11a7 7 0 0 1-.5 2.6M12 18v3M9 21h6M3 3l18 18" />
+    </>
+  ),
   pause: (
     <>
       <rect x="7" y="5" width="3.5" height="14" rx="0.5" />
@@ -167,6 +185,29 @@ const paths: Record<IconName, React.ReactNode> = {
       <circle cx="17" cy="9" r="2" />
       <path d="M3 20a6 6 0 0 1 12 0M15 15a5 5 0 0 1 6 5" />
     </>
+  ),
+  phone: (
+    <path d="M5 4h4l2 5-2.5 2a15 15 0 0 0 5.5 5.5l2-2.5 5 2v4c0 1-1 2-2 2C10 21 3 14 3 6c0-1 1-2 2-2Z" />
+  ),
+  phoneOff: (
+    <>
+      <path d="M3 3l18 18M9.5 9.5l-1 1.5a15 15 0 0 0 5.5 5.5l2-2.5 5 2v4c0 1-1 2-2 2C10 21 3 14 3 6c0-.6.3-1.1.8-1.5M9 4l2 5" />
+    </>
+  ),
+  video: (
+    <>
+      <rect x="3" y="6" width="13" height="12" rx="2" />
+      <path d="m16 10 5-3v10l-5-3" />
+    </>
+  ),
+  screen: (
+    <>
+      <rect x="3" y="4" width="18" height="13" rx="2" />
+      <path d="M8 21h8M12 17v4" />
+    </>
+  ),
+  headphones: (
+    <path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h4v7H5a1 1 0 0 1-1-1v-6Zm16 0h-4v7h3a1 1 0 0 0 1-1v-6Z" />
   ),
   timer: (
     <>

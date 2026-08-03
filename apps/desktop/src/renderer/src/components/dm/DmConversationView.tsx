@@ -15,6 +15,8 @@ import { DmMessageList } from "./DmMessageList.js";
 import { DmSelectionBar } from "./DmSelectionBar.js";
 import { DmFavoritesPanel, DmPinnedPanel } from "./DmSidePanels.js";
 import { DmThreadPanel } from "./DmThreadPanel.js";
+import { useVoiceStore } from "../../store/voice.js";
+import { VoiceRoomContent } from "../voice/VoiceChannelView.js";
 
 const EMPTY_TYPING: DmTypingUser[] = [];
 
@@ -34,6 +36,11 @@ export function DmConversationView() {
   const setPinnedPanelOpen = useDmStore((s) => s.setPinnedPanelOpen);
   const setFavoritesPanelOpen = useDmStore((s) => s.setFavoritesPanelOpen);
   const setContentPanelOpen = useDmStore((s) => s.setContentPanelOpen);
+  const startCall = useVoiceStore((s) => s.startCall);
+  const joinCall = useVoiceStore((s) => s.joinCall);
+  const activeCall = useVoiceStore((s) => s.activeCall);
+  const voiceSession = useVoiceStore((s) => s.session);
+  const loadConversationCall = useVoiceStore((s) => s.loadConversationCall);
   const [dragOver, setDragOver] = useState(false);
   const [incomingFiles, setIncomingFiles] = useState<File[] | null>(null);
   const dragDepth = useRef(0);
@@ -43,6 +50,10 @@ export function DmConversationView() {
     setDragOver(false);
     setIncomingFiles(null);
   }, []);
+
+  useEffect(() => {
+    if (activeConversationId) void loadConversationCall(activeConversationId);
+  }, [activeConversationId, loadConversationCall]);
 
   if (!activeConversationId) {
     return (
@@ -148,6 +159,38 @@ export function DmConversationView() {
           {activeDetail?.securityMode && (
             <ConversationSecurityStatus mode={activeDetail.securityMode} compact />
           )}
+          {activeCall?.conversationId === activeConversationId && activeCall.status !== "ENDED" ? (
+            <button
+              type="button"
+              title="Join active call"
+              aria-label="Join active call"
+              onClick={() => void joinCall(activeCall, title)}
+              className="rounded-md bg-brand/15 p-1.5 text-brand hover:bg-brand/25"
+            >
+              <Icon name="phone" size={15} />
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                title="Start voice call"
+                aria-label="Start voice call"
+                onClick={() => void startCall(activeConversationId, "VOICE", title)}
+                className="rounded-md p-1.5 text-content-faint hover:bg-bg-hover hover:text-content"
+              >
+                <Icon name="phone" size={15} />
+              </button>
+              <button
+                type="button"
+                title="Start video call"
+                aria-label="Start video call"
+                onClick={() => void startCall(activeConversationId, "VIDEO", title)}
+                className="rounded-md p-1.5 text-content-faint hover:bg-bg-hover hover:text-content"
+              >
+                <Icon name="video" size={15} />
+              </button>
+            </>
+          )}
           <button
             type="button"
             className="rounded-md px-2 py-1 text-[11px] text-content-faint hover:bg-bg-hover hover:text-content"
@@ -170,23 +213,29 @@ export function DmConversationView() {
             {t("discovery.content", { defaultValue: "Media" })}
           </button>
         </header>
-        <DmPinnedPanel conversationId={activeConversationId} />
-        <DmFavoritesPanel />
-        <ConversationContentPanel conversationId={activeConversationId} />
-        <DmMessageList conversationId={activeConversationId} />
-        {typingUsers.length > 0 && (
-          <p className="px-4 pb-1 text-[11px] text-content-faint">
-            {t("dm.typing", {
-              name: typingUsers.map((user) => user.displayName).join(", "),
-            })}
-          </p>
+        {voiceSession.scope === "dm" && voiceSession.callId === activeCall?.id ? (
+          <VoiceRoomContent title={title} />
+        ) : (
+          <>
+            <DmPinnedPanel conversationId={activeConversationId} />
+            <DmFavoritesPanel />
+            <ConversationContentPanel conversationId={activeConversationId} />
+            <DmMessageList conversationId={activeConversationId} />
+            {typingUsers.length > 0 && (
+              <p className="px-4 pb-1 text-[11px] text-content-faint">
+                {t("dm.typing", {
+                  name: typingUsers.map((user) => user.displayName).join(", "),
+                })}
+              </p>
+            )}
+            {selectionMode && <DmSelectionBar conversationId={activeConversationId} />}
+            <DmComposer
+              conversationId={activeConversationId}
+              incomingFiles={incomingFiles}
+              onIncomingFilesConsumed={() => setIncomingFiles(null)}
+            />
+          </>
         )}
-        {selectionMode && <DmSelectionBar conversationId={activeConversationId} />}
-        <DmComposer
-          conversationId={activeConversationId}
-          incomingFiles={incomingFiles}
-          onIncomingFilesConsumed={() => setIncomingFiles(null)}
-        />
 
         {dragOver && canSend && (
           <div

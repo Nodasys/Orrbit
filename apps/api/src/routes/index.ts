@@ -28,6 +28,8 @@ import { syncRoutes } from "../modules/sync/sync.routes.js";
 import { systemRoutes } from "../modules/system/system.routes.js";
 import { teamRoutes } from "../modules/teams/team.routes.js";
 import { updatesRoutes } from "../modules/updates/updates.routes.js";
+import { voiceRoutes } from "../modules/voice/voice.routes.js";
+import { voiceWebhookRoutes } from "../modules/voice/voice-webhook.routes.js";
 import { workspaceAdminRoutes } from "../modules/workspace-admin/workspace-admin.routes.js";
 import { invitePageRoutes } from "../modules/workspaces/invite-page.routes.js";
 import { workspaceRoutes } from "../modules/workspaces/workspace.routes.js";
@@ -71,6 +73,8 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       await api.register(featureFlagRoutes);
       await api.register(e2eeRoutes);
       await api.register(updatesRoutes);
+      await api.register(voiceRoutes);
+      await api.register(voiceWebhookRoutes);
       await api.register(instanceAdminRoutes);
     },
     { prefix: "/api" },

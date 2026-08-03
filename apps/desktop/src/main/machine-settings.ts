@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { app, BrowserWindow, type IpcMain, session } from "electron";
 import { MACHINE_CHANNELS } from "../ipc-channels.js";
 import type { AppMetadata, MachineSettings } from "../preload/bridge-types.js";
+import { boundedNumber, safeVideoQuality } from "./machine-settings-voice-core.js";
 
 /** Sync cache for before-input-event guards (must decide synchronously). */
 let developerModeCache = false;
@@ -66,9 +67,14 @@ export const DEFAULT_MACHINE_SETTINGS: MachineSettings = {
   echoCancellation: true,
   autoGainControl: true,
   pushToTalk: false,
+  pushToTalkAccelerator: "Space",
+  pushToTalkReleaseDelayMs: 120,
   voiceActivityDetection: true,
+  automaticSensitivity: true,
+  voiceActivitySensitivity: 0.5,
   backgroundBlur: false,
   videoQuality: "auto",
+  screenShareQuality: "text",
   hardwareAcceleration: true,
   developerMode: false,
   masterSoundEnabled: true,
@@ -235,28 +241,49 @@ export function sanitizeMachineSettings(value: unknown): MachineSettings {
     inputDeviceId: asNullableString(candidate.inputDeviceId),
     outputDeviceId: asNullableString(candidate.outputDeviceId),
     videoDeviceId: asNullableString(candidate.videoDeviceId),
-    inputVolume: clamp(Number(candidate.inputVolume) || defaults.inputVolume, 0, 1),
-    outputVolume: clamp(Number(candidate.outputVolume) || defaults.outputVolume, 0, 1),
+    inputVolume: boundedNumber(candidate.inputVolume, defaults.inputVolume, 0, 1),
+    outputVolume: boundedNumber(candidate.outputVolume, defaults.outputVolume, 0, 1),
     noiseSuppression: asBool(candidate.noiseSuppression, defaults.noiseSuppression),
     echoCancellation: asBool(candidate.echoCancellation, defaults.echoCancellation),
     autoGainControl: asBool(candidate.autoGainControl, defaults.autoGainControl),
     pushToTalk: asBool(candidate.pushToTalk, defaults.pushToTalk),
+    pushToTalkAccelerator:
+      typeof candidate.pushToTalkAccelerator === "string"
+        ? candidate.pushToTalkAccelerator.slice(0, 80)
+        : defaults.pushToTalkAccelerator,
+    pushToTalkReleaseDelayMs: boundedNumber(
+      candidate.pushToTalkReleaseDelayMs,
+      defaults.pushToTalkReleaseDelayMs,
+      0,
+      2_000,
+    ),
     voiceActivityDetection: asBool(
       candidate.voiceActivityDetection,
       defaults.voiceActivityDetection,
     ),
+    automaticSensitivity: asBool(candidate.automaticSensitivity, defaults.automaticSensitivity),
+    voiceActivitySensitivity: boundedNumber(
+      candidate.voiceActivitySensitivity,
+      defaults.voiceActivitySensitivity,
+      0,
+      1,
+    ),
     backgroundBlur: asBool(candidate.backgroundBlur, defaults.backgroundBlur),
-    videoQuality:
-      candidate.videoQuality === "720p" || candidate.videoQuality === "1080p"
-        ? candidate.videoQuality
-        : "auto",
+    videoQuality: safeVideoQuality(candidate.videoQuality),
+    screenShareQuality:
+      candidate.screenShareQuality === "smooth" ||
+      candidate.screenShareQuality === "balanced" ||
+      candidate.screenShareQuality === "high"
+        ? candidate.screenShareQuality
+        : "text",
     hardwareAcceleration: asBool(candidate.hardwareAcceleration, defaults.hardwareAcceleration),
     developerMode: asBool(candidate.developerMode, defaults.developerMode),
     masterSoundEnabled: asBool(candidate.masterSoundEnabled, defaults.masterSoundEnabled),
     messageSoundEnabled: asBool(candidate.messageSoundEnabled, defaults.messageSoundEnabled),
     mentionSoundEnabled: asBool(candidate.mentionSoundEnabled, defaults.mentionSoundEnabled),
-    notificationVolume: clamp(
-      Number(candidate.notificationVolume) || defaults.notificationVolume,
+    notificationVolume: boundedNumber(
+      candidate.notificationVolume,
+      defaults.notificationVolume,
       0,
       1,
     ),

@@ -42,6 +42,12 @@ export async function buildApp(): Promise<FastifyInstance> {
         },
   });
 
+  app.addContentTypeParser(
+    "application/webhook+json",
+    { parseAs: "string", bodyLimit: 256_000 },
+    (_request, body, done) => done(null, body),
+  );
+
   const requestStarted = new WeakMap<object, number>();
   app.addHook("onRequest", async (request) => {
     requestStarted.set(request, performance.now());
@@ -49,7 +55,8 @@ export async function buildApp(): Promise<FastifyInstance> {
       !["GET", "HEAD", "OPTIONS"].includes(request.method) &&
       !request.url.startsWith("/api/operations/") &&
       !request.url.startsWith("/api/auth/") &&
-      !request.url.startsWith("/api/installation/")
+      !request.url.startsWith("/api/installation/") &&
+      request.url !== "/api/voice/webhook"
     ) {
       await assertWritesAllowed();
       await assertClientWritesCompatible(request.headers);

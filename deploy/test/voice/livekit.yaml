@@ -1,0 +1,14 @@
+port: 57880
+rtc:
+  tcp_port: 57881
+  port_range_start: 57882
+  port_range_end: 57892
+  use_external_ip: false
+redis:
+  address: media-redis:6379
+room:
+  auto_create: false
+keys:
+  LKvoiceIntegrationTest: voice-integration-test-secret-0123456789abcdef0123456789abcdef
+logging:
+  level: warn

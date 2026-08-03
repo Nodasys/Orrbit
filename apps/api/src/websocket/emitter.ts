@@ -11,6 +11,9 @@ import type {
   ThreadSummaryUpdateDTO,
   UnreadSummaryDTO,
   UpdateProgressDTO,
+  VoiceCallDTO,
+  VoiceChannelPresenceDTO,
+  VoiceModerationResultDTO,
 } from "@orrbit/shared";
 import { SOCKET_EVENTS } from "@orrbit/shared";
 import type { Server as IOServer } from "socket.io";
@@ -149,6 +152,29 @@ export function emitNotificationDismissed(userId: string, notificationId: string
 
 export function emitToUser(userId: string, event: string, payload: unknown): void {
   io?.to(userRoom(userId)).emit(event, payload);
+}
+
+export function emitVoicePresenceUpdated(
+  viewerIds: string[],
+  presence: VoiceChannelPresenceDTO,
+): void {
+  for (const userId of viewerIds) {
+    io?.to(userRoom(userId)).emit(SOCKET_EVENTS.VOICE_PRESENCE_UPDATED, presence);
+  }
+}
+
+export function emitVoiceCallUpdated(viewerIds: string[], call: VoiceCallDTO): void {
+  for (const userId of viewerIds) {
+    io?.to(userRoom(userId)).emit(SOCKET_EVENTS.VOICE_CALL_UPDATED, call);
+  }
+}
+
+export function emitIncomingVoiceCall(userId: string, call: VoiceCallDTO): void {
+  io?.to(userRoom(userId)).emit(SOCKET_EVENTS.VOICE_CALL_INCOMING, call);
+}
+
+export function emitVoiceModerationUpdated(userId: string, result: VoiceModerationResultDTO): void {
+  io?.to(userRoom(userId)).emit(SOCKET_EVENTS.VOICE_MODERATION_UPDATED, result);
 }
 
 export function emitUnreadStateUpdated(userId: string, summary: UnreadSummaryDTO): void {

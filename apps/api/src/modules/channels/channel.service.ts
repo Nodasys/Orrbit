@@ -6,11 +6,13 @@ import {
   type UpdateChannelInput,
   WORKSPACE_PERMISSIONS,
 } from "@orrbit/shared";
-import { ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { randomUUID } from "node:crypto";
+import { AppError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { toChannelDTO } from "../../lib/mappers.js";
 import {
   requireCanGrantPermissions,
   requireChannelAccess,
+  requireChannelPermission,
   requireWorkspaceMembership,
   requireWorkspacePermission,
 } from "../../lib/permissions.js";
@@ -32,10 +34,26 @@ export async function listChannels(userId: string, workspaceId: string): Promise
         isElevated ? { type: "private" } : { type: "private", members: { some: { userId } } },
       ],
     },
-    orderBy: { createdAt: "asc" },
+    orderBy: [{ position: "asc" }, { createdAt: "asc" }],
   });
 
-  return channels.map(toChannelDTO);
+  const visible = await Promise.all(
+    channels.map(async (channel) => {
+      if (channel.kind === "TEXT") return channel;
+      try {
+        await requireChannelPermission(
+          userId,
+          channel.id,
+          WORKSPACE_PERMISSIONS.VIEW_VOICE_CHANNEL,
+        );
+        return channel;
+      } catch (error) {
+        if (!(error instanceof AppError) || ![403, 404].includes(error.statusCode)) throw error;
+        return null;
+      }
+    }),
+  );
+  return visible.filter((channel) => channel !== null).map(toChannelDTO);
 }
 
 export async function createChannel(
@@ -44,6 +62,9 @@ export async function createChannel(
   input: CreateChannelInput,
 ): Promise<ChannelDTO> {
   await requireWorkspacePermission(userId, workspaceId, WORKSPACE_PERMISSIONS.MANAGE_CHANNELS);
+  if (input.kind === "STAGE") {
+    throw new ForbiddenError("Stage channels remain experimental and are not enabled");
+  }
 
   const existing = await prisma.channel.findUnique({
     where: { workspaceId_name: { workspaceId, name: input.name } },
@@ -52,6 +73,7 @@ export async function createChannel(
   if (existing && !existing.deletedAt) {
     throw new ConflictError("A channel with this name already exists");
   }
+  await validateVoiceReferences(workspaceId, input.categoryId, input.textChannelId);
 
   const { channel, eventId } = await prisma.$transaction(async (tx) => {
     const channel = await tx.channel.create({
@@ -60,6 +82,16 @@ export async function createChannel(
         name: input.name,
         topic: input.topic ?? null,
         type: input.type,
+        kind: input.kind,
+        categoryId: input.categoryId ?? null,
+        position: input.position,
+        userLimit: input.kind === "TEXT" ? null : (input.userLimit ?? null),
+        voiceBitrate: input.voiceBitrate,
+        voiceRegion: input.kind === "TEXT" ? null : (input.voiceRegion ?? null),
+        videoEnabled: input.videoEnabled,
+        screenShareEnabled: input.screenShareEnabled,
+        mediaRoomId: input.kind === "TEXT" ? null : randomUUID(),
+        textChannelId: input.kind === "TEXT" ? null : (input.textChannelId ?? null),
         createdById: userId,
         members: { create: { userId } },
       },
@@ -110,6 +142,18 @@ export async function updateChannel(
     });
     if (existing) throw new ConflictError("A channel with this name already exists");
   }
+  if (input.categoryId !== undefined || input.textChannelId !== undefined) {
+    await validateVoiceReferences(access.workspaceId, input.categoryId, input.textChannelId);
+  }
+
+  const current = await prisma.channel.findUniqueOrThrow({
+    where: { id: channelId },
+    select: { kind: true, mediaRoomId: true },
+  });
+  if (input.kind && input.kind !== current.kind) {
+    throw new ConflictError("A channel kind cannot be changed after creation");
+  }
+  const nextKind = input.kind ?? current.kind;
 
   const { channel, eventId } = await prisma.$transaction(async (tx) => {
     const channel = await tx.channel.update({
@@ -118,6 +162,16 @@ export async function updateChannel(
         name: input.name,
         topic: input.topic,
         type: input.type,
+        kind: input.kind,
+        categoryId: input.categoryId,
+        position: input.position,
+        userLimit: nextKind === "TEXT" ? null : input.userLimit,
+        voiceBitrate: input.voiceBitrate,
+        voiceRegion: nextKind === "TEXT" ? null : input.voiceRegion,
+        videoEnabled: input.videoEnabled,
+        screenShareEnabled: input.screenShareEnabled,
+        mediaRoomId: nextKind === "TEXT" ? null : current.mediaRoomId ? undefined : randomUUID(),
+        textChannelId: nextKind === "TEXT" ? null : input.textChannelId,
       },
     });
     const event = await appendSyncEvent(tx, {
@@ -134,6 +188,27 @@ export async function updateChannel(
   });
   await dispatchSyncEvent(eventId);
   return toChannelDTO(channel);
+}
+
+async function validateVoiceReferences(
+  workspaceId: string,
+  categoryId: string | null | undefined,
+  textChannelId: string | null | undefined,
+): Promise<void> {
+  if (categoryId) {
+    const category = await prisma.channelCategory.findFirst({
+      where: { id: categoryId, workspaceId },
+      select: { id: true },
+    });
+    if (!category) throw new NotFoundError("Channel category not found");
+  }
+  if (textChannelId) {
+    const textChannel = await prisma.channel.findFirst({
+      where: { id: textChannelId, workspaceId, kind: "TEXT", deletedAt: null },
+      select: { id: true },
+    });
+    if (!textChannel) throw new NotFoundError("Associated text channel not found");
+  }
 }
 
 export async function deleteChannel(userId: string, channelId: string): Promise<void> {

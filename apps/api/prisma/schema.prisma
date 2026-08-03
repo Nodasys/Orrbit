@@ -53,6 +53,23 @@ enum ChannelType {
   private
 }
 
+enum ChannelKind {
+  TEXT
+  VOICE
+  STAGE
+}
+
+enum VoiceCallMode {
+  VOICE
+  VIDEO
+}
+
+enum VoiceCallStatus {
+  RINGING
+  ACTIVE
+  ENDED
+}
+
 enum ConversationStatus {
   open
   pending
@@ -381,6 +398,9 @@ model User {
   cryptographicDevices      CryptographicDevice[]
   cryptographicDeviceEvents CryptographicDeviceDirectoryEvent[]
   e2eeEnvelopesSent         E2eeEnvelope[] @relation("E2eeEnvelopeSender")
+  voiceCallsStarted         VoiceCall[] @relation("VoiceCallStarter")
+  voiceCallParticipants     VoiceCallParticipant[]
+  voiceModerationStates     VoiceModerationState[]
 
   @@index([email])
   @@index([usernameNormalized])
@@ -569,6 +589,8 @@ model Workspace {
   messageLinks             MessageLink[]
   gifSettings              WorkspaceGifSettings?
   gifLibrary               WorkspaceGif[]
+  channelCategories        ChannelCategory[]
+  voiceModerationStates    VoiceModerationState[]
 
   @@index([ownerId])
   @@index([slug])
@@ -751,6 +773,19 @@ model Channel {
   name                String
   topic               String?
   type                ChannelType                 @default(public)
+  kind                ChannelKind                 @default(TEXT)
+  categoryId          String?                     @db.Uuid
+  category            ChannelCategory?            @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  position            Int                         @default(0)
+  userLimit           Int?
+  voiceBitrate        Int                         @default(64000)
+  voiceRegion         String?
+  videoEnabled        Boolean                     @default(true)
+  screenShareEnabled  Boolean                     @default(true)
+  mediaRoomId         String?                     @unique @db.Uuid
+  textChannelId       String?                     @db.Uuid
+  textChannel         Channel?                    @relation("VoiceTextChannel", fields: [textChannelId], references: [id], onDelete: SetNull)
+  linkedVoiceChannels Channel[]                   @relation("VoiceTextChannel")
   createdById         String                      @db.Uuid
   createdAt           DateTime                    @default(now())
   updatedAt           DateTime                    @updatedAt
@@ -768,9 +803,47 @@ model Channel {
   pinnedMessages      ChannelPinnedMessage[]
   scheduledMessages   ScheduledMessage[]
   drafts              ChannelDraft[]
+  voiceModeration     VoiceModerationState[]
 
   @@unique([workspaceId, name])
   @@index([workspaceId])
+  @@index([workspaceId, kind, position])
+  @@index([categoryId, position])
+}
+
+model ChannelCategory {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  position    Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  channels    Channel[]
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId, position])
+}
+
+model VoiceModerationState {
+  id                 String    @id @default(uuid()) @db.Uuid
+  workspaceId        String    @db.Uuid
+  workspace          Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  channelId          String    @db.Uuid
+  channel            Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  userId             String    @db.Uuid
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  serverMuted        Boolean   @default(false)
+  serverDeafened     Boolean   @default(false)
+  videoAllowed       Boolean   @default(true)
+  screenShareAllowed Boolean   @default(true)
+  disconnectedAt     DateTime?
+  updatedById        String?   @db.Uuid
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@unique([channelId, userId])
+  @@index([workspaceId, userId])
 }
 
 // ---------------------------------------------------------------------------
@@ -1725,11 +1798,56 @@ model DmConversation {
   mediaUploadSessions MediaUploadSession[]
   scheduledMessages   ScheduledMessage[]
   e2eeEnvelopes       E2eeEnvelope[]
+  voiceCalls          VoiceCall[]
 
   @@unique([participantKey, securityMode])
   @@index([type, lastMessageAt])
   @@index([ownerId])
   @@index([successorOfId])
+}
+
+model VoiceCall {
+  id               String            @id @default(uuid()) @db.Uuid
+  dmConversationId String            @db.Uuid
+  dmConversation   DmConversation    @relation(fields: [dmConversationId], references: [id], onDelete: Cascade)
+  mediaRoomId      String            @unique @default(uuid()) @db.Uuid
+  startedById      String            @db.Uuid
+  startedBy        User              @relation("VoiceCallStarter", fields: [startedById], references: [id], onDelete: Restrict)
+  mode             VoiceCallMode     @default(VOICE)
+  status           VoiceCallStatus   @default(RINGING)
+  startedAt        DateTime          @default(now())
+  answeredAt       DateTime?
+  endedAt          DateTime?
+  endReason        String?
+  peakParticipants Int               @default(0)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  participants     VoiceCallParticipant[]
+
+  @@index([dmConversationId, status, startedAt])
+  @@index([status, startedAt])
+}
+
+model VoiceCallParticipant {
+  id                 String    @id @default(uuid()) @db.Uuid
+  callId             String    @db.Uuid
+  call               VoiceCall @relation(fields: [callId], references: [id], onDelete: Cascade)
+  userId             String    @db.Uuid
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invitedAt          DateTime  @default(now())
+  joinedAt           DateTime?
+  leftAt             DateTime?
+  declinedAt         DateTime?
+  serverMuted        Boolean   @default(false)
+  serverDeafened     Boolean   @default(false)
+  videoAllowed       Boolean   @default(true)
+  screenShareAllowed Boolean   @default(true)
+  disconnectedAt     DateTime?
+  updatedAt          DateTime  @updatedAt
+
+  @@unique([callId, userId])
+  @@index([userId, invitedAt])
+  @@index([callId, joinedAt, leftAt])
 }
 
 /// Opaque transport only. Plaintext bodies and server-readable derivatives do

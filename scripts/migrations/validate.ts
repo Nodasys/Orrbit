@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PrismaClient } from "@prisma/client";
 import { config as loadEnv } from "dotenv";
@@ -44,7 +44,7 @@ const migrationNames = readdirSync(migrationsRoot, { withFileTypes: true })
   .map((entry) => entry.name)
   .sort();
 const foundationIndex = migrationNames.indexOf("20260729120000_e2ee_foundation");
-assert.equal(migrationNames.length, 39);
+assert.equal(migrationNames.at(-1), "20260803132000_voice_video_foundation");
 assert(foundationIndex > 0, "E2EE foundation migration is missing");
 
 const channelEncrypted = toEncryptedMessageFields("legacy workspace message");
@@ -143,7 +143,7 @@ async function assertFoundationSchema(client: PrismaClient): Promise<void> {
   const migrations = await client.$queryRaw<Array<{ count: bigint }>>`
     SELECT count(*)::bigint AS count FROM "_prisma_migrations" WHERE finished_at IS NOT NULL
   `;
-  assert.equal(Number(migrations[0]?.count), 39);
+  assert.equal(Number(migrations[0]?.count), migrationNames.length);
 
   const constraints = await client.$queryRaw<Array<{ name: string }>>`
     SELECT conname AS name FROM pg_constraint
@@ -177,6 +177,14 @@ async function assertFoundationSchema(client: PrismaClient): Promise<void> {
     )
   `;
   assert.equal(indexes.length, 2);
+
+  const voice = await client.$queryRaw<Array<{ voiceTables: bigint; stableFlags: bigint }>>`
+    SELECT
+      (SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('VoiceCall','VoiceCallParticipant','VoiceModerationState','ChannelCategory')) AS "voiceTables",
+      (SELECT count(*) FROM "FeatureFlag" WHERE "id" IN ('voiceCalls','videoCalls') AND "defaultValue" = true) AS "stableFlags"
+  `;
+  assert.equal(Number(voice[0]?.voiceTables), 4);
+  assert.equal(Number(voice[0]?.stableFlags), 2);
 }
 
 function sqlValue(value: string): string {
@@ -308,7 +316,7 @@ async function validateFresh(): Promise<void> {
   }
   runApiSmoke(url);
   console.log(
-    "Fresh database: 39 migrations, constraints, indexes, seed-compatible API startup passed.",
+    `Fresh database: ${migrationNames.length} migrations, constraints, indexes, seed-compatible API startup passed.`,
   );
 }
 
@@ -392,6 +400,10 @@ async function validateUpgrade(): Promise<void> {
         envelopes: 0,
       },
     );
+    const channelKinds = await client.$queryRaw<Array<{ kind: string }>>`
+      SELECT "kind"::text FROM "Channel" WHERE "id" = ${ids.channel}::uuid
+    `;
+    assert.deepEqual(channelKinds, [{ kind: "TEXT" }]);
   } finally {
     await client.$disconnect();
   }
@@ -423,11 +435,21 @@ async function validateFailureRecovery(): Promise<void> {
   assert.match(`${failed.stdout}\n${failed.stderr}`, /P3018|direct_participant_key|failed/iu);
 
   const client = new PrismaClient({ datasources: { db: { url } } });
+  let failedMigration = "";
   try {
     const retained = await client.$queryRaw<Array<{ count: bigint }>>`
       SELECT count(*)::bigint AS count FROM "DmConversation" WHERE "id" = ${ids.dm}::uuid
     `;
     assert.equal(Number(retained[0]?.count), 1);
+    const failedRows = await client.$queryRaw<Array<{ migration_name: string }>>`
+      SELECT migration_name
+      FROM "_prisma_migrations"
+      WHERE finished_at IS NULL AND rolled_back_at IS NULL
+      ORDER BY started_at DESC
+      LIMIT 1
+    `;
+    failedMigration = failedRows[0]?.migration_name ?? "";
+    assert(failedMigration, "Expected Prisma to record the failed migration");
     await client.$executeRawUnsafe(
       `UPDATE "DmConversation" SET "participantKey" = '${ids.alice}:recovered' WHERE "id" = '${ids.dm}'`,
     );
@@ -435,10 +457,7 @@ async function validateFailureRecovery(): Promise<void> {
     await client.$disconnect();
   }
 
-  runPrisma(
-    ["migrate", "resolve", "--rolled-back", basename(migrationNames.at(-1)!), "--schema", schema],
-    url,
-  );
+  runPrisma(["migrate", "resolve", "--rolled-back", failedMigration, "--schema", schema], url);
   deploy(schema, url);
   const recovered = new PrismaClient({ datasources: { db: { url } } });
   try {

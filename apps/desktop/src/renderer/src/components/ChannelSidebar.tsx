@@ -1,6 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { cn } from "../lib/cn.js";
 import { useChatStore } from "../store/chat.js";
+import { useVoiceStore } from "../store/voice.js";
+import { Avatar } from "./ui/Avatar.js";
 import { CreateChannelModal } from "./modals/CreateChannelModal.js";
 import { UserStatusBar } from "./UserStatusBar.js";
 import { Spinner } from "./ui/Spinner.js";
@@ -12,12 +14,22 @@ export function ChannelSidebar() {
   const activeChannelId = useChatStore((s) => s.activeChannelId);
   const selectChannel = useChatStore((s) => s.selectChannel);
   const loadingChannels = useChatStore((s) => s.loadingChannels);
+  const presenceByChannel = useVoiceStore((s) => s.presenceByChannel);
+  const refreshPresence = useVoiceStore((s) => s.refreshPresence);
   const [createOpen, setCreateOpen] = useState(false);
 
   const workspace = useMemo(
     () => workspaces.find((w) => w.id === activeWorkspaceId) ?? null,
     [workspaces, activeWorkspaceId],
   );
+  const voiceChannelIds = useMemo(
+    () => channels.filter((channel) => channel.kind !== "TEXT").map((channel) => channel.id),
+    [channels],
+  );
+
+  useEffect(() => {
+    void refreshPresence(voiceChannelIds);
+  }, [refreshPresence, voiceChannelIds]);
 
   return (
     <div className="flex h-full w-60 flex-col border-r border-border bg-bg-sidebar">
@@ -68,7 +80,7 @@ export function ChannelSidebar() {
                     )}
                   >
                     <span className="text-content-faint" aria-hidden="true">
-                      #
+                      {channel.kind === "TEXT" ? "#" : channel.kind === "STAGE" ? "◉" : "◖"}
                     </span>
                     <span className="truncate">{channel.name}</span>
                     {channel.type === "private" && (
@@ -77,6 +89,32 @@ export function ChannelSidebar() {
                       </span>
                     )}
                   </button>
+                  {channel.kind !== "TEXT" &&
+                    (presenceByChannel[channel.id]?.participants.length ?? 0) > 0 && (
+                      <ul
+                        className="ml-5 mt-0.5 space-y-0.5"
+                        aria-label={`${channel.name} participants`}
+                      >
+                        {presenceByChannel[channel.id]!.participants.map((participant) => (
+                          <li
+                            key={participant.userId}
+                            className="flex items-center gap-1.5 rounded px-1.5 py-1 text-[10px] text-content-faint"
+                          >
+                            <Avatar
+                              name={participant.displayName}
+                              avatarUrl={participant.avatarUrl}
+                              size={16}
+                            />
+                            <span className="truncate">{participant.displayName}</span>
+                            {participant.speaking && <span aria-label="Speaking">◉</span>}
+                            {participant.cameraPublished && <span aria-label="Camera on">▣</span>}
+                            {participant.screenSharePublished && (
+                              <span aria-label="Screen sharing">▤</span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                 </li>
               );
             })}

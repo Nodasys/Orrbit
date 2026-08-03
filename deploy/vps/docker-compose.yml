@@ -54,6 +54,57 @@ services:
     security_opt: [no-new-privileges:true]
     logging: *logging
 
+  media-redis:
+    image: redis:7.4.5-alpine
+    container_name: orrbit-media-redis
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      MEDIA_REDIS_PASSWORD: ${MEDIA_REDIS_PASSWORD:?MEDIA_REDIS_PASSWORD is required}
+    command:
+      - redis-server
+      - --bind
+      - 127.0.0.1
+      - --port
+      - "6380"
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --requirepass
+      - ${MEDIA_REDIS_PASSWORD}
+      - --maxmemory
+      - 256mb
+      - --maxmemory-policy
+      - noeviction
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -h 127.0.0.1 -p 6380 -a \"$$MEDIA_REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 320m
+    security_opt: [no-new-privileges:true]
+    logging: *logging
+
+  livekit:
+    image: livekit/livekit-server:v1.13.5@sha256:3497163e15c48fef6e7830c78716f9e9d5edc28abf7aa90b61c86e93bbc306b1
+    container_name: orrbit-livekit
+    restart: unless-stopped
+    network_mode: host
+    depends_on:
+      media-redis:
+        condition: service_healthy
+    command: ["--config", "/etc/livekit/livekit.yaml", "--key-file", "/run/secrets/livekit-keys"]
+    volumes:
+      - ${ORRBIT_CONFIG_DIR}/livekit.yaml:/etc/livekit/livekit.yaml:ro
+      - ${ORRBIT_CONFIG_DIR}/livekit-keys:/run/secrets/livekit-keys:ro
+      - ${ORRBIT_DATA_DIR}/caddy/data:/caddy-data:ro
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    mem_limit: 2304m
+    security_opt: [no-new-privileges:true]
+    logging: *logging
+
   api:
     build:
       context: ../..
@@ -77,6 +128,8 @@ services:
       MEDIA_INLINE_PROCESSING: "false"
       MEDIA_WORKER_ID: vps-api
     expose: ["4000"]
+    ports: ["127.0.0.1:4000:4000"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
     volumes:
       - ${ORRBIT_DATA_DIR}/uploads:/app/apps/api/storage/uploads
       - ${ORRBIT_DATA_DIR}/backups:/app/apps/api/storage/backups
@@ -141,7 +194,7 @@ services:
     ports:
       - "80:80"
       - "443:443"
-      - "443:443/udp"
+    extra_hosts: ["host.docker.internal:host-gateway"]
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ${ORRBIT_DATA_DIR}/caddy/data:/data

@@ -20,6 +20,8 @@ import { Button } from "../components/ui/Button.js";
 import { Icon } from "../components/ui/Icons.js";
 import { CenteredSpinner } from "../components/ui/Spinner.js";
 import { ToastHost } from "../components/ui/ToastHost.js";
+import { IncomingCallHost } from "../components/voice/IncomingCallHost.js";
+import { VoiceControlPanel } from "../components/voice/VoiceControlPanel.js";
 import { usePresenceActivity } from "../hooks/usePresenceActivity.js";
 import { usePreventWindowFileNavigation } from "../hooks/usePreventWindowFileNavigation.js";
 import {
@@ -39,9 +41,11 @@ import { useNotificationStore } from "../store/notifications.js";
 import { useSettingsStore } from "../store/settings.js";
 import { useThreadStore } from "../store/thread.js";
 import { useUiStore } from "../store/ui.js";
+import { useVoiceStore } from "../store/voice.js";
 import { HomeView } from "./HomeView.js";
 
 export function AppShell() {
+  const initializeVoice = useVoiceStore((state) => state.initialize);
   const accountId = useAuthStore((s) => (s.user ? offlineAccountId(s.user.id) : null));
   const syncAccountId = useAuthStore((s) => s.user?.id ?? null);
   const loadWorkspaces = useChatStore((s) => s.loadWorkspaces);
@@ -63,6 +67,8 @@ export function AppShell() {
   const toggleConversationsPanel = useUiStore((s) => s.toggleConversationsPanel);
   const clearSelection = useUiStore((s) => s.clearSelection);
   const hydrateConversationsPanel = useUiStore((s) => s.hydrateConversationsPanel);
+
+  useEffect(() => initializeVoice(), [initializeVoice]);
   const machine = useSettingsStore((s) => s.machine);
   const hydrateMachine = useSettingsStore((s) => s.hydrateMachine);
   const [createOpen, setCreateOpen] = useState(false);
@@ -324,6 +330,8 @@ export function AppShell() {
         </div>
       )}
       <ContextMenuRoot />
+      <IncomingCallHost />
+      <VoiceControlPanel />
       <AccessibilityAnnouncer />
       <LayoutOverlays />
       <ToastHost />

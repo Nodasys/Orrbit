@@ -48,6 +48,7 @@ import {
 } from "./global-shortcut.js";
 import { registerInstanceConnectionHandlers } from "./instance-connection.js";
 import { readMachineSettings, registerMachineSettingsHandlers } from "./machine-settings.js";
+import { registerMediaSecurity } from "./media-security.js";
 import { registerOfflineStoreHandlers } from "./offline-store.js";
 import { PRESENCE_IDLE_CHANNELS } from "./presence-idle.js";
 import { registerSessionHandlers } from "./session-store.js";
@@ -237,6 +238,7 @@ app.whenReady().then(async () => {
   registerRecoveryHandlers(ipcMain, markDesktopUpdateHealthy);
   registerDiagnosticsHandlers(ipcMain);
   registerMachineSettingsHandlers(ipcMain);
+  registerMediaSecurity(() => mainWindow);
   registerInstanceConnectionHandlers(ipcMain);
   registerExternalLinkHandlers(ipcMain);
   registerDesktopNotificationHandlers();

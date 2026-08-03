@@ -589,6 +589,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
     });
     socketManager.joinChannel(channelId);
 
+    if (get().channels.find((channel) => channel.id === channelId)?.kind !== "TEXT") {
+      set({ loadingMessages: false, error: null });
+      return;
+    }
+
     // Load messages only if we have not already cached this channel.
     if (get().messagesByChannel[channelId]) return;
 

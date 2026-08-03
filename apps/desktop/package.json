@@ -21,6 +21,7 @@
     "@emoji-mart/data": "^1.2.1",
     "@orrbit/shared": "*",
     "i18next": "^26.3.6",
+    "livekit-client": "2.21.0",
     "qrcode": "^1.5.4",
     "react-easy-crop": "^6.2.2",
     "react-i18next": "^17.0.9",

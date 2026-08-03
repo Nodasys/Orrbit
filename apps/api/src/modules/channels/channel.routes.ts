@@ -1,5 +1,7 @@
 import {
   channelIdParamSchema,
+  channelCategoryIdParamSchema,
+  channelCategorySchema,
   channelPermissionOverrideSchema,
   createChannelSchema,
   updateChannelSchema,
@@ -9,6 +11,7 @@ import type { FastifyInstance } from "fastify";
 import { enforceDualRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import * as channelService from "./channel.service.js";
+import * as categoryService from "./channel-category.service.js";
 
 export async function channelRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", authenticate);
@@ -18,6 +21,40 @@ export async function channelRoutes(app: FastifyInstance): Promise<void> {
     const { workspaceId } = workspaceIdParamSchema.parse(request.params);
     const channels = await channelService.listChannels(id, workspaceId);
     return reply.send({ channels });
+  });
+
+  app.get("/workspaces/:workspaceId/channel-categories", async (request) => {
+    const { workspaceId } = workspaceIdParamSchema.parse(request.params);
+    return {
+      categories: await categoryService.listChannelCategories(requireUser(request).id, workspaceId),
+    };
+  });
+
+  app.post("/workspaces/:workspaceId/channel-categories", async (request, reply) => {
+    const { workspaceId } = workspaceIdParamSchema.parse(request.params);
+    const category = await categoryService.createChannelCategory(
+      requireUser(request).id,
+      workspaceId,
+      channelCategorySchema.parse(request.body),
+    );
+    return reply.status(201).send({ category });
+  });
+
+  app.patch("/channel-categories/:categoryId", async (request) => {
+    const { categoryId } = channelCategoryIdParamSchema.parse(request.params);
+    return {
+      category: await categoryService.updateChannelCategory(
+        requireUser(request).id,
+        categoryId,
+        channelCategorySchema.parse(request.body),
+      ),
+    };
+  });
+
+  app.delete("/channel-categories/:categoryId", async (request, reply) => {
+    const { categoryId } = channelCategoryIdParamSchema.parse(request.params);
+    await categoryService.deleteChannelCategory(requireUser(request).id, categoryId);
+    return reply.status(204).send();
   });
 
   app.post("/workspaces/:workspaceId/channels", async (request, reply) => {
