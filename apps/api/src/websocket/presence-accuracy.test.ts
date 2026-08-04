@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as redisPresence from "./presence.js";
-import { redis } from "../lib/redis.js";
 
 test("presence accuracy: offline users with 0 sessions always return offline", async () => {
   const testUserId = "presence-test-user-" + Date.now();
