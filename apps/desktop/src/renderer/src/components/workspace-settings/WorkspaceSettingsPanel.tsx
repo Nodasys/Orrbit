@@ -541,6 +541,32 @@ function MembersSection() {
     }
   };
 
+  const updateMemberRole = async (
+    member: WorkspaceMemberDTO,
+    newRole: "admin" | "member",
+  ) => {
+    if (!workspaceId) return;
+    try {
+      const updated = await api.updateWorkspaceMember(workspaceId, member.id, { role: newRole });
+      setMembers((list) => list.map((m) => (m.id === updated.id ? updated : m)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("common.error"));
+    }
+  };
+
+  const updateMemberCustomRole = async (
+    member: WorkspaceMemberDTO,
+    customRoleId: string | null,
+  ) => {
+    if (!workspaceId) return;
+    try {
+      const updated = await api.updateWorkspaceMember(workspaceId, member.id, { customRoleId });
+      setMembers((list) => list.map((m) => (m.id === updated.id ? updated : m)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("common.error"));
+    }
+  };
+
   return (
     <div className="mx-auto w-full max-w-3xl space-y-4">
       <div>
@@ -561,29 +587,39 @@ function MembersSection() {
       ) : members.length === 0 ? (
         <p className="text-sm text-content-muted">{t("workspaceSettings.noResults")}</p>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-border bg-bg-panel">
+        <div className="overflow-hidden rounded-lg border border-border bg-bg-panel divide-y divide-border">
           {members.map((member) => {
             const hasOverrides =
               member.customPermissions && Object.keys(member.customPermissions).length > 0;
+            const assignedCustomRole = _customRoles.find((r) => r.id === member.customRoleId);
+
             return (
               <div
                 key={member.id}
-                className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 last:border-b-0"
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <Avatar
                     name={member.user.displayName}
                     avatarUrl={member.user.avatarUrl}
-                    size={36}
+                    size={38}
                   />
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <p className="truncate text-sm font-semibold text-content">
                         {member.workspaceDisplayName ?? member.user.displayName}
                       </p>
                       <span className="rounded bg-brand/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand border border-brand/20">
                         {member.role}
                       </span>
+                      {assignedCustomRole && (
+                        <span
+                          className="rounded px-2 py-0.5 text-[10px] font-bold text-white shadow-sm"
+                          style={{ backgroundColor: assignedCustomRole.color }}
+                        >
+                          {assignedCustomRole.name}
+                        </span>
+                      )}
                     </div>
                     <p className="truncate text-xs text-content-faint">
                       {member.user.username ? `@${member.user.username}` : member.user.email}
@@ -592,6 +628,36 @@ function MembersSection() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  {canManage && member.role !== "owner" && (
+                    <>
+                      <select
+                        value={member.role}
+                        onChange={(e) =>
+                          void updateMemberRole(member, e.target.value as "admin" | "member")
+                        }
+                        className={cn(selectFieldClass, "h-8 text-xs font-semibold px-2 w-28")}
+                      >
+                        <option value="member">Member</option>
+                        <option value="admin">Admin</option>
+                      </select>
+
+                      <select
+                        value={member.customRoleId ?? ""}
+                        onChange={(e) =>
+                          void updateMemberCustomRole(member, e.target.value || null)
+                        }
+                        className={cn(selectFieldClass, "h-8 text-xs font-semibold px-2 w-36")}
+                      >
+                        <option value="">No Custom Role</option>
+                        {_customRoles.map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.name}
+                          </option>
+                        ))}
+                      </select>
+                    </>
+                  )}
+
                   {canManage && (
                     <Button
                       size="sm"
@@ -603,7 +669,7 @@ function MembersSection() {
                       )}
                     >
                       {t("workspaceSettings.overridePermissions")}
-                      {hasOverrides && " (Active)"}
+                      {hasOverrides && ` (${Object.keys(member.customPermissions ?? {}).length})`}
                     </Button>
                   )}
 
@@ -924,7 +990,7 @@ function RolesSection() {
     import("@orrbit/shared").WorkspaceRoleDefinitionDTO[]
   >([]);
   const [selectedRoleId, setSelectedRoleId] = useState<string>("custom_mod");
-  const [activeTab, setActiveTab] = useState<"display" | "permissions">("display");
+  const [activeTab, setActiveTab] = useState<"display" | "permissions" | "members">("display");
   const [permSearch, setPermSearch] = useState("");
   const [_loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -937,12 +1003,20 @@ function RolesSection() {
   const [permissions, setPermissions] = useState<Record<string, boolean>>({});
   const [deletePendingId, setDeletePendingId] = useState<string | null>(null);
 
+  // Workspace members for Role Members Tab
+  const [allMembers, setAllMembers] = useState<WorkspaceMemberDTO[]>([]);
+  const [assignMemberId, setAssignMemberId] = useState<string>("");
+
   const fetchRoles = useCallback(async () => {
     if (!workspaceId) return;
     setLoading(true);
     try {
-      const list = await api.listWorkspaceRoles(workspaceId);
+      const [list, membersPage] = await Promise.all([
+        api.listWorkspaceRoles(workspaceId),
+        api.listWorkspaceMembers(workspaceId, { limit: 100 }).catch(() => ({ members: [] })),
+      ]);
       setCustomRoles(list);
+      setAllMembers(membersPage.members);
       if (list.length > 0 && !selectedRoleId && list[0]?.id) {
         setSelectedRoleId(list[0].id);
       }
@@ -1014,6 +1088,45 @@ function RolesSection() {
       setPermissions({ ...activeRole.permissions });
     }
   }, [activeRole]);
+
+  const roleMembers = useMemo(() => {
+    if (!activeRole) return [];
+    if (activeRole.isBuiltIn) {
+      const roleKey = activeRole.id.replace("role_", "");
+      return allMembers.filter((m) => m.role === roleKey);
+    }
+    return allMembers.filter((m) => m.customRoleId === activeRole.id);
+  }, [activeRole, allMembers]);
+
+  const unassignedMembers = useMemo(() => {
+    if (!activeRole || activeRole.isBuiltIn) return [];
+    return allMembers.filter((m) => m.customRoleId !== activeRole.id);
+  }, [activeRole, allMembers]);
+
+  const handleAssignMemberToRole = async (memberId: string) => {
+    if (!workspaceId || !activeRole || activeRole.isBuiltIn) return;
+    try {
+      const updated = await api.updateWorkspaceMember(workspaceId, memberId, {
+        customRoleId: activeRole.id,
+      });
+      setAllMembers((list) => list.map((m) => (m.id === updated.id ? updated : m)));
+      setAssignMemberId("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("common.error"));
+    }
+  };
+
+  const handleRemoveMemberFromRole = async (memberId: string) => {
+    if (!workspaceId || !activeRole || activeRole.isBuiltIn) return;
+    try {
+      const updated = await api.updateWorkspaceMember(workspaceId, memberId, {
+        customRoleId: null,
+      });
+      setAllMembers((list) => list.map((m) => (m.id === updated.id ? updated : m)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("common.error"));
+    }
+  };
 
   const handleCreateRole = async () => {
     if (!workspaceId) return;
@@ -1207,6 +1320,18 @@ function RolesSection() {
                 >
                   {t("workspaceSettings.permissionsTab")}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("members")}
+                  className={cn(
+                    "px-3 py-1 text-xs font-semibold rounded-md transition-colors",
+                    activeTab === "members"
+                      ? "bg-brand/15 text-brand"
+                      : "text-content-faint hover:text-content hover:bg-bg-hover",
+                  )}
+                >
+                  Role Members ({roleMembers.length})
+                </button>
               </div>
 
               {/* Tab 1: Display & Style */}
@@ -1354,6 +1479,79 @@ function RolesSection() {
                       );
                     })}
                   </div>
+                </div>
+              )}
+
+              {/* Tab 3: Role Members Management */}
+              {activeTab === "members" && (
+                <div className="space-y-4">
+                  {!activeRole.isBuiltIn && canManage && (
+                    <div className="flex items-center gap-2 bg-bg-raised p-3 rounded-lg border border-border">
+                      <select
+                        value={assignMemberId}
+                        onChange={(e) => setAssignMemberId(e.target.value)}
+                        className={cn(selectFieldClass, "h-9 text-xs flex-1")}
+                      >
+                        <option value="">Select a member to add to this role...</option>
+                        {unassignedMembers.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.workspaceDisplayName ?? m.user.displayName} (@
+                            {m.user.username || m.user.email})
+                          </option>
+                        ))}
+                      </select>
+                      <Button
+                        size="sm"
+                        disabled={!assignMemberId}
+                        onClick={() => void handleAssignMemberToRole(assignMemberId)}
+                        className="bg-brand text-brand-fg text-xs shrink-0"
+                      >
+                        Add Member
+                      </Button>
+                    </div>
+                  )}
+
+                  {roleMembers.length === 0 ? (
+                    <p className="text-xs text-content-muted italic">
+                      No members are currently assigned to this role.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-border/60 rounded-lg border border-border bg-bg-raised overflow-hidden">
+                      {roleMembers.map((member) => (
+                        <div
+                          key={member.id}
+                          className="flex items-center justify-between gap-3 px-4 py-2.5"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <Avatar
+                              name={member.user.displayName}
+                              avatarUrl={member.user.avatarUrl}
+                              size={32}
+                            />
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-semibold text-content">
+                                {member.workspaceDisplayName ?? member.user.displayName}
+                              </p>
+                              <p className="truncate text-[10px] text-content-faint">
+                                @{member.user.username || member.user.email}
+                              </p>
+                            </div>
+                          </div>
+
+                          {!activeRole.isBuiltIn && canManage && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => void handleRemoveMemberFromRole(member.id)}
+                              className="text-danger hover:bg-danger/10 text-xs h-7 px-2"
+                            >
+                              Remove
+                            </Button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </>
