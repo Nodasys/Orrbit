@@ -9,10 +9,11 @@ function mockChannelMessage(
   createdAt: string,
   clientTempId?: string,
 ): MessageDTO {
+  const temp = clientTempId ?? undefined;
   return {
     id,
-    clientTempId: clientTempId ?? null,
-    clientMessageId: clientTempId ?? null,
+    clientTempId: temp,
+    clientMessageId: temp,
     channelId: "channel-1",
     parentId: null,
     replyToMessageId: null,
@@ -119,5 +120,5 @@ test("Channel requestGenerations prevents stale response overwrite across channe
 
   const currentGen = useChatStore.getState().requestGenerationsByChannel["chan-1"];
   assert.equal(currentGen, 2);
-  assert.equal(currentGen !== 1, true);
+  assert.equal((currentGen as number) !== 1, true);
 });
