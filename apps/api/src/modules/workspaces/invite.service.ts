@@ -134,6 +134,20 @@ const inviteSelect = {
   },
 } as const;
 
+export async function runNoncriticalInviteSideEffect(
+  label: string,
+  effect: () => Promise<void>,
+): Promise<void> {
+  try {
+    await effect();
+  } catch (error) {
+    console.error(
+      `[workspace-invite] ${label} failed`,
+      error instanceof Error ? error.message : "Unknown error",
+    );
+  }
+}
+
 function isInviteActive(invite: {
   expiresAt: Date | null;
   maxUses: number | null;
@@ -152,7 +166,16 @@ export async function listInvites(
 ): Promise<WorkspaceInviteDTO[]> {
   await requireWorkspacePermission(userId, workspaceId, WORKSPACE_PERMISSIONS.MANAGE_INVITES);
   const invites = await prisma.workspaceInvite.findMany({
-    where: { workspaceId, revokedAt: null },
+    where: {
+      workspaceId,
+      revokedAt: null,
+      AND: [
+        { OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
+        {
+          OR: [{ maxUses: null }, { usesCount: { lt: prisma.workspaceInvite.fields.maxUses } }],
+        },
+      ],
+    },
     orderBy: { createdAt: "desc" },
     select: inviteSelect,
   });
@@ -194,14 +217,16 @@ export async function createInvite(
     select: inviteSelect,
   });
 
-  await recordAuditEvent({
-    actorId: userId,
-    workspaceId,
-    action: "invite.created",
-    targetType: "workspace_invite",
-    targetId: invite.id,
-    metadata: { expiresIn: input.expiresIn, maxUses: input.maxUses },
-  });
+  await runNoncriticalInviteSideEffect("invite.created audit", () =>
+    recordAuditEvent({
+      actorId: userId,
+      workspaceId,
+      action: "invite.created",
+      targetType: "workspace_invite",
+      targetId: invite.id,
+      metadata: { expiresIn: input.expiresIn, maxUses: input.maxUses },
+    }),
+  );
 
   return toInviteDTO(invite);
 }
@@ -224,13 +249,15 @@ export async function revokeInvite(
     data: { revokedAt: new Date() },
   });
 
-  await recordAuditEvent({
-    actorId: userId,
-    workspaceId,
-    action: "invite.revoked",
-    targetType: "workspace_invite",
-    targetId: inviteId,
-  });
+  await runNoncriticalInviteSideEffect("invite.revoked audit", () =>
+    recordAuditEvent({
+      actorId: userId,
+      workspaceId,
+      action: "invite.revoked",
+      targetType: "workspace_invite",
+      targetId: inviteId,
+    }),
+  );
 }
 
 export async function getInvitePreview(code: string): Promise<InvitePreviewDTO> {

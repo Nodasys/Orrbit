@@ -16,6 +16,8 @@ interface ModalProps {
 export function Modal({ open, title, onClose, children, footer }: ModalProps) {
   const { t } = useTranslation();
   const dialogRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
@@ -23,7 +25,7 @@ export function Modal({ open, title, onClose, children, footer }: ModalProps) {
       if (dialogRef.current) focusableElements(dialogRef.current).at(0)?.focus();
     }, 0);
     const dismiss = pushDismissHandler(() => {
-      onClose();
+      onCloseRef.current();
       return true;
     });
     return () => {
@@ -31,7 +33,7 @@ export function Modal({ open, title, onClose, children, footer }: ModalProps) {
       dismiss();
       previous?.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

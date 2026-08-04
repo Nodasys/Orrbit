@@ -262,7 +262,6 @@ class ConnectionManager {
     this.patch({
       attemptId,
       phase: "reconnecting",
-      lastError: null,
       nextRetryMs: null,
     });
     logEvent("recovery started", { attemptId, trigger, retryCount: this.snapshot.retryCount });
