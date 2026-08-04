@@ -39,6 +39,7 @@ interface ChatState {
   membersError: string | null;
   typingByChannel: Record<string, TypingUser[]>;
   quoteIdsByChannel: Record<string, string[]>;
+  requestGenerationsByChannel: Record<string, number>;
   selectionMode: boolean;
   selectedMessageIds: string[];
   forwardMessageIds: string[] | null;
@@ -142,6 +143,7 @@ const initialState = {
   membersError: null as string | null,
   typingByChannel: {} as Record<string, TypingUser[]>,
   quoteIdsByChannel: {} as Record<string, string[]>,
+  requestGenerationsByChannel: {} as Record<string, number>,
   selectionMode: false,
   selectedMessageIds: [] as string[],
   forwardMessageIds: null as string[] | null,
@@ -153,6 +155,34 @@ const initialState = {
   loadingOlder: false,
   error: null as string | null,
 };
+
+export function mergeChannelMessages(current: MessageDTO[], incoming: MessageDTO[]): MessageDTO[] {
+  const next = new Map(current.map((msg) => [msg.id, msg]));
+  for (const raw of incoming) {
+    const msg = normalizeMessageForStore(raw);
+    if (msg.clientTempId || msg.clientMessageId) {
+      const clientKey = msg.clientTempId || msg.clientMessageId;
+      for (const existing of next.values()) {
+        if (
+          existing.id !== msg.id &&
+          (existing.clientTempId === clientKey || existing.clientMessageId === clientKey) &&
+          existing.author.id === msg.author.id
+        ) {
+          next.delete(existing.id);
+        }
+      }
+    }
+    const previous = next.get(msg.id);
+    next.set(msg.id, {
+      ...previous,
+      ...msg,
+      deliveryState: msg.deliveryState ?? previous?.deliveryState ?? "sent",
+    });
+  }
+  return [...next.values()].sort(
+    (a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
+  );
+}
 
 function normalizeMessageForStore(message: MessageDTO): MessageDTO {
   return {
@@ -579,14 +609,20 @@ export const useChatStore = create<ChatState>((set, get) => ({
     if (previous && previous !== channelId) {
       socketManager.leaveChannel(previous);
     }
-    set({
+
+    const nextGen = (get().requestGenerationsByChannel[channelId] ?? 0) + 1;
+    set((state) => ({
       activeChannelId: channelId,
+      requestGenerationsByChannel: {
+        ...state.requestGenerationsByChannel,
+        [channelId]: nextGen,
+      },
       selectionMode: false,
       selectedMessageIds: [],
       forwardMessageIds: null,
       pinnedPanelOpen: false,
       favoritesPanelOpen: false,
-    });
+    }));
     socketManager.joinChannel(channelId);
 
     if (get().channels.find((channel) => channel.id === channelId)?.kind !== "TEXT") {
@@ -594,38 +630,68 @@ export const useChatStore = create<ChatState>((set, get) => ({
       return;
     }
 
-    // Load messages only if we have not already cached this channel.
-    if (get().messagesByChannel[channelId]) return;
+    const cached = await cachedRows<MessageDTO>(`messages:channel:${channelId}`).catch(() => null);
+    if (cached?.length) {
+      set((state) => {
+        if (state.requestGenerationsByChannel[channelId] !== nextGen) return state;
+        const existing = state.messagesByChannel[channelId] ?? [];
+        const merged = mergeChannelMessages(existing, cached.map(normalizeMessageForStore));
+        const isCurrentlyActive = state.activeChannelId === channelId;
+        return {
+          messagesByChannel: {
+            ...state.messagesByChannel,
+            [channelId]: merged,
+          },
+          loadingMessages: isCurrentlyActive ? false : state.loadingMessages,
+        };
+      });
+    }
 
-    set({ loadingMessages: true, error: null });
+    const hasExistingMessages = Boolean(get().messagesByChannel[channelId]?.length);
+    set({ loadingMessages: !hasExistingMessages, error: null });
+
     try {
       const page = await api.listMessages(channelId, { limit: LIMITS.MESSAGE_PAGE_SIZE });
-      set((state) => ({
-        loadingMessages: false,
-        messagesByChannel: {
-          ...state.messagesByChannel,
-          [channelId]: page.messages.map(normalizeMessageForStore),
-        },
-        hasMoreByChannel: { ...state.hasMoreByChannel, [channelId]: page.hasMore },
-      }));
-      saveCachedRows(
-        `messages:channel:${channelId}`,
-        "channel",
-        channelId,
-        page.messages,
-        get().activeWorkspaceId,
-      );
+      set((state) => {
+        if (state.requestGenerationsByChannel[channelId] !== nextGen) return state;
+
+        const existing = state.messagesByChannel[channelId] ?? [];
+        const mergedMessages = mergeChannelMessages(
+          existing,
+          page.messages.map(normalizeMessageForStore),
+        );
+        const isCurrentlyActive = state.activeChannelId === channelId;
+
+        return {
+          loadingMessages: isCurrentlyActive ? false : state.loadingMessages,
+          messagesByChannel: {
+            ...state.messagesByChannel,
+            [channelId]: mergedMessages,
+          },
+          hasMoreByChannel: { ...state.hasMoreByChannel, [channelId]: page.hasMore },
+        };
+      });
+
+      const finalMessages = get().messagesByChannel[channelId] ?? [];
+      if (finalMessages.length > 0) {
+        saveCachedRows(
+          `messages:channel:${channelId}`,
+          "channel",
+          channelId,
+          finalMessages,
+          get().activeWorkspaceId,
+        );
+      }
     } catch (err) {
-      const messages = (await cachedRows<MessageDTO>(`messages:channel:${channelId}`)) ?? [];
-      set((state) => ({
-        loadingMessages: false,
-        error: messages.length ? null : toMessage(err),
-        messagesByChannel: {
-          ...state.messagesByChannel,
-          [channelId]: messages.map(normalizeMessageForStore),
-        },
-        hasMoreByChannel: { ...state.hasMoreByChannel, [channelId]: false },
-      }));
+      set((state) => {
+        if (state.requestGenerationsByChannel[channelId] !== nextGen) return state;
+        const current = state.messagesByChannel[channelId] ?? [];
+        const isCurrentlyActive = state.activeChannelId === channelId;
+        return {
+          loadingMessages: isCurrentlyActive ? false : state.loadingMessages,
+          error: current.length ? null : toMessage(err),
+        };
+      });
     }
   },
 
@@ -789,7 +855,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
         loadingOlder: false,
         messagesByChannel: {
           ...state.messagesByChannel,
-          [channelId]: [...page.messages, ...(state.messagesByChannel[channelId] ?? [])],
+          [channelId]: mergeChannelMessages(
+            state.messagesByChannel[channelId] ?? [],
+            page.messages.map(normalizeMessageForStore),
+          ),
         },
         hasMoreByChannel: { ...state.hasMoreByChannel, [channelId]: page.hasMore },
       }));

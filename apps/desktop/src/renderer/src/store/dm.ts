@@ -77,6 +77,7 @@ interface DmState {
   activeThreadRoot: DmMessageDTO | null;
   threadRepliesByRoot: Record<string, DmMessageDTO[]>;
   loadingThread: boolean;
+  requestGenerations: Record<string, number>;
   forwardMessageIds: string[] | null;
   pinnedPanelOpen: boolean;
   favoritesPanelOpen: boolean;
@@ -181,6 +182,7 @@ const initialState = {
   activeThreadRoot: null as DmMessageDTO | null,
   threadRepliesByRoot: {} as Record<string, DmMessageDTO[]>,
   loadingThread: false,
+  requestGenerations: {} as Record<string, number>,
   forwardMessageIds: null as string[] | null,
   pinnedPanelOpen: false,
   favoritesPanelOpen: false,
@@ -725,7 +727,14 @@ export const useDmStore = create<DmState>((set, get) => ({
       socketManager.leaveDm(previous);
     }
 
-    set({ activeConversationId: conversationId });
+    const nextGen = (get().requestGenerations[conversationId] ?? 0) + 1;
+    set((state) => ({
+      activeConversationId: conversationId,
+      requestGenerations: {
+        ...state.requestGenerations,
+        [conversationId]: nextGen,
+      },
+    }));
     useUiStore.getState().selectDm(conversationId);
     socketManager.joinDm(conversationId);
 
@@ -764,41 +773,43 @@ export const useDmStore = create<DmState>((set, get) => ({
       )?.messages;
       if (cached?.length) {
         const [detail, ...messages] = cached as [DmConversationDetailDTO, ...DmMessageDTO[]];
-        if (detail?.id === conversationId) {
-          set((state) => ({
-            activeDetail: detail,
-            loadingMessages: false,
-            messagesByConversation: {
-              ...state.messagesByConversation,
-              [conversationId]: messages.map(normalizeDmMessage),
-            },
-            hasMoreByConversation: {
-              ...state.hasMoreByConversation,
-              [conversationId]: false,
-            },
-          }));
+        if (detail?.id === conversationId && messages.length > 0) {
+          set((state) => {
+            if (state.requestGenerations[conversationId] !== nextGen) return state;
+            const existing = state.messagesByConversation[conversationId] ?? [];
+            const merged = mergeDmMessages(existing, messages.map(normalizeDmMessage));
+            const isCurrentlyActive = state.activeConversationId === conversationId;
+            return {
+              activeDetail: isCurrentlyActive ? detail : state.activeDetail,
+              loadingMessages: isCurrentlyActive ? false : state.loadingMessages,
+              messagesByConversation: {
+                ...state.messagesByConversation,
+                [conversationId]: merged,
+              },
+            };
+          });
         }
       }
     }
 
-    set({ loadingMessages: true, error: null });
+    const hasExistingMessages = Boolean(get().messagesByConversation[conversationId]?.length);
+    set({ loadingMessages: !hasExistingMessages, error: null });
+
     try {
       const [detail, page, draft] = await Promise.all([
         api.getDmConversation(conversationId),
-        get().messagesByConversation[conversationId]
-          ? Promise.resolve(null)
-          : api.listDmMessages(conversationId, { limit: DM_LIMITS.MESSAGE_PAGE_SIZE }),
+        api.listDmMessages(conversationId, { limit: DM_LIMITS.MESSAGE_PAGE_SIZE }),
         api.getDmDraft(conversationId).catch(() => null),
       ]);
 
       set((state) => {
-        const messagesPatch =
-          page === null
-            ? state.messagesByConversation
-            : {
-                ...state.messagesByConversation,
-                [conversationId]: page.messages.map(normalizeDmMessage),
-              };
+        if (state.requestGenerations[conversationId] !== nextGen) {
+          return state;
+        }
+
+        const existing = state.messagesByConversation[conversationId] ?? [];
+        const mergedMessages = mergeDmMessages(existing, page.messages.map(normalizeDmMessage));
+
         const localDraft = state.draftsByConversation[conversationId];
         const draftsPatch =
           draft &&
@@ -815,32 +826,44 @@ export const useDmStore = create<DmState>((set, get) => ({
               }
             : state.draftsByConversation;
 
+        const isCurrentlyActive = state.activeConversationId === conversationId;
+
         return {
-          activeDetail: detail,
-          loadingMessages: false,
-          messagesByConversation: messagesPatch,
-          hasMoreByConversation:
-            page === null
-              ? state.hasMoreByConversation
-              : { ...state.hasMoreByConversation, [conversationId]: page.hasMore },
+          activeDetail: isCurrentlyActive ? detail : state.activeDetail,
+          loadingMessages: isCurrentlyActive ? false : state.loadingMessages,
+          messagesByConversation: {
+            ...state.messagesByConversation,
+            [conversationId]: mergedMessages,
+          },
+          hasMoreByConversation: {
+            ...state.hasMoreByConversation,
+            [conversationId]: page.hasMore,
+          },
           draftsByConversation: draftsPatch,
           conversations: upsertConversationList(state.conversations, detail),
         };
       });
-      saveDmRows(`messages:dm:${conversationId}`, conversationId, [
-        detail,
-        ...(page?.messages ?? get().messagesByConversation[conversationId] ?? []),
-      ]);
 
-      const messages = get().messagesByConversation[conversationId] ?? [];
-      const last = messages[messages.length - 1];
-      if (last && !last.id.startsWith("temp-")) {
-        void get().markRead(conversationId, last.id);
+      const finalMessages = get().messagesByConversation[conversationId] ?? [];
+      if (finalMessages.length > 0) {
+        saveDmRows(`messages:dm:${conversationId}`, conversationId, [detail, ...finalMessages]);
+      }
+
+      if (get().activeConversationId === conversationId) {
+        const last = finalMessages[finalMessages.length - 1];
+        if (last && !last.id.startsWith("temp-")) {
+          void get().markRead(conversationId, last.id);
+        }
       }
     } catch (err) {
-      set({
-        loadingMessages: false,
-        error: get().messagesByConversation[conversationId]?.length ? null : toMessage(err),
+      set((state) => {
+        if (state.requestGenerations[conversationId] !== nextGen) return state;
+        const current = state.messagesByConversation[conversationId] ?? [];
+        const isCurrentlyActive = state.activeConversationId === conversationId;
+        return {
+          loadingMessages: isCurrentlyActive ? false : state.loadingMessages,
+          error: current.length ? null : toMessage(err),
+        };
       });
     }
   },
@@ -1361,10 +1384,10 @@ export const useDmStore = create<DmState>((set, get) => ({
         loadingOlder: false,
         messagesByConversation: {
           ...state.messagesByConversation,
-          [conversationId]: [
-            ...page.messages.map(normalizeDmMessage),
-            ...(state.messagesByConversation[conversationId] ?? []),
-          ],
+          [conversationId]: mergeDmMessages(
+            state.messagesByConversation[conversationId] ?? [],
+            page.messages.map(normalizeDmMessage),
+          ),
         },
         hasMoreByConversation: {
           ...state.hasMoreByConversation,

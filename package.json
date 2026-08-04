@@ -57,7 +57,7 @@
     "test:instance-bootstrap": "npm run test:instance-bootstrap --workspace @orrbit/api",
     "test:startup-routing": "node --import tsx --test apps/desktop/src/renderer/src/lib/startup-routing.test.ts apps/desktop/src/renderer/src/lib/startup-control.test.ts apps/desktop/src/renderer/src/lib/startup-coordinator.test.ts apps/desktop/src/renderer/src/lib/dm-presence.test.ts apps/desktop/src/renderer/src/store/startup.test.ts apps/desktop/src/renderer/src/store/startup-runtime.test.ts apps/desktop/src/renderer/src/store/ui.test.ts apps/desktop/src/main/deep-link-url.test.ts",
     "test:onboarding": "node --import tsx --test apps/desktop/src/renderer/src/views/entry/OnboardingView.test.tsx",
-    "test:dm-client": "node --import tsx --test apps/desktop/src/renderer/src/lib/socket.test.ts apps/desktop/src/renderer/src/store/dm-realtime.test.ts apps/desktop/src/renderer/src/components/dm/dm-message-layout.test.ts",
+    "test:dm-client": "node --import tsx --test apps/desktop/src/renderer/src/lib/socket.test.ts apps/desktop/src/renderer/src/store/dm-realtime.test.ts apps/desktop/src/renderer/src/store/dm-navigation-regression.test.ts apps/desktop/src/renderer/src/components/dm/dm-message-layout.test.ts",
     "test:commands": "node --import tsx --test apps/desktop/src/renderer/src/commands/commands.test.ts && node --import tsx apps/desktop/src/renderer/src/commands/register-ids.check.ts",
     "test:status": "node --import tsx --test packages/shared/src/utils/status-aggregation.test.ts",
     "test:connection": "node --import tsx --test apps/desktop/src/renderer/src/lib/connection-manager.test.ts",
