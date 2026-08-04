@@ -1,8 +1,6 @@
 import {
-  buildWorkspaceInviteUrl,
   type ChannelDTO,
   type CreateChannelInput,
-  type CreateWorkspaceInviteInput,
   IMAGE_SOURCE_MAX_BYTES,
   ROLE_PERMISSION_LIST,
   roleAtLeast,
@@ -10,14 +8,12 @@ import {
   type UpdateWorkspaceInput,
   WORKSPACE_ICON_IMAGE_PRESET,
   WORKSPACE_PERMISSIONS,
-  type WorkspaceInviteDTO,
   type WorkspaceMemberDTO,
 } from "@orrbit/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
-import { config } from "../../lib/config.js";
 import { fieldClass, selectFieldClass, textareaClass } from "../../lib/fieldStyles.js";
 import { useAuthStore } from "../../store/auth.js";
 import { useChatStore } from "../../store/chat.js";
@@ -34,6 +30,7 @@ import { Input } from "../ui/Input.js";
 import { Spinner } from "../ui/Spinner.js";
 import { AuditLogSection } from "./AuditLogSection.js";
 import { GifsSettingsSection } from "./GifsSettingsSection.js";
+import { InvitationsSection } from "./InvitationsSection.js";
 
 const SECTIONS: Array<{ id: WorkspaceSettingsSection; labelKey: string }> = [
   { id: "overview", labelKey: "workspaceSettings.overview" },
@@ -542,10 +539,7 @@ function MembersSection() {
     }
   };
 
-  const updateMemberRole = async (
-    member: WorkspaceMemberDTO,
-    newRole: "admin" | "member",
-  ) => {
+  const updateMemberRole = async (member: WorkspaceMemberDTO, newRole: "admin" | "member") => {
     if (!workspaceId) return;
     try {
       const updated = await api.updateWorkspaceMember(workspaceId, member.id, { role: newRole });
@@ -827,154 +821,6 @@ function MembersSection() {
           }
         }}
       />
-    </div>
-  );
-}
-
-function InvitationsSection() {
-  const { t } = useTranslation();
-  const workspaceId = useChatStore((s) => s.activeWorkspaceId);
-  const workspace = useChatStore(
-    (s) => s.workspaces.find((item) => item.id === s.activeWorkspaceId) ?? null,
-  );
-  const [invites, setInvites] = useState<WorkspaceInviteDTO[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const [expiresIn, setExpiresIn] = useState<CreateWorkspaceInviteInput["expiresIn"]>("24h");
-  const [maxUses, setMaxUses] = useState<CreateWorkspaceInviteInput["maxUses"]>("unlimited");
-  const [error, setError] = useState<string | null>(null);
-
-  const load = async () => {
-    if (!workspaceId) return;
-    setLoading(true);
-    try {
-      setInvites(await api.listWorkspaceInvites(workspaceId));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("common.error"));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (!workspaceId || !workspace || !roleAtLeast(workspace.role, "admin")) return;
-    void load();
-  }, [workspaceId, workspace?.role, workspace, load]);
-
-  if (!workspace || !roleAtLeast(workspace.role, "admin")) {
-    return <p className="text-sm text-content-muted">{t("workspaceSettings.adminOnly")}</p>;
-  }
-
-  const createInvite = async () => {
-    if (!workspaceId) return;
-    setCreating(true);
-    setError(null);
-    try {
-      const invite = await api.createWorkspaceInvite(workspaceId, { expiresIn, maxUses });
-      setInvites((current) => [invite, ...current]);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("common.error"));
-    } finally {
-      setCreating(false);
-    }
-  };
-
-  const inviteUrl = (code: string) => buildWorkspaceInviteUrl(config.apiUrl, code);
-
-  return (
-    <div className="mx-auto w-full max-w-2xl space-y-4">
-      <div>
-        <h3 className="text-base font-semibold text-content">
-          {t("workspaceSettings.invitations")}
-        </h3>
-        <p className="mt-1 text-sm text-content-muted">
-          {t("workspaceSettings.invitationsDescription")}
-        </p>
-      </div>
-      {error && <p className="text-sm text-danger">{error}</p>}
-      <div className="grid gap-3 rounded-lg border border-border bg-bg-panel p-4 sm:grid-cols-2">
-        <div>
-          <label className="text-xs text-content-muted">
-            {t("workspaceSettings.inviteExpires")}
-          </label>
-          <select
-            value={expiresIn}
-            onChange={(e) =>
-              setExpiresIn(e.target.value as CreateWorkspaceInviteInput["expiresIn"])
-            }
-            className={cn(selectFieldClass, "mt-1 h-10 w-full")}
-          >
-            <option value="1h">1 hour</option>
-            <option value="24h">24 hours</option>
-            <option value="7d">7 days</option>
-            <option value="never">Never</option>
-          </select>
-        </div>
-        <div>
-          <label className="text-xs text-content-muted">{t("workspaceSettings.maxUses")}</label>
-          <select
-            value={maxUses}
-            onChange={(e) => setMaxUses(e.target.value as CreateWorkspaceInviteInput["maxUses"])}
-            className={cn(selectFieldClass, "mt-1 h-10 w-full")}
-          >
-            <option value="unlimited">Unlimited</option>
-            <option value="1">1 use</option>
-            <option value="5">5 uses</option>
-            <option value="10">10 uses</option>
-          </select>
-        </div>
-        <Button loading={creating} onClick={() => void createInvite()} className="sm:col-span-2">
-          {t("workspaceSettings.createInvite")}
-        </Button>
-      </div>
-      <h4 className="text-sm font-medium text-content">
-        {t("workspaceSettings.activeInvitations")}
-      </h4>
-      {loading ? (
-        <Spinner />
-      ) : invites.length === 0 ? (
-        <p className="text-sm text-content-muted">{t("workspaceSettings.noResults")}</p>
-      ) : (
-        <div className="space-y-2">
-          {invites.map((invite) => (
-            <div key={invite.id} className="rounded-lg border border-border px-4 py-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-sm text-content">{invite.createdBy.displayName}</p>
-                  <p className="text-xs text-content-faint">
-                    {invite.usesCount}
-                    {invite.maxUses ? ` / ${invite.maxUses}` : ""} uses
-                    {invite.expiresAt
-                      ? ` · expires ${new Date(invite.expiresAt).toLocaleString()}`
-                      : ""}
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="subtle"
-                    onClick={() => void navigator.clipboard.writeText(inviteUrl(invite.code))}
-                  >
-                    {t("workspaceSettings.copyInviteLink")}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() =>
-                      workspaceId &&
-                      void api.revokeWorkspaceInvite(workspaceId, invite.id).then(() => {
-                        setInvites((current) => current.filter((item) => item.id !== invite.id));
-                      })
-                    }
-                  >
-                    {t("workspaceSettings.revokeInvite")}
-                  </Button>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

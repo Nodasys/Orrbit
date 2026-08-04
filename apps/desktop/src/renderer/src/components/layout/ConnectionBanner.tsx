@@ -6,6 +6,7 @@ import { Button } from "../ui/Button.js";
 export function ConnectionBanner() {
   const { t } = useTranslation();
   const phase = useConnectionStore((state) => state.phase);
+  const lastError = useConnectionStore((state) => state.lastError);
   const manualRecoveryInFlight = useConnectionStore((state) => state.manualRecoveryInFlight);
   const retryNow = useConnectionStore((state) => state.retryNow);
 
@@ -35,6 +36,7 @@ export function ConnectionBanner() {
 
   return (
     <div
+      role={phase === "offline" || phase === "failed" ? "alert" : "status"}
       className={cn(
         "app-no-drag flex shrink-0 items-center justify-between gap-3 border-b px-4 py-2 text-xs",
         phase === "offline" || phase === "failed"
@@ -42,7 +44,10 @@ export function ConnectionBanner() {
           : "border-brand/30 bg-brand-muted/60 text-content",
       )}
     >
-      <span>{label}</span>
+      <span>
+        {label}
+        {lastError && <span className="ml-2 opacity-80">{lastError}</span>}
+      </span>
       {showRetry && (
         <Button
           size="sm"
