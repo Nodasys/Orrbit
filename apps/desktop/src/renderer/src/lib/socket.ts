@@ -37,6 +37,7 @@ class SocketManager {
   private errorListeners = new Set<(message: string) => void>();
   private binders = new Map<string, { binder: SocketBinder; cleanup: (() => void) | null }>();
   private dmRooms = new DmRoomSubscriptions();
+  private presenceCleanup: (() => void) | null = null;
 
   private setState(state: SocketState): void {
     this.state = state;
@@ -83,6 +84,15 @@ class SocketManager {
 
     this.socket.on("connect", () => {
       this.setState("connected");
+      if (this.presenceCleanup) this.presenceCleanup();
+      if (this.socket) {
+        const socketRef = this.socket;
+        void import("../store/presence.js").then(({ startClientPresenceService }) => {
+          if (this.socket === socketRef) {
+            this.presenceCleanup = startClientPresenceService(socketRef);
+          }
+        });
+      }
       for (const conversationId of this.dmRooms.list()) {
         this.socket?.emit(SOCKET_EVENTS.DM_JOIN, { conversationId });
       }
@@ -91,6 +101,10 @@ class SocketManager {
 
     this.socket.on("disconnect", (reason) => {
       this.setState("disconnected");
+      if (this.presenceCleanup) {
+        this.presenceCleanup();
+        this.presenceCleanup = null;
+      }
       for (const listener of this.disconnectListeners) listener(reason);
     });
 
@@ -104,6 +118,10 @@ class SocketManager {
   }
 
   disconnect(clearSubscriptions = true): void {
+    if (this.presenceCleanup) {
+      this.presenceCleanup();
+      this.presenceCleanup = null;
+    }
     for (const entry of this.binders.values()) {
       entry.cleanup?.();
       entry.cleanup = null;

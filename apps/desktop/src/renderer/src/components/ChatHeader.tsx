@@ -6,6 +6,7 @@ import { useUiStore } from "../store/ui.js";
 import { CollapsiblePanelToggle } from "./layout/CollapsiblePanelToggle.js";
 import { LayoutPanelControls } from "./layout/LayoutPanelControls.js";
 import { ConversationSecurityStatus } from "./security/ConversationSecurityStatus.js";
+import { ChannelIcon } from "./ui/ChannelIcon.js";
 import { Icon } from "./ui/Icons.js";
 
 export function ChatHeader({ channel }: { channel: ChannelDTO }) {
@@ -26,15 +27,11 @@ export function ChatHeader({ channel }: { channel: ChannelDTO }) {
           className="app-no-drag shrink-0"
         />
       )}
-      <Icon
-        name="hash"
+      <ChannelIcon
+        kind={channel.kind}
+        type={channel.type}
         size={14}
         className="shrink-0 text-brand"
-        aria-label={
-          channel.type === "private"
-            ? "Private channel: membership restricted, server-readable"
-            : undefined
-        }
       />
       <h2 className="shrink-0 text-xs font-semibold text-content">{channel.name}</h2>
       {channel.type === "private" && (

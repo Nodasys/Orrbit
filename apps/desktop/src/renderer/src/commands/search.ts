@@ -116,7 +116,8 @@ export function usePaletteItems(query: string): PaletteItem[] {
     }
 
     for (const channel of channels) {
-      const label = `#${channel.name}`;
+      const prefix = channel.kind === "VOICE" ? "[Voice]" : channel.kind === "STAGE" ? "[Stage]" : "#";
+      const label = `${prefix} ${channel.name}`;
       const score = fuzzyScore(q, label, channel.name, "channel");
       if (q && score <= 0) continue;
       items.push({
