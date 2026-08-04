@@ -307,7 +307,6 @@ export function MessageComposer({
     stopTimer.current = setTimeout(stopTyping, 2500);
   };
 
-
   const submit = (payload: {
     content: string;
     mentionedUserIds: string[];

@@ -1,17 +1,17 @@
+import type { VoiceJoinDTO } from "@orrbit/shared";
 import {
+  type AudioCaptureOptions,
   ConnectionQuality,
+  type LocalAudioTrack,
+  type LocalParticipant,
+  type Participant,
+  type RemoteAudioTrack,
   Room,
   RoomEvent,
   ScreenSharePresets,
   Track,
   VideoPresets,
-  type AudioCaptureOptions,
-  type LocalAudioTrack,
-  type LocalParticipant,
-  type Participant,
-  type RemoteAudioTrack,
 } from "livekit-client";
-import type { VoiceJoinDTO } from "@orrbit/shared";
 import type { MachineSettings } from "../../../preload/bridge-types.js";
 import { api } from "./api.js";
 import { socketManager } from "./socket.js";

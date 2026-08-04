@@ -864,7 +864,9 @@ export function HomeView() {
                         {formatRelativeTime(item.createdAt)}
                       </span>
                     </div>
-                    <p className="line-clamp-2 text-[11px] text-content-muted">{item.preview ?? item.type}</p>
+                    <p className="line-clamp-2 text-[11px] text-content-muted">
+                      {item.preview ?? item.type}
+                    </p>
                   </button>
                 ))}
               </div>

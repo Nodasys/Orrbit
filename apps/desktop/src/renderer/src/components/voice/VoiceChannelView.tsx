@@ -1,10 +1,10 @@
-import { useState } from "react";
 import type { ChannelDTO } from "@orrbit/shared";
+import { useState } from "react";
 import { useVoiceStore } from "../../store/voice.js";
 import { Button } from "../ui/Button.js";
 import { Icon } from "../ui/Icons.js";
-import { ParticipantTile } from "./ParticipantTile.js";
 import { AudioTrack, VideoTrack } from "./MediaTrack.js";
+import { ParticipantTile } from "./ParticipantTile.js";
 
 export function VoiceChannelView({ channel }: { channel: ChannelDTO }) {
   const session = useVoiceStore((state) => state.session);

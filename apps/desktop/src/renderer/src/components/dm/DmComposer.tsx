@@ -245,7 +245,6 @@ export function DmComposer({
     stopTimer.current = setTimeout(stopTyping, 2500);
   };
 
-
   const submit = () => {
     const content = applySpoilerRanges(value, spoilerRanges).trim();
     const readyAttachments = pending.filter((item) => item.status === "ready" && item.attachment);

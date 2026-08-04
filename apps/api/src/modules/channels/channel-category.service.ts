@@ -3,8 +3,8 @@ import {
   type ChannelCategoryInput,
   WORKSPACE_PERMISSIONS,
 } from "@orrbit/shared";
-import { prisma } from "../../lib/prisma.js";
 import { requireWorkspaceMembership, requireWorkspacePermission } from "../../lib/permissions.js";
+import { prisma } from "../../lib/prisma.js";
 
 export async function listChannelCategories(
   userId: string,

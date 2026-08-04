@@ -1,7 +1,7 @@
 import {
-  channelIdParamSchema,
   channelCategoryIdParamSchema,
   channelCategorySchema,
+  channelIdParamSchema,
   channelPermissionOverrideSchema,
   createChannelSchema,
   updateChannelSchema,

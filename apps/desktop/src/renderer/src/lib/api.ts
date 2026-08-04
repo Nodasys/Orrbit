@@ -75,14 +75,14 @@ import type {
   UsernameCheckResult,
   UserPresenceDTO,
   UserSessionDTO,
-  WorkspaceDTO,
-  WorkspaceInviteDTO,
   VoiceCallDTO,
   VoiceCallMode,
   VoiceChannelPresenceDTO,
   VoiceJoinDTO,
   VoiceModerationInput,
   VoiceModerationResultDTO,
+  WorkspaceDTO,
+  WorkspaceInviteDTO,
 } from "@orrbit/shared";
 import { config } from "./config.js";
 import { scheduleTransfer, type TransferPriority } from "./transfer-scheduler.js";

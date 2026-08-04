@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   type ChannelDTO,
   type ChannelPermissionOverrideInput,
@@ -6,7 +7,6 @@ import {
   type UpdateChannelInput,
   WORKSPACE_PERMISSIONS,
 } from "@orrbit/shared";
-import { randomUUID } from "node:crypto";
 import { AppError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { toChannelDTO } from "../../lib/mappers.js";
 import {

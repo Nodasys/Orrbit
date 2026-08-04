@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { cn } from "../lib/cn.js";
 import { useChatStore } from "../store/chat.js";
 import { useVoiceStore } from "../store/voice.js";
-import { Avatar } from "./ui/Avatar.js";
 import { CreateChannelModal } from "./modals/CreateChannelModal.js";
 import { UserStatusBar } from "./UserStatusBar.js";
+import { Avatar } from "./ui/Avatar.js";
 import { Spinner } from "./ui/Spinner.js";
 
 export function ChannelSidebar() {

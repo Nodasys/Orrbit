@@ -8,8 +8,8 @@ import {
 import { create } from "zustand";
 import type { DisplayMediaSource } from "../../../preload/bridge-types.js";
 import { api } from "../lib/api.js";
-import { voiceSessionManager, type VoiceSessionSnapshot } from "../lib/voice-session-manager.js";
 import { socketManager } from "../lib/socket.js";
+import { type VoiceSessionSnapshot, voiceSessionManager } from "../lib/voice-session-manager.js";
 import { useChatStore } from "./chat.js";
 
 interface VoiceState {

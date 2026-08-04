@@ -2,8 +2,8 @@ import type { VoiceCallDTO, VoiceCallMode, VoiceJoinDTO } from "@orrbit/shared";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { prisma } from "../../lib/prisma.js";
 import { emitIncomingVoiceCall, emitVoiceCallUpdated } from "../../websocket/emitter.js";
-import { createNotification } from "../notifications/notification.service.js";
 import { assertNotBlocked, requireActiveDmMember } from "../dm/dm-access.js";
+import { createNotification } from "../notifications/notification.service.js";
 import {
   createParticipantToken,
   dmCallRoomName,
