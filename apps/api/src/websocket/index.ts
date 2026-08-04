@@ -60,7 +60,12 @@ import {
   userRoom,
   workspaceRoom,
 } from "./emitter.js";
-import { addConnection, removeConnection } from "./presence.js";
+import {
+  heartbeatSession,
+  registerSession,
+  sweepExpiredSessions,
+  unregisterSession,
+} from "./presence.js";
 
 interface SocketData {
   userId: string;
@@ -150,7 +155,31 @@ export function initSocketServer(httpServer: HttpServer): IOServer {
   });
 
   registerIO(io);
+  startPresenceLeaseMonitor();
   return io;
+}
+
+let leaseMonitorTimer: ReturnType<typeof setInterval> | null = null;
+
+export function startPresenceLeaseMonitor(): void {
+  if (leaseMonitorTimer) return;
+  leaseMonitorTimer = setInterval(async () => {
+    try {
+      const expiredUserIds = await sweepExpiredSessions();
+      for (const userId of expiredUserIds) {
+        await presenceService.markUserLastSeen(userId);
+        emitPresenceUpdated({
+          userId,
+          presenceStatus: "offline",
+          isConnected: false,
+          lastSeenAt: new Date().toISOString(),
+          viewerIds: await listPresenceViewerIds(userId),
+        });
+      }
+    } catch {
+      /* ignore sweep error */
+    }
+  }, 10_000);
 }
 
 async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<void> {
@@ -198,7 +227,7 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
   });
 
   socket.join(userRoom(userId));
-  const wentOnline = await addConnection(userId);
+  const { wentOnline } = await registerSession(userId, socket.id);
   const displayStatus = await presenceService.loadPresenceOnConnect(userId);
 
   if (wentOnline) {
@@ -210,6 +239,10 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
       viewerIds: await listPresenceViewerIds(userId),
     });
   }
+
+  socket.on(SOCKET_EVENTS.PRESENCE_HEARTBEAT, async () => {
+    await heartbeatSession(userId, socket.id);
+  });
 
   // --- Join a workspace room (for workspace-scoped broadcasts) ---
   socket.on(SOCKET_EVENTS.WORKSPACE_JOIN, async (raw, ack?: (res: unknown) => void) => {
@@ -601,7 +634,7 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
   socket.on("disconnect", async (reason) => {
     increment("orrbit_websocket_disconnects_total", { reason });
     gauge("orrbit_websocket_connections", Math.max(0, io.engine.clientsCount - 1));
-    const wentOffline = await removeConnection(userId);
+    const { wentOffline } = await unregisterSession(userId, socket.id);
     if (wentOffline) {
       await presenceService.markUserLastSeen(userId);
       emitPresenceUpdated({

@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useChatStore } from "../../store/chat.js";
+import { ChannelIcon } from "../ui/ChannelIcon.js";
 import { Button } from "../ui/Button.js";
 
 export function ChannelForwardPicker() {
@@ -42,7 +43,10 @@ export function ChannelForwardPicker() {
                   });
                 }}
               >
-                #{channel.name}
+                <div className="flex items-center gap-2">
+                  <ChannelIcon kind={channel.kind} type={channel.type} size={14} />
+                  <span>{channel.name}</span>
+                </div>
               </button>
             </li>
           ))}

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
 import { useChatStore } from "../../store/chat.js";
 import { Button } from "../ui/Button.js";
+import { ChannelIcon } from "../ui/ChannelIcon.js";
 import { Input } from "../ui/Input.js";
 import { Modal } from "../ui/Modal.js";
 
@@ -85,7 +86,10 @@ export function CreateChannelModal({ open, onClose }: { open: boolean; onClose: 
                   : "border-border text-content-muted hover:border-content-faint",
               )}
             >
-              <span className="font-medium">{option === "TEXT" ? "# Text" : "◖ Voice"}</span>
+              <div className="flex items-center gap-2">
+                <ChannelIcon kind={option} size={16} />
+                <span className="font-medium">{option === "TEXT" ? "Text Channel" : "Voice Channel"}</span>
+              </div>
             </button>
           ))}
         </div>

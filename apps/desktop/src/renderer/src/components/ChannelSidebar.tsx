@@ -5,6 +5,7 @@ import { useVoiceStore } from "../store/voice.js";
 import { CreateChannelModal } from "./modals/CreateChannelModal.js";
 import { UserStatusBar } from "./UserStatusBar.js";
 import { Avatar } from "./ui/Avatar.js";
+import { ChannelIcon } from "./ui/ChannelIcon.js";
 import { Spinner } from "./ui/Spinner.js";
 
 export function ChannelSidebar() {
@@ -79,9 +80,11 @@ export function ChannelSidebar() {
                         : "text-content-muted hover:bg-bg-hover hover:text-content",
                     )}
                   >
-                    <span className="text-content-faint" aria-hidden="true">
-                      {channel.kind === "TEXT" ? "#" : channel.kind === "STAGE" ? "◉" : "◖"}
-                    </span>
+                    <ChannelIcon
+                      kind={channel.kind}
+                      type={channel.type}
+                      className={cn(active ? "text-selected-fg" : "text-content-faint")}
+                    />
                     <span className="truncate">{channel.name}</span>
                     {channel.type === "private" && (
                       <span className="ml-auto text-[9px] uppercase text-content-faint">

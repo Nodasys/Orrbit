@@ -11,6 +11,7 @@ export const SOCKET_EVENTS = {
   MESSAGE_TYPING_START: "message:typing:start",
   MESSAGE_TYPING_STOP: "message:typing:stop",
   PRESENCE_UPDATE: "presence:update",
+  PRESENCE_HEARTBEAT: "presence:heartbeat",
   PRESENCE_MANUAL_UPDATE: "presence:manual:update",
   PRESENCE_ACTIVITY_UPDATE: "presence:activity:update",
   WORKSPACE_MEMBER_PRESENCE_UPDATED: "workspace:member_presence_updated",

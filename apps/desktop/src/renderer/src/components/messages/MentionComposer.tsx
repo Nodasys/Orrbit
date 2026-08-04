@@ -171,7 +171,7 @@ export const MentionComposer = forwardRef<MentionComposerHandle, MentionComposer
         .map((channel) => ({
           kind: "channel" as const,
           id: channel.id,
-          label: `#${channel.name}`,
+          label: channel.kind === "VOICE" ? `[Voice] ${channel.name}` : channel.kind === "STAGE" ? `[Stage] ${channel.name}` : `#${channel.name}`,
           subtitle:
             channel.type === "private" ? t("composer.privateChannel") : t("composer.publicChannel"),
         }));

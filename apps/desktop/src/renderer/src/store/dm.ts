@@ -143,6 +143,7 @@ interface DmState {
   unpinMessage: (messageId: string) => Promise<void>;
   saveMessage: (messageId: string) => Promise<void>;
   unsaveMessage: (messageId: string) => Promise<void>;
+  updatePeerPresence: (userId: string, status: DisplayPresenceStatus) => void;
   setPinnedPanelOpen: (open: boolean) => void;
   setFavoritesPanelOpen: (open: boolean) => void;
   setContentPanelOpen: (open: boolean) => void;
@@ -1686,6 +1687,45 @@ export const useDmStore = create<DmState>((set, get) => ({
     void outbox.flush();
   },
 
+  updatePeerPresence(userId: string, presenceStatus: DisplayPresenceStatus) {
+    set((state) => ({
+      conversations: state.conversations.map((conversation) =>
+        conversation.peer?.id === userId
+          ? {
+              ...conversation,
+              peer: {
+                ...conversation.peer,
+                presenceStatus,
+              },
+            }
+          : conversation,
+      ),
+      activeDetail: state.activeDetail
+        ? {
+            ...state.activeDetail,
+            peer:
+              state.activeDetail.peer?.id === userId
+                ? {
+                    ...state.activeDetail.peer,
+                    presenceStatus,
+                  }
+                : state.activeDetail.peer,
+            members: state.activeDetail.members.map((member) =>
+              member.userId === userId
+                ? {
+                    ...member,
+                    user: {
+                      ...member.user,
+                      presenceStatus,
+                    },
+                  }
+                : member,
+            ),
+          }
+        : null,
+    }));
+  },
+
   reset() {
     const active = get().activeConversationId;
     if (active) socketManager.leaveDm(active);
@@ -1694,6 +1734,10 @@ export const useDmStore = create<DmState>((set, get) => ({
     set({ ...initialState });
   },
 }));
+
+if (typeof window !== "undefined") {
+  (window as unknown as { __dmStore: typeof useDmStore }).__dmStore = useDmStore;
+}
 
 export function dmConversationTitle(
   conversation: DmConversationListItemDTO | DmConversationDetailDTO | null,

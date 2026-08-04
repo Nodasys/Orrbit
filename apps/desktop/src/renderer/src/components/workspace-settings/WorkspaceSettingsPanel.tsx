@@ -29,6 +29,7 @@ import { ImageUploadField } from "../image-editor/ImageUploadField.js";
 import { ConfirmDialog } from "../modals/ContextModals.js";
 import { Avatar } from "../ui/Avatar.js";
 import { Button } from "../ui/Button.js";
+import { ChannelIcon } from "../ui/ChannelIcon.js";
 import { Input } from "../ui/Input.js";
 import { Spinner } from "../ui/Spinner.js";
 import { AuditLogSection } from "./AuditLogSection.js";
@@ -1638,9 +1639,12 @@ function ChannelsSection() {
             key={channel.id}
             className="flex min-w-0 items-center justify-between gap-3 border-b border-border px-4 py-3 last:border-b-0"
           >
-            <div>
-              <p className="text-sm font-medium text-content">#{channel.name}</p>
-              <p className="text-xs text-content-faint">{channel.topic ?? channel.type}</p>
+            <div className="flex items-center gap-2">
+              <ChannelIcon kind={channel.kind} type={channel.type} size={16} />
+              <div>
+                <p className="text-sm font-medium text-content">{channel.name}</p>
+                <p className="text-xs text-content-faint">{channel.topic ?? channel.type}</p>
+              </div>
             </div>
             {canManage && channel.name !== "general" && (
               <Button size="sm" variant="ghost" onClick={() => setPendingDeleteId(channel.id)}>
