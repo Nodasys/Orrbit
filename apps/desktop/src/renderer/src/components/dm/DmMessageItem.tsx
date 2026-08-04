@@ -11,7 +11,7 @@ import { useDmStore } from "../../store/dm.js";
 import { useMessageUiStore } from "../../store/messageUi.js";
 import { openContextMenu } from "../context-menu/ContextMenu.js";
 import { DmMediaAttachments } from "../media/DmMediaAttachments.js";
-import { SpoilerText } from "../media/SpoilerText.js";
+import { MessageContent } from "../messages/MessageContent.js";
 import { EmojiPickerPopover } from "../messages/EmojiPicker.js";
 import { Avatar } from "../ui/Avatar.js";
 import { Button } from "../ui/Button.js";
@@ -305,7 +305,9 @@ export function DmMessageItem({
             t("dm.messageDeleted")
           ) : (
             <>
-              {message.content ? <SpoilerText content={message.content} invert={false} /> : null}
+              {message.content ? (
+                <MessageContent content={message.content} currentUserId={currentUserId} />
+              ) : null}
               {!deleted && message.attachments?.length > 0 && (
                 <DmMediaAttachments
                   attachments={message.attachments}

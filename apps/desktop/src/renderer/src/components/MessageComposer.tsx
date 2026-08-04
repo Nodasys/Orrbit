@@ -139,6 +139,9 @@ export function MessageComposer({
     }
   };
 
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+
   useEffect(() => {
     setValue("");
     setScheduleFor(null);
@@ -168,7 +171,7 @@ export function MessageComposer({
           setScheduleTz(local.scheduleTimezone ?? "");
           setQuoteTargets(channelId, local.quotedMessageIds ?? []);
           if (local.replyToMessageId && !threadRootMessageId) {
-            const reply = messages.find((item) => item.id === local.replyToMessageId);
+            const reply = messagesRef.current.find((item) => item.id === local.replyToMessageId);
             setReplyTarget(
               reply
                 ? {
@@ -202,16 +205,7 @@ export function MessageComposer({
         }
       })
       .catch(() => undefined);
-  }, [
-    accountId,
-    channelId,
-    draftKey,
-    setQuoteTargets,
-    threadRootMessageId,
-    messages.find,
-    stopTyping,
-    setReplyTarget,
-  ]);
+  }, [accountId, channelId, draftKey]);
 
   useEffect(() => {
     if (!activeWorkspaceId) {
