@@ -17,6 +17,7 @@ import {
   type OperationsReliabilityRun,
 } from "../../../lib/api.js";
 import { config } from "../../../lib/config.js";
+import { copyToClipboard } from "../../../lib/clipboard.js";
 import { type ConnectionSnapshot, connectionManager } from "../../../lib/connection-manager.js";
 import { featureReason, isFeatureEnabled } from "../../../lib/feature-flags.js";
 import { offlineAccountId } from "../../../lib/offline-account.js";
@@ -1171,7 +1172,9 @@ export function ReportProblemSection() {
             size="sm"
             onClick={() => {
               const text = `${subject.trim() || "Orrbit desktop issue"}\n\n${details.trim()}`;
-              void navigator.clipboard.writeText(text).then(() => setSent(true));
+              void copyToClipboard(text).then((ok) => {
+                if (ok) setSent(true);
+              });
             }}
             disabled={!details.trim()}
           >
@@ -1223,8 +1226,8 @@ export function AboutSection() {
     ]
       .filter(Boolean)
       .join("\n");
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
+    const ok = await copyToClipboard(text);
+    if (ok) setCopied(true);
   };
 
   return (

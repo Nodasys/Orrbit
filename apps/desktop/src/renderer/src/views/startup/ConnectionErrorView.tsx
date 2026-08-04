@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/Button.js";
+import { copyToClipboard } from "../../lib/clipboard.js";
 import { useAuthStore } from "../../store/auth.js";
 import { useStartupStore } from "../../store/startup.js";
 import { StartupLayout } from "./StartupLayout.js";
@@ -38,8 +39,8 @@ export function ConnectionErrorView() {
       update: {},
       resourcePolicy: {},
     });
-    await navigator.clipboard.writeText(JSON.stringify(report, null, 2));
-    setCopied(true);
+    const ok = await copyToClipboard(JSON.stringify(report, null, 2));
+    if (ok) setCopied(true);
   };
 
   const repairCaches = async () => {

@@ -2,6 +2,7 @@ import { type MessageDTO, QUICK_REACTION_EMOJIS } from "@orrbit/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../lib/cn.js";
+import { copyToClipboard } from "../lib/clipboard.js";
 import { openModal } from "../lib/contextMenus.js";
 import { textareaClass } from "../lib/fieldStyles.js";
 import { moveMessageFocus } from "../lib/focus.js";
@@ -162,7 +163,7 @@ export function MessageItem({
     entries.push({
       type: "action",
       label: t("message.copy"),
-      onClick: () => void navigator.clipboard.writeText(message.content),
+      onClick: () => void copyToClipboard(message.content),
     });
     entries.push({
       type: "action",

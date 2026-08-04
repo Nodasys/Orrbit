@@ -1,6 +1,7 @@
 import type { ChannelDTO, WorkspaceDTO, WorkspaceMemberDTO } from "@orrbit/shared";
 import { hasEffectiveWorkspacePermission, WORKSPACE_PERMISSIONS } from "@orrbit/shared";
 import i18n from "../i18n/index.js";
+import { copyToClipboard } from "./clipboard.js";
 import { useAuthStore } from "../store/auth.js";
 import { useChatStore } from "../store/chat.js";
 import type { ContextMenuEntry } from "../store/contextMenu.js";
@@ -127,12 +128,12 @@ export function buildChannelContextMenu(channel: ChannelDTO): ContextMenuEntry[]
     {
       type: "action",
       label: t("workspaceSettings.copyChannelReference"),
-      onClick: () => void navigator.clipboard.writeText(`#${channel.name}`),
+      onClick: () => void copyToClipboard(`#${channel.name}`),
     },
     {
       type: "action",
       label: t("contextMenus.copyChannelId"),
-      onClick: () => void navigator.clipboard.writeText(channel.id),
+      onClick: () => void copyToClipboard(channel.id),
     },
     ...(canManage
       ? ([
@@ -269,13 +270,13 @@ export function buildMemberContextMenu(member: WorkspaceMemberDTO): ContextMenuE
       label: t("contextMenus.copyUsername"),
       disabled: !member.user.username,
       onClick: () => {
-        if (member.user.username) void navigator.clipboard.writeText(member.user.username);
+        if (member.user.username) void copyToClipboard(member.user.username);
       },
     },
     {
       type: "action",
       label: t("contextMenus.copyUserId"),
-      onClick: () => void navigator.clipboard.writeText(member.user.id),
+      onClick: () => void copyToClipboard(member.user.id),
     },
     ...(canManage
       ? ([

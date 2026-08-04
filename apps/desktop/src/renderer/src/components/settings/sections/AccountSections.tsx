@@ -10,6 +10,7 @@ import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../../../lib/api.js";
+import { copyToClipboard } from "../../../lib/clipboard.js";
 import { cn } from "../../../lib/cn.js";
 import { featureReason, isFeatureEnabled } from "../../../lib/feature-flags.js";
 import { useAuthStore } from "../../../store/auth.js";
@@ -45,9 +46,11 @@ export function MyAccountSection() {
   if (!user) return null;
 
   const copyId = async () => {
-    await navigator.clipboard.writeText(user.id);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 2000);
+    const ok = await copyToClipboard(user.id);
+    if (ok) {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    }
   };
 
   return (

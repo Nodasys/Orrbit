@@ -2,6 +2,7 @@ import type { CompactProfileDTO, ProfileAvailableAction } from "@orrbit/shared";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../../lib/api.js";
+import { copyToClipboard } from "../../lib/clipboard.js";
 import { cn } from "../../lib/cn.js";
 import { useDmStore } from "../../store/dm.js";
 import { useUiStore } from "../../store/ui.js";
@@ -143,11 +144,14 @@ export function ProfileMoreMenu({ profile }: { profile: CompactProfileDTO }) {
       id: "copy-username",
       label: t("profile.copyUsername"),
       onClick: () => {
-        void navigator.clipboard.writeText(
+        void copyToClipboard(
           profile.username ? `@${profile.username}` : profile.displayName,
-        );
-        setCopied(true);
-        window.setTimeout(() => setCopied(false), 1500);
+        ).then((ok) => {
+          if (ok) {
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 1500);
+          }
+        });
       },
     });
   }
@@ -156,9 +160,12 @@ export function ProfileMoreMenu({ profile }: { profile: CompactProfileDTO }) {
       id: "copy-id",
       label: t("profile.copyUserId", { defaultValue: "Copy user ID" }),
       onClick: () => {
-        void navigator.clipboard.writeText(profile.id);
-        setCopied(true);
-        window.setTimeout(() => setCopied(false), 1500);
+        void copyToClipboard(profile.id).then((ok) => {
+          if (ok) {
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 1500);
+          }
+        });
       },
     });
   }

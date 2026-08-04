@@ -1,5 +1,6 @@
 import type { ManualPresenceStatus } from "@orrbit/shared";
 import { applyAppearance } from "../lib/appearance.js";
+import { copyToClipboard } from "../lib/clipboard.js";
 import { socketManager } from "../lib/socket.js";
 import { SETTINGS_NAV } from "../settings/navigation.js";
 import { useChatStore } from "../store/chat.js";
@@ -769,7 +770,7 @@ const definitions: CommandDefinition[] = [
       const message = (
         useChatStore.getState().messagesByChannel[selectedMessageChannelId] ?? []
       ).find((m) => m.id === selectedMessageId);
-      if (message?.content) await navigator.clipboard.writeText(message.content);
+      if (message?.content) await copyToClipboard(message.content);
     },
   },
   {
@@ -784,7 +785,7 @@ const definitions: CommandDefinition[] = [
       const { selectedMessageId, selectedMessageChannelId } = useMessageUiStore.getState();
       if (!selectedMessageId || !selectedMessageChannelId) return;
       const url = `${location.href.split("#")[0]}#message/${selectedMessageChannelId}/${selectedMessageId}`;
-      await navigator.clipboard.writeText(url);
+      await copyToClipboard(url);
     },
   },
   {

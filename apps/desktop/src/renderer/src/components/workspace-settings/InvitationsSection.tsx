@@ -8,6 +8,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../../lib/api.js";
+import { copyToClipboard } from "../../lib/clipboard.js";
 import { cn } from "../../lib/cn.js";
 import { config } from "../../lib/config.js";
 import { selectFieldClass } from "../../lib/fieldStyles.js";
@@ -188,11 +189,11 @@ export function InvitationsSection() {
                     size="sm"
                     variant="subtle"
                     onClick={async () => {
-                      try {
-                        await navigator.clipboard.writeText(inviteUrl(invite.code));
+                      const ok = await copyToClipboard(inviteUrl(invite.code));
+                      if (ok) {
                         useToastStore.getState().push(t("common.copied"), "success");
-                      } catch (err) {
-                        setError(err instanceof Error ? err.message : t("common.error"));
+                      } else {
+                        setError(t("common.copyFailed"));
                       }
                     }}
                   >

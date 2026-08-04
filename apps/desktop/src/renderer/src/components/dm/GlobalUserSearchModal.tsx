@@ -3,6 +3,7 @@ import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { ApiError, api } from "../../lib/api.js";
+import { copyToClipboard } from "../../lib/clipboard.js";
 import { socketManager } from "../../lib/socket.js";
 import { useDmStore } from "../../store/dm.js";
 import { useUserProfileStore } from "../../store/userProfile.js";
@@ -208,7 +209,7 @@ function UserSearchResultActions({
               {
                 id: "copy",
                 label: t("profile.copyUsername"),
-                onClick: () => void navigator.clipboard.writeText(`@${user.username}`),
+                onClick: () => void copyToClipboard(`@${user.username}`),
               },
               {
                 id: "block",

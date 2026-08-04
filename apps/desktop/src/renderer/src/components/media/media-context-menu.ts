@@ -1,6 +1,7 @@
 import type { MediaAttachmentDTO } from "@orrbit/shared";
 import type { TFunction } from "i18next";
 import { api } from "../../lib/api.js";
+import { copyToClipboard } from "../../lib/clipboard.js";
 import type { ContextMenuEntry } from "../../store/contextMenu.js";
 import { downloadMediaAttachment, resolveDownloadVariant } from "./download-media.js";
 
@@ -20,8 +21,8 @@ export async function copyMediaBlob(
 
 export async function copyMediaFilename(attachment: MediaAttachmentDTO): Promise<void> {
   const name = attachment.sanitizedFilename || attachment.originalFilename;
-  if (!navigator.clipboard?.writeText) throw new Error("clipboard_unsupported");
-  await navigator.clipboard.writeText(name);
+  const ok = await copyToClipboard(name);
+  if (!ok) throw new Error("clipboard_unsupported");
 }
 
 export function buildMediaAttachmentMenu(params: {
