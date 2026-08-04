@@ -9,6 +9,7 @@ import {
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { audienceAllowsContext, parseDmPrivacy } from "./privacy.resolver.js";
+import * as redisPresence from "../../websocket/presence.js";
 
 export function searchMatchRank(
   query: string,
@@ -147,6 +148,8 @@ export async function searchUsers(
     blocks.filter((row) => row.blockedId === viewerId).map((row) => row.blockerId),
   );
 
+  const displayStatuses = await redisPresence.getDisplayStatuses(candidates.map((c) => c.id));
+
   const visible = candidates.flatMap((candidate) => {
     if (blockedViewer.has(candidate.id)) return [];
 
@@ -200,7 +203,7 @@ export async function searchUsers(
           username: candidate.username,
           displayName: candidate.displayName ?? candidate.username,
           avatarUrl: candidate.avatarUrl,
-          presence: canSeePresence ? candidate.presenceStatus : null,
+          presence: canSeePresence ? displayStatuses[candidate.id] ?? "offline" : null,
           customStatus: canSeePresence ? candidate.customStatus : null,
           mutualWorkspaceCount,
           relationship,

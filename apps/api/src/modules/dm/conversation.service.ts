@@ -19,6 +19,7 @@ import {
   toDmUserSummary,
 } from "./dm-mapper.js";
 import { canMessageDirectly, canSeePresence, listSharedWorkspaces } from "./privacy.resolver.js";
+import * as redisPresence from "../../websocket/presence.js";
 
 const userSelect = {
   id: true,
@@ -272,7 +273,14 @@ async function mapMembershipToListItem(
     securityMode: membership.conversation.securityMode,
     name: membership.conversation.name,
     iconUrl: membership.conversation.iconUrl,
-    peer: peerMember ? toDmUserSummary(peerMember.user, nickname, showPeerPresence) : null,
+    peer: peerMember
+      ? toDmUserSummary(
+          peerMember.user,
+          nickname,
+          showPeerPresence,
+          showPeerPresence ? await redisPresence.getDisplayStatus(peerMember.user.id) : null,
+        )
+      : null,
     memberCount: activeMembers.length,
     lastMessage: last
       ? {
@@ -499,6 +507,10 @@ export async function getConversation(
   const sharedWorkspaces =
     conversation.type === "DIRECT" && peer ? await listSharedWorkspaces(userId, peer.userId) : [];
 
+  const memberDisplayStatuses = await redisPresence.getDisplayStatuses(
+    conversation.members.map((m) => m.userId),
+  );
+
   return {
     ...listItem,
     members: conversation.members.map((m) => ({
@@ -509,6 +521,7 @@ export async function getConversation(
         m.user,
         nicknames.get(m.userId) ?? null,
         visiblePresence.get(m.userId) === true,
+        visiblePresence.get(m.userId) === true ? memberDisplayStatuses[m.userId] : null,
       ),
     })),
     ownerId: conversation.ownerId,

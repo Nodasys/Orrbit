@@ -15,6 +15,7 @@ import {
   canSeePresence,
   canSendContactRequest as privacyAllowsContactRequest,
 } from "./privacy.resolver.js";
+import * as redisPresence from "../../websocket/presence.js";
 
 const userSelect = {
   id: true,
@@ -42,11 +43,12 @@ function toContact(
   viewerId: string,
   other: SelectedUser,
   showPresence: boolean,
+  effectivePresence: string | null = null,
 ): ContactDTO {
   return {
     id: row.id,
     userId: other.id,
-    user: toDmUserSummary(other, null, showPresence),
+    user: toDmUserSummary(other, null, showPresence, effectivePresence),
     status: row.status,
     direction:
       row.status === "accepted" ? "accepted" : row.ownerId === viewerId ? "outgoing" : "incoming",
@@ -80,8 +82,18 @@ export async function listContacts(userId: string): Promise<{
       showPresence: await canSeePresence(userId, row.ownerId === userId ? row.peerId : row.ownerId),
     })),
   );
+  const displayStatuses = await redisPresence.getDisplayStatuses(
+    rows.map((r) => (r.ownerId === userId ? r.peerId : r.ownerId)),
+  );
   for (const { row, showPresence } of visibleRows) {
-    const dto = toContact(row, userId, row.ownerId === userId ? row.peer : row.owner, showPresence);
+    const targetId = row.ownerId === userId ? row.peerId : row.ownerId;
+    const dto = toContact(
+      row,
+      userId,
+      row.ownerId === userId ? row.peer : row.owner,
+      showPresence,
+      showPresence ? displayStatuses[targetId] : null,
+    );
     if (dto.direction === "accepted") contacts.push(dto);
     else if (dto.direction === "incoming") incoming.push(dto);
     else outgoing.push(dto);

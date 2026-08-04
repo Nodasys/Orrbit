@@ -23,10 +23,13 @@ type UserRow = {
   presenceStatus: string | null;
 };
 
+import * as redisPresence from "../../websocket/presence.js";
+
 export function toDmUserSummary(
   user: UserRow,
   nickname: string | null = null,
   showPresence = false,
+  effectivePresence: string | null = null,
 ): DmUserSummaryDTO {
   return {
     id: user.id,
@@ -34,9 +37,18 @@ export function toDmUserSummary(
     displayName: user.displayName,
     avatarUrl: user.avatarUrl,
     customStatus: showPresence ? user.customStatus : null,
-    presenceStatus: showPresence ? user.presenceStatus : null,
+    presenceStatus: showPresence ? (effectivePresence ?? user.presenceStatus ?? "offline") : null,
     nickname,
   };
+}
+
+export async function toDmUserSummaryAsync(
+  user: UserRow,
+  nickname: string | null = null,
+  showPresence = false,
+): Promise<DmUserSummaryDTO> {
+  const displayStatus = showPresence ? await redisPresence.getDisplayStatus(user.id) : null;
+  return toDmUserSummary(user, nickname, showPresence, displayStatus);
 }
 
 export async function loadNicknames(

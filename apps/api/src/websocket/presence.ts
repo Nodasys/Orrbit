@@ -97,34 +97,29 @@ export async function setDisplayStatus(
 }
 
 export async function getDisplayStatus(userId: string): Promise<DisplayPresenceStatus> {
+  const active = await isConnected(userId);
+  if (!active) return "offline";
   const status = await redis.hget(STATUS_KEY, userId);
   if (
     status === "online" ||
     status === "away" ||
-    status === "do_not_disturb" ||
-    status === "offline"
+    status === "do_not_disturb"
   ) {
     return status;
   }
-  return "offline";
+  return "online";
 }
 
 export async function getDisplayStatuses(
   userIds: string[],
 ): Promise<Record<string, DisplayPresenceStatus>> {
   if (userIds.length === 0) return {};
-  const values = await redis.hmget(STATUS_KEY, ...userIds);
   const result: Record<string, DisplayPresenceStatus> = {};
-  userIds.forEach((id, idx) => {
-    const status = values[idx];
-    result[id] =
-      status === "online" ||
-      status === "away" ||
-      status === "do_not_disturb" ||
-      status === "offline"
-        ? status
-        : "offline";
-  });
+  await Promise.all(
+    userIds.map(async (id) => {
+      result[id] = await getDisplayStatus(id);
+    }),
+  );
   return result;
 }
 
