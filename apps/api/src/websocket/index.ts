@@ -180,6 +180,7 @@ export function startPresenceLeaseMonitor(): void {
       /* ignore sweep error */
     }
   }, 10_000);
+  leaseMonitorTimer.unref();
 }
 
 async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<void> {
