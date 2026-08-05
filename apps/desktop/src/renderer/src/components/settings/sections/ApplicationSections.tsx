@@ -5,6 +5,7 @@ import { useDataSaver } from "../../../hooks/useDataSaver.js";
 import { config } from "../../../lib/config.js";
 import { playTestSound } from "../../../lib/sound.js";
 import { SAFE_ACCENT_OPTIONS } from "../../../lib/themes.js";
+import { getUserFacingErrorMessage } from "../../../lib/user-facing-error.js";
 import { useAppActivityStore } from "../../../store/app-activity.js";
 import { useSettingsStore } from "../../../store/settings.js";
 import { useUiStore } from "../../../store/ui.js";
@@ -845,7 +846,7 @@ export function VoiceVideoSection() {
       }, 60);
     } catch (error) {
       setTestingMic(false);
-      setMediaError(error instanceof Error ? error.message : "Microphone test failed");
+      setMediaError(getUserFacingErrorMessage(error, "voice"));
     }
   };
 
@@ -877,7 +878,7 @@ export function VoiceVideoSection() {
         }),
       );
     } catch (error) {
-      setMediaError(error instanceof Error ? error.message : "Camera test failed");
+      setMediaError(getUserFacingErrorMessage(error, "voice"));
     }
   };
 

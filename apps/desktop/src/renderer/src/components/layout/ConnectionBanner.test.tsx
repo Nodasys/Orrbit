@@ -23,23 +23,35 @@ const [{ act, render }, { ConnectionBanner }, { useConnectionStore }, i18n] = aw
   import("../../lib/i18n.js").then((module) => module.default),
 ]);
 
-test("a connection error remains visible and actionable while retrying", async () => {
+test("a connection error remains visible and actionable without raw lastError text", async () => {
   await act(() => i18n.changeLanguage("en"));
   await act(() =>
     useConnectionStore.setState({
       phase: "failed",
-      lastError: "API unreachable",
+      lastError: "Failed to fetch",
       manualRecoveryInFlight: false,
     }),
   );
   const view = render(<ConnectionBanner />, {
     container: document.getElementById("root")!,
   });
-  assert.match(view.getByRole("alert").textContent ?? "", /API unreachable/);
-  assert.ok(view.getByRole("button", { name: "Retry now" }));
+  const alert = view.getByRole("alert");
+  assert.match(alert.textContent ?? "", /Still trying to reach Orrbit/i);
+  assert.doesNotMatch(alert.textContent ?? "", /Failed to fetch/i);
+  assert.ok(view.getByRole("button", { name: /Try again/i }));
 
   await act(() => useConnectionStore.setState({ phase: "reconnecting" }));
-  assert.match(view.getByRole("status").textContent ?? "", /API unreachable/);
-  assert.ok(view.getByRole("button", { name: "Retry now" }));
+  assert.match(view.getByRole("status").textContent ?? "", /Connection interrupted/i);
+  assert.doesNotMatch(view.getByRole("status").textContent ?? "", /Failed to fetch/i);
   view.unmount();
+});
+
+test("closing settings with zero workspaces returns home, not a workspace gate", async () => {
+  const { useUiStore } = await import("../../store/ui.js");
+  const { useChatStore } = await import("../../store/chat.js");
+  useChatStore.setState({ workspaces: [] });
+  useUiStore.setState({ activeView: "settings" });
+  useUiStore.getState().closeSettings();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(useUiStore.getState().activeView, "home");
 });

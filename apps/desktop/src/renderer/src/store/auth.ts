@@ -9,6 +9,7 @@ import { offlineAccountId } from "../lib/offline-account.js";
 import { outbox } from "../lib/outbox.js";
 import { withStartupTimeout } from "../lib/startup-control.js";
 import { syncManager } from "../lib/sync-manager.js";
+import { getUserFacingErrorMessage } from "../lib/user-facing-error.js";
 import type { OrrbitSession } from "../types.js";
 
 type AuthStatus = "loading" | "authenticated" | "unauthenticated";
@@ -330,8 +331,8 @@ function toMessage(err: unknown): string {
     if (err.status === 403 && err.message.toLowerCase().includes("installation")) {
       return "This instance has not been set up yet. Start the setup wizard first.";
     }
-    return i18n.t(`entry.authErrors.${err.code}`, { defaultValue: err.message });
+    const key = `entry.authErrors.${err.code}`;
+    if (i18n.exists(key)) return i18n.t(key);
   }
-  if (err instanceof Error) return err.message;
-  return "Something went wrong";
+  return getUserFacingErrorMessage(err, "generic");
 }

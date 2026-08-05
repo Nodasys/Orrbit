@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { AccessibilityAnnouncer } from "../components/AccessibilityAnnouncer.js";
 import { ContextMenuRoot } from "../components/context-menu/ContextMenu.js";
 import { ConversationList } from "../components/conversation/ConversationList.js";
@@ -13,11 +14,8 @@ import { RightContextPanel } from "../components/layout/RightContextPanel.js";
 import { TopBarActions } from "../components/layout/TopBarActions.js";
 import { WorkspaceMembersPanel } from "../components/layout/WorkspaceMembersPanel.js";
 import { WorkspaceRail } from "../components/layout/WorkspaceRail.js";
-import { CreateWorkspaceModal } from "../components/modals/CreateWorkspaceModal.js";
 import { GlobalSearchBar } from "../components/search/GlobalSearchBar.js";
 import { ThreadPanel } from "../components/thread/ThreadPanel.js";
-import { Button } from "../components/ui/Button.js";
-import { Icon } from "../components/ui/Icons.js";
 import { CenteredSpinner } from "../components/ui/Spinner.js";
 import { ToastHost } from "../components/ui/ToastHost.js";
 import { IncomingCallHost } from "../components/voice/IncomingCallHost.js";
@@ -46,6 +44,7 @@ import { useVoiceStore } from "../store/voice.js";
 import { HomeView } from "./HomeView.js";
 
 export function AppShell() {
+  const { t } = useTranslation();
   const initializeVoice = useVoiceStore((state) => state.initialize);
   const accountId = useAuthStore((s) => (s.user ? offlineAccountId(s.user.id) : null));
   const syncAccountId = useAuthStore((s) => s.user?.id ?? null);
@@ -73,7 +72,6 @@ export function AppShell() {
   useEffect(() => ensurePresenceSocketBinding(), []);
   const machine = useSettingsStore((s) => s.machine);
   const hydrateMachine = useSettingsStore((s) => s.hydrateMachine);
-  const [createOpen, setCreateOpen] = useState(false);
   const [, setFeatureRevision] = useState(0);
   const dmView = activeView === "dm" || activeSelection?.kind === "dm";
   const homeView = activeView === "home";
@@ -234,32 +232,18 @@ export function AppShell() {
     }
   }, [conversationsEnabled, activeSelection, selectUiChannel, clearSelection]);
 
+  // Zero-workspace accounts stay on Orrbit Home — never a dead workspace gate.
+  useEffect(() => {
+    if (!loadingWorkspaces && workspaces.length === 0 && activeView === "workspace") {
+      useUiStore.getState().selectHome();
+    }
+  }, [loadingWorkspaces, workspaces.length, activeView]);
+
   if (loadingWorkspaces && workspaces.length === 0) {
-    return <CenteredSpinner label="Loading your workspaces..." />;
+    return <CenteredSpinner label={t("home.loadingWorkspaces")} />;
   }
 
-  if (!loadingWorkspaces && workspaces.length === 0 && !homeView) {
-    return (
-      <div className="relative flex h-full min-w-[860px] w-full overflow-hidden bg-bg">
-        <WorkspaceRail />
-        <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-4 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-brand/30 bg-brand/10 text-brand">
-            <Icon name="spark" size={22} />
-          </div>
-          <div>
-            <h1 className="text-lg font-semibold text-content">Welcome to Orrbit</h1>
-            <p className="mt-1 text-sm text-content-muted">
-              {chatError
-                ? `We couldn't load your workspaces: ${chatError}`
-                : "You're not part of any workspace yet. Create one to get started."}
-            </p>
-          </div>
-          <Button onClick={() => setCreateOpen(true)}>Create a workspace</Button>
-          <CreateWorkspaceModal open={createOpen} onClose={() => setCreateOpen(false)} />
-        </div>
-      </div>
-    );
-  }
+  const showWorkspaceChrome = !homeView && workspaces.length > 0;
 
   return (
     <div className="relative flex h-full min-w-[860px] w-full overflow-hidden bg-bg">
@@ -268,65 +252,68 @@ export function AppShell() {
           role="alert"
           className="fixed inset-x-0 top-0 z-[101] border-b border-danger/40 bg-bg-panel px-4 py-2 text-center text-sm text-content shadow-md"
         >
-          This instance has temporarily paused normal client operations. Drafts and queued messages
-          remain on this device and will retry after compatibility is restored.
+          {t("connection.compatibilityPaused")}
         </div>
       )}
       <WorkspaceRail />
-      {!homeView && !operationsDeskCollapsed && <NavigationSidebar />}
-      {homeView ? (
-        <HomeView />
-      ) : dmView ? (
-        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="app-no-drag flex shrink-0 items-center gap-3 border-b border-border bg-bg-panel px-3 py-2">
-            {operationsDeskCollapsed && <LayoutPanelControls />}
-            <div className="min-w-0 flex-1">
-              <GlobalSearchBar />
-            </div>
-            <TopBarActions />
-          </div>
-          <ConnectionBanner />
-          <DmShell />
-        </div>
-      ) : (
-        <>
-          {conversationsEnabled && <ConversationList />}
+      {showWorkspaceChrome && !operationsDeskCollapsed && <NavigationSidebar />}
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+        <ConnectionBanner />
+        {homeView || workspaces.length === 0 ? (
+          <HomeView />
+        ) : dmView ? (
           <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
             <div className="app-no-drag flex shrink-0 items-center gap-3 border-b border-border bg-bg-panel px-3 py-2">
-              {operationsDeskCollapsed && activeSelection?.kind !== "channel" && (
-                <LayoutPanelControls />
-              )}
+              {operationsDeskCollapsed && <LayoutPanelControls />}
               <div className="min-w-0 flex-1">
                 <GlobalSearchBar />
               </div>
               <TopBarActions />
             </div>
-            <ConnectionBanner />
-            {collapsed && conversationsEnabled && activeSelection?.kind !== "channel" && (
-              <div className="absolute left-0 top-2 z-20">
-                <CollapsiblePanelToggle
-                  collapsed={collapsed}
-                  onToggle={() => void toggleConversationsPanel()}
-                  className="ml-2 bg-bg-panel shadow-md"
-                />
-              </div>
-            )}
-            <ConversationView />
+            <DmShell />
           </div>
-          {activeSelection?.kind === "channel" ? (
-            activeThreadId ? (
-              <ThreadPanel />
+        ) : (
+          <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+            {conversationsEnabled && <ConversationList />}
+            <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+              <div className="app-no-drag flex shrink-0 items-center gap-3 border-b border-border bg-bg-panel px-3 py-2">
+                {operationsDeskCollapsed && activeSelection?.kind !== "channel" && (
+                  <LayoutPanelControls />
+                )}
+                <div className="min-w-0 flex-1">
+                  <GlobalSearchBar />
+                </div>
+                <TopBarActions />
+              </div>
+              {collapsed && conversationsEnabled && activeSelection?.kind !== "channel" && (
+                <div className="absolute left-0 top-2 z-20">
+                  <CollapsiblePanelToggle
+                    collapsed={collapsed}
+                    onToggle={() => void toggleConversationsPanel()}
+                    className="ml-2 bg-bg-panel shadow-md"
+                  />
+                </div>
+              )}
+              <ConversationView />
+            </div>
+            {activeSelection?.kind === "channel" ? (
+              activeThreadId ? (
+                <ThreadPanel />
+              ) : (
+                <WorkspaceMembersPanel />
+              )
             ) : (
-              <WorkspaceMembersPanel />
-            )
-          ) : (
-            <RightContextPanel />
-          )}
-        </>
-      )}
+              <RightContextPanel />
+            )}
+          </div>
+        )}
+      </div>
       {(chatError || conversationError || dmError) && (
         <div className="pointer-events-none absolute bottom-3 left-[566px] right-3 z-40 flex justify-center">
-          <div className="max-w-xl rounded-md border border-danger/30 bg-danger-muted px-3 py-2 text-[11px] text-danger-fg shadow-theme">
+          <div
+            role="status"
+            className="max-w-xl rounded-md border border-danger/30 bg-danger-muted px-3 py-2 text-[11px] text-danger-fg shadow-theme"
+          >
             {chatError ?? conversationError ?? dmError}
           </div>
         </div>

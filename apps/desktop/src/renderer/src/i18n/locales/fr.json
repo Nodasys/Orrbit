@@ -30,12 +30,6 @@
     "downloadOriginal": "Télécharger l’original",
     "edit": "Modifier"
   },
-  "errors": {
-    "boundaryTitle": "Une erreur est survenue",
-    "boundaryMessage": "Orrbit a rencontré une erreur inattendue. Vous pouvez réessayer ou recharger l’application.",
-    "retry": "Réessayer",
-    "reload": "Recharger"
-  },
   "auth": {
     "welcome": "Bon retour sur Orrbit",
     "createTitle": "Créer votre compte Orrbit",
@@ -332,6 +326,12 @@
   "home": {
     "title": "Accueil",
     "subtitle": "Vos messages, contacts et éléments à suivre.",
+    "loadingWorkspaces": "Chargement de vos espaces de travail…",
+    "noWorkspaceTitle": "Bienvenue sur Orrbit",
+    "noWorkspaceDescription": "Vous ne faites partie d’aucun espace de travail pour le moment. Votre profil et vos paramètres restent disponibles. Créez un espace quand vous serez prêt.",
+    "createWorkspace": "Créer un espace de travail",
+    "joinWorkspace": "Rejoindre avec une invitation",
+    "openSettings": "Ouvrir les paramètres",
     "greetingMorning": "Bonjour, {{name}}",
     "greetingAfternoon": "Bon après-midi, {{name}}",
     "greetingEvening": "Bonsoir, {{name}}",
@@ -713,16 +713,62 @@
   },
   "connection": {
     "reconnecting": "Orrbit a perdu la connexion. Reconnexion en cours…",
+    "reconnectingTitle": "Connexion interrompue",
+    "reconnectingDetail": "Orrbit se reconnecte…",
     "offline": "Vous semblez hors connexion. Orrbit se reconnectera automatiquement.",
+    "offlineTitle": "Vous êtes hors ligne",
+    "offlineDetail": "Certaines actions seront de nouveau disponibles lorsque la connexion reviendra.",
     "degraded": "Connexion temps réel indisponible. Les messages peuvent encore partir via le réseau.",
+    "degradedTitle": "Mises à jour en direct en pause",
+    "degradedDetail": "Orrbit peut encore envoyer via le réseau pendant la reconnexion en arrière-plan.",
     "synchronizing": "Connexion rétablie. Synchronisation des messages…",
     "authenticating": "Restauration de votre session…",
     "failed": "Orrbit n'a pas pu se reconnecter.",
-    "retryNow": "Réessayer maintenant",
+    "failedTitle": "Orrbit n’atteint toujours pas le serveur",
+    "failedDetail": "Vérifiez votre connexion, puis réessayez. Vos brouillons restent sur cet appareil.",
+    "retryNow": "Réessayer",
     "retrying": "Nouvelle tentative…",
-    "restored": "Connexion rétablie",
+    "restored": "De retour en ligne",
     "offlineComposer": "Vous êtes hors connexion. Votre brouillon est conservé jusqu'au retour de la connexion.",
-    "waitingComposer": "En attente de connexion. Votre brouillon est conservé."
+    "waitingComposer": "En attente de connexion. Votre brouillon est conservé.",
+    "compatibilityPaused": "Cette instance a temporairement suspendu les opérations normales du client. Les brouillons et messages en file restent sur cet appareil et seront relancés une fois la compatibilité rétablie."
+  },
+  "errors": {
+    "boundaryTitle": "Une erreur est survenue",
+    "boundaryMessage": "Orrbit a rencontré une erreur inattendue. Vous pouvez réessayer ou recharger l’application.",
+    "retry": "Réessayer",
+    "reload": "Recharger",
+    "generic": "Une erreur s’est produite. Veuillez réessayer.",
+    "offline": "Orrbit ne peut pas joindre le serveur pour le moment.",
+    "reconnecting": "Orrbit se reconnecte…",
+    "sessionExpired": "Votre session a expiré. Veuillez vous reconnecter.",
+    "permission": "Vous n’avez pas l’autorisation d’effectuer cette action.",
+    "notFound": "Cet élément est introuvable.",
+    "conversationGone": "Cette conversation n’est plus disponible.",
+    "workspaceGone": "Cet espace de travail est introuvable ou vous n’y avez plus accès.",
+    "invitationGone": "Cette invitation n’est plus disponible.",
+    "invitationExpired": "Cette invitation a expiré.",
+    "expired": "Cet élément n’est plus disponible.",
+    "conflict": "Cet élément a été modifié ailleurs. Orrbit va le actualiser.",
+    "validation": "Certaines informations sont manquantes ou invalides. Vérifiez vos saisies.",
+    "rateLimited": "Vous allez trop vite. Patientez un instant puis réessayez.",
+    "rateLimitedWait": "Vous allez trop vite. Réessayez dans {{seconds}} secondes.",
+    "serverUnavailable": "Orrbit a du mal à terminer cette action pour le moment.",
+    "timeout": "Cette opération prend plus de temps que prévu. Réessayez.",
+    "update": "Impossible de télécharger la mise à jour.",
+    "media": "Impossible de traiter ce fichier multimédia.",
+    "context": {
+      "message": "Impossible d’envoyer votre message.",
+      "conversation": "Impossible de charger cette conversation.",
+      "profile": "Impossible d’enregistrer votre profil.",
+      "workspace": "Impossible de terminer cette action d’espace de travail.",
+      "invitation": "Impossible de créer l’invitation.",
+      "settings": "Impossible d’enregistrer vos paramètres.",
+      "voice": "Impossible de rejoindre le salon vocal.",
+      "upload": "Impossible d’envoyer ce fichier.",
+      "update": "Impossible de télécharger la mise à jour.",
+      "connection": "Orrbit ne peut pas joindre le serveur pour le moment."
+    }
   },
   "search": {
     "placeholder": "Rechercher dans le workspace",
@@ -1514,6 +1560,14 @@
       "nameRequired": "Le nom de l’espace est requis",
       "errorCreate": "Impossible de créer l’espace de travail.",
       "autoGeneralHint": "Un canal #general sera créé automatiquement. Vous en serez le propriétaire."
+    },
+    "joinWorkspace": {
+      "title": "Rejoindre un espace de travail",
+      "token": "Lien ou code d’invitation",
+      "tokenPlaceholder": "Collez un lien ou un code d’invitation",
+      "submit": "Rejoindre l’espace",
+      "tokenRequired": "Saisissez un lien ou un code d’invitation.",
+      "hint": "Demandez un lien d’invitation à un administrateur, puis collez-le ici."
     }
   },
   "assignment": {

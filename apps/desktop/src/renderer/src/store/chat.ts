@@ -18,6 +18,7 @@ import { api } from "../lib/api.js";
 import { offlineAccountId } from "../lib/offline-account.js";
 import { type OutboxEvent, outbox } from "../lib/outbox.js";
 import { socketManager } from "../lib/socket.js";
+import { getUserFacingErrorMessage } from "../lib/user-facing-error.js";
 import { useAuthStore } from "./auth.js";
 
 export interface TypingUser {
@@ -544,6 +545,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
           workspaceMembers: [],
           myWorkspaceMember: null,
         });
+        // Account shell stays available — never trap the user on a workspace gate.
+        void import("./ui.js").then(({ useUiStore }) => useUiStore.getState().selectHome());
       }
     } catch (err) {
       const workspaces = (await cachedRows<WorkspaceDTO>("navigation:workspaces")) ?? [];
@@ -1532,5 +1535,5 @@ export const useChatStore = create<ChatState>((set, get) => ({
 }));
 
 function toMessage(err: unknown): string {
-  return err instanceof Error ? err.message : "Something went wrong";
+  return getUserFacingErrorMessage(err, "workspace");
 }

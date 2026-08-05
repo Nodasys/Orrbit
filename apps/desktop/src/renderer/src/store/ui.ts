@@ -88,7 +88,13 @@ export const useUiStore = create<UiState>((set, get) => ({
   },
 
   closeSettings() {
-    set({ activeView: "workspace", settingsMobilePane: "nav" });
+    void import("./chat.js").then(({ useChatStore }) => {
+      const hasWorkspace = useChatStore.getState().workspaces.length > 0;
+      set({
+        activeView: hasWorkspace ? "workspace" : "home",
+        settingsMobilePane: "nav",
+      });
+    });
   },
 
   setSettingsSection(settingsSection) {

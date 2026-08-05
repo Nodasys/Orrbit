@@ -22,6 +22,7 @@ import {
 import { create } from "zustand";
 import { api } from "../lib/api.js";
 import { socketManager } from "../lib/socket.js";
+import { getUserFacingErrorMessage } from "../lib/user-facing-error.js";
 
 export type ConversationFilters = Omit<
   ListConversationsQuery,
@@ -617,5 +618,5 @@ function firstRejectionMessage(results: PromiseSettledResult<unknown>[]): string
 }
 
 function toMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Something went wrong";
+  return getUserFacingErrorMessage(error, "conversation");
 }

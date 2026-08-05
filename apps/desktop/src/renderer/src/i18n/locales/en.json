@@ -30,12 +30,6 @@
     "downloadOriginal": "Download original",
     "edit": "Edit"
   },
-  "errors": {
-    "boundaryTitle": "Something went wrong",
-    "boundaryMessage": "Orrbit ran into an unexpected error. You can try again or reload the app.",
-    "retry": "Try again",
-    "reload": "Reload"
-  },
   "auth": {
     "welcome": "Welcome back to Orrbit",
     "createTitle": "Create your Orrbit account",
@@ -332,6 +326,12 @@
   "home": {
     "title": "Home",
     "subtitle": "Messages, contacts, and what needs your attention.",
+    "loadingWorkspaces": "Loading your workspaces…",
+    "noWorkspaceTitle": "Welcome to Orrbit",
+    "noWorkspaceDescription": "You are not currently part of a workspace. Your profile and settings stay available. Create a workspace when you are ready.",
+    "createWorkspace": "Create a workspace",
+    "joinWorkspace": "Join with an invitation",
+    "openSettings": "Open settings",
     "greetingMorning": "Good morning, {{name}}",
     "greetingAfternoon": "Good afternoon, {{name}}",
     "greetingEvening": "Good evening, {{name}}",
@@ -715,16 +715,62 @@
   },
   "connection": {
     "reconnecting": "Orrbit lost the connection. Reconnecting…",
+    "reconnectingTitle": "Connection interrupted",
+    "reconnectingDetail": "Orrbit is reconnecting…",
     "offline": "You appear to be offline. Orrbit will reconnect automatically.",
+    "offlineTitle": "You are offline",
+    "offlineDetail": "Some actions will be available again when your connection returns.",
     "degraded": "Real-time connection unavailable. Messages may still send over the network.",
+    "degradedTitle": "Live updates paused",
+    "degradedDetail": "Orrbit can still send over the network while reconnecting in the background.",
     "synchronizing": "Connection restored. Synchronizing messages…",
     "authenticating": "Restoring your session…",
     "failed": "Orrbit could not reconnect.",
-    "retryNow": "Retry now",
-    "retrying": "Retrying…",
-    "restored": "Connection restored",
+    "failedTitle": "Still trying to reach Orrbit",
+    "failedDetail": "Check your connection, then try again. Your drafts stay on this device.",
+    "retryNow": "Try again",
+    "retrying": "Trying…",
+    "restored": "Back online",
     "offlineComposer": "You are offline. Your draft is kept until the connection returns.",
-    "waitingComposer": "Waiting for connection. Your draft is kept."
+    "waitingComposer": "Waiting for connection. Your draft is kept.",
+    "compatibilityPaused": "This instance has temporarily paused normal client operations. Drafts and queued messages remain on this device and will retry after compatibility is restored."
+  },
+  "errors": {
+    "boundaryTitle": "Something went wrong",
+    "boundaryMessage": "Orrbit ran into an unexpected error. You can try again or reload the app.",
+    "retry": "Try again",
+    "reload": "Reload",
+    "generic": "Something went wrong. Please try again.",
+    "offline": "Orrbit cannot reach the server right now.",
+    "reconnecting": "Orrbit is reconnecting…",
+    "sessionExpired": "Your session has expired. Please sign in again.",
+    "permission": "You do not have permission to do that.",
+    "notFound": "This item could not be found.",
+    "conversationGone": "This conversation is no longer available.",
+    "workspaceGone": "This workspace could not be found or you no longer have access to it.",
+    "invitationGone": "This invitation is no longer available.",
+    "invitationExpired": "This invitation has expired.",
+    "expired": "This item is no longer available.",
+    "conflict": "This item was changed elsewhere. Orrbit will refresh it.",
+    "validation": "Some information is missing or invalid. Please check your entries.",
+    "rateLimited": "You are doing that too quickly. Please wait a moment and try again.",
+    "rateLimitedWait": "You are doing that too quickly. Try again in {{seconds}} seconds.",
+    "serverUnavailable": "Orrbit is having trouble completing this action right now.",
+    "timeout": "This is taking longer than expected. Please try again.",
+    "update": "Unable to download the update.",
+    "media": "Unable to process this media file.",
+    "context": {
+      "message": "Unable to send your message.",
+      "conversation": "Unable to load this conversation.",
+      "profile": "Unable to save your profile.",
+      "workspace": "Unable to complete this workspace action.",
+      "invitation": "Unable to create the invitation.",
+      "settings": "Unable to save your settings.",
+      "voice": "Unable to join the voice channel.",
+      "upload": "Unable to upload this file.",
+      "update": "Unable to download the update.",
+      "connection": "Orrbit cannot reach the server right now."
+    }
   },
   "search": {
     "placeholder": "Search in workspace",
@@ -1587,6 +1633,14 @@
       "nameRequired": "Workspace name is required",
       "errorCreate": "Could not create workspace.",
       "autoGeneralHint": "A #general channel will be created automatically. You'll be the owner."
+    },
+    "joinWorkspace": {
+      "title": "Join a workspace",
+      "token": "Invitation link or code",
+      "tokenPlaceholder": "Paste an invitation link or code",
+      "submit": "Join workspace",
+      "tokenRequired": "Enter an invitation link or code.",
+      "hint": "Ask a workspace admin for an invitation link, then paste it here."
     }
   },
   "assignment": {
