@@ -1,21 +1,23 @@
 import { type DmMessageDTO, QUICK_REACTION_EMOJIS } from "@orrbit/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { cn } from "../../lib/cn.js";
 import { copyToClipboard } from "../../lib/clipboard.js";
+import { cn } from "../../lib/cn.js";
 import { openModal } from "../../lib/contextMenus.js";
 import { moveMessageFocus } from "../../lib/focus.js";
 import { useAuthStore } from "../../store/auth.js";
 import type { ContextMenuEntry } from "../../store/contextMenu.js";
 import { useDmStore } from "../../store/dm.js";
 import { useMessageUiStore } from "../../store/messageUi.js";
+import { useReactionPickerStore } from "../../store/reactionPicker.js";
 import { openContextMenu } from "../context-menu/ContextMenu.js";
 import { DmMediaAttachments } from "../media/DmMediaAttachments.js";
+import { MessageActionToolbar } from "../messages/MessageActionToolbar.js";
 import { MessageContent } from "../messages/MessageContent.js";
-import { EmojiPickerPopover } from "../messages/EmojiPicker.js";
+import { MessageReactions } from "../messages/MessageReactions.js";
+import { ProfileTrigger } from "../profile/ProfileTrigger.js";
 import { Avatar } from "../ui/Avatar.js";
 import { Button } from "../ui/Button.js";
-import { Icon } from "../ui/Icons.js";
 import { DmRevisionModal } from "./DmRevisionModal.js";
 import { QuotationBlock } from "./QuotationBlock.js";
 
@@ -54,8 +56,8 @@ export function DmMessageItem({
   const setHighlightMessageId = useMessageUiStore((s) => s.setHighlightMessageId);
   const highlighted = useMessageUiStore((s) => s.highlightMessageId === message.id);
   const [showRevisions, setShowRevisions] = useState(false);
-  const [reactionPickerOpen, setReactionPickerOpen] = useState(false);
   const [editDraft, setEditDraft] = useState(message.content);
+  const reactionTarget = useReactionPickerStore((s) => s.target);
 
   const isMine = message.senderId === currentUserId;
   const senderName =
@@ -219,13 +221,28 @@ export function DmMessageItem({
             })}
           </time>
         ) : (
-          <Avatar name={senderName} avatarUrl={message.sender?.avatarUrl} size={36} />
+          <ProfileTrigger
+            userId={message.senderId}
+            aria-label={t("profile.openUser", { name: senderName, defaultValue: "View {{name}}" })}
+            className="rounded-full"
+          >
+            <Avatar name={senderName} avatarUrl={message.sender?.avatarUrl} size={36} />
+          </ProfileTrigger>
         )}
       </div>
       <div className="min-w-0 flex-1">
         {!compact && (
           <p className="mb-0.5 flex items-baseline gap-2">
-            <span className="text-xs font-semibold text-content">{senderName}</span>
+            <ProfileTrigger
+              userId={message.senderId}
+              aria-label={t("profile.openUser", {
+                name: senderName,
+                defaultValue: "View {{name}}",
+              })}
+              className="text-xs font-semibold text-content hover:underline"
+            >
+              {senderName}
+            </ProfileTrigger>
             <time
               dateTime={message.createdAt}
               className="text-[10px] font-normal text-content-faint"
@@ -340,24 +357,15 @@ export function DmMessageItem({
           </button>
         )}
         {message.reactions.length > 0 && (
-          <div className="mt-1 flex flex-wrap gap-1">
-            {message.reactions.map((reaction) => (
-              <button
-                key={reaction.emojiUnified}
-                type="button"
-                onClick={() => void toggleReaction(conversationId, message.id, reaction.emoji)}
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]",
-                  reaction.reactedByMe
-                    ? "border-brand/40 bg-brand/15 text-content"
-                    : "border-border bg-bg-raised text-content-muted hover:bg-bg-hover",
-                )}
-              >
-                <span>{reaction.emoji}</span>
-                <span>{reaction.count}</span>
-              </button>
-            ))}
-          </div>
+          <MessageReactions
+            reactions={message.reactions.map((reaction) => ({
+              emoji: reaction.emoji,
+              emojiUnified: reaction.emojiUnified,
+              count: reaction.count,
+              reactedByCurrentUser: reaction.reactedByMe,
+            }))}
+            onToggle={(emoji) => void toggleReaction(conversationId, message.id, emoji)}
+          />
         )}
         {(message.deliveryState === "failed" || message.deliveryState === "pending") && (
           <div className="mt-1 flex items-center gap-2">
@@ -398,51 +406,23 @@ export function DmMessageItem({
         )}
       </div>
       {!selectionMode && !deleted && (
-        <div className="absolute right-3 top-0 hidden gap-1 rounded-md border border-border bg-bg-panel p-0.5 shadow-theme group-focus-within:flex group-hover:flex max-md:flex">
-          <EmojiPickerPopover
-            open={reactionPickerOpen}
-            onClose={() => setReactionPickerOpen(false)}
-            mode="react"
-            onSelect={(emoji) => {
-              void toggleReaction(conversationId, message.id, emoji);
-              setReactionPickerOpen(false);
-            }}
-          >
-            <button
-              type="button"
-              className="rounded px-2 py-1 text-content-muted hover:bg-bg-hover hover:text-content"
-              onClick={() => setReactionPickerOpen((open) => !open)}
-              aria-label={t("message.addReaction")}
-              title={t("message.addReaction")}
-            >
-              <Icon name="smile" size={14} />
-            </button>
-          </EmojiPickerPopover>
-          <button
-            type="button"
-            className="rounded px-2 py-1 text-xs text-content-muted hover:bg-bg-hover hover:text-content"
-            onClick={() => setReplyTarget(conversationId, message)}
-          >
-            {t("dm.reply")}
-          </button>
-          {capabilities?.threadsEnabled !== false && !inThread && !message.parentId && (
-            <button
-              type="button"
-              className="rounded px-2 py-1 text-xs text-content-muted hover:bg-bg-hover hover:text-content"
-              onClick={() => void openThread(message.id)}
-            >
-              {t("dm.thread")}
-            </button>
-          )}
-          <button
-            type="button"
-            className="rounded px-2 py-1 text-xs text-content-muted hover:bg-bg-hover hover:text-content"
-            onClick={openMenu}
-            aria-label={t("message.moreActions", { defaultValue: "More actions" })}
-          >
-            {t("message.more", { defaultValue: "More" })}
-          </button>
-        </div>
+        <MessageActionToolbar
+          kind="dm"
+          conversationId={conversationId}
+          messageId={message.id}
+          forceVisible={
+            reactionTarget?.kind === "dm" &&
+            reactionTarget.messageId === message.id &&
+            reactionTarget.conversationId === conversationId
+          }
+          onReply={() => setReplyTarget(conversationId, message)}
+          onThread={
+            capabilities?.threadsEnabled !== false && !inThread && !message.parentId
+              ? () => void openThread(message.id)
+              : undefined
+          }
+          onMore={openMenu}
+        />
       )}
       {showRevisions && (
         <DmRevisionModal messageId={message.id} onClose={() => setShowRevisions(false)} />

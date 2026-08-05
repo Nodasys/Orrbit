@@ -255,7 +255,15 @@ export function NavigationSidebar() {
               return (
                 <NavButton
                   key={channel.id}
-                  icon={channel.kind === "VOICE" ? "volume" : channel.kind === "STAGE" ? "activity" : channel.type === "private" ? "lock" : "hash"}
+                  icon={
+                    channel.kind === "VOICE"
+                      ? "volume"
+                      : channel.kind === "STAGE"
+                        ? "activity"
+                        : channel.type === "private"
+                          ? "lock"
+                          : "hash"
+                  }
                   label={channel.name}
                   active={activeSelection?.kind === "channel" && activeSelection.id === channel.id}
                   importantCount={badge?.importantCount}
@@ -275,7 +283,7 @@ export function NavigationSidebar() {
         </NavSection>
       </nav>
 
-      <UserStatusMenu />
+      <UserStatusMenu preferredSide="top" align="start" />
       <CreateChannelModal
         open={createOpen || createChannelOpen}
         onClose={() => {

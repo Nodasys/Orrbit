@@ -3,6 +3,7 @@ import { QUICK_REACTION_EMOJIS } from "@orrbit/shared";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
+import { AnchoredPopover } from "../ui/AnchoredPopover.js";
 
 type EmojiMartEmoji = {
   id: string;
@@ -46,6 +47,17 @@ const CATEGORY_I18N: Record<string, string> = {
   flags: "emoji.categories.flags",
 };
 
+const CATEGORY_GLYPH: Record<string, string> = {
+  people: "😀",
+  nature: "🌿",
+  foods: "🍔",
+  activity: "⚽",
+  places: "✈️",
+  objects: "💡",
+  symbols: "#️⃣",
+  flags: "🏳️",
+};
+
 export type EmojiPickerMode = "insert" | "react";
 
 interface EmojiPickerProps {
@@ -60,24 +72,36 @@ export function EmojiPicker({ mode, recentEmojis = [], onSelect, className }: Em
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("people");
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    searchRef.current?.focus();
+  }, []);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) {
       const cat = emojiData.categories.find((item) => item.id === category);
       return (cat?.emojis ?? [])
-        .map((id) => emojiData.emojis[id]?.skins?.[0]?.native ?? emojiData.emojis[id]?.native)
-        .filter((value): value is string => Boolean(value))
-        .slice(0, 120);
+        .map((id) => {
+          const emoji = emojiData.emojis[id];
+          const native = emoji?.skins?.[0]?.native ?? emoji?.native;
+          return native ? { id, native, name: emoji?.name ?? native } : null;
+        })
+        .filter((value): value is { id: string; native: string; name: string } => Boolean(value))
+        .slice(0, 160);
     }
     return Object.values(emojiData.emojis)
       .filter((emoji) => {
         const haystack = [emoji.name, ...(emoji.keywords ?? [])].join(" ").toLowerCase();
         return haystack.includes(q);
       })
-      .map((emoji) => emoji.skins?.[0]?.native ?? emoji.native)
-      .filter((value): value is string => Boolean(value))
-      .slice(0, 80);
+      .map((emoji) => {
+        const native = emoji.skins?.[0]?.native ?? emoji.native;
+        return native ? { id: emoji.id, native, name: emoji.name } : null;
+      })
+      .filter((value): value is { id: string; native: string; name: string } => Boolean(value))
+      .slice(0, 96);
   }, [query, category]);
 
   const recent = recentEmojis.slice(0, 24);
@@ -85,18 +109,19 @@ export function EmojiPicker({ mode, recentEmojis = [], onSelect, className }: Em
   return (
     <div
       className={cn(
-        "flex w-80 flex-col overflow-hidden rounded-md border border-border bg-bg-panel shadow-xl",
+        "flex w-[320px] flex-col overflow-hidden rounded-xl border border-border bg-bg-panel shadow-2xl",
         className,
       )}
     >
       {mode === "react" && (
-        <div className="flex gap-1 border-b border-border px-2 py-2">
+        <div className="flex gap-0.5 border-b border-border px-2 py-2">
           {QUICK_REACTION_EMOJIS.map((emoji) => (
             <button
               key={emoji}
               type="button"
-              className="rounded-md px-2 py-1 text-lg hover:bg-bg-hover"
+              className="rounded-lg px-2 py-1.5 text-lg leading-none hover:bg-bg-hover focus-visible:bg-bg-hover focus-visible:outline-none"
               onClick={() => onSelect(emoji)}
+              aria-label={emoji}
             >
               {emoji}
             </button>
@@ -105,22 +130,27 @@ export function EmojiPicker({ mode, recentEmojis = [], onSelect, className }: Em
       )}
       <div className="border-b border-border px-2 py-2">
         <input
+          ref={searchRef}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t("emoji.search")}
-          className="w-full rounded-md border border-border bg-bg px-2 py-1.5 text-sm text-content outline-none focus:border-brand"
+          aria-label={t("emoji.search")}
+          className="w-full rounded-lg border border-border bg-bg px-2.5 py-1.5 text-sm text-content outline-none focus:border-brand"
         />
       </div>
       {!query && recent.length > 0 && (
         <div className="border-b border-border px-2 py-2">
-          <p className="mb-1 text-[11px] font-medium text-content-faint">{t("emoji.recent")}</p>
-          <div className="flex flex-wrap gap-1">
+          <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-content-faint">
+            {t("emoji.recent")}
+          </p>
+          <div className="flex flex-wrap gap-0.5">
             {recent.map((emoji) => (
               <button
                 key={emoji}
                 type="button"
-                className="rounded-md px-1.5 py-1 text-lg hover:bg-bg-hover"
+                className="rounded-lg px-1.5 py-1 text-lg leading-none hover:bg-bg-hover"
                 onClick={() => onSelect(emoji)}
+                aria-label={emoji}
               >
                 {emoji}
               </button>
@@ -129,38 +159,48 @@ export function EmojiPicker({ mode, recentEmojis = [], onSelect, className }: Em
         </div>
       )}
       {!query && (
-        <div className="flex gap-1 overflow-x-auto border-b border-border px-2 py-1.5">
+        <div
+          className="flex gap-0.5 overflow-x-auto border-b border-border px-2 py-1.5"
+          role="tablist"
+          aria-label={t("emoji.categoriesLabel", { defaultValue: "Emoji categories" })}
+        >
           {CATEGORY_ORDER.map((id) => (
             <button
               key={id}
               type="button"
+              role="tab"
+              aria-selected={category === id}
+              title={t(CATEGORY_I18N[id] ?? id)}
               onClick={() => setCategory(id)}
               className={cn(
-                "shrink-0 rounded-md px-2 py-1 text-[11px]",
+                "shrink-0 rounded-md px-2 py-1 text-base leading-none",
                 category === id
-                  ? "bg-brand/15 text-brand"
+                  ? "bg-brand/15 text-content"
                   : "text-content-faint hover:bg-bg-hover hover:text-content",
               )}
             >
-              {t(CATEGORY_I18N[id] ?? id)}
+              <span aria-hidden>{CATEGORY_GLYPH[id]}</span>
+              <span className="sr-only">{t(CATEGORY_I18N[id] ?? id)}</span>
             </button>
           ))}
         </div>
       )}
-      <div className="grid max-h-56 grid-cols-8 gap-0.5 overflow-y-auto p-2">
+      <div className="grid max-h-60 grid-cols-8 gap-0.5 overflow-y-auto p-2">
         {results.length === 0 ? (
-          <p className="col-span-8 py-6 text-center text-xs text-content-faint">
+          <p className="col-span-8 py-8 text-center text-xs text-content-faint">
             {t("emoji.noResults")}
           </p>
         ) : (
-          results.map((emoji, index) => (
+          results.map((emoji) => (
             <button
-              key={`${emoji}-${index}`}
+              key={emoji.id}
               type="button"
-              className="rounded-md px-1 py-1 text-lg hover:bg-bg-hover"
-              onClick={() => onSelect(emoji)}
+              title={emoji.name}
+              aria-label={emoji.name}
+              className="rounded-md px-1 py-1 text-lg leading-none hover:bg-bg-hover focus-visible:bg-bg-hover focus-visible:outline-none"
+              onClick={() => onSelect(emoji.native)}
             >
-              {emoji}
+              {emoji.native}
             </button>
           ))
         )}
@@ -177,6 +217,7 @@ interface EmojiPickerPopoverProps extends EmojiPickerProps {
   panelClassName?: string;
 }
 
+/** Composer-anchored emoji insert picker (reactions use ReactionPickerHost). */
 export function EmojiPickerPopover({
   open,
   onClose,
@@ -185,36 +226,23 @@ export function EmojiPickerPopover({
   panelClassName,
   ...props
 }: EmojiPickerPopoverProps) {
-  const rootRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    const onPointer = (event: MouseEvent) => {
-      if (rootRef.current?.contains(event.target as Node)) return;
-      onClose();
-    };
-    const timer = window.setTimeout(() => {
-      window.addEventListener("mousedown", onPointer);
-    }, 0);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("mousedown", onPointer);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [open, onClose]);
+  const triggerRef = useRef<HTMLDivElement>(null);
 
   return (
-    <div ref={rootRef} className={cn("relative shrink-0", className)}>
+    <div ref={triggerRef} className={cn("relative shrink-0", className)}>
       {children}
-      {open && (
-        <div className={cn("absolute bottom-full left-0 z-30 mb-2", panelClassName)}>
-          <EmojiPicker {...props} onClose={onClose} />
-        </div>
-      )}
+      <AnchoredPopover
+        open={open}
+        onClose={onClose}
+        anchorRef={triggerRef}
+        preferredSide="top"
+        align="start"
+        className={cn("border-0 bg-transparent p-0 shadow-none", panelClassName)}
+        role="dialog"
+        aria-label={props.mode === "react" ? "Reactions" : "Emoji"}
+      >
+        <EmojiPicker {...props} onClose={onClose} />
+      </AnchoredPopover>
     </div>
   );
 }
