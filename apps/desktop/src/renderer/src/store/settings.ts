@@ -28,6 +28,7 @@ import {
 } from "../lib/preferences.js";
 import { type SocketState, socketManager } from "../lib/socket.js";
 import { isThemeId } from "../lib/themes.js";
+import { getUserFacingErrorMessage } from "../lib/user-facing-error.js";
 import { voiceSessionManager } from "../lib/voice-session-manager.js";
 import { useAuthStore } from "./auth.js";
 
@@ -109,8 +110,7 @@ let connectivityBound = false;
 let machineSettingsUnsubscribe: (() => void) | null = null;
 
 function message(error: unknown): string {
-  if (error instanceof ApiError || error instanceof Error) return error.message;
-  return "Something went wrong";
+  return getUserFacingErrorMessage(error, "settings");
 }
 
 function applyMachine(settings: MachineSettings): void {
@@ -334,7 +334,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       set({
         avatarUploading: false,
         avatarError:
-          error instanceof ApiError ? error.message : i18n.t("settings.avatarErrors.uploadFailed"),
+          error instanceof ApiError
+            ? getUserFacingErrorMessage(error, "settings")
+            : i18n.t("settings.avatarErrors.uploadFailed"),
       });
       return false;
     }
@@ -351,7 +353,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       set({
         avatarUploading: false,
         avatarError:
-          error instanceof ApiError ? error.message : i18n.t("settings.avatarErrors.removeFailed"),
+          error instanceof ApiError
+            ? getUserFacingErrorMessage(error, "settings")
+            : i18n.t("settings.avatarErrors.removeFailed"),
       });
       return false;
     }

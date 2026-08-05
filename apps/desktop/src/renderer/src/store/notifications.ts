@@ -9,6 +9,7 @@ import type { DeepLinkCommand } from "../../../preload/bridge-types.js";
 import { api } from "../lib/api.js";
 import { nativeNotificationText } from "../lib/notification-presentation.js";
 import { socketManager } from "../lib/socket.js";
+import { getUserFacingErrorMessage } from "../lib/user-facing-error.js";
 import { getResourcePolicy } from "./app-activity.js";
 import { useChatStore } from "./chat.js";
 import { useDmStore } from "./dm.js";
@@ -268,7 +269,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
     } catch (error) {
       set({
         loading: false,
-        error: error instanceof Error ? error.message : "Failed to load notifications",
+        error: getUserFacingErrorMessage(error, "generic"),
       });
     }
   },

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/Button.js";
 import { Input } from "../../components/ui/Input.js";
 import { ApiError, api } from "../../lib/api.js";
+import { getUserFacingErrorMessage } from "../../lib/user-facing-error.js";
 import { useAuthStore } from "../../store/auth.js";
 import { useChatStore } from "../../store/chat.js";
 import { useStartupStore } from "../../store/startup.js";
@@ -134,9 +135,7 @@ function LoginForm({ instanceName }: { instanceName?: string | null }) {
                 setCancellationMessage("Account deletion cancelled. You can sign in again.");
                 auth.clearError();
               } catch (error) {
-                setCancellationMessage(
-                  error instanceof Error ? error.message : "Cancellation failed",
-                );
+                setCancellationMessage(getUserFacingErrorMessage(error, "generic"));
               }
             }}
           >

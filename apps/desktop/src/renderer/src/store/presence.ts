@@ -3,6 +3,7 @@ import { SOCKET_EVENTS } from "@orrbit/shared";
 import { create } from "zustand";
 import { api } from "../lib/api.js";
 import { socketManager } from "../lib/socket.js";
+import { getUserFacingErrorMessage } from "../lib/user-facing-error.js";
 import { useAuthStore } from "./auth.js";
 import { useChatStore } from "./chat.js";
 import { useDmStore } from "./dm.js";
@@ -115,7 +116,7 @@ export const usePresenceStore = create<PresenceState>((set, get) => ({
     } catch (error) {
       set({
         saving: false,
-        saveError: error instanceof Error ? error.message : "Failed to update presence",
+        saveError: getUserFacingErrorMessage(error, "settings"),
       });
       await get().load();
     }

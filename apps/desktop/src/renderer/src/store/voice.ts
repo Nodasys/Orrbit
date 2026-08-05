@@ -9,6 +9,7 @@ import { create } from "zustand";
 import type { DisplayMediaSource } from "../../../preload/bridge-types.js";
 import { api } from "../lib/api.js";
 import { socketManager } from "../lib/socket.js";
+import { getUserFacingErrorMessage } from "../lib/user-facing-error.js";
 import { type VoiceSessionSnapshot, voiceSessionManager } from "../lib/voice-session-manager.js";
 import { useChatStore } from "./chat.js";
 
@@ -94,9 +95,7 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
           : null;
         void voiceSessionManager
           .applyModeration({ ...result, destinationTitle })
-          .catch((error) =>
-            set({ error: error instanceof Error ? error.message : "Voice moderation failed" }),
-          );
+          .catch((error) => set({ error: getUserFacingErrorMessage(error, "voice") }));
       };
       socket.on(SOCKET_EVENTS.VOICE_PRESENCE_UPDATED, onPresence);
       socket.on(SOCKET_EVENTS.VOICE_CALL_INCOMING, onIncoming);
@@ -273,5 +272,5 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
 }));
 
 function message(error: unknown): string {
-  return error instanceof Error ? error.message : "Voice and video are unavailable";
+  return getUserFacingErrorMessage(error, "voice");
 }

@@ -1,6 +1,7 @@
 import type { CompactProfileDTO, FullProfileDTO } from "@orrbit/shared";
 import { create } from "zustand";
 import { api } from "../lib/api.js";
+import { getUserFacingErrorMessage } from "../lib/user-facing-error.js";
 import { useChatStore } from "./chat.js";
 
 export interface ProfileAnchor {
@@ -45,9 +46,9 @@ export const useUserProfileStore = create<UserProfileState>((set, get) => ({
         if (get().userId !== userId) return;
         set({ compact, loading: false });
       })
-      .catch((err: Error) => {
+      .catch((err: unknown) => {
         if (get().userId !== userId) return;
-        set({ error: err.message || "Failed to load profile", loading: false });
+        set({ error: getUserFacingErrorMessage(err, "profile"), loading: false });
       });
   },
 
@@ -74,9 +75,9 @@ export const useUserProfileStore = create<UserProfileState>((set, get) => ({
         if (get().userId !== id) return;
         set({ full, compact: full, loading: false });
       })
-      .catch((err: Error) => {
+      .catch((err: unknown) => {
         if (get().userId !== id) return;
-        set({ error: err.message || "Failed to load profile", loading: false });
+        set({ error: getUserFacingErrorMessage(err, "profile"), loading: false });
       });
   },
 

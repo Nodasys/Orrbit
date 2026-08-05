@@ -2,6 +2,9 @@ import type { ContactDTO, DmUserSummaryDTO } from "@orrbit/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TopBarActions } from "../components/layout/TopBarActions.js";
+import { CreateWorkspaceModal } from "../components/modals/CreateWorkspaceModal.js";
+import { JoinWorkspaceModal } from "../components/modals/JoinWorkspaceModal.js";
+import { UserStatusMenu } from "../components/presence/UserStatusMenu.js";
 import { GlobalSearchBar } from "../components/search/GlobalSearchBar.js";
 import { Avatar } from "../components/ui/Avatar.js";
 import { Button } from "../components/ui/Button.js";
@@ -11,6 +14,7 @@ import { cn } from "../lib/cn.js";
 import { visibleDmPresence } from "../lib/dm-presence.js";
 import { outbox } from "../lib/outbox.js";
 import { useAuthStore } from "../store/auth.js";
+import { useChatStore } from "../store/chat.js";
 import { dmConversationTitle, useDmStore } from "../store/dm.js";
 import { useNotificationStore } from "../store/notifications.js";
 import { usePresenceStore } from "../store/presence.js";
@@ -73,6 +77,9 @@ export function HomeView() {
   const [actionId, setActionId] = useState<string | null>(null);
   const [metrics, setMetrics] = useState(() => outbox.getMetrics());
   const presenceTick = usePresenceStore((state) => state.presenceMap);
+  const workspaces = useChatStore((state) => state.workspaces);
+  const [createWorkspaceOpen, setCreateWorkspaceOpen] = useState(false);
+  const [joinWorkspaceOpen, setJoinWorkspaceOpen] = useState(false);
 
   const refreshPeople = useCallback(async () => {
     setLoadingPeople(true);
@@ -196,11 +203,48 @@ export function HomeView() {
           <GlobalSearchBar />
         </div>
         <TopBarActions />
+        <div className="w-[240px] shrink-0 [&_.border-t]:border-0">
+          <UserStatusMenu />
+        </div>
       </header>
 
       {/* Main Content Area */}
       <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
         <div className="mx-auto max-w-7xl space-y-6">
+          {workspaces.length === 0 && (
+            <section
+              aria-label={t("home.noWorkspaceTitle")}
+              className="rounded-2xl border border-border bg-bg-raised p-5 md:p-6"
+            >
+              <h2 className="text-lg font-semibold text-content">{t("home.noWorkspaceTitle")}</h2>
+              <p className="mt-1 max-w-xl text-sm text-content-muted">
+                {t("home.noWorkspaceDescription")}
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Button onClick={() => setCreateWorkspaceOpen(true)}>
+                  {t("home.createWorkspace")}
+                </Button>
+                <Button variant="subtle" onClick={() => setJoinWorkspaceOpen(true)}>
+                  {t("home.joinWorkspace")}
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => useUiStore.getState().openSettings("account.myAccount")}
+                >
+                  {t("home.openSettings")}
+                </Button>
+              </div>
+              <CreateWorkspaceModal
+                open={createWorkspaceOpen}
+                onClose={() => setCreateWorkspaceOpen(false)}
+              />
+              <JoinWorkspaceModal
+                open={joinWorkspaceOpen}
+                onClose={() => setJoinWorkspaceOpen(false)}
+              />
+            </section>
+          )}
+
           {/* Hero Welcome Banner */}
           <div className="relative overflow-hidden rounded-2xl border border-border/80 bg-gradient-to-r from-bg-raised via-bg-panel to-bg-raised p-5 md:p-7 shadow-lg">
             <div className="absolute -right-12 -top-12 h-56 w-56 rounded-full bg-brand/10 blur-3xl pointer-events-none" />

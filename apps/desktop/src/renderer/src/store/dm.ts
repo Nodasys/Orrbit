@@ -11,10 +11,11 @@ import {
   SOCKET_EVENTS,
 } from "@orrbit/shared";
 import { create } from "zustand";
-import { ApiError, api } from "../lib/api.js";
+import { api } from "../lib/api.js";
 import { offlineAccountId } from "../lib/offline-account.js";
 import { type OutboxEvent, outbox } from "../lib/outbox.js";
 import { socketManager } from "../lib/socket.js";
+import { getUserFacingErrorMessage } from "../lib/user-facing-error.js";
 import { useAuthStore } from "./auth.js";
 import { mergeDmMessages, shouldIncrementDmUnread } from "./dm-realtime-core.js";
 import { useUiStore } from "./ui.js";
@@ -240,9 +241,7 @@ function upsertConversationList(
 }
 
 function toMessage(err: unknown): string {
-  if (err instanceof ApiError) return err.message;
-  if (err instanceof Error) return err.message;
-  return "Unexpected error";
+  return getUserFacingErrorMessage(err, "conversation");
 }
 
 async function cachedDmRows<T>(key: string): Promise<T[] | null> {
