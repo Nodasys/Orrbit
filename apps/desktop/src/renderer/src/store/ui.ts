@@ -28,7 +28,7 @@ interface UiState {
 
   openSettings: (section?: SettingsSectionId) => void;
   selectHome: () => void;
-  closeSettings: () => void;
+  closeSettings: () => Promise<void>;
   setSettingsSection: (section: SettingsSectionId) => void;
   setSettingsMobilePane: (pane: "nav" | "content") => void;
   selectChannel: (id: string) => void;
@@ -87,13 +87,12 @@ export const useUiStore = create<UiState>((set, get) => ({
     set({ activeView: "home", activeSelection: null });
   },
 
-  closeSettings() {
-    void import("./chat.js").then(({ useChatStore }) => {
-      const hasWorkspace = useChatStore.getState().workspaces.length > 0;
-      set({
-        activeView: hasWorkspace ? "workspace" : "home",
-        settingsMobilePane: "nav",
-      });
+  async closeSettings() {
+    const { useChatStore } = await import("./chat.js");
+    const hasWorkspace = useChatStore.getState().workspaces.length > 0;
+    set({
+      activeView: hasWorkspace ? "workspace" : "home",
+      settingsMobilePane: "nav",
     });
   },
 

@@ -51,7 +51,6 @@ test("closing settings with zero workspaces returns home, not a workspace gate",
   const { useChatStore } = await import("../../store/chat.js");
   useChatStore.setState({ workspaces: [] });
   useUiStore.setState({ activeView: "settings" });
-  useUiStore.getState().closeSettings();
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await useUiStore.getState().closeSettings();
   assert.equal(useUiStore.getState().activeView, "home");
 });
