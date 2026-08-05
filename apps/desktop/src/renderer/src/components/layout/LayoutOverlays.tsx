@@ -6,6 +6,7 @@ import { useAuthStore } from "../../store/auth.js";
 import { useChatStore } from "../../store/chat.js";
 import { useDmStore } from "../../store/dm.js";
 import { useWorkspaceSettingsStore } from "../../store/workspaceSettings.js";
+import { ReactionPickerHost } from "../messages/ReactionPickerHost.js";
 import {
   ChannelSettingsModal,
   ConfirmDialog,
@@ -59,6 +60,7 @@ export function LayoutOverlays() {
         </Suspense>
       ) : null}
       <UserProfilePopover />
+      <ReactionPickerHost />
 
       <ChannelSettingsModal
         open={modal?.type === "channel-settings"}

@@ -176,11 +176,7 @@ export function UserProfilePopover() {
                 </p>
               )}
 
-              {/* Email never shown on compact card for others — only self via full/settings */}
-              {compact.isSelf && compact.email && (
-                <p className="mt-1 truncate text-[11px] text-content-faint">{compact.email}</p>
-              )}
-
+              {/* Email never shown on compact card — account settings only */}
               <div className="mt-3 space-y-1 border-t border-border-subtle pt-3">
                 <ProfilePrimaryActions profile={compact} compact />
                 {!compact.isSelf && <ProfileMoreMenu profile={compact} />}

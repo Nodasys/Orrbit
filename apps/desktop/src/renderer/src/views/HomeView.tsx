@@ -203,8 +203,8 @@ export function HomeView() {
           <GlobalSearchBar />
         </div>
         <TopBarActions />
-        <div className="w-[240px] shrink-0 [&_.border-t]:border-0">
-          <UserStatusMenu />
+        <div className="w-[240px] shrink-0">
+          <UserStatusMenu preferredSide="bottom" align="end" bare />
         </div>
       </header>
 

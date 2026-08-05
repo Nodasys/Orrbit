@@ -1,8 +1,8 @@
 import { type MessageDTO, QUICK_REACTION_EMOJIS } from "@orrbit/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { cn } from "../lib/cn.js";
 import { copyToClipboard } from "../lib/clipboard.js";
+import { cn } from "../lib/cn.js";
 import { openModal } from "../lib/contextMenus.js";
 import { textareaClass } from "../lib/fieldStyles.js";
 import { moveMessageFocus } from "../lib/focus.js";
@@ -10,23 +10,23 @@ import { useAuthStore } from "../store/auth.js";
 import { useChatStore } from "../store/chat.js";
 import type { ContextMenuEntry } from "../store/contextMenu.js";
 import { buildReplyTarget, useMessageUiStore } from "../store/messageUi.js";
+import { useReactionPickerStore } from "../store/reactionPicker.js";
 import { useSettingsStore } from "../store/settings.js";
 import { useThreadStore } from "../store/thread.js";
-import { profileAnchorFromEvent, useUserProfileStore } from "../store/userProfile.js";
 import { openContextMenu } from "./context-menu/ContextMenu.js";
 import { QuotationBlock } from "./dm/QuotationBlock.js";
 import { DmMediaAttachments } from "./media/DmMediaAttachments.js";
 import { ChannelRevisionModal } from "./messages/ChannelRevisionModal.js";
-import { EmojiPickerPopover } from "./messages/EmojiPicker.js";
 import { GifMessage } from "./messages/GifMessage.js";
 import { InlineReplyQuote } from "./messages/InlineReplyQuote.js";
+import { MessageActionToolbar } from "./messages/MessageActionToolbar.js";
 import { MessageContent } from "./messages/MessageContent.js";
 import { MessageLinkPreviews } from "./messages/MessageLinkPreviews.js";
 import { MessageReactions } from "./messages/MessageReactions.js";
 import { ThreadSummary } from "./messages/ThreadSummary.js";
+import { ProfileTrigger } from "./profile/ProfileTrigger.js";
 import { Avatar } from "./ui/Avatar.js";
 import { Button } from "./ui/Button.js";
-import { Icon } from "./ui/Icons.js";
 
 interface MessageItemProps {
   message: MessageDTO;
@@ -65,7 +65,7 @@ export function MessageItem({
   const unsaveMessage = useChatStore((s) => s.unsaveMessage);
   const jumpToMessage = useChatStore((s) => s.jumpToMessage);
   const openForwardPicker = useChatStore((s) => s.openForwardPicker);
-  const openProfile = useUserProfileStore((s) => s.openProfile);
+  const reactionTarget = useReactionPickerStore((s) => s.target);
   const setReplyTarget = useMessageUiStore((s) => s.setReplyTarget);
   const setHighlightMessageId = useMessageUiStore((s) => s.setHighlightMessageId);
   const openThread = useThreadStore((s) => s.openThread);
@@ -76,13 +76,8 @@ export function MessageItem({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(message.content);
   const [showRevisions, setShowRevisions] = useState(false);
-  const [reactionPickerOpen, setReactionPickerOpen] = useState(false);
   const highlighted = useMessageUiStore((s) => s.highlightMessageId === message.id);
   const selected = selectedIds.includes(message.id);
-
-  const openAuthorProfile = (event: React.MouseEvent) => {
-    openProfile(message.author.id, profileAnchorFromEvent(event));
-  };
 
   const submitEdit = async () => {
     const trimmed = draft.trim();
@@ -215,9 +210,13 @@ export function MessageItem({
       )}
       <div className="w-9 shrink-0">
         {showHeader ? (
-          <button type="button" onClick={openAuthorProfile} className="rounded-full">
+          <ProfileTrigger
+            userId={message.author.id}
+            aria-label={t("profile.openUser", { name: authorName, defaultValue: "View {{name}}" })}
+            className="rounded-full"
+          >
             <Avatar name={authorName} avatarUrl={message.author.avatarUrl} size={36} />
-          </button>
+          </ProfileTrigger>
         ) : (
           <span className="hidden pt-1 text-[10px] leading-5 text-content-faint group-hover:block">
             {formatTime(message.createdAt)}
@@ -228,13 +227,16 @@ export function MessageItem({
       <div className="min-w-0 flex-1">
         {showHeader && (
           <div className="mb-0.5 flex items-baseline gap-2">
-            <button
-              type="button"
-              onClick={openAuthorProfile}
+            <ProfileTrigger
+              userId={message.author.id}
+              aria-label={t("profile.openUser", {
+                name: authorName,
+                defaultValue: "View {{name}}",
+              })}
               className="text-sm font-semibold text-content hover:underline"
             >
               {authorName}
-            </button>
+            </ProfileTrigger>
             <span className="text-xs text-content-faint">{formatTime(message.createdAt)}</span>
           </div>
         )}
@@ -378,45 +380,21 @@ export function MessageItem({
       </div>
 
       {!selectionMode && (
-        <div className="absolute right-3 top-0 hidden gap-1 rounded-md border border-border bg-bg-panel p-0.5 group-hover:flex">
-          <EmojiPickerPopover
-            open={reactionPickerOpen}
-            onClose={() => setReactionPickerOpen(false)}
-            mode="react"
-            onSelect={(emoji) => {
-              void toggleReaction(message.channelId, message.id, emoji);
-              setReactionPickerOpen(false);
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => setReactionPickerOpen((open) => !open)}
-              className="rounded px-2 py-1 text-content-muted hover:bg-bg-hover hover:text-content"
-              aria-label={t("message.addReaction")}
-              title={t("message.addReaction")}
-            >
-              <Icon name="smile" size={14} />
-            </button>
-          </EmojiPickerPopover>
-          {!inThread && (
-            <>
-              <button
-                type="button"
-                onClick={() => setReplyTarget(buildReplyTarget(message, authorName))}
-                className="rounded px-2 py-1 text-xs text-content-muted hover:bg-bg-hover hover:text-content"
-              >
-                {t("message.reply")}
-              </button>
-              <button
-                type="button"
-                onClick={() => void openThread(message.id)}
-                className="rounded px-2 py-1 text-xs text-content-muted hover:bg-bg-hover hover:text-content"
-              >
-                {t("message.replyInThread")}
-              </button>
-            </>
-          )}
-        </div>
+        <MessageActionToolbar
+          kind="channel"
+          conversationId={message.channelId}
+          messageId={message.id}
+          forceVisible={
+            reactionTarget?.kind === "channel" &&
+            reactionTarget.messageId === message.id &&
+            reactionTarget.conversationId === message.channelId
+          }
+          onReply={
+            inThread ? undefined : () => setReplyTarget(buildReplyTarget(message, authorName))
+          }
+          onThread={inThread ? undefined : () => void openThread(message.id)}
+          onMore={(event) => openMenu(event)}
+        />
       )}
 
       {showRevisions && (

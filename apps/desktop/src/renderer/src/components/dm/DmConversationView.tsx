@@ -7,6 +7,7 @@ import { useDisplayPresence } from "../../store/presence.js";
 import { useVoiceStore } from "../../store/voice.js";
 import { ConversationContentPanel } from "../discovery/ConversationContentPanel.js";
 import { PresenceDot, presenceLabelKey } from "../presence/PresenceDot.js";
+import { ProfileTrigger } from "../profile/ProfileTrigger.js";
 import { ConversationSecurityStatus } from "../security/ConversationSecurityStatus.js";
 import { Avatar } from "../ui/Avatar.js";
 import { Icon } from "../ui/Icons.js";
@@ -83,6 +84,7 @@ export function DmConversationView() {
   }
 
   const title = dmConversationTitle(activeDetail);
+  const peerId = activeDetail?.type === "DIRECT" ? (activeDetail.peer?.id ?? null) : null;
   const peerStatus = activeDetail?.type === "DIRECT" ? livePeerStatus : null;
   const subtitle =
     activeDetail?.type === "GROUP"
@@ -137,14 +139,28 @@ export function DmConversationView() {
         onDrop={onDrop}
       >
         <header className="flex h-11 shrink-0 items-center gap-2.5 border-b border-border px-4">
-          <Avatar
-            name={title}
-            avatarUrl={activeDetail?.peer?.avatarUrl ?? activeDetail?.iconUrl}
-            size={28}
-            status={peerStatus ?? undefined}
-          />
+          <ProfileTrigger
+            userId={peerId}
+            aria-label={t("profile.openUser", { name: title, defaultValue: "View {{name}}" })}
+            className="rounded-full"
+          >
+            <Avatar
+              name={title}
+              avatarUrl={activeDetail?.peer?.avatarUrl ?? activeDetail?.iconUrl}
+              size={28}
+              status={peerStatus ?? undefined}
+            />
+          </ProfileTrigger>
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-xs font-semibold text-content">{title}</h2>
+            <ProfileTrigger
+              userId={peerId}
+              aria-label={t("profile.openUser", { name: title, defaultValue: "View {{name}}" })}
+              className="block max-w-full"
+            >
+              <h2 className="truncate text-xs font-semibold text-content hover:underline">
+                {title}
+              </h2>
+            </ProfileTrigger>
             {subtitle && (
               <p className="flex items-center gap-1.5 truncate text-[10px] text-content-faint">
                 {activeDetail?.type === "DIRECT" && (
