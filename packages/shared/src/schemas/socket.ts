@@ -95,6 +95,7 @@ export const voiceStateUpdatePayloadSchema = z.object({
   channelId: z.string().uuid().nullable().optional(),
   callId: z.string().uuid().nullable().optional(),
   microphonePublished: z.boolean(),
+  selfDeafened: z.boolean().optional(),
   cameraPublished: z.boolean(),
   screenSharePublished: z.boolean(),
   screenShareAudioPublished: z.boolean(),

@@ -274,6 +274,7 @@ class VoiceSessionManager {
     if (!deafened && !this.previousMuteBeforeDeafen && !this.snapshot.serverMuted) {
       await this.setMuted(false);
     }
+    this.scheduleVoiceState();
   }
 
   async setCamera(enabled: boolean): Promise<void> {
@@ -490,6 +491,7 @@ class VoiceSessionManager {
       channelId: this.snapshot.channelId,
       callId: this.snapshot.callId,
       microphonePublished: local.microphoneEnabled,
+      selfDeafened: this.snapshot.selfDeafened,
       cameraPublished: local.cameraEnabled,
       screenSharePublished: local.screenShareEnabled,
       screenShareAudioPublished: local.screenShareEnabled,

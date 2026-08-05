@@ -20,6 +20,7 @@ import { type OutboxEvent, outbox } from "../lib/outbox.js";
 import { socketManager } from "../lib/socket.js";
 import { getUserFacingErrorMessage } from "../lib/user-facing-error.js";
 import { useAuthStore } from "./auth.js";
+import { useVoiceStore } from "./voice.js";
 
 export interface TypingUser {
   userId: string;
@@ -565,6 +566,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     if (previousChannelId) {
       socketManager.leaveChannel(previousChannelId);
     }
+    useVoiceStore.getState().clearPresence();
     set({
       activeWorkspaceId: workspaceId,
       loadingChannels: true,
@@ -586,6 +588,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         workspaceId,
       );
       void get().loadWorkspaceMembers(workspaceId);
+      void useVoiceStore.getState().refreshWorkspacePresence(workspaceId);
       const first = channels[0];
       if (first) await get().selectChannel(first.id);
     } catch (err) {
@@ -595,6 +598,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         loadingChannels: false,
         error: channels.length ? null : toMessage(err),
       });
+      void useVoiceStore.getState().refreshWorkspacePresence(workspaceId);
       if (channels[0]) await get().selectChannel(channels[0].id);
     }
   },
@@ -1030,7 +1034,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
     if (event.type.startsWith("channel.")) {
       const workspaceId = get().activeWorkspaceId;
-      if (workspaceId) set({ channels: await api.listChannels(workspaceId) });
+      if (workspaceId) {
+        const channels = await api.listChannels(workspaceId);
+        set({ channels });
+        useVoiceStore.getState().prunePresenceToChannels(channels.map((channel) => channel.id));
+        void useVoiceStore.getState().refreshWorkspacePresence(workspaceId);
+      }
       return;
     }
     if (event.type.startsWith("member.") || event.type.startsWith("role.")) {
@@ -1043,6 +1052,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       const revokedWorkspaceId = String(event.payload.workspaceId ?? event.entityId);
       if (get().activeWorkspaceId === revokedWorkspaceId) {
         const channelIds = new Set(get().channels.map((channel) => channel.id));
+        useVoiceStore.getState().clearPresence();
         set((state) => ({
           activeWorkspaceId: null,
           activeChannelId: null,

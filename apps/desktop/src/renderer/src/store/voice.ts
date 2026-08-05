@@ -10,12 +10,14 @@ import type { DisplayMediaSource } from "../../../preload/bridge-types.js";
 import { api } from "../lib/api.js";
 import { socketManager } from "../lib/socket.js";
 import { getUserFacingErrorMessage } from "../lib/user-facing-error.js";
+import { mergeVoicePresenceMap, normalizeVoicePresence } from "../lib/voice-presence.js";
 import { type VoiceSessionSnapshot, voiceSessionManager } from "../lib/voice-session-manager.js";
 import { useChatStore } from "./chat.js";
 
 interface VoiceState {
   session: VoiceSessionSnapshot;
   presenceByChannel: Record<string, VoiceChannelPresenceDTO>;
+  presenceStale: boolean;
   incomingCall: VoiceCallDTO | null;
   activeCall: VoiceCallDTO | null;
   initialized: boolean;
@@ -32,6 +34,9 @@ interface VoiceState {
   joinCall: (call: VoiceCallDTO, title: string) => Promise<boolean>;
   loadConversationCall: (conversationId: string) => Promise<void>;
   refreshPresence: (channelIds: string[]) => Promise<void>;
+  refreshWorkspacePresence: (workspaceId: string) => Promise<void>;
+  clearPresence: () => void;
+  prunePresenceToChannels: (channelIds: string[]) => void;
   moderateParticipant: (
     action: import("@orrbit/shared").VoiceModerationAction,
     targetUserId: string,
@@ -52,6 +57,7 @@ interface VoiceState {
 export const useVoiceStore = create<VoiceState>((set, get) => ({
   session: voiceSessionManager.getSnapshot(),
   presenceByChannel: {},
+  presenceStale: false,
   incomingCall: null,
   activeCall: null,
   initialized: false,
@@ -70,7 +76,8 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
       const onPresence = (presence: VoiceChannelPresenceDTO) => {
         if (!active()) return;
         set((state) => ({
-          presenceByChannel: { ...state.presenceByChannel, [presence.channelId]: presence },
+          presenceByChannel: mergeVoicePresenceMap(state.presenceByChannel, presence),
+          presenceStale: false,
         }));
       };
       const onIncoming = (call: VoiceCallDTO) => {
@@ -101,12 +108,18 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
       socket.on(SOCKET_EVENTS.VOICE_CALL_INCOMING, onIncoming);
       socket.on(SOCKET_EVENTS.VOICE_CALL_UPDATED, onCall);
       socket.on(SOCKET_EVENTS.VOICE_MODERATION_UPDATED, onModeration);
-      void get().refreshPresence(
-        useChatStore
-          .getState()
-          .channels.filter((channel) => channel.kind !== "TEXT")
-          .map((channel) => channel.id),
-      );
+      set({ presenceStale: true });
+      const workspaceId = useChatStore.getState().activeWorkspaceId;
+      if (workspaceId) {
+        void get().refreshWorkspacePresence(workspaceId);
+      } else {
+        void get().refreshPresence(
+          useChatStore
+            .getState()
+            .channels.filter((channel) => channel.kind !== "TEXT")
+            .map((channel) => channel.id),
+        );
+      }
       return () => {
         socket.off(SOCKET_EVENTS.VOICE_PRESENCE_UPDATED, onPresence);
         socket.off(SOCKET_EVENTS.VOICE_CALL_INCOMING, onIncoming);
@@ -184,18 +197,67 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
     if (active) set({ activeCall: active });
   },
 
+  async refreshWorkspacePresence(workspaceId) {
+    try {
+      const { channels } = await api.getWorkspaceVoicePresence(workspaceId);
+      const knownVoiceIds = new Set(
+        useChatStore
+          .getState()
+          .channels.filter((channel) => channel.kind === "VOICE" || channel.kind === "STAGE")
+          .map((channel) => channel.id),
+      );
+      set((state) => {
+        const next = { ...state.presenceByChannel };
+        for (const channelId of knownVoiceIds) {
+          if (!channels.some((entry) => entry.channelId === channelId)) {
+            delete next[channelId];
+          }
+        }
+        for (const presence of channels) {
+          Object.assign(next, mergeVoicePresenceMap(next, presence));
+        }
+        return { presenceByChannel: next, presenceStale: false };
+      });
+    } catch {
+      // Keep last-known roster; channel join remains available.
+      set({ presenceStale: true });
+    }
+  },
+
   async refreshPresence(channelIds) {
+    const unique = [...new Set(channelIds)];
+    if (unique.length === 0) return;
+    const workspaceId = useChatStore.getState().activeWorkspaceId;
+    if (workspaceId && unique.length > 1) {
+      await get().refreshWorkspacePresence(workspaceId);
+      return;
+    }
     const entries = await Promise.all(
-      [...new Set(channelIds)].map(async (channelId) => {
+      unique.map(async (channelId) => {
         const presence = await api.getVoiceChannelPresence(channelId).catch(() => null);
-        return presence ? ([channelId, presence] as const) : null;
+        return presence ? normalizeVoicePresence(presence) : null;
       }),
     );
+    set((state) => {
+      let next = state.presenceByChannel;
+      for (const presence of entries) {
+        if (!presence) continue;
+        next = mergeVoicePresenceMap(next, presence);
+      }
+      return { presenceByChannel: next, presenceStale: false };
+    });
+  },
+
+  clearPresence() {
+    set({ presenceByChannel: {}, presenceStale: false });
+  },
+
+  prunePresenceToChannels(channelIds) {
+    const allowed = new Set(channelIds);
     set((state) => ({
-      presenceByChannel: {
-        ...state.presenceByChannel,
-        ...Object.fromEntries(entries.filter((entry) => entry !== null)),
-      },
+      presenceByChannel: Object.fromEntries(
+        Object.entries(state.presenceByChannel).filter(([channelId]) => allowed.has(channelId)),
+      ),
     }));
   },
 
@@ -244,6 +306,7 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
       });
     }
   },
+
   async selectDisplaySource(id, shareAudio) {
     set({ displaySourceSelecting: true, error: null });
     try {
@@ -258,17 +321,25 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
       set({ displaySourceSelecting: false, error: message(error) });
     }
   },
-  cancelDisplaySourcePicker: () =>
+
+  cancelDisplaySourcePicker() {
     set({
       displaySourcePickerOpen: false,
       displaySourcePickerLoading: false,
       displaySourceSelecting: false,
       displaySources: [],
-    }),
-  setParticipantMuted: (userId, muted) => voiceSessionManager.setParticipantMuted(userId, muted),
-  setParticipantVolume: (userId, volume) =>
-    voiceSessionManager.setParticipantVolume(userId, volume),
-  clearError: () => set({ error: null }),
+    });
+  },
+
+  setParticipantMuted(userId, muted) {
+    voiceSessionManager.setParticipantMuted(userId, muted);
+  },
+  setParticipantVolume(userId, volume) {
+    voiceSessionManager.setParticipantVolume(userId, volume);
+  },
+  clearError() {
+    set({ error: null });
+  },
 }));
 
 function message(error: unknown): string {

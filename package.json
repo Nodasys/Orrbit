@@ -41,7 +41,7 @@
     "update:sign": "npx tsx scripts/update/sign-package.ts",
     "update:server": "npx tsx scripts/update/mock-update-server.ts",
     "test:shared": "node --import tsx --test packages/shared/src/**/*.test.ts",
-    "test:voice": "node --import tsx --test apps/api/src/modules/voice/livekit.service.test.ts apps/desktop/src/main/machine-settings-voice.test.ts apps/desktop/src/renderer/src/lib/voice-audio-processor.test.ts apps/desktop/src/renderer/src/lib/voice-session-manager.test.ts scripts/voice/deployment-order.test.mjs",
+    "test:voice": "node --import tsx --test apps/api/src/modules/voice/livekit.service.test.ts apps/desktop/src/main/machine-settings-voice.test.ts apps/desktop/src/renderer/src/lib/voice-audio-processor.test.ts apps/desktop/src/renderer/src/lib/voice-session-manager.test.ts apps/desktop/src/renderer/src/lib/voice-presence.test.ts scripts/voice/deployment-order.test.mjs",
     "test:voice:integration": "node scripts/voice/run-integration.mjs",
     "test:migrations": "tsx scripts/migrations/validate.ts",
     "security:claims": "node scripts/security/check-claims.mjs",

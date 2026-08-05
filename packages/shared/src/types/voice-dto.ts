@@ -37,8 +37,12 @@ export interface VoiceJoinDTO {
 export interface VoicePresenceParticipantDTO extends VoiceModerationStateDTO {
   userId: string;
   displayName: string;
+  username: string;
   avatarUrl: string | null;
+  /** Local mute: microphone is not published. */
   microphonePublished: boolean;
+  /** Local deafen (client-reported). */
+  selfDeafened: boolean;
   cameraPublished: boolean;
   screenSharePublished: boolean;
   screenShareAudioPublished: boolean;
@@ -50,6 +54,9 @@ export interface VoicePresenceParticipantDTO extends VoiceModerationStateDTO {
 export interface VoiceChannelPresenceDTO {
   channelId: string;
   participants: VoicePresenceParticipantDTO[];
+  participantCount: number;
+  /** Monotonic room revision; stale snapshots must not overwrite newer ones. */
+  revision: number;
 }
 
 export interface VoiceCallDTO {

@@ -73,6 +73,7 @@ try {
       "./apps/api/src/tests/test-lifecycle.ts",
       "--test",
       "apps/api/src/modules/voice/voice.integration.test.ts",
+      "apps/api/src/modules/voice/voice-presence.integration.test.ts",
     ],
     environment,
   );

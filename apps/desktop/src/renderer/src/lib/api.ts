@@ -1095,6 +1095,10 @@ export class ApiClient {
     return this.request(`/voice/channels/${channelId}/presence`);
   }
 
+  getWorkspaceVoicePresence(workspaceId: string): Promise<{ channels: VoiceChannelPresenceDTO[] }> {
+    return this.request(`/workspaces/${workspaceId}/voice-presence`);
+  }
+
   moderateVoiceChannel(
     channelId: string,
     input: VoiceModerationInput,

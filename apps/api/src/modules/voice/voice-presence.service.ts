@@ -4,7 +4,7 @@ import {
   WORKSPACE_PERMISSIONS,
 } from "@orrbit/shared";
 import { AppError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
-import { requireChannelPermission } from "../../lib/permissions.js";
+import { requireChannelPermission, requireWorkspaceMembership } from "../../lib/permissions.js";
 import { prisma } from "../../lib/prisma.js";
 import { redis } from "../../lib/redis.js";
 import { emitVoicePresenceUpdated } from "../../websocket/emitter.js";
@@ -13,9 +13,11 @@ import { dmCallRoomName, workspaceRoomName } from "./livekit.service.js";
 const PARTICIPANT_TTL_SECONDS = 90;
 const membersKey = (room: string) => `voice:room:${room}:members`;
 const participantKey = (room: string, userId: string) => `voice:room:${room}:participant:${userId}`;
+const revisionKey = (room: string) => `voice:room:${room}:revision`;
 
 const DEFAULT_MEDIA_STATE = {
   microphonePublished: false,
+  selfDeafened: false,
   cameraPublished: false,
   screenSharePublished: false,
   screenShareAudioPublished: false,
@@ -23,20 +25,43 @@ const DEFAULT_MEDIA_STATE = {
   connectionQuality: "unknown" as const,
 };
 
+async function nextRoomRevision(room: string): Promise<number> {
+  return redis.incr(revisionKey(room));
+}
+
+async function readRoomRevision(room: string): Promise<number> {
+  const raw = await redis.get(revisionKey(room));
+  return raw ? Number(raw) || 0 : 0;
+}
+
+function normalizeParticipant(
+  participant: VoicePresenceParticipantDTO,
+): VoicePresenceParticipantDTO {
+  return {
+    ...DEFAULT_MEDIA_STATE,
+    ...participant,
+    username: participant.username || "",
+    selfDeafened: Boolean(participant.selfDeafened),
+    speaking: Boolean(participant.speaking && participant.microphonePublished),
+  };
+}
+
 export async function upsertVoiceParticipant(
   room: string,
   participant: VoicePresenceParticipantDTO,
 ): Promise<void> {
+  const normalized = normalizeParticipant(participant);
   await redis
     .multi()
-    .sadd(membersKey(room), participant.userId)
+    .sadd(membersKey(room), normalized.userId)
     .set(
-      participantKey(room, participant.userId),
-      JSON.stringify(participant),
+      participantKey(room, normalized.userId),
+      JSON.stringify(normalized),
       "EX",
       PARTICIPANT_TTL_SECONDS,
     )
     .expire(membersKey(room), PARTICIPANT_TTL_SECONDS * 2)
+    .expire(revisionKey(room), PARTICIPANT_TTL_SECONDS * 4)
     .exec();
 }
 
@@ -52,6 +77,7 @@ export async function addVoiceParticipant(room: string, userId: string): Promise
   await upsertVoiceParticipant(room, {
     userId,
     displayName: user.displayName || user.username,
+    username: user.username,
     avatarUrl: user.avatarUrl,
     ...DEFAULT_MEDIA_STATE,
     ...moderation,
@@ -106,7 +132,7 @@ export async function listVoiceRoomParticipants(
       return;
     }
     try {
-      participants.push(JSON.parse(value) as VoicePresenceParticipantDTO);
+      participants.push(normalizeParticipant(JSON.parse(value) as VoicePresenceParticipantDTO));
     } catch {
       const member = members[index];
       if (member) stale.push(member);
@@ -114,6 +140,20 @@ export async function listVoiceRoomParticipants(
   });
   if (stale.length > 0) await redis.srem(membersKey(room), ...stale);
   return participants.sort((a, b) => a.joinedAt.localeCompare(b.joinedAt));
+}
+
+async function buildChannelPresence(
+  channelId: string,
+  room: string,
+): Promise<VoiceChannelPresenceDTO> {
+  const participants = await listVoiceRoomParticipants(room);
+  const revision = await readRoomRevision(room);
+  return {
+    channelId,
+    participants,
+    participantCount: participants.length,
+    revision,
+  };
 }
 
 export async function getChannelVoicePresence(
@@ -126,10 +166,38 @@ export async function getChannelVoicePresence(
     select: { mediaRoomId: true },
   });
   if (!channel?.mediaRoomId) throw new NotFoundError("Voice channel not found");
-  return {
-    channelId,
-    participants: await listVoiceRoomParticipants(workspaceRoomName(channel.mediaRoomId)),
-  };
+  return buildChannelPresence(channelId, workspaceRoomName(channel.mediaRoomId));
+}
+
+/** Authorized batch snapshot for sidebar previews — never joins LiveKit. */
+export async function getWorkspaceVoicePresence(
+  userId: string,
+  workspaceId: string,
+): Promise<{ channels: VoiceChannelPresenceDTO[] }> {
+  await requireWorkspaceMembership(userId, workspaceId);
+  const channels = await prisma.channel.findMany({
+    where: { workspaceId, deletedAt: null, kind: { in: ["VOICE", "STAGE"] } },
+    select: { id: true, mediaRoomId: true },
+    orderBy: { createdAt: "asc" },
+  });
+
+  const visible = await Promise.all(
+    channels.map(async (channel) => {
+      if (!channel.mediaRoomId) return null;
+      try {
+        await requireChannelPermission(
+          userId,
+          channel.id,
+          WORKSPACE_PERMISSIONS.VIEW_VOICE_CHANNEL,
+        );
+      } catch (error) {
+        if (error instanceof AppError && [403, 404].includes(error.statusCode)) return null;
+        throw error;
+      }
+      return buildChannelPresence(channel.id, workspaceRoomName(channel.mediaRoomId));
+    }),
+  );
+  return { channels: visible.filter((entry): entry is VoiceChannelPresenceDTO => entry !== null) };
 }
 
 export async function resolveRoom(input: {
@@ -160,6 +228,11 @@ export async function updateVoiceClientState(
   input: {
     channelId?: string | null;
     callId?: string | null;
+    microphonePublished: boolean;
+    selfDeafened?: boolean;
+    cameraPublished: boolean;
+    screenSharePublished: boolean;
+    screenShareAudioPublished: boolean;
     speaking: boolean;
     connectionQuality: VoicePresenceParticipantDTO["connectionQuality"];
   },
@@ -186,17 +259,13 @@ export async function updateVoiceClientState(
   const room = await resolveRoom(input);
   const existing = await redis.get(participantKey(room, userId));
   if (!existing) throw new ForbiddenError("You are not connected to this voice room");
-  const participant = JSON.parse(existing) as VoicePresenceParticipantDTO;
-  const speaking = input.speaking && participant.microphonePublished;
-  if (
-    participant.speaking === speaking &&
-    participant.connectionQuality === input.connectionQuality
-  ) {
-    await upsertVoiceParticipant(room, participant);
-    return;
-  }
   await patchVoiceParticipant(room, userId, {
-    speaking,
+    microphonePublished: input.microphonePublished,
+    selfDeafened: Boolean(input.selfDeafened),
+    cameraPublished: input.cameraPublished,
+    screenSharePublished: input.screenSharePublished,
+    screenShareAudioPublished: input.screenShareAudioPublished,
+    speaking: input.speaking && input.microphonePublished,
     connectionQuality: input.connectionQuality,
   });
 }
@@ -249,6 +318,7 @@ async function publishWorkspacePresence(room: string): Promise<void> {
     select: { id: true, workspaceId: true },
   });
   if (!channel) return;
+  const revision = await nextRoomRevision(room);
   const members = await prisma.workspaceMember.findMany({
     where: { workspaceId: channel.workspaceId },
     select: { userId: true },
@@ -266,8 +336,11 @@ async function publishWorkspacePresence(room: string): Promise<void> {
       if (!(error instanceof AppError) || ![403, 404].includes(error.statusCode)) throw error;
     }
   }
+  const participants = await listVoiceRoomParticipants(room);
   emitVoicePresenceUpdated(viewers, {
     channelId: channel.id,
-    participants: await listVoiceRoomParticipants(room),
+    participants,
+    participantCount: participants.length,
+    revision,
   });
 }

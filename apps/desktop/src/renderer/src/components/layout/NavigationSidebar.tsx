@@ -16,11 +16,13 @@ import { useDmStore } from "../../store/dm.js";
 import { useNotificationStore } from "../../store/notifications.js";
 import { useSettingsStore } from "../../store/settings.js";
 import { useUiStore } from "../../store/ui.js";
+import { useVoiceStore } from "../../store/voice.js";
 import { openContextMenu } from "../context-menu/ContextMenu.js";
 import { CreateChannelModal } from "../modals/CreateChannelModal.js";
 import { UserStatusMenu } from "../presence/UserStatusMenu.js";
 import { Icon, type IconName } from "../ui/Icons.js";
 import { Spinner } from "../ui/Spinner.js";
+import { VoiceChannelParticipants } from "../voice/VoiceChannelParticipants.js";
 
 const filters: Array<{ value: ConversationFilter; labelKey: string; icon: IconName }> = [
   { value: "all", labelKey: "navigation.allConversations", icon: "message" },
@@ -60,6 +62,9 @@ export function NavigationSidebar() {
   const [createOpen, setCreateOpen] = useState(false);
   const createChannelOpen = useUiStore((state) => state.createChannelOpen);
   const setCreateChannelOpen = useUiStore((state) => state.setCreateChannelOpen);
+  const voiceChannelId = useVoiceStore((state) =>
+    state.session.state !== "disconnected" ? state.session.channelId : null,
+  );
 
   const workspace = workspaces.find((item) => item.id === workspaceId);
   const conversationsEnabled = workspace?.conversationsEnabled ?? true;
@@ -252,27 +257,40 @@ export function NavigationSidebar() {
           ) : filteredChannels.length ? (
             filteredChannels.map((channel) => {
               const badge = channelBadges[channel.id];
+              const isVoiceish = channel.kind === "VOICE" || channel.kind === "STAGE";
+              const connectedHere = voiceChannelId === channel.id;
               return (
-                <NavButton
-                  key={channel.id}
-                  icon={
-                    channel.kind === "VOICE"
-                      ? "volume"
-                      : channel.kind === "STAGE"
-                        ? "activity"
-                        : channel.type === "private"
-                          ? "lock"
-                          : "hash"
-                  }
-                  label={channel.name}
-                  active={activeSelection?.kind === "channel" && activeSelection.id === channel.id}
-                  importantCount={badge?.importantCount}
-                  hasUnread={badge?.hasUnread}
-                  onClick={() => void chooseChannel(channel.id)}
-                  onContextMenu={(event) =>
-                    openContextMenu(event, buildChannelContextMenu(channel))
-                  }
-                />
+                <div key={channel.id}>
+                  <NavButton
+                    icon={
+                      channel.kind === "VOICE"
+                        ? "volume"
+                        : channel.kind === "STAGE"
+                          ? "activity"
+                          : channel.type === "private"
+                            ? "lock"
+                            : "hash"
+                    }
+                    label={channel.name}
+                    active={
+                      (activeSelection?.kind === "channel" && activeSelection.id === channel.id) ||
+                      connectedHere
+                    }
+                    importantCount={badge?.importantCount}
+                    hasUnread={badge?.hasUnread}
+                    onClick={() => void chooseChannel(channel.id)}
+                    onContextMenu={(event) =>
+                      openContextMenu(event, buildChannelContextMenu(channel))
+                    }
+                  />
+                  {isVoiceish && (
+                    <VoiceChannelParticipants
+                      channelId={channel.id}
+                      channelName={channel.name}
+                      workspaceId={workspaceId}
+                    />
+                  )}
+                </div>
               );
             })
           ) : (

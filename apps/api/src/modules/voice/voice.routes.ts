@@ -4,16 +4,22 @@ import {
   voiceCallIdParamSchema,
   voiceChannelIdParamSchema,
   voiceModerationSchema,
+  workspaceIdParamSchema,
 } from "@orrbit/shared";
 import type { FastifyInstance } from "fastify";
 import { enforceDualRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import * as callService from "./voice-call.service.js";
 import { joinVoiceChannel, moderateVoiceChannel } from "./voice-channel.service.js";
-import { getChannelVoicePresence } from "./voice-presence.service.js";
+import { getChannelVoicePresence, getWorkspaceVoicePresence } from "./voice-presence.service.js";
 
 export async function voiceRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", authenticate);
+
+  app.get("/workspaces/:workspaceId/voice-presence", async (request) => {
+    const { workspaceId } = workspaceIdParamSchema.parse(request.params);
+    return getWorkspaceVoicePresence(requireUser(request).id, workspaceId);
+  });
 
   app.post("/voice/channels/:channelId/join", async (request) => {
     const userId = requireUser(request).id;
