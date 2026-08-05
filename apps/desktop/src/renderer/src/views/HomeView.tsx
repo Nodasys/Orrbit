@@ -13,6 +13,7 @@ import { outbox } from "../lib/outbox.js";
 import { useAuthStore } from "../store/auth.js";
 import { dmConversationTitle, useDmStore } from "../store/dm.js";
 import { useNotificationStore } from "../store/notifications.js";
+import { usePresenceStore } from "../store/presence.js";
 import { useToastStore } from "../store/toast.js";
 import { useUiStore } from "../store/ui.js";
 import { useUserProfileStore } from "../store/userProfile.js";
@@ -71,6 +72,7 @@ export function HomeView() {
   const [loadingPeople, setLoadingPeople] = useState(true);
   const [actionId, setActionId] = useState<string | null>(null);
   const [metrics, setMetrics] = useState(() => outbox.getMetrics());
+  const presenceTick = usePresenceStore((state) => state.presenceMap);
 
   const refreshPeople = useCallback(async () => {
     setLoadingPeople(true);
@@ -97,8 +99,11 @@ export function HomeView() {
   }, [loadConversations, refreshPeople]);
 
   const onlineContactsCount = useMemo(() => {
-    return contacts.filter((c) => visibleDmPresence(c.user.presenceStatus) === "online").length;
-  }, [contacts]);
+    return contacts.filter((c) => {
+      const live = presenceTick[c.user.id]?.presenceStatus;
+      return (live ?? visibleDmPresence(c.user.presenceStatus)) === "online";
+    }).length;
+  }, [contacts, presenceTick]);
 
   const people = useMemo(() => {
     let list: Array<{ user: DmUserSummaryDTO; contact: ContactDTO | null }> = [];
@@ -111,10 +116,11 @@ export function HomeView() {
       }));
     } else {
       list = contacts
-        .filter(
-          (contact) =>
-            filter === "all" || visibleDmPresence(contact.user.presenceStatus) === "online",
-        )
+        .filter((contact) => {
+          if (filter === "all") return true;
+          const live = presenceTick[contact.user.id]?.presenceStatus;
+          return (live ?? visibleDmPresence(contact.user.presenceStatus)) === "online";
+        })
         .map((contact) => ({ user: contact.user, contact }));
     }
 
@@ -128,7 +134,7 @@ export function HomeView() {
       );
     }
     return list;
-  }, [blocked, contacts, filter, incoming, outgoing, searchPeopleQuery]);
+  }, [blocked, contacts, filter, incoming, outgoing, presenceTick, searchPeopleQuery]);
 
   const act = async (id: string, action: () => Promise<unknown>) => {
     setActionId(id);

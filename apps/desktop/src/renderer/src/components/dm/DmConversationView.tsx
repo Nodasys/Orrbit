@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { visibleDmPresence } from "../../lib/dm-presence.js";
 import { filesFromDataTransfer, isFileDrag } from "../../lib/file-drag.js";
 import { type DmTypingUser, dmConversationTitle, useDmStore } from "../../store/dm.js";
+import { useDisplayPresence } from "../../store/presence.js";
 import { useVoiceStore } from "../../store/voice.js";
 import { ConversationContentPanel } from "../discovery/ConversationContentPanel.js";
 import { PresenceDot, presenceLabelKey } from "../presence/PresenceDot.js";
@@ -24,6 +25,10 @@ export function DmConversationView() {
   const { t } = useTranslation();
   const activeConversationId = useDmStore((s) => s.activeConversationId);
   const activeDetail = useDmStore((s) => s.activeDetail);
+  const livePeerStatus = useDisplayPresence(
+    activeDetail?.type === "DIRECT" ? activeDetail.peer?.id : null,
+    visibleDmPresence(activeDetail?.peer?.presenceStatus ?? null) ?? "offline",
+  );
   const typingUsers = useDmStore((s) =>
     activeConversationId
       ? (s.typingByConversation[activeConversationId] ?? EMPTY_TYPING)
@@ -78,10 +83,7 @@ export function DmConversationView() {
   }
 
   const title = dmConversationTitle(activeDetail);
-  const peerStatus =
-    activeDetail?.type === "DIRECT"
-      ? visibleDmPresence(activeDetail.peer?.presenceStatus ?? null)
-      : null;
+  const peerStatus = activeDetail?.type === "DIRECT" ? livePeerStatus : null;
   const subtitle =
     activeDetail?.type === "GROUP"
       ? t("dm.memberCount", { count: activeDetail.memberCount })

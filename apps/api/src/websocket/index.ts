@@ -62,7 +62,10 @@ import {
 } from "./emitter.js";
 import {
   heartbeatSession,
+  nextPresenceRevision,
   registerSession,
+  renewOwnedSessions,
+  SERVER_LEASE_RENEW_INTERVAL_MS,
   sweepExpiredSessions,
   unregisterSession,
 } from "./presence.js";
@@ -163,23 +166,28 @@ let leaseMonitorTimer: ReturnType<typeof setInterval> | null = null;
 
 export function startPresenceLeaseMonitor(): void {
   if (leaseMonitorTimer) return;
+  // Server-owned renewal: live sockets keep Redis leases alive even when the
+  // Electron renderer throttles its heartbeat timer in the background.
   leaseMonitorTimer = setInterval(async () => {
     try {
+      await renewOwnedSessions();
       const expiredUserIds = await sweepExpiredSessions();
       for (const userId of expiredUserIds) {
         await presenceService.markUserLastSeen(userId);
+        const revision = await nextPresenceRevision(userId);
         emitPresenceUpdated({
           userId,
           presenceStatus: "offline",
           isConnected: false,
           lastSeenAt: new Date().toISOString(),
+          revision,
           viewerIds: await listPresenceViewerIds(userId),
         });
       }
     } catch {
       /* ignore sweep error */
     }
-  }, 10_000);
+  }, SERVER_LEASE_RENEW_INTERVAL_MS);
   leaseMonitorTimer.unref();
 }
 
@@ -232,16 +240,19 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
   const displayStatus = await presenceService.loadPresenceOnConnect(userId);
 
   if (wentOnline) {
+    const revision = await nextPresenceRevision(userId);
     emitPresenceUpdated({
       userId,
       presenceStatus: displayStatus,
       isConnected: true,
       lastSeenAt: null,
+      revision,
       viewerIds: await listPresenceViewerIds(userId),
     });
   }
 
   socket.on(SOCKET_EVENTS.PRESENCE_HEARTBEAT, async () => {
+    // Repair path only — server lease monitor is authoritative for renewal.
     await heartbeatSession(userId, socket.id);
   });
 
@@ -523,7 +534,7 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
   // --- Manual presence preference (persisted) ---
   const handleManualPresence = async (raw: unknown) => {
     const { status } = presenceManualUpdatePayloadSchema.parse(raw);
-    await presenceService.updateUserPresence(userId, status);
+    await presenceService.updateUserPresence(userId, status, socket.id);
   };
 
   socket.on(SOCKET_EVENTS.PRESENCE_MANUAL_UPDATE, async (raw) => {
@@ -545,7 +556,7 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
   socket.on(SOCKET_EVENTS.PRESENCE_ACTIVITY_UPDATE, async (raw) => {
     try {
       const { activityState } = presenceActivityUpdatePayloadSchema.parse(raw);
-      await presenceService.updateActivityState(userId, activityState);
+      await presenceService.updateActivityState(userId, activityState, socket.id);
     } catch {
       /* ignore malformed presence events */
     }
@@ -638,11 +649,13 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
     const { wentOffline } = await unregisterSession(userId, socket.id);
     if (wentOffline) {
       await presenceService.markUserLastSeen(userId);
+      const revision = await nextPresenceRevision(userId);
       emitPresenceUpdated({
         userId,
         presenceStatus: "offline",
         isConnected: false,
         lastSeenAt: new Date().toISOString(),
+        revision,
         viewerIds: await listPresenceViewerIds(userId),
       });
     }

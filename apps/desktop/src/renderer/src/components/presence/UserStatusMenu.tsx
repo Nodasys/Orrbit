@@ -3,8 +3,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { buildPersonalContextMenu } from "../../lib/contextMenus.js";
 import { useAuthStore } from "../../store/auth.js";
-import { useChatStore } from "../../store/chat.js";
-import { usePresenceStore } from "../../store/presence.js";
+import { useSelfPresence, usePresenceStore } from "../../store/presence.js";
 import { useUiStore } from "../../store/ui.js";
 import { openContextMenu } from "../context-menu/ContextMenu.js";
 import { useWorkspaceProfileName } from "../layout/LayoutOverlays.js";
@@ -19,10 +18,8 @@ export function UserStatusMenu() {
   const menuOpen = useUiStore((s) => s.userMenuOpen);
   const setMenuOpen = useUiStore((s) => s.setUserMenuOpen);
   const displayName = useWorkspaceProfileName();
-  const liveEffectiveStatus = useChatStore((s) => (user ? s.presence[user.id] : undefined));
-  const manualStatus = usePresenceStore((s) => s.manualStatus);
+  const { manualStatus, effectiveStatus, saving } = useSelfPresence();
   const loading = !usePresenceStore((s) => s.loaded);
-  const saving = usePresenceStore((s) => s.saving);
   const loadPresence = usePresenceStore((s) => s.load);
   const changeStatus = usePresenceStore((s) => s.setStatus);
   const [statusMenuOpen, setStatusMenuOpen] = useState(false);
@@ -33,7 +30,7 @@ export function UserStatusMenu() {
 
   if (!user) return null;
 
-  const displayStatus: DisplayPresenceStatus = liveEffectiveStatus ?? "offline";
+  const displayStatus: DisplayPresenceStatus = effectiveStatus;
 
   const selectStatus = async (next: typeof manualStatus) => {
     if (saving || loading) return;

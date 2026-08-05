@@ -483,44 +483,17 @@ export const useDmStore = create<DmState>((set, get) => ({
         });
       };
 
-      const onPresence = (payload: { userId: string; presenceStatus: DisplayPresenceStatus }) => {
+      const onPresence = (payload: {
+        userId: string;
+        presenceStatus: DisplayPresenceStatus;
+        isConnected?: boolean;
+        lastSeenAt?: string | null;
+        revision?: number;
+      }) => {
         if (!isActive()) return;
-        set((state) => ({
-          conversations: state.conversations.map((conversation) =>
-            conversation.peer?.id === payload.userId
-              ? {
-                  ...conversation,
-                  peer: {
-                    ...conversation.peer,
-                    presenceStatus: payload.presenceStatus,
-                  },
-                }
-              : conversation,
-          ),
-          activeDetail: state.activeDetail
-            ? {
-                ...state.activeDetail,
-                peer:
-                  state.activeDetail.peer?.id === payload.userId
-                    ? {
-                        ...state.activeDetail.peer,
-                        presenceStatus: payload.presenceStatus,
-                      }
-                    : state.activeDetail.peer,
-                members: state.activeDetail.members.map((member) =>
-                  member.userId === payload.userId
-                    ? {
-                        ...member,
-                        user: {
-                          ...member.user,
-                          presenceStatus: payload.presenceStatus,
-                        },
-                      }
-                    : member,
-                ),
-              }
-            : null,
-        }));
+        void import("./presence.js").then(({ usePresenceStore }) => {
+          usePresenceStore.getState().applyPresenceEvent(payload);
+        });
       };
 
       const onMediaAttachmentUpdated = (payload: {
@@ -1734,10 +1707,6 @@ export const useDmStore = create<DmState>((set, get) => ({
     set({ ...initialState });
   },
 }));
-
-if (typeof window !== "undefined") {
-  (window as unknown as { __dmStore: typeof useDmStore }).__dmStore = useDmStore;
-}
 
 export function dmConversationTitle(
   conversation: DmConversationListItemDTO | DmConversationDetailDTO | null,

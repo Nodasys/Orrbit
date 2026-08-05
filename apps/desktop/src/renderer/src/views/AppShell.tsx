@@ -38,6 +38,7 @@ import { useChatStore } from "../store/chat.js";
 import { useConversationStore } from "../store/conversations.js";
 import { useDmStore } from "../store/dm.js";
 import { useNotificationStore } from "../store/notifications.js";
+import { ensurePresenceSocketBinding } from "../store/presence.js";
 import { useSettingsStore } from "../store/settings.js";
 import { useThreadStore } from "../store/thread.js";
 import { useUiStore } from "../store/ui.js";
@@ -69,6 +70,7 @@ export function AppShell() {
   const hydrateConversationsPanel = useUiStore((s) => s.hydrateConversationsPanel);
 
   useEffect(() => initializeVoice(), [initializeVoice]);
+  useEffect(() => ensurePresenceSocketBinding(), []);
   const machine = useSettingsStore((s) => s.machine);
   const hydrateMachine = useSettingsStore((s) => s.hydrateMachine);
   const [createOpen, setCreateOpen] = useState(false);

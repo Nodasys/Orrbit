@@ -103,6 +103,8 @@ export interface UserPresenceDTO {
   activityState: ActivityState;
   isConnected: boolean;
   updatedAt: string | null;
+  /** Monotonic server revision for stale-response protection. */
+  revision?: number;
   /** @deprecated Use manualStatus */
   status?: UserPresenceStatus;
   /** @deprecated Use effectiveStatus */
