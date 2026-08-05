@@ -39,9 +39,8 @@ export function computeEffectivePresence({
   if (!isConnected || activityState === "disconnected") return "offline";
   if (manualStatus === "invisible") return "offline";
   if (manualStatus === "away") return "away";
-  if (manualStatus === "do_not_disturb") {
-    return activityState === "idle" ? "away" : "do_not_disturb";
-  }
+  // DND is sticky while connected — inactivity must not demote it to Away.
+  if (manualStatus === "do_not_disturb") return "do_not_disturb";
   return activityState === "idle" ? "away" : "online";
 }
 

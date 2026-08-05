@@ -186,6 +186,7 @@ export function emitPresenceUpdated(payload: {
   presenceStatus: string;
   isConnected: boolean;
   lastSeenAt: string | null;
+  revision?: number;
   viewerIds: string[];
 }): void {
   for (const viewerId of payload.viewerIds) {
@@ -202,6 +203,7 @@ export function presenceEventForViewer(
     presenceStatus: string;
     isConnected: boolean;
     lastSeenAt: string | null;
+    revision?: number;
   },
   viewerId: string,
 ) {
@@ -211,6 +213,7 @@ export function presenceEventForViewer(
     presenceStatus: invisible ? "offline" : payload.presenceStatus,
     isConnected: invisible ? false : payload.isConnected,
     lastSeenAt: viewerId === payload.userId ? payload.lastSeenAt : null,
+    revision: payload.revision ?? 0,
   };
 }
 

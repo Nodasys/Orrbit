@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
 import { visibleDmPresence } from "../../lib/dm-presence.js";
 import { type DmFilter, dmConversationTitle, useDmStore } from "../../store/dm.js";
+import { useDisplayPresence } from "../../store/presence.js";
 import { Avatar } from "../ui/Avatar.js";
 import { Icon } from "../ui/Icons.js";
 import { Spinner } from "../ui/Spinner.js";
@@ -39,6 +40,10 @@ function ListRow({
 }) {
   const { t } = useTranslation();
   const title = dmConversationTitle(conversation);
+  const liveStatus = useDisplayPresence(
+    conversation.type === "DIRECT" ? conversation.peer?.id : null,
+    visibleDmPresence(conversation.peer?.presenceStatus ?? null) ?? "offline",
+  );
   const muted =
     conversation.mutedUntil != null && new Date(conversation.mutedUntil).getTime() > Date.now();
   const preview = conversation.draftPreview?.trim()
@@ -59,11 +64,7 @@ function ListRow({
         name={title}
         avatarUrl={conversation.peer?.avatarUrl ?? conversation.iconUrl}
         size={34}
-        status={
-          conversation.type === "DIRECT"
-            ? (visibleDmPresence(conversation.peer?.presenceStatus ?? null) ?? undefined)
-            : undefined
-        }
+        status={conversation.type === "DIRECT" ? liveStatus : undefined}
       />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">

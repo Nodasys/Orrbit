@@ -282,6 +282,9 @@ export const useAuthStore = create<AuthState>((set, get) => {
       outbox.reset();
       useCommandBindingsStore.getState().clearRecent();
       void import("./dm.js").then(({ useDmStore }) => useDmStore.getState().reset());
+      void import("./presence.js").then(({ usePresenceStore }) =>
+        usePresenceStore.getState().reset(),
+      );
       void import("./notifications.js").then(({ useNotificationStore }) =>
         useNotificationStore.getState().reset(),
       );

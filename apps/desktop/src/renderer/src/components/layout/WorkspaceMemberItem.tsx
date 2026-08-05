@@ -2,6 +2,7 @@ import type { WorkspaceMemberDTO } from "@orrbit/shared";
 import { resolveWorkspaceMemberName } from "@orrbit/shared";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
+import { useDisplayPresence } from "../../store/presence.js";
 import { profileAnchorFromEvent, useUserProfileStore } from "../../store/userProfile.js";
 import { presenceLabelKey } from "../presence/PresenceDot.js";
 import { Avatar } from "../ui/Avatar.js";
@@ -20,6 +21,7 @@ export function WorkspaceMemberItem({
   const { t } = useTranslation();
   const openProfile = useUserProfileStore((s) => s.openProfile);
   const name = resolveWorkspaceMemberName(member);
+  const status = useDisplayPresence(member.user.id, member.presenceStatus);
 
   return (
     <button
@@ -31,12 +33,7 @@ export function WorkspaceMemberItem({
         className,
       )}
     >
-      <Avatar
-        name={name}
-        avatarUrl={member.user.avatarUrl}
-        size={28}
-        status={member.presenceStatus}
-      />
+      <Avatar name={name} avatarUrl={member.user.avatarUrl} size={28} status={status} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
           <p className="truncate text-[11px] font-medium text-content">{name}</p>
@@ -51,7 +48,7 @@ export function WorkspaceMemberItem({
             ? `@${member.user.username}`
             : member.user.email || t("members.emailHidden", { defaultValue: "Email hidden" })}
           <span className="mx-1 text-content-faint/60">·</span>
-          {t(presenceLabelKey(member.presenceStatus))}
+          {t(presenceLabelKey(status))}
         </p>
       </div>
     </button>

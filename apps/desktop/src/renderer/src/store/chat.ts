@@ -379,21 +379,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
         presenceStatus: DisplayPresenceStatus;
         isConnected?: boolean;
         lastSeenAt?: string | null;
+        revision?: number;
       }) => {
         if (!isActive()) return;
-        set((state) => ({
-          presence: { ...state.presence, [payload.userId]: payload.presenceStatus },
-          workspaceMembers: state.workspaceMembers.map((member) =>
-            member.user.id === payload.userId
-              ? {
-                  ...member,
-                  presenceStatus: payload.presenceStatus,
-                  isConnected: payload.isConnected ?? member.isConnected,
-                  lastSeenAt: payload.lastSeenAt ?? member.lastSeenAt,
-                }
-              : member,
-          ),
-        }));
+        // Canonical presence store owns live state and mirrors into chat surfaces.
+        void import("./presence.js").then(({ usePresenceStore }) => {
+          usePresenceStore.getState().applyPresenceEvent(payload);
+        });
       };
 
       const onWorkspaceMemberPresence = (payload: {
@@ -711,6 +703,18 @@ export const useChatStore = create<ChatState>((set, get) => ({
         membersError: null,
         presence: { ...state.presence, ...presence },
       }));
+      void import("./presence.js").then(({ usePresenceStore }) => {
+        const store = usePresenceStore.getState();
+        for (const member of page.members) {
+          store.hydrateFromDto(
+            member.user.id,
+            member.presenceStatus ?? "offline",
+            member.isConnected,
+            member.lastSeenAt,
+            0,
+          );
+        }
+      });
     } catch (err) {
       set({ loadingMembers: false, membersError: toMessage(err) });
     }
