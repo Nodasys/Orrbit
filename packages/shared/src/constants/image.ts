@@ -80,6 +80,12 @@ export const WORKSPACE_ICON_IMAGE_PRESET: ImageEditorPreset = {
   maxSourceDimension: IMAGE_MAX_SOURCE_DIMENSION,
 };
 
+/** Group DM icons reuse the same square crop rules as workspace icons. */
+export const GROUP_ICON_IMAGE_PRESET: ImageEditorPreset = {
+  ...WORKSPACE_ICON_IMAGE_PRESET,
+  id: "workspace-icon",
+};
+
 /** Reserved for future instance branding settings. */
 export const INSTANCE_ICON_IMAGE_PRESET: ImageEditorPreset = {
   ...WORKSPACE_ICON_IMAGE_PRESET,

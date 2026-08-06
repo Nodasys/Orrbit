@@ -14,6 +14,7 @@ import { assertClientWritesCompatible } from "./modules/compatibility/compatibil
 import { assertWritesAllowed } from "./modules/operations/operations.service.js";
 import { AVATAR_MAX_BYTES } from "./modules/settings/avatar.service.js";
 import { WORKSPACE_ICON_MAX_BYTES } from "./modules/workspaces/workspace-icon.service.js";
+import { GROUP_ICON_MAX_BYTES } from "./modules/dm/group-icon.service.js";
 import { registerRoutes } from "./routes/index.js";
 
 const apiRoot = dirname(fileURLToPath(import.meta.url));
@@ -88,17 +89,26 @@ export async function buildApp(): Promise<FastifyInstance> {
   const storageRoot = resolve(apiRoot, "..", env.STORAGE_LOCAL_DIR);
   const avatarDir = join(storageRoot, "avatars");
   const workspaceIconDir = join(storageRoot, "workspace-icons");
+  const groupIconDir = join(storageRoot, "dm-group-icons");
   if (!existsSync(avatarDir)) {
     mkdirSync(avatarDir, { recursive: true });
   }
   if (!existsSync(workspaceIconDir)) {
     mkdirSync(workspaceIconDir, { recursive: true });
   }
+  if (!existsSync(groupIconDir)) {
+    mkdirSync(groupIconDir, { recursive: true });
+  }
 
   await app.register(multipart, {
     limits: {
       // Per-route request.file() can set tighter limits; this is the global ceiling.
-      fileSize: Math.max(AVATAR_MAX_BYTES, WORKSPACE_ICON_MAX_BYTES, env.ATTACHMENTS_MAX_FILE_SIZE),
+      fileSize: Math.max(
+        AVATAR_MAX_BYTES,
+        WORKSPACE_ICON_MAX_BYTES,
+        GROUP_ICON_MAX_BYTES,
+        env.ATTACHMENTS_MAX_FILE_SIZE,
+      ),
       files: 1,
     },
   });

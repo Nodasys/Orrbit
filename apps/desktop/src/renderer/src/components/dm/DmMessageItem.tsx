@@ -5,6 +5,7 @@ import { copyToClipboard } from "../../lib/clipboard.js";
 import { cn } from "../../lib/cn.js";
 import { openModal } from "../../lib/contextMenus.js";
 import { moveMessageFocus } from "../../lib/focus.js";
+import { localizeDmSystemMessage } from "../../lib/dm-group-helpers.js";
 import { useAuthStore } from "../../store/auth.js";
 import type { ContextMenuEntry } from "../../store/contextMenu.js";
 import { useDmStore } from "../../store/dm.js";
@@ -71,7 +72,9 @@ export function DmMessageItem({
   if (message.type === "system") {
     return (
       <div className="flex justify-center py-1.5">
-        <p className="max-w-md text-center text-[11px] text-content-faint">{message.content}</p>
+        <p className="max-w-md text-center text-[11px] text-content-faint">
+          {localizeDmSystemMessage(message, t)}
+        </p>
       </div>
     );
   }

@@ -167,7 +167,7 @@ export const privateNoteSchema = z.object({
 });
 
 export const updateGroupSchema = z.object({
-  name: z.string().trim().min(1).max(100).optional(),
+  name: z.string().trim().min(1).max(100).nullable().optional(),
   historyVisibility: z.enum(DM_HISTORY_VISIBILITY).optional(),
 });
 

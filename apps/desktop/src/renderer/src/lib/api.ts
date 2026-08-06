@@ -2424,17 +2424,17 @@ export class ApiClient {
   addDmGroupMember(
     conversationId: string,
     userId: string,
-  ): Promise<{
-    member: unknown;
-    conversation: import("@orrbit/shared").DmConversationDetailDTO;
-  }> {
+  ): Promise<import("@orrbit/shared").DmConversationDetailDTO> {
     return this.request(`/dm/conversations/${conversationId}/members`, {
       method: "POST",
       body: JSON.stringify({ userId }),
     });
   }
 
-  removeDmGroupMember(conversationId: string, userId: string): Promise<unknown> {
+  removeDmGroupMember(
+    conversationId: string,
+    userId: string,
+  ): Promise<import("@orrbit/shared").DmConversationDetailDTO> {
     return this.request(`/dm/conversations/${conversationId}/members/${userId}`, {
       method: "DELETE",
     });
@@ -2442,6 +2442,34 @@ export class ApiClient {
 
   leaveDmGroup(conversationId: string): Promise<void> {
     return this.request(`/dm/conversations/${conversationId}/leave`, { method: "POST" });
+  }
+
+  transferDmGroupOwnership(
+    conversationId: string,
+    userId: string,
+  ): Promise<import("@orrbit/shared").DmConversationDetailDTO> {
+    return this.request(`/dm/conversations/${conversationId}/transfer`, {
+      method: "POST",
+      body: JSON.stringify({ userId }),
+    });
+  }
+
+  async uploadDmGroupIcon(
+    conversationId: string,
+    file: File,
+  ): Promise<import("@orrbit/shared").DmConversationDetailDTO> {
+    const formData = new FormData();
+    formData.append("icon", file);
+    return this.uploadRequest<import("@orrbit/shared").DmConversationDetailDTO>(
+      `/dm/conversations/${conversationId}/icon`,
+      formData,
+    );
+  }
+
+  removeDmGroupIcon(
+    conversationId: string,
+  ): Promise<import("@orrbit/shared").DmConversationDetailDTO> {
+    return this.request(`/dm/conversations/${conversationId}/icon`, { method: "DELETE" });
   }
 
   getDmCapabilities(): Promise<import("@orrbit/shared").DmCapabilitiesDTO> {

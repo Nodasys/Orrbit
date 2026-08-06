@@ -25,6 +25,7 @@ interface UiState {
   createChannelOpen: boolean;
   userMenuOpen: boolean;
   dmSearchOpen: boolean;
+  dmCreateGroupOpen: boolean;
 
   openSettings: (section?: SettingsSectionId) => void;
   selectHome: () => void;
@@ -48,6 +49,7 @@ interface UiState {
   setCreateChannelOpen: (open: boolean) => void;
   setUserMenuOpen: (open: boolean) => void;
   setDmSearchOpen: (open: boolean) => void;
+  setDmCreateGroupOpen: (open: boolean) => void;
   reset: () => void;
 }
 
@@ -66,6 +68,7 @@ const initialState = {
   createChannelOpen: false,
   userMenuOpen: false,
   dmSearchOpen: false,
+  dmCreateGroupOpen: false,
 };
 
 function defaultCollapsedForSelection(selection: ActiveSelection | null): boolean {
@@ -204,6 +207,10 @@ export const useUiStore = create<UiState>((set, get) => ({
 
   setDmSearchOpen(dmSearchOpen) {
     set({ dmSearchOpen });
+  },
+
+  setDmCreateGroupOpen(dmCreateGroupOpen) {
+    set({ dmCreateGroupOpen });
   },
 
   reset() {

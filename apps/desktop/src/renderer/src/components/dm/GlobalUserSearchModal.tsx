@@ -6,6 +6,7 @@ import { ApiError, api } from "../../lib/api.js";
 import { copyToClipboard } from "../../lib/clipboard.js";
 import { socketManager } from "../../lib/socket.js";
 import { useDmStore } from "../../store/dm.js";
+import { useUiStore } from "../../store/ui.js";
 import { useUserProfileStore } from "../../store/userProfile.js";
 import { Avatar } from "../ui/Avatar.js";
 import { Button } from "../ui/Button.js";
@@ -375,9 +376,21 @@ export function GlobalUserSearchModal({ onClose }: { onClose: () => void }) {
             </h2>
             <p className="text-xs text-content-faint">{t("dm.userSearch.description")}</p>
           </div>
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            {t("common.close")}
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                onClose();
+                useUiStore.getState().setDmCreateGroupOpen(true);
+              }}
+            >
+              {t("dm.group.create.title")}
+            </Button>
+            <Button variant="ghost" size="sm" onClick={onClose}>
+              {t("common.close")}
+            </Button>
+          </div>
         </header>
 
         <form

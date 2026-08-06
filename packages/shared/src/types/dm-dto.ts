@@ -124,6 +124,8 @@ export interface DmConversationListItemDTO {
   name: string | null;
   iconUrl: string | null;
   peer: DmUserSummaryDTO | null;
+  /** Active members for group composite avatars / fallback titles (excluding viewer when possible). */
+  memberPreviews: DmUserSummaryDTO[];
   memberCount: number;
   lastMessage: {
     id: string;

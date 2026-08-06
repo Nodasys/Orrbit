@@ -148,6 +148,10 @@ export async function createGroupConversation(
 
   for (const memberId of uniqueMemberIds) {
     await assertNotBlocked(userId, memberId);
+    const eligibility = await canMessageDirectly(userId, memberId);
+    if (!eligibility.allowed) {
+      throw new ForbiddenError("This person cannot currently be added");
+    }
   }
 
   const users = await prisma.user.findMany({
@@ -158,9 +162,7 @@ export async function createGroupConversation(
     throw new NotFoundError("One or more users were not found");
   }
 
-  const generatedName =
-    input.name?.trim() ||
-    ["You", ...users.map((u) => u.displayName || u.username)].slice(0, 4).join(", ");
+  const customName = input.name?.trim() || null;
 
   const now = new Date();
   const conversation = await prisma.$transaction(async (tx) => {
@@ -168,7 +170,7 @@ export async function createGroupConversation(
       data: {
         type: "GROUP",
         securityMode: "SERVER_ENCRYPTED",
-        name: generatedName,
+        name: customName,
         ownerId: userId,
         historyVisibility: input.historyVisibility ?? "FROM_JOIN",
       },
@@ -198,7 +200,7 @@ export async function createGroupConversation(
 
   const detail = await getConversation(userId, conversation.id);
   for (const memberId of [userId, ...uniqueMemberIds]) {
-    emitDmConversationCreated(memberId, detail);
+    emitDmConversationCreated(memberId, await getConversation(memberId, conversation.id));
   }
   return detail;
 }
@@ -281,6 +283,13 @@ async function mapMembershipToListItem(
           showPeerPresence ? await redisPresence.getDisplayStatus(peerMember.user.id) : null,
         )
       : null,
+    memberPreviews:
+      membership.conversation.type === "GROUP"
+        ? activeMembers
+            .filter((m) => m.userId !== viewerId)
+            .slice(0, 4)
+            .map((m) => toDmUserSummary(m.user, null, false, null))
+        : [],
     memberCount: activeMembers.length,
     lastMessage: last
       ? {

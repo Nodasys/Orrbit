@@ -300,6 +300,19 @@ export function HomeView() {
                 <Button
                   size="sm"
                   variant="ghost"
+                  onClick={() => {
+                    useUiStore.getState().selectDm(null);
+                    useUiStore.getState().setDmCreateGroupOpen(true);
+                  }}
+                  className="border border-border/60 hover:bg-bg-hover hover:border-border"
+                >
+                  <Icon name="team" size={15} />
+                  <span>{t("dm.group.create.title")}</span>
+                </Button>
+
+                <Button
+                  size="sm"
+                  variant="ghost"
                   onClick={() => useNotificationStore.getState().setPanelOpen(true)}
                   className="relative border border-border/60 hover:bg-bg-hover hover:border-border"
                 >

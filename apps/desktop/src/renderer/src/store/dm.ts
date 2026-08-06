@@ -18,7 +18,14 @@ import { socketManager } from "../lib/socket.js";
 import { getUserFacingErrorMessage } from "../lib/user-facing-error.js";
 import { useAuthStore } from "./auth.js";
 import { mergeDmMessages, shouldIncrementDmUnread } from "./dm-realtime-core.js";
+import {
+  isConversationListDto,
+  parseGroupMemberEventPayload,
+  userDisplayName,
+} from "../lib/dm-group-helpers.js";
 import { useUiStore } from "./ui.js";
+
+export { dmConversationTitle } from "../lib/dm-group-helpers.js";
 
 export type DmFilter = ListDmConversationsQuery["filter"];
 
@@ -83,12 +90,23 @@ interface DmState {
   pinnedPanelOpen: boolean;
   favoritesPanelOpen: boolean;
   contentPanelOpen: boolean;
+  groupDetailsOpen: boolean;
 
   attachRealtime: () => () => void;
   loadConversations: (filter?: DmFilter) => Promise<void>;
   setFilter: (filter: DmFilter) => Promise<void>;
   openConversation: (conversationId: string) => Promise<void>;
   resolveOrCreateDirect: (userId: string) => Promise<string | null>;
+  createGroup: (input: { memberIds: string[]; name?: string }) => Promise<string | null>;
+  updateGroup: (conversationId: string, input: { name?: string | null }) => Promise<boolean>;
+  addGroupMember: (conversationId: string, userId: string) => Promise<boolean>;
+  removeGroupMember: (conversationId: string, userId: string) => Promise<boolean>;
+  leaveGroup: (conversationId: string) => Promise<boolean>;
+  transferOwnership: (conversationId: string, userId: string) => Promise<boolean>;
+  uploadGroupIcon: (conversationId: string, file: File) => Promise<boolean>;
+  removeGroupIcon: (conversationId: string) => Promise<boolean>;
+  refreshConversation: (conversationId: string) => Promise<void>;
+  setGroupDetailsOpen: (open: boolean) => void;
   sendMessage: (
     conversationId: string,
     input: {
@@ -189,6 +207,7 @@ const initialState = {
   pinnedPanelOpen: false,
   favoritesPanelOpen: false,
   contentPanelOpen: false,
+  groupDetailsOpen: false,
 };
 
 function accountUserId(): string | null {
@@ -200,14 +219,35 @@ function offlineAccountScope(): string | null {
   return userId ? offlineAccountId(userId) : null;
 }
 
-function peerDisplayName(
-  conversation: DmConversationListItemDTO | DmConversationDetailDTO | null,
-): string {
-  if (!conversation) return "Chat";
-  if (conversation.name) return conversation.name;
-  const peer = conversation.peer;
-  if (!peer) return "Chat";
-  return peer.nickname || peer.displayName || peer.username || "Chat";
+function upsertConversationDetail(
+  state: Pick<DmState, "conversations" | "activeDetail">,
+  detail: DmConversationDetailDTO,
+): Pick<DmState, "conversations" | "activeDetail"> {
+  return {
+    conversations: upsertConversationList(state.conversations, detail),
+    activeDetail: state.activeDetail?.id === detail.id ? detail : state.activeDetail,
+  };
+}
+
+function removeConversationFromState(
+  state: Pick<DmState, "conversations" | "activeConversationId" | "activeDetail">,
+  conversationId: string,
+): Pick<DmState, "conversations" | "activeConversationId" | "activeDetail"> {
+  const wasActive = state.activeConversationId === conversationId;
+  if (wasActive) socketManager.leaveDm(conversationId);
+  return {
+    conversations: state.conversations.filter((item) => item.id !== conversationId),
+    activeConversationId: wasActive ? null : state.activeConversationId,
+    activeDetail: wasActive ? null : state.activeDetail,
+  };
+}
+
+async function cachedDmRows<T>(key: string): Promise<T[] | null> {
+  const accountId = offlineAccountScope();
+  if (!accountId) return null;
+  const state = await window.orrbit.offline.load(accountId).catch(() => null);
+  const rows = state?.cache.find((item) => item.key === key)?.messages;
+  return Array.isArray(rows) ? (rows as T[]) : null;
 }
 
 function normalizeDmMessage(message: DmMessageDTO): DmMessageDTO {
@@ -242,14 +282,6 @@ function upsertConversationList(
 
 function toMessage(err: unknown): string {
   return getUserFacingErrorMessage(err, "conversation");
-}
-
-async function cachedDmRows<T>(key: string): Promise<T[] | null> {
-  const accountId = offlineAccountScope();
-  if (!accountId) return null;
-  const state = await window.orrbit.offline.load(accountId).catch(() => null);
-  const rows = state?.cache.find((item) => item.key === key)?.messages;
-  return Array.isArray(rows) ? (rows as T[]) : null;
 }
 
 function saveDmRows(key: string, targetId: string, messages: unknown[]): void {
@@ -448,7 +480,13 @@ export const useDmStore = create<DmState>((set, get) => ({
       const applyTyping = (payload: DmTypingDTO) => {
         if (!isActive()) return;
         const selfId = accountUserId();
-        const members = get().activeDetail?.members ?? [];
+        const detail = get().activeDetail;
+        const listItem = get().conversations.find((item) => item.id === payload.conversationId);
+        const members = detail?.id === payload.conversationId ? detail.members : [];
+        const previews =
+          detail?.id === payload.conversationId
+            ? detail.members.map((member) => member.user)
+            : (listItem?.memberPreviews ?? []);
         set((state) => ({
           typingByConversation: {
             ...state.typingByConversation,
@@ -456,14 +494,53 @@ export const useDmStore = create<DmState>((set, get) => ({
               .filter((userId) => userId !== selfId)
               .map((userId) => {
                 const member = members.find((item) => item.userId === userId);
-                const user = member?.user;
+                const preview = previews.find((user) => user.id === userId);
+                const user = member?.user ?? preview;
                 return {
                   userId,
-                  displayName: user?.nickname || user?.displayName || user?.username || "Someone",
+                  displayName: userDisplayName(user) || "Someone",
                 };
               }),
           },
         }));
+      };
+
+      const onGroupUpdated = (payload: unknown) => {
+        if (!isActive()) return;
+        if (isConversationListDto(payload)) {
+          onConversationUpdated(payload);
+          return;
+        }
+        const partial = payload as { conversationId?: string };
+        if (partial.conversationId) void get().refreshConversation(partial.conversationId);
+      };
+
+      const onGroupMemberAdded = (payload: unknown) => {
+        if (!isActive()) return;
+        if (isConversationListDto(payload)) {
+          onConversationUpdated(payload);
+          return;
+        }
+        const event = parseGroupMemberEventPayload(payload);
+        if (event?.conversationId) void get().refreshConversation(event.conversationId);
+      };
+
+      const onGroupMemberRemoved = (payload: unknown) => {
+        if (!isActive()) return;
+        if (isConversationListDto(payload)) {
+          onConversationUpdated(payload);
+          return;
+        }
+        const event = parseGroupMemberEventPayload(payload);
+        if (!event?.conversationId) return;
+        if (event.userId === accountUserId()) {
+          set((state) => ({
+            ...removeConversationFromState(state, event.conversationId),
+            groupDetailsOpen: false,
+          }));
+          return;
+        }
+        void get().refreshConversation(event.conversationId);
       };
 
       const onRequestEvent = () => {
@@ -549,9 +626,9 @@ export const useDmStore = create<DmState>((set, get) => ({
       socket.on(SOCKET_EVENTS.DM_RELATIONSHIP_UPDATED, onRelationshipUpdated);
       socket.on(SOCKET_EVENTS.DM_CONTACT_UPDATED, onRelationshipUpdated);
       socket.on(SOCKET_EVENTS.DM_BLOCK_UPDATED, onRelationshipUpdated);
-      socket.on(SOCKET_EVENTS.DM_GROUP_UPDATED, onConversationUpdated);
-      socket.on(SOCKET_EVENTS.DM_GROUP_MEMBER_ADDED, onConversationUpdated);
-      socket.on(SOCKET_EVENTS.DM_GROUP_MEMBER_REMOVED, onConversationUpdated);
+      socket.on(SOCKET_EVENTS.DM_GROUP_UPDATED, onGroupUpdated);
+      socket.on(SOCKET_EVENTS.DM_GROUP_MEMBER_ADDED, onGroupMemberAdded);
+      socket.on(SOCKET_EVENTS.DM_GROUP_MEMBER_REMOVED, onGroupMemberRemoved);
       socket.on(SOCKET_EVENTS.MEDIA_ATTACHMENT_UPDATED, onMediaAttachmentUpdated);
       socket.on(SOCKET_EVENTS.PRESENCE_UPDATED, onPresence);
 
@@ -646,9 +723,9 @@ export const useDmStore = create<DmState>((set, get) => ({
         socket.off(SOCKET_EVENTS.DM_RELATIONSHIP_UPDATED, onRelationshipUpdated);
         socket.off(SOCKET_EVENTS.DM_CONTACT_UPDATED, onRelationshipUpdated);
         socket.off(SOCKET_EVENTS.DM_BLOCK_UPDATED, onRelationshipUpdated);
-        socket.off(SOCKET_EVENTS.DM_GROUP_UPDATED, onConversationUpdated);
-        socket.off(SOCKET_EVENTS.DM_GROUP_MEMBER_ADDED, onConversationUpdated);
-        socket.off(SOCKET_EVENTS.DM_GROUP_MEMBER_REMOVED, onConversationUpdated);
+        socket.off(SOCKET_EVENTS.DM_GROUP_UPDATED, onGroupUpdated);
+        socket.off(SOCKET_EVENTS.DM_GROUP_MEMBER_ADDED, onGroupMemberAdded);
+        socket.off(SOCKET_EVENTS.DM_GROUP_MEMBER_REMOVED, onGroupMemberRemoved);
         socket.off(SOCKET_EVENTS.MEDIA_ATTACHMENT_UPDATED, onMediaAttachmentUpdated);
         socket.off(SOCKET_EVENTS.PRESENCE_UPDATED, onPresence);
         socket.off(SOCKET_EVENTS.DM_PIN_UPDATED, onPinUpdated);
@@ -854,6 +931,114 @@ export const useDmStore = create<DmState>((set, get) => ({
       set({ error: toMessage(err) });
       return null;
     }
+  },
+
+  async createGroup(input) {
+    try {
+      const detail = await api.createDmGroup({
+        memberIds: input.memberIds,
+        name: input.name?.trim() || undefined,
+      });
+      set((state) => upsertConversationDetail(state, detail));
+      await get().openConversation(detail.id);
+      return detail.id;
+    } catch (err) {
+      set({ error: toMessage(err) });
+      return null;
+    }
+  },
+
+  async updateGroup(conversationId, input) {
+    try {
+      const detail = await api.updateDmGroup(conversationId, input);
+      set((state) => upsertConversationDetail(state, detail));
+      return true;
+    } catch (err) {
+      set({ error: toMessage(err) });
+      return false;
+    }
+  },
+
+  async addGroupMember(conversationId, userId) {
+    try {
+      const detail = await api.addDmGroupMember(conversationId, userId);
+      set((state) => upsertConversationDetail(state, detail));
+      return true;
+    } catch (err) {
+      set({ error: toMessage(err) });
+      return false;
+    }
+  },
+
+  async removeGroupMember(conversationId, userId) {
+    try {
+      const detail = await api.removeDmGroupMember(conversationId, userId);
+      set((state) => upsertConversationDetail(state, detail));
+      return true;
+    } catch (err) {
+      set({ error: toMessage(err) });
+      return false;
+    }
+  },
+
+  async leaveGroup(conversationId) {
+    try {
+      await api.leaveDmGroup(conversationId);
+      set((state) => ({
+        ...removeConversationFromState(state, conversationId),
+        groupDetailsOpen: false,
+      }));
+      return true;
+    } catch (err) {
+      set({ error: toMessage(err) });
+      return false;
+    }
+  },
+
+  async transferOwnership(conversationId, userId) {
+    try {
+      const detail = await api.transferDmGroupOwnership(conversationId, userId);
+      set((state) => upsertConversationDetail(state, detail));
+      return true;
+    } catch (err) {
+      set({ error: toMessage(err) });
+      return false;
+    }
+  },
+
+  async uploadGroupIcon(conversationId, file) {
+    try {
+      const detail = await api.uploadDmGroupIcon(conversationId, file);
+      set((state) => upsertConversationDetail(state, detail));
+      return true;
+    } catch (err) {
+      set({ error: toMessage(err) });
+      return false;
+    }
+  },
+
+  async removeGroupIcon(conversationId) {
+    try {
+      const detail = await api.removeDmGroupIcon(conversationId);
+      set((state) => upsertConversationDetail(state, detail));
+      return true;
+    } catch (err) {
+      set({ error: toMessage(err) });
+      return false;
+    }
+  },
+
+  async refreshConversation(conversationId) {
+    try {
+      const detail = await api.getDmConversation(conversationId);
+      set((state) => upsertConversationDetail(state, detail));
+    } catch {
+      /* ignore stale refresh failures */
+    }
+  },
+
+  setGroupDetailsOpen(groupDetailsOpen) {
+    set({ groupDetailsOpen });
   },
 
   sendMessage(conversationId, input) {
@@ -1706,9 +1891,3 @@ export const useDmStore = create<DmState>((set, get) => ({
     set({ ...initialState });
   },
 }));
-
-export function dmConversationTitle(
-  conversation: DmConversationListItemDTO | DmConversationDetailDTO | null,
-): string {
-  return peerDisplayName(conversation);
-}

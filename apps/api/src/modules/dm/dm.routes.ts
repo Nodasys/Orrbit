@@ -26,7 +26,7 @@ import {
   updateGroupSchema,
 } from "@orrbit/shared";
 import type { FastifyInstance } from "fastify";
-import { TooManyRequestsError } from "../../lib/errors.js";
+import { BadRequestError, TooManyRequestsError } from "../../lib/errors.js";
 import { enforceDualRateLimit, enforceRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
 import { recordSecurityAudit } from "../../lib/security-audit.js";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
@@ -37,6 +37,8 @@ import * as contactService from "./contact.service.js";
 import * as conversationService from "./conversation.service.js";
 import * as draftService from "./draft.service.js";
 import * as forwardService from "./forward.service.js";
+import * as groupIconService from "./group-icon.service.js";
+import { GROUP_ICON_MAX_BYTES } from "./group-icon.service.js";
 import * as groupService from "./group.service.js";
 import * as messageService from "./message.service.js";
 import * as pinService from "./pin.service.js";
@@ -373,6 +375,20 @@ export async function dmRoutes(app: FastifyInstance): Promise<void> {
     const { conversationId } = dmConversationIdParamSchema.parse(request.params);
     const body = updateGroupSchema.parse(request.body);
     return groupService.updateGroup(requireUser(request).id, conversationId, body);
+  });
+
+  app.post("/dm/conversations/:conversationId/icon", async (request) => {
+    const { conversationId } = dmConversationIdParamSchema.parse(request.params);
+    const file = await request.file({
+      limits: { fileSize: GROUP_ICON_MAX_BYTES },
+    });
+    if (!file) throw new BadRequestError("Icon file is required");
+    return groupIconService.uploadGroupIcon(requireUser(request).id, conversationId, file);
+  });
+
+  app.delete("/dm/conversations/:conversationId/icon", async (request) => {
+    const { conversationId } = dmConversationIdParamSchema.parse(request.params);
+    return groupIconService.removeGroupIcon(requireUser(request).id, conversationId);
   });
 
   app.post("/dm/conversations/:conversationId/members", async (request) => {

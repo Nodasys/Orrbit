@@ -2,12 +2,14 @@ import type { DmConversationListItemDTO } from "@orrbit/shared";
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
+import { groupListMessagePreview } from "../../lib/dm-group-helpers.js";
 import { visibleDmPresence } from "../../lib/dm-presence.js";
 import { type DmFilter, dmConversationTitle, useDmStore } from "../../store/dm.js";
 import { useDisplayPresence } from "../../store/presence.js";
 import { Avatar } from "../ui/Avatar.js";
 import { Icon } from "../ui/Icons.js";
 import { Spinner } from "../ui/Spinner.js";
+import { GroupCompositeAvatar } from "./GroupCompositeAvatar.js";
 
 const filters: Array<{ value: DmFilter; labelKey: string }> = [
   { value: "all", labelKey: "dm.filterAll" },
@@ -46,9 +48,7 @@ function ListRow({
   );
   const muted =
     conversation.mutedUntil != null && new Date(conversation.mutedUntil).getTime() > Date.now();
-  const preview = conversation.draftPreview?.trim()
-    ? t("dm.draftPreview", { preview: conversation.draftPreview })
-    : conversation.lastMessage?.content || t("dm.noMessages");
+  const preview = groupListMessagePreview(conversation, t);
 
   return (
     <button
@@ -60,12 +60,21 @@ function ListRow({
       )}
     >
       {active && <span className="absolute inset-y-2 left-0 w-0.5 rounded-r bg-brand" />}
-      <Avatar
-        name={title}
-        avatarUrl={conversation.peer?.avatarUrl ?? conversation.iconUrl}
-        size={34}
-        status={conversation.type === "DIRECT" ? liveStatus : undefined}
-      />
+      {conversation.type === "GROUP" ? (
+        <GroupCompositeAvatar
+          name={title}
+          iconUrl={conversation.iconUrl}
+          memberPreviews={conversation.memberPreviews}
+          size={34}
+        />
+      ) : (
+        <Avatar
+          name={title}
+          avatarUrl={conversation.peer?.avatarUrl ?? conversation.iconUrl}
+          size={34}
+          status={liveStatus}
+        />
+      )}
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <span className="min-w-0 flex-1 truncate text-xs font-semibold text-content">
@@ -102,9 +111,11 @@ function ListRow({
 
 export function DmConversationList({
   onAddContact,
+  onCreateGroup,
   addContactButtonRef,
 }: {
   onAddContact: () => void;
+  onCreateGroup: () => void;
   addContactButtonRef: RefObject<HTMLButtonElement>;
 }) {
   const { t } = useTranslation();
@@ -125,16 +136,27 @@ export function DmConversationList({
             {t("dm.inView", { count: conversations.length })}
           </p>
         </div>
-        <button
-          ref={addContactButtonRef}
-          type="button"
-          onClick={onAddContact}
-          aria-label={t("dm.userSearch.addContact")}
-          title={t("dm.userSearch.addContact")}
-          className="flex h-7 w-7 items-center justify-center rounded-md text-content-muted hover:bg-bg-hover hover:text-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60"
-        >
-          <Icon name="plus" size={15} />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={onCreateGroup}
+            aria-label={t("dm.group.create.title")}
+            title={t("dm.group.create.title")}
+            className="flex h-7 w-7 items-center justify-center rounded-md text-content-muted hover:bg-bg-hover hover:text-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60"
+          >
+            <Icon name="team" size={15} />
+          </button>
+          <button
+            ref={addContactButtonRef}
+            type="button"
+            onClick={onAddContact}
+            aria-label={t("dm.userSearch.addContact")}
+            title={t("dm.userSearch.addContact")}
+            className="flex h-7 w-7 items-center justify-center rounded-md text-content-muted hover:bg-bg-hover hover:text-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60"
+          >
+            <Icon name="plus" size={15} />
+          </button>
+        </div>
       </header>
 
       <div className="flex h-9 shrink-0 items-end gap-3 overflow-x-auto border-b border-border px-3">

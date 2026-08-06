@@ -315,6 +315,7 @@ export function toConversationListItem(input: {
   name: string | null;
   iconUrl: string | null;
   peer: DmUserSummaryDTO | null;
+  memberPreviews?: DmUserSummaryDTO[];
   memberCount: number;
   lastMessage: DmConversationListItemDTO["lastMessage"];
   draftPreview: string | null;
@@ -336,6 +337,7 @@ export function toConversationListItem(input: {
     name: input.name,
     iconUrl: input.iconUrl,
     peer: input.peer,
+    memberPreviews: input.memberPreviews ?? [],
     memberCount: input.memberCount,
     lastMessage: input.lastMessage,
     draftPreview: input.draftPreview,

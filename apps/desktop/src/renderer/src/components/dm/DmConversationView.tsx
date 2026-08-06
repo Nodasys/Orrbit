@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { visibleDmPresence } from "../../lib/dm-presence.js";
 import { filesFromDataTransfer, isFileDrag } from "../../lib/file-drag.js";
+import { formatDmTypingLabel } from "../../lib/dm-group-helpers.js";
 import { type DmTypingUser, dmConversationTitle, useDmStore } from "../../store/dm.js";
 import { useDisplayPresence } from "../../store/presence.js";
 import { useVoiceStore } from "../../store/voice.js";
@@ -19,6 +20,8 @@ import { DmMessageList } from "./DmMessageList.js";
 import { DmSelectionBar } from "./DmSelectionBar.js";
 import { DmFavoritesPanel, DmPinnedPanel } from "./DmSidePanels.js";
 import { DmThreadPanel } from "./DmThreadPanel.js";
+import { GroupCompositeAvatar } from "./GroupCompositeAvatar.js";
+import { GroupDetailsPanel } from "./GroupDetailsPanel.js";
 
 const EMPTY_TYPING: DmTypingUser[] = [];
 
@@ -42,6 +45,8 @@ export function DmConversationView() {
   const setPinnedPanelOpen = useDmStore((s) => s.setPinnedPanelOpen);
   const setFavoritesPanelOpen = useDmStore((s) => s.setFavoritesPanelOpen);
   const setContentPanelOpen = useDmStore((s) => s.setContentPanelOpen);
+  const groupDetailsOpen = useDmStore((s) => s.groupDetailsOpen);
+  const setGroupDetailsOpen = useDmStore((s) => s.setGroupDetailsOpen);
   const startCall = useVoiceStore((s) => s.startCall);
   const joinCall = useVoiceStore((s) => s.joinCall);
   const activeCall = useVoiceStore((s) => s.activeCall);
@@ -84,8 +89,10 @@ export function DmConversationView() {
   }
 
   const title = dmConversationTitle(activeDetail);
+  const isGroup = activeDetail?.type === "GROUP";
   const peerId = activeDetail?.type === "DIRECT" ? (activeDetail.peer?.id ?? null) : null;
   const peerStatus = activeDetail?.type === "DIRECT" ? livePeerStatus : null;
+  const openGroupDetails = () => setGroupDetailsOpen(true);
   const subtitle =
     activeDetail?.type === "GROUP"
       ? t("dm.memberCount", { count: activeDetail.memberCount })
@@ -139,28 +146,56 @@ export function DmConversationView() {
         onDrop={onDrop}
       >
         <header className="flex h-11 shrink-0 items-center gap-2.5 border-b border-border px-4">
-          <ProfileTrigger
-            userId={peerId}
-            aria-label={t("profile.openUser", { name: title, defaultValue: "View {{name}}" })}
-            className="rounded-full"
-          >
-            <Avatar
-              name={title}
-              avatarUrl={activeDetail?.peer?.avatarUrl ?? activeDetail?.iconUrl}
-              size={28}
-              status={peerStatus ?? undefined}
-            />
-          </ProfileTrigger>
-          <div className="min-w-0 flex-1">
+          {isGroup ? (
+            <button
+              type="button"
+              onClick={openGroupDetails}
+              aria-label={t("dm.group.details.open")}
+              className="rounded-full"
+            >
+              <GroupCompositeAvatar
+                name={title}
+                iconUrl={activeDetail?.iconUrl}
+                memberPreviews={activeDetail?.memberPreviews}
+                size={28}
+              />
+            </button>
+          ) : (
             <ProfileTrigger
               userId={peerId}
               aria-label={t("profile.openUser", { name: title, defaultValue: "View {{name}}" })}
-              className="block max-w-full"
+              className="rounded-full"
             >
-              <h2 className="truncate text-xs font-semibold text-content hover:underline">
-                {title}
-              </h2>
+              <Avatar
+                name={title}
+                avatarUrl={activeDetail?.peer?.avatarUrl ?? activeDetail?.iconUrl}
+                size={28}
+                status={peerStatus ?? undefined}
+              />
             </ProfileTrigger>
+          )}
+          <div className="min-w-0 flex-1">
+            {isGroup ? (
+              <button
+                type="button"
+                onClick={openGroupDetails}
+                className="block max-w-full text-left"
+              >
+                <h2 className="truncate text-xs font-semibold text-content hover:underline">
+                  {title}
+                </h2>
+              </button>
+            ) : (
+              <ProfileTrigger
+                userId={peerId}
+                aria-label={t("profile.openUser", { name: title, defaultValue: "View {{name}}" })}
+                className="block max-w-full"
+              >
+                <h2 className="truncate text-xs font-semibold text-content hover:underline">
+                  {title}
+                </h2>
+              </ProfileTrigger>
+            )}
             {subtitle && (
               <p className="flex items-center gap-1.5 truncate text-[10px] text-content-faint">
                 {activeDetail?.type === "DIRECT" && (
@@ -209,6 +244,15 @@ export function DmConversationView() {
               </button>
             </>
           )}
+          {isGroup && (
+            <button
+              type="button"
+              className="rounded-md px-2 py-1 text-[11px] text-content-faint hover:bg-bg-hover hover:text-content"
+              onClick={openGroupDetails}
+            >
+              {t("dm.group.details.membersButton")}
+            </button>
+          )}
           <button
             type="button"
             className="rounded-md px-2 py-1 text-[11px] text-content-faint hover:bg-bg-hover hover:text-content"
@@ -241,9 +285,7 @@ export function DmConversationView() {
             <DmMessageList conversationId={activeConversationId} />
             {typingUsers.length > 0 && (
               <p className="px-4 pb-1 text-[11px] text-content-faint">
-                {t("dm.typing", {
-                  name: typingUsers.map((user) => user.displayName).join(", "),
-                })}
+                {formatDmTypingLabel(typingUsers, t)}
               </p>
             )}
             {selectionMode && <DmSelectionBar conversationId={activeConversationId} />}
@@ -271,6 +313,7 @@ export function DmConversationView() {
         )}
       </main>
       {activeThreadRootId && <DmThreadPanel />}
+      {groupDetailsOpen && isGroup && <GroupDetailsPanel />}
       <DmForwardPicker />
     </div>
   );

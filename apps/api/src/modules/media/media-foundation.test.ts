@@ -13,6 +13,7 @@ describe("media foundation security boundaries", () => {
   it("never exposes message media through the public static path", () => {
     assert.equal(isPublicUploadPath("avatars/a.png"), true);
     assert.equal(isPublicUploadPath("workspace-icons/a.png"), true);
+    assert.equal(isPublicUploadPath("dm-group-icons/a.png"), true);
     assert.equal(isPublicUploadPath("media/attachments/a.png"), false);
     assert.equal(isPublicUploadPath("../media/a.png"), false);
   });
