@@ -57,6 +57,7 @@ export function parseReleaseArgs(argv, currentVersion) {
   let help = false;
   let channel = "stable";
   let publishAll = false;
+  let noGithub = false;
   const positional = [];
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -73,6 +74,8 @@ export function parseReleaseArgs(argv, currentVersion) {
       }
     } else if (argument === "--publish-all") {
       publishAll = true;
+    } else if (argument === "--no-github") {
+      noGithub = true;
     } else if (argument.startsWith("-")) {
       throw new Error(`Unknown option: ${argument}`);
     } else {
@@ -92,6 +95,7 @@ export function parseReleaseArgs(argv, currentVersion) {
     help,
     channel,
     publishAll,
+    noGithub,
   };
 }
 
@@ -359,7 +363,7 @@ async function verifyPublishedFeed({ feedUrl, manifest, manifestSha256, evidence
   }
 }
 
-async function prepareGithubRelease(version, channel) {
+async function prepareGithubRelease(version, { noGithub = false } = {}) {
   const branch = await run("git", ["branch", "--show-current"], { capture: true });
   await run("git", ["fetch", "origin", branch, "--tags", "--quiet"]);
   const remoteHead = await run("git", ["rev-parse", `origin/${branch}`], { capture: true });
@@ -375,7 +379,7 @@ async function prepareGithubRelease(version, channel) {
     () => false,
   );
   if (tagExists) throw new Error(`Git tag ${tag} already exists`);
-  await run("gh", ["auth", "status"]);
+  if (!noGithub) await run("gh", ["auth", "status"]);
   return branch;
 }
 
@@ -458,8 +462,10 @@ function printHelp() {
   npm run release:stable -- 0.2.0 "Release notes"
   npm run release:internal -- 0.2.0 "Internal release notes"
   npm run release:all -- 0.2.0 "Certificate-free release notes"
+  npm run release:stable -- --no-github 0.2.0 "VPS feed only"
 
-The version defaults to the next patch. Release notes are optional.`);
+The version defaults to the next patch. Release notes are optional.
+--no-github publishes the update feed and pushes the version commit without a Git tag or GitHub Release.`);
 }
 
 export async function main(argv = process.argv.slice(2)) {
@@ -530,7 +536,7 @@ export async function main(argv = process.argv.slice(2)) {
   let versionCommitted = false;
   try {
     await runNpm(["run", "desktop:signing-readiness"]);
-    const branch = await prepareGithubRelease(options.version, options.channel);
+    const branch = await prepareGithubRelease(options.version, { noGithub: options.noGithub });
     await runNpm(["ci"]);
     await runNpm(["version", options.version, "--no-git-tag-version", "--ignore-scripts"]);
     await runNpm([
@@ -692,17 +698,22 @@ export async function main(argv = process.argv.slice(2)) {
       (artifact) => artifact.channel === options.channel,
     );
     if (!primaryArtifact) throw new Error("Primary release channel was not generated");
-    await createGithubRelease({
-      channel: options.channel,
-      branch,
-      version: options.version,
-      notes: options.notes,
-      installerPath,
-      evidencePath: validationEvidencePath,
-      installerSha256: sha256,
-      evidenceSha256: primaryArtifact.evidenceSha256,
-      temporaryDir,
-    });
+    if (options.noGithub) {
+      await run("git", ["push", "origin", branch]);
+      releaseSummary.codeMerged = true;
+    } else {
+      await createGithubRelease({
+        channel: options.channel,
+        branch,
+        version: options.version,
+        notes: options.notes,
+        installerPath,
+        evidencePath: validationEvidencePath,
+        installerSha256: sha256,
+        evidenceSha256: primaryArtifact.evidenceSha256,
+        temporaryDir,
+      });
+    }
   } finally {
     if (!releaseSummary.manifestPublished) {
       if (versionCommitted) {
