@@ -219,13 +219,31 @@ function offlineAccountScope(): string | null {
   return userId ? offlineAccountId(userId) : null;
 }
 
+function normalizeConversationListItem(
+  item: DmConversationListItemDTO,
+): DmConversationListItemDTO {
+  return {
+    ...item,
+    memberPreviews: item.memberPreviews ?? [],
+  };
+}
+
+function normalizeConversationDetail(detail: DmConversationDetailDTO): DmConversationDetailDTO {
+  return {
+    ...detail,
+    memberPreviews: detail.memberPreviews ?? [],
+    members: detail.members ?? [],
+  };
+}
+
 function upsertConversationDetail(
   state: Pick<DmState, "conversations" | "activeDetail">,
   detail: DmConversationDetailDTO,
 ): Pick<DmState, "conversations" | "activeDetail"> {
+  const normalized = normalizeConversationDetail(detail);
   return {
-    conversations: upsertConversationList(state.conversations, detail),
-    activeDetail: state.activeDetail?.id === detail.id ? detail : state.activeDetail,
+    conversations: upsertConversationList(state.conversations, normalized),
+    activeDetail: state.activeDetail?.id === normalized.id ? normalized : state.activeDetail,
   };
 }
 
@@ -265,12 +283,22 @@ function normalizeDmMessage(message: DmMessageDTO): DmMessageDTO {
   };
 }
 
+function normalizeConversationListItem(
+  item: DmConversationListItemDTO,
+): DmConversationListItemDTO {
+  return {
+    ...item,
+    memberPreviews: item.memberPreviews ?? [],
+  };
+}
+
 function upsertConversationList(
   list: DmConversationListItemDTO[],
   item: DmConversationListItemDTO,
 ): DmConversationListItemDTO[] {
-  const without = list.filter((entry) => entry.id !== item.id);
-  return [item, ...without].sort((a, b) => {
+  const normalized = normalizeConversationListItem(item);
+  const without = list.filter((entry) => entry.id !== normalized.id);
+  return [normalized, ...without].sort((a, b) => {
     const aPin = a.pinnedAt ? 1 : 0;
     const bPin = b.pinnedAt ? 1 : 0;
     if (aPin !== bPin) return bPin - aPin;
@@ -751,14 +779,16 @@ export const useDmStore = create<DmState>((set, get) => ({
     try {
       if (!get().capabilities) void get().loadCapabilities();
       const page = await api.listDmConversations({ filter: nextFilter });
-      set({ conversations: page.conversations, loadingConversations: false });
+      const conversations = page.conversations.map(normalizeConversationListItem);
+      set({ conversations, loadingConversations: false });
       const accountId = accountUserId();
       if (accountId) {
-        saveDmRows(`navigation:dm:${nextFilter}`, accountId, page.conversations);
+        saveDmRows(`navigation:dm:${nextFilter}`, accountId, conversations);
       }
     } catch (err) {
-      const conversations =
-        (await cachedDmRows<DmConversationListItemDTO>(`navigation:dm:${nextFilter}`)) ?? [];
+      const conversations = (
+        (await cachedDmRows<DmConversationListItemDTO>(`navigation:dm:${nextFilter}`)) ?? []
+      ).map(normalizeConversationListItem);
       set({
         conversations,
         loadingConversations: false,

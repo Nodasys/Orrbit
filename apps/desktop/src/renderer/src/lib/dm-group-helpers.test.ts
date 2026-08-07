@@ -6,6 +6,7 @@ import {
   dmConversationTitle,
   formatDmTypingLabel,
   groupInviteBlockedReason,
+  groupListMessagePreview,
   isConversationListDto,
   localizeDmSystemMessage,
   orderMemberPreviewsForComposite,
@@ -98,6 +99,27 @@ test("group event payload helpers distinguish list dto from member events", () =
     conversationId: "c1",
     userId: "u1",
   });
+});
+
+test("groupListMessagePreview and title tolerate missing memberPreviews", () => {
+  const t = (key: string, options?: Record<string, unknown>) => {
+    if (key === "dm.group.messagePreview") return `${options?.name}: ${options?.content}`;
+    if (key === "dm.unknownUser") return "Unknown";
+    if (key === "dm.noMessages") return "No messages";
+    return `${key}:${JSON.stringify(options ?? {})}`;
+  };
+  const legacy = conversation({
+    memberPreviews: undefined as unknown as DmUserSummaryDTO[],
+    lastMessage: {
+      id: "m1",
+      content: "hello",
+      senderId: "a",
+      createdAt: "2026-08-06T00:00:00.000Z",
+      isDraft: false,
+    },
+  });
+  assert.equal(groupListMessagePreview(legacy, t), "Unknown: hello");
+  assert.equal(dmConversationTitle(legacy), "Group");
 });
 
 test("userDisplayName prefers nickname then display name", () => {

@@ -24,13 +24,20 @@ export function searchUserToSummary(user: GlobalUserSearchResultDTO): DmUserSumm
   };
 }
 
+export function memberPreviewsOf(
+  conversation: Pick<DmConversationListItemDTO, "memberPreviews"> | null | undefined,
+): DmUserSummaryDTO[] {
+  return conversation?.memberPreviews ?? [];
+}
+
 export function orderMemberPreviewsForComposite(
-  previews: DmUserSummaryDTO[],
+  previews: DmUserSummaryDTO[] | null | undefined,
   excludeUserId?: string | null,
 ): DmUserSummaryDTO[] {
-  const filtered = excludeUserId ? previews.filter((user) => user.id !== excludeUserId) : previews;
+  const list = previews ?? [];
+  const filtered = excludeUserId ? list.filter((user) => user.id !== excludeUserId) : list;
   if (filtered.length > 0) return filtered.slice(0, 4);
-  return previews.slice(0, 4);
+  return list.slice(0, 4);
 }
 
 export function dmConversationTitle(
@@ -38,8 +45,9 @@ export function dmConversationTitle(
 ): string {
   if (!conversation) return "Chat";
   if (conversation.name?.trim()) return conversation.name.trim();
-  if (conversation.type === "GROUP" && conversation.memberPreviews.length > 0) {
-    return conversation.memberPreviews
+  const previews = memberPreviewsOf(conversation);
+  if (conversation.type === "GROUP" && previews.length > 0) {
+    return previews
       .slice(0, 3)
       .map((member) => userDisplayName(member))
       .filter(Boolean)
@@ -100,7 +108,7 @@ export function groupListMessagePreview(
   }
   const content = conversation.lastMessage?.content || t("dm.noMessages");
   if (conversation.type !== "GROUP" || !conversation.lastMessage?.senderId) return content;
-  const sender = conversation.memberPreviews.find(
+  const sender = memberPreviewsOf(conversation).find(
     (member) => member.id === conversation.lastMessage?.senderId,
   );
   const name = userDisplayName(sender) || t("dm.unknownUser");
