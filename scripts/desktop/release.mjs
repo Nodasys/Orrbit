@@ -90,7 +90,6 @@ export function parseReleaseArgs(argv, currentVersion) {
   if (!notes && positional.length > 0) notes = positional.join(" ");
   version ??= nextPatchVersion(currentVersion);
   if (!semverPattern.test(version)) throw new Error(`Invalid release version: ${version}`);
-  if (process.env.ORRBIT_RELEASE_SKIP_GITHUB === "1") noGithub = true;
   return {
     version,
     notes: notes?.trim() ?? `Orrbit ${version}`,
@@ -495,6 +494,7 @@ export async function main(argv = process.argv.slice(2)) {
     versionFile: (await readFile(versionPath, "utf8")).trim(),
   });
   const options = parseReleaseArgs(argv, currentVersion);
+  if (process.env.ORRBIT_RELEASE_SKIP_GITHUB === "1") options.noGithub = true;
   if (options.help) {
     printHelp();
     return;
