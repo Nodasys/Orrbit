@@ -7,9 +7,8 @@ Object.defineProperty(globalThis, "window", {
   value: { orrbit: null },
 });
 
-test("Home is a first-class view and workspace or DM navigation exits it", () => {
+test("Home is the default view and workspace or DM navigation exits it", () => {
   useUiStore.getState().reset();
-  useUiStore.getState().selectHome();
   assert.equal(useUiStore.getState().activeView, "home");
   assert.equal(useUiStore.getState().activeSelection, null);
 

@@ -179,11 +179,15 @@ export function ImageViewer({
   const hasOriginal = Boolean(attachment.urls.original);
   const sizeBytes = attachment.optimizedSizeBytes ?? attachment.originalSizeBytes;
   const takenAt = new Date(attachment.createdAt);
+  const formatLabel =
+    attachment.fileExtension?.toUpperCase() ||
+    attachment.mimeType?.split("/")[1]?.toUpperCase() ||
+    null;
+  // One format label only — extension and mime subtype often collide (e.g. both "WEBP").
   const metaBits = [
     formatBytes(sizeBytes),
     attachment.width && attachment.height ? `${attachment.width}×${attachment.height}` : null,
-    attachment.fileExtension ? attachment.fileExtension.toUpperCase() : null,
-    attachment.mimeType?.split("/")[1]?.toUpperCase() ?? null,
+    formatLabel,
   ].filter(Boolean);
 
   return (
@@ -208,8 +212,8 @@ export function ImageViewer({
             <time dateTime={takenAt.toISOString()} className="tabular-nums">
               {formatPictureDate(takenAt, t)}
             </time>
-            {metaBits.map((bit) => (
-              <span key={bit} className="inline-flex items-center gap-2">
+            {metaBits.map((bit, i) => (
+              <span key={i} className="inline-flex items-center gap-2">
                 <span className="text-white/30" aria-hidden>
                   ·
                 </span>

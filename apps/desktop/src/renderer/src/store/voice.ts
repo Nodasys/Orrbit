@@ -7,12 +7,22 @@ import {
 } from "@orrbit/shared";
 import { create } from "zustand";
 import type { DisplayMediaSource } from "../../../preload/bridge-types.js";
-import { api } from "../lib/api.js";
+import { ApiError, api } from "../lib/api.js";
 import { socketManager } from "../lib/socket.js";
 import { getUserFacingErrorMessage } from "../lib/user-facing-error.js";
 import { mergeVoicePresenceMap, normalizeVoicePresence } from "../lib/voice-presence.js";
 import { type VoiceSessionSnapshot, voiceSessionManager } from "../lib/voice-session-manager.js";
 import { useChatStore } from "./chat.js";
+
+/** Older APIs lack GET /workspaces/:id/voice-presence — stop hammering after first 404. */
+let workspacePresenceUnsupported = false;
+
+function voiceChannelIds(): string[] {
+  return useChatStore
+    .getState()
+    .channels.filter((channel) => channel.kind === "VOICE" || channel.kind === "STAGE")
+    .map((channel) => channel.id);
+}
 
 interface VoiceState {
   session: VoiceSessionSnapshot;
@@ -198,14 +208,13 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
   },
 
   async refreshWorkspacePresence(workspaceId) {
+    if (workspacePresenceUnsupported) {
+      await get().refreshPresence(voiceChannelIds());
+      return;
+    }
     try {
       const { channels } = await api.getWorkspaceVoicePresence(workspaceId);
-      const knownVoiceIds = new Set(
-        useChatStore
-          .getState()
-          .channels.filter((channel) => channel.kind === "VOICE" || channel.kind === "STAGE")
-          .map((channel) => channel.id),
-      );
+      const knownVoiceIds = new Set(voiceChannelIds());
       set((state) => {
         const next = { ...state.presenceByChannel };
         for (const channelId of knownVoiceIds) {
@@ -218,7 +227,12 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
         }
         return { presenceByChannel: next, presenceStale: false };
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) {
+        workspacePresenceUnsupported = true;
+        await get().refreshPresence(voiceChannelIds());
+        return;
+      }
       // Keep last-known roster; channel join remains available.
       set({ presenceStale: true });
     }
@@ -228,7 +242,7 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
     const unique = [...new Set(channelIds)];
     if (unique.length === 0) return;
     const workspaceId = useChatStore.getState().activeWorkspaceId;
-    if (workspaceId && unique.length > 1) {
+    if (workspaceId && unique.length > 1 && !workspacePresenceUnsupported) {
       await get().refreshWorkspacePresence(workspaceId);
       return;
     }

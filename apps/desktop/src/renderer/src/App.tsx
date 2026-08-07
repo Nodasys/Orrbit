@@ -75,14 +75,9 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    void window.orrbit.recovery.get().then((recovery) => {
-      if (["home", "workspace", "settings", "dm"].includes(recovery.lastContext.activeView ?? "")) {
-        useUiStore.setState({
-          activeView: recovery.lastContext.activeView as "home" | "workspace" | "settings" | "dm",
-          activeSelection: recovery.lastContext.selection,
-        });
-      }
-    });
+    // Always land on Orrbit Home (dashboard) at cold start.
+    // Deep links still override afterward via the deepLinks subscription.
+    useUiStore.getState().selectHome();
     void hydrateMachine();
     void initialize().finally(() => setBootstrapped(true));
   }, [hydrateMachine, initialize]);

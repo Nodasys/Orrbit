@@ -54,7 +54,7 @@ interface UiState {
 }
 
 const initialState = {
-  activeView: "workspace" as AppView,
+  activeView: "home" as AppView,
   settingsSection: "account.myAccount",
   settingsMobilePane: "nav" as "nav" | "content",
   activeSelection: null as ActiveSelection | null,
