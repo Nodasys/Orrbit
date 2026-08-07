@@ -74,7 +74,8 @@ export function parseReleaseArgs(argv, currentVersion) {
       }
     } else if (argument === "--publish-all") {
       publishAll = true;
-    } else if (argument === "--no-github") {
+    } else if (argument === "--skip-github" || argument === "--no-github") {
+      // Prefer --skip-github: npm swallows unknown --no-* configs before they reach the script.
       noGithub = true;
     } else if (argument.startsWith("-")) {
       throw new Error(`Unknown option: ${argument}`);
@@ -89,6 +90,7 @@ export function parseReleaseArgs(argv, currentVersion) {
   if (!notes && positional.length > 0) notes = positional.join(" ");
   version ??= nextPatchVersion(currentVersion);
   if (!semverPattern.test(version)) throw new Error(`Invalid release version: ${version}`);
+  if (process.env.ORRBIT_RELEASE_SKIP_GITHUB === "1") noGithub = true;
   return {
     version,
     notes: notes?.trim() ?? `Orrbit ${version}`,
@@ -462,10 +464,11 @@ function printHelp() {
   npm run release:stable -- 0.2.0 "Release notes"
   npm run release:internal -- 0.2.0 "Internal release notes"
   npm run release:all -- 0.2.0 "Certificate-free release notes"
-  npm run release:stable -- --no-github 0.2.0 "VPS feed only"
+  npm run release:stable -- --skip-github 0.2.0 "VPS feed only"
 
 The version defaults to the next patch. Release notes are optional.
---no-github publishes the update feed and pushes the version commit without a Git tag or GitHub Release.`);
+--skip-github publishes the update feed and pushes the version commit without a Git tag or GitHub Release.
+ORRBIT_RELEASE_SKIP_GITHUB=1 has the same effect (safer through npm than --no-github).`);
 }
 
 export async function main(argv = process.argv.slice(2)) {

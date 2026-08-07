@@ -40,7 +40,7 @@ test("release defaults to the next patch and optional notes override the default
   });
   assert.equal(parseReleaseArgs(["--channel", "development"], "1.2.3").channel, "development");
   assert.equal(parseReleaseArgs(["--publish-all"], "1.2.3").publishAll, true);
-  assert.equal(parseReleaseArgs(["--no-github"], "1.2.3").noGithub, true);
+  assert.equal(parseReleaseArgs(["--skip-github"], "1.2.3").noGithub, true);
   assert.equal(parseReleaseArgs(["Fixes"], "1.2.3").notes, "Fixes");
   assert.equal(nextPatchVersion("0.9.9"), "0.9.10");
 });
