@@ -12,17 +12,17 @@ import {
 } from "@orrbit/shared";
 import { create } from "zustand";
 import { api } from "../lib/api.js";
+import {
+  isConversationListDto,
+  parseGroupMemberEventPayload,
+  userDisplayName,
+} from "../lib/dm-group-helpers.js";
 import { offlineAccountId } from "../lib/offline-account.js";
 import { type OutboxEvent, outbox } from "../lib/outbox.js";
 import { socketManager } from "../lib/socket.js";
 import { getUserFacingErrorMessage } from "../lib/user-facing-error.js";
 import { useAuthStore } from "./auth.js";
 import { mergeDmMessages, shouldIncrementDmUnread } from "./dm-realtime-core.js";
-import {
-  isConversationListDto,
-  parseGroupMemberEventPayload,
-  userDisplayName,
-} from "../lib/dm-group-helpers.js";
 import { useUiStore } from "./ui.js";
 
 export { dmConversationTitle } from "../lib/dm-group-helpers.js";
@@ -219,9 +219,7 @@ function offlineAccountScope(): string | null {
   return userId ? offlineAccountId(userId) : null;
 }
 
-function normalizeConversationListItem(
-  item: DmConversationListItemDTO,
-): DmConversationListItemDTO {
+function normalizeConversationListItem(item: DmConversationListItemDTO): DmConversationListItemDTO {
   return {
     ...item,
     memberPreviews: item.memberPreviews ?? [],
@@ -280,15 +278,6 @@ function normalizeDmMessage(message: DmMessageDTO): DmMessageDTO {
     thread: message.thread ?? null,
     forward: message.forward ?? null,
     revisionCount: message.revisionCount ?? 0,
-  };
-}
-
-function normalizeConversationListItem(
-  item: DmConversationListItemDTO,
-): DmConversationListItemDTO {
-  return {
-    ...item,
-    memberPreviews: item.memberPreviews ?? [],
   };
 }
 
