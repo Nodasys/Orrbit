@@ -3,8 +3,10 @@ import { useState } from "react";
 import { useVoiceStore } from "../../store/voice.js";
 import { Button } from "../ui/Button.js";
 import { Icon } from "../ui/Icons.js";
-import { AudioTrack, VideoTrack } from "./MediaTrack.js";
 import { ParticipantTile } from "./ParticipantTile.js";
+import { ScreenShareAvailableCard } from "./ScreenShareAvailableCard.js";
+import { ScreenShareViewer } from "./ScreenShareViewer.js";
+import { VideoTrack } from "./MediaTrack.js";
 
 export function VoiceChannelView({ channel }: { channel: ChannelDTO }) {
   const session = useVoiceStore((state) => state.session);
@@ -42,7 +44,11 @@ export function VoiceChannelView({ channel }: { channel: ChannelDTO }) {
 export function VoiceRoomContent({ title }: { title: string }) {
   const session = useVoiceStore((state) => state.session);
   const [pinnedUserId, setPinnedUserId] = useState<string | null>(null);
-  const screenShares = session.participants.filter((participant) => participant.screenTrack);
+  const availableShares = session.participants.filter(
+    (participant) => participant.screenShareAvailable,
+  );
+  const watching = availableShares.find((participant) => participant.screenShareViewing);
+  const notWatching = availableShares.filter((participant) => !participant.screenShareViewing);
   const pinned = session.participants.find((participant) => participant.userId === pinnedUserId);
 
   return (
@@ -62,25 +68,15 @@ export function VoiceRoomContent({ title }: { title: string }) {
         </span>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        {screenShares.length > 0 && (
-          <div className="mb-4 grid gap-3">
-            {screenShares.map((participant) => (
-              <button
-                key={`screen-${participant.userId}`}
-                type="button"
-                onClick={() => setPinnedUserId(participant.userId)}
-                onDoubleClick={(event) => void event.currentTarget.requestFullscreen()}
-                className="relative aspect-video overflow-hidden rounded-xl border border-brand/30 bg-black text-left"
-                aria-label={`Pin ${participant.displayName}'s screen share`}
-              >
-                <VideoTrack track={participant.screenTrack!} />
-                {!participant.local && participant.screenAudioTrack && (
-                  <AudioTrack track={participant.screenAudioTrack} />
-                )}
-                <span className="absolute bottom-2 left-2 rounded bg-black/65 px-2 py-1 text-[10px] text-white">
-                  {participant.displayName} · Screen
-                </span>
-              </button>
+        {watching && (
+          <div className="mb-4">
+            <ScreenShareViewer participant={watching} />
+          </div>
+        )}
+        {notWatching.length > 0 && (
+          <div className="mb-4 grid gap-2">
+            {notWatching.map((participant) => (
+              <ScreenShareAvailableCard key={`share-${participant.userId}`} participant={participant} />
             ))}
           </div>
         )}

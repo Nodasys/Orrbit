@@ -49,19 +49,48 @@ export function ParticipantTile({ participant }: { participant: VoiceParticipant
           </p>
           <p className="text-[10px] text-white/70">
             {participant.quality} · {participant.microphoneEnabled ? "microphone on" : "muted"}
+            {participant.screenShareAvailable ? " · sharing screen" : ""}
           </p>
         </div>
-        {!participant.local && (
-          <button
-            type="button"
-            aria-label={`Playback settings for ${participant.displayName}`}
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((open) => !open)}
-            className="rounded-md bg-black/40 p-1.5 hover:bg-black/70"
-          >
-            <Icon name={participant.mutedByMe ? "volumeMute" : "volume"} size={15} />
-          </button>
-        )}
+        <div className="flex items-center gap-1">
+          {!participant.local &&
+            participant.screenShareAvailable &&
+            !participant.screenShareViewing && (
+              <button
+                type="button"
+                className="rounded bg-brand px-2 py-1 text-[10px] font-semibold text-white"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  void useVoiceStore.getState().watchScreenShare(participant.userId);
+                }}
+              >
+                {participant.screenShareSubscribing ? "…" : "Watch"}
+              </button>
+            )}
+          {!participant.local && participant.screenShareViewing && (
+            <button
+              type="button"
+              className="rounded bg-white/15 px-2 py-1 text-[10px] font-semibold text-white"
+              onClick={(event) => {
+                event.stopPropagation();
+                void useVoiceStore.getState().stopWatchingScreenShare(participant.userId);
+              }}
+            >
+              Stop
+            </button>
+          )}
+          {!participant.local && (
+            <button
+              type="button"
+              aria-label={`Playback settings for ${participant.displayName}`}
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((open) => !open)}
+              className="rounded-md bg-black/40 p-1.5 hover:bg-black/70"
+            >
+              <Icon name={participant.mutedByMe ? "volumeMute" : "volume"} size={15} />
+            </button>
+          )}
+        </div>
       </div>
       {menuOpen && !participant.local && (
         <div className="absolute bottom-12 right-2 z-10 w-52 space-y-2 rounded-lg border border-border bg-bg-panel p-3 text-content shadow-xl">

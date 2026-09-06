@@ -58,6 +58,15 @@ applyAppIdentity();
 registerDeepLinkProtocol();
 prepareAppRecovery();
 
+// WGC StartCapture returns E_INVALIDARG (-2147024809) on some Windows setups;
+// DXGI Desktop Duplication is the reliable full-screen fallback.
+if (process.platform === "win32") {
+  app.commandLine.appendSwitch(
+    "disable-features",
+    "WebRtcAllowWgcScreenCapturer,WebRtcAllowWgcDesktopCapturer",
+  );
+}
+
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 let desktopIntegration: DesktopIntegration | null = null;
 let pendingDesktopAction = findDesktopLaunchAction(process.argv);

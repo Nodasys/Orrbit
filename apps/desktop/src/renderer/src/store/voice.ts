@@ -57,8 +57,17 @@ interface VoiceState {
   setDeafened: (deafened: boolean) => Promise<void>;
   setCamera: (enabled: boolean) => Promise<void>;
   setScreenShare: (enabled: boolean) => Promise<void>;
+  openScreenSharePicker: () => Promise<void>;
   selectDisplaySource: (id: string, shareAudio: boolean) => Promise<void>;
   cancelDisplaySourcePicker: () => void;
+  watchScreenShare: (userId: string) => Promise<void>;
+  stopWatchingScreenShare: (userId?: string) => Promise<void>;
+  setScreenStreamMuted: (userId: string, muted: boolean) => void;
+  setScreenStreamVolume: (userId: string, volume: number) => void;
+  setScreenViewerQuality: (
+    userId: string,
+    quality: import("../lib/screen-share.js").ScreenShareViewerQuality,
+  ) => void;
   setParticipantMuted: (userId: string, muted: boolean) => void;
   setParticipantVolume: (userId: string, volume: number) => void;
   clearError: () => void;
@@ -284,8 +293,16 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
   },
 
   async leave() {
+    await window.orrbit.media.clearDisplaySource().catch(() => undefined);
     await voiceSessionManager.disconnect();
-    set({ activeCall: null, error: null });
+    set({
+      activeCall: null,
+      error: null,
+      displaySourcePickerOpen: false,
+      displaySourcePickerLoading: false,
+      displaySourceSelecting: false,
+      displaySources: [],
+    });
   },
 
   async setMuted(muted) {
@@ -301,11 +318,16 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
   },
   async setScreenShare(enabled) {
     if (!enabled) {
-      await voiceSessionManager
-        .setScreenShare(false)
-        .catch((error) => set({ error: message(error) }));
+      await voiceSessionManager.stopScreenShare().catch((error) => set({ error: message(error) }));
       return;
     }
+    await get().openScreenSharePicker();
+  },
+
+  async openScreenSharePicker() {
+    if (get().displaySourcePickerOpen || get().displaySourceSelecting) return;
+    const phase = get().session.screenShare.phase;
+    if (phase === "starting" || phase === "stopping") return;
     set({ displaySourcePickerOpen: true, displaySourcePickerLoading: true, error: null });
     try {
       const displaySources = await window.orrbit.media.listDisplaySources();
@@ -322,27 +344,77 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
   },
 
   async selectDisplaySource(id, shareAudio) {
+    if (get().displaySourceSelecting) return;
+    const source = get().displaySources.find((entry) => entry.id === id);
+    if (!source) {
+      set({ error: "The selected window is no longer available." });
+      return;
+    }
+    const replacing = get().session.screenShareEnabled;
     set({ displaySourceSelecting: true, error: null });
     try {
       await window.orrbit.media.selectDisplaySource(id, shareAudio);
-      await voiceSessionManager.setScreenShare(true, shareAudio);
+      const payload = {
+        sourceId: source.id,
+        sourceKind: source.kind,
+        sourceName: source.name,
+        shareAudio,
+      };
+      if (replacing) {
+        await voiceSessionManager.switchScreenShare(payload);
+      } else {
+        await voiceSessionManager.startScreenShare(payload);
+      }
       set({
         displaySourcePickerOpen: false,
         displaySourceSelecting: false,
         displaySources: [],
       });
     } catch (error) {
-      set({ displaySourceSelecting: false, error: message(error) });
+      await window.orrbit.media.clearDisplaySource().catch(() => undefined);
+      // Keep the picker closed; an active share survives failed switches.
+      set({
+        displaySourceSelecting: false,
+        displaySourcePickerOpen: false,
+        displaySources: [],
+        error: message(error),
+      });
     }
   },
 
   cancelDisplaySourcePicker() {
+    if (get().displaySourceSelecting) return;
+    void window.orrbit.media.clearDisplaySource().catch(() => undefined);
     set({
       displaySourcePickerOpen: false,
       displaySourcePickerLoading: false,
       displaySourceSelecting: false,
       displaySources: [],
     });
+  },
+
+  async watchScreenShare(userId) {
+    await voiceSessionManager
+      .watchScreenShare(userId)
+      .catch((error) => set({ error: message(error) }));
+  },
+
+  async stopWatchingScreenShare(userId) {
+    await voiceSessionManager
+      .stopWatchingScreenShare(userId)
+      .catch((error) => set({ error: message(error) }));
+  },
+
+  setScreenStreamMuted(userId, muted) {
+    voiceSessionManager.setScreenStreamMuted(userId, muted);
+  },
+
+  setScreenStreamVolume(userId, volume) {
+    voiceSessionManager.setScreenStreamVolume(userId, volume);
+  },
+
+  setScreenViewerQuality(userId, quality) {
+    voiceSessionManager.setScreenViewerQuality(userId, quality);
   },
 
   setParticipantMuted(userId, muted) {

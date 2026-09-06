@@ -4,16 +4,27 @@ import {
   ConnectionQuality,
   type LocalAudioTrack,
   type LocalParticipant,
+  type LocalTrack,
   type Participant,
   type RemoteAudioTrack,
+  type RemoteParticipant,
+  type RemoteTrackPublication,
   Room,
   RoomEvent,
   ScreenSharePresets,
   Track,
   VideoPresets,
+  VideoQuality,
 } from "livekit-client";
 import type { MachineSettings } from "../../../preload/bridge-types.js";
 import { api } from "./api.js";
+import {
+  categorizeScreenShareError,
+  idleScreenSharePublishState,
+  type ScreenSharePublishState,
+  type ScreenShareSourceKind,
+  type ScreenShareViewerQuality,
+} from "./screen-share.js";
 import { socketManager } from "./socket.js";
 import { VoiceAudioProcessor } from "./voice-audio-processor.js";
 
@@ -39,9 +50,19 @@ export interface VoiceParticipantView {
   quality: "unknown" | "poor" | "good" | "excellent";
   microphoneEnabled: boolean;
   cameraEnabled: boolean;
+  /** True when this participant is publishing a screen share (availability, not viewing). */
+  screenShareAvailable: boolean;
+  screenShareAudioAvailable: boolean;
+  /** True when the local user is watching this participant's screen (or local preview). */
+  screenShareViewing: boolean;
+  screenShareSubscribing: boolean;
+  /** @deprecated Prefer screenShareAvailable — kept for local publisher control UI. */
   screenShareEnabled: boolean;
   mutedByMe: boolean;
   volume: number;
+  screenStreamVolume: number;
+  screenStreamMuted: boolean;
+  viewerQuality: ScreenShareViewerQuality;
   audioTrack: AttachableMediaTrack | null;
   cameraTrack: AttachableMediaTrack | null;
   screenTrack: AttachableMediaTrack | null;
@@ -58,9 +79,12 @@ export interface VoiceSessionSnapshot {
   selfDeafened: boolean;
   cameraEnabled: boolean;
   screenShareEnabled: boolean;
+  screenShare: ScreenSharePublishState;
   serverMuted: boolean;
   serverDeafened: boolean;
   canModerate: boolean;
+  /** Participant identity whose screen is focused/watched locally (one at a time). */
+  watchingScreenUserId: string | null;
   participants: VoiceParticipantView[];
   error: string | null;
 }
@@ -84,9 +108,11 @@ const initialSnapshot: VoiceSessionSnapshot = {
   selfDeafened: false,
   cameraEnabled: false,
   screenShareEnabled: false,
+  screenShare: idleScreenSharePublishState(),
   serverMuted: false,
   serverDeafened: false,
   canModerate: false,
+  watchingScreenUserId: null,
   participants: [],
   error: null,
 };
@@ -99,12 +125,21 @@ class VoiceSessionManager {
   private previousMuteBeforeDeafen = true;
   private localVolumes = new Map<string, number>();
   private locallyMuted = new Set<string>();
+  private screenStreamVolumes = new Map<string, number>();
+  private screenStreamMuted = new Set<string>();
+  private viewerQuality = new Map<string, ScreenShareViewerQuality>();
+  private watchingUserId: string | null = null;
+  private preferredWatchUserId: string | null = null;
+  private subscribingUserIds = new Set<string>();
   private stateTimer: number | null = null;
   private heartbeatTimer: number | null = null;
   private releaseTimer: number | null = null;
   private pttCleanup: (() => void) | null = null;
   private audioProcessor: VoiceAudioProcessor | null = null;
   private connectGeneration = 0;
+  private screenGeneration = 0;
+  private screenOp: Promise<void> | null = null;
+  private screenTrackCleanups: Array<() => void> = [];
   private reconnectHistory: string[] = [];
   private mediaSummary: VoiceMediaSummary = emptyMediaSummary();
   private mediaStatsCollectedAt: string | null = null;
@@ -144,6 +179,8 @@ class VoiceSessionManager {
       packetLossPercent: this.mediaSummary.packetLossPercent,
       connectionQuality: room ? qualityName(room.localParticipant.connectionQuality) : "unknown",
       participantCount: this.snapshot.participants.length,
+      screenShare: this.snapshot.screenShare,
+      watchingScreenUserId: this.watchingUserId,
       devices: {
         microphone: this.settings?.inputDeviceId ? "selected" : "default",
         speaker: this.settings?.outputDeviceId ? "selected" : "default",
@@ -164,6 +201,9 @@ class VoiceSessionManager {
     this.reconnectHistory = [];
     this.mediaSummary = emptyMediaSummary();
     this.mediaStatsCollectedAt = null;
+    this.watchingUserId = null;
+    this.preferredWatchUserId = null;
+    this.subscribingUserIds.clear();
     this.settings = await window.orrbit.settings.get();
     this.patch({
       ...initialSnapshot,
@@ -197,11 +237,13 @@ class VoiceSessionManager {
     this.room = room;
     this.bindRoom(room);
     try {
-      await room.connect(join.serverUrl, join.token, { autoSubscribe: true, maxRetries: 3 });
+      // Selective subscription: mic/camera auto; screen share opt-in via watchScreenShare.
+      await room.connect(join.serverUrl, join.token, { autoSubscribe: false, maxRetries: 3 });
       if (generation !== this.connectGeneration || this.room !== room) {
         await room.disconnect(true);
         return;
       }
+      this.subscribeExistingRemoteTracks(room);
       if (this.settings.outputDeviceId) {
         await room
           .switchActiveDevice("audiooutput", this.settings.outputDeviceId)
@@ -230,14 +272,20 @@ class VoiceSessionManager {
 
   async disconnect(notifyApi = true): Promise<void> {
     this.connectGeneration += 1;
+    this.screenGeneration += 1;
     const room = this.room;
     const callId = this.snapshot.callId;
     this.room = null;
+    this.clearScreenTrackListeners();
+    this.watchingUserId = null;
+    this.preferredWatchUserId = null;
+    this.subscribingUserIds.clear();
     this.clearTimers();
     this.pttCleanup?.();
     this.pttCleanup = null;
     await this.audioProcessor?.destroy().catch(() => undefined);
     this.audioProcessor = null;
+    await window.orrbit.media.clearDisplaySource().catch(() => undefined);
     if (room) await room.disconnect(true).catch(() => undefined);
     if (notifyApi && callId) await api.leaveVoiceCall(callId).catch(() => undefined);
     await window.orrbit.updates?.setContext({ inCall: false });
@@ -287,21 +335,126 @@ class VoiceSessionManager {
     this.refreshParticipants();
   }
 
+  /**
+   * Canonical screen-share start. Pending Electron source must already be armed via IPC.
+   * Single-flight: concurrent starts share one operation; stop bumps generation to cancel.
+   */
+  async startScreenShare(input: {
+    sourceId: string;
+    sourceKind: ScreenShareSourceKind;
+    sourceName: string;
+    shareAudio: boolean;
+  }): Promise<void> {
+    if (!this.room) throw new Error("Screen sharing couldn't start.");
+    if (this.room.localParticipant.getTrackPublication(Track.Source.ScreenShare)) {
+      return this.switchScreenShare(input);
+    }
+    if (this.screenOp) return this.screenOp;
+    const generation = ++this.screenGeneration;
+    this.screenOp = this.runStartScreenShare(generation, input).finally(() => {
+      if (this.screenGeneration === generation) this.screenOp = null;
+    });
+    return this.screenOp;
+  }
+
+  /**
+   * Replace the published screen source without tearing down the voice session.
+   * Captures the new stream first; only then unpublishes the old tracks.
+   * If capture fails, the existing share keeps running.
+   */
+  async switchScreenShare(input: {
+    sourceId: string;
+    sourceKind: ScreenShareSourceKind;
+    sourceName: string;
+    shareAudio: boolean;
+  }): Promise<void> {
+    if (!this.room) throw new Error("Screen sharing couldn't start.");
+    if (!this.room.localParticipant.getTrackPublication(Track.Source.ScreenShare)) {
+      return this.startScreenShare(input);
+    }
+    if (this.screenOp) return this.screenOp;
+    const generation = ++this.screenGeneration;
+    this.screenOp = this.runSwitchScreenShare(generation, input).finally(() => {
+      if (this.screenGeneration === generation) this.screenOp = null;
+    });
+    return this.screenOp;
+  }
+
+  /** Canonical screen-share stop — local publisher only. */
+  async stopScreenShare(): Promise<void> {
+    const generation = ++this.screenGeneration;
+    const prior = this.screenOp;
+    this.screenOp = this.runStopScreenShare(generation, prior).finally(() => {
+      if (this.screenGeneration === generation) this.screenOp = null;
+    });
+    return this.screenOp;
+  }
+
+  /** @deprecated Prefer startScreenShare / stopScreenShare. */
   async setScreenShare(enabled: boolean, shareAudio = false): Promise<void> {
+    if (!enabled) {
+      await this.stopScreenShare();
+      return;
+    }
+    await this.startScreenShare({
+      sourceId: this.snapshot.screenShare.sourceId ?? "unknown",
+      sourceKind: this.snapshot.screenShare.sourceKind ?? "screen",
+      sourceName: this.snapshot.screenShare.sourceName ?? "Screen",
+      shareAudio,
+    });
+  }
+
+  async watchScreenShare(userId: string): Promise<void> {
     if (!this.room) return;
-    const preset = screenResolution(this.settings?.screenShareQuality ?? "text");
-    await this.room.localParticipant.setScreenShareEnabled(
-      enabled,
-      enabled
-        ? {
-            audio: shareAudio,
-            contentHint: this.settings?.screenShareQuality === "smooth" ? "motion" : "text",
-            resolution: preset.resolution,
-          }
-        : undefined,
-      { screenShareEncoding: preset.encoding },
-    );
-    this.patch({ screenShareEnabled: enabled });
+    if (this.watchingUserId && this.watchingUserId !== userId) {
+      await this.stopWatchingScreenShare(this.watchingUserId);
+    }
+    this.preferredWatchUserId = userId;
+    this.subscribingUserIds.add(userId);
+    this.refreshParticipants();
+    try {
+      await this.setScreenSubscriptions(userId, true);
+      this.watchingUserId = userId;
+      this.subscribingUserIds.delete(userId);
+      this.patch({ watchingScreenUserId: userId });
+      this.refreshParticipants();
+    } catch (error) {
+      this.subscribingUserIds.delete(userId);
+      this.preferredWatchUserId = this.watchingUserId;
+      this.refreshParticipants();
+      throw new Error("We couldn't load this stream. Try again.");
+    }
+  }
+
+  async stopWatchingScreenShare(userId?: string): Promise<void> {
+    const target = userId ?? this.watchingUserId;
+    if (!target) return;
+    if (this.preferredWatchUserId === target) this.preferredWatchUserId = null;
+    this.subscribingUserIds.delete(target);
+    await this.setScreenSubscriptions(target, false);
+    if (this.watchingUserId === target) {
+      this.watchingUserId = null;
+      this.patch({ watchingScreenUserId: null });
+    }
+    this.refreshParticipants();
+  }
+
+  setScreenStreamMuted(userId: string, muted: boolean): void {
+    if (muted) this.screenStreamMuted.add(userId);
+    else this.screenStreamMuted.delete(userId);
+    this.applyRemoteAudioPreferences();
+    this.refreshParticipants();
+  }
+
+  setScreenStreamVolume(userId: string, volume: number): void {
+    this.screenStreamVolumes.set(userId, Math.max(0, Math.min(1, volume)));
+    this.applyRemoteAudioPreferences();
+    this.refreshParticipants();
+  }
+
+  setScreenViewerQuality(userId: string, quality: ScreenShareViewerQuality): void {
+    this.viewerQuality.set(userId, quality);
+    this.applyViewerQuality(userId);
     this.refreshParticipants();
   }
 
@@ -356,7 +509,7 @@ class VoiceSessionManager {
     if (input.state.serverMuted) await this.setMuted(true);
     if (!input.state.videoAllowed && this.snapshot.cameraEnabled) await this.setCamera(false);
     if (!input.state.screenShareAllowed && this.snapshot.screenShareEnabled) {
-      await this.setScreenShare(false);
+      await this.stopScreenShare();
     }
     this.applyRemoteAudioPreferences();
   }
@@ -377,6 +530,287 @@ class VoiceSessionManager {
     this.refreshParticipants();
   }
 
+  private async runStartScreenShare(
+    generation: number,
+    input: {
+      sourceId: string;
+      sourceKind: ScreenShareSourceKind;
+      sourceName: string;
+      shareAudio: boolean;
+    },
+  ): Promise<void> {
+    const room = this.room;
+    if (!room) throw new Error("Screen sharing couldn't start.");
+    this.patchScreenShare({
+      phase: "starting",
+      sourceId: input.sourceId,
+      sourceKind: input.sourceKind,
+      sourceName: input.sourceName,
+      audioRequested: input.shareAudio,
+      audioAvailable: false,
+      audioUnavailableNotice: null,
+      error: null,
+      errorCategory: null,
+    });
+    try {
+      const audioPublished = await this.publishScreenTracks(
+        room,
+        input.shareAudio,
+        input.sourceId,
+        generation,
+      );
+      if (generation !== this.screenGeneration || this.room !== room) {
+        await room.localParticipant.setScreenShareEnabled(false).catch(() => undefined);
+        return;
+      }
+      this.patchScreenShare({
+        phase: "publishing",
+        audioAvailable: audioPublished,
+        audioUnavailableNotice:
+          input.shareAudio && !audioPublished
+            ? "Screen audio isn't available for this source."
+            : null,
+      });
+      this.patch({ screenShareEnabled: true, error: null });
+      this.refreshParticipants();
+    } catch (error) {
+      if (generation !== this.screenGeneration) return;
+      await room.localParticipant.setScreenShareEnabled(false).catch(() => undefined);
+      await window.orrbit.media.clearDisplaySource().catch(() => undefined);
+      const categorized = categorizeScreenShareError(error);
+      this.patchScreenShare({
+        ...idleScreenSharePublishState(),
+        phase: "failed",
+        error: categorized.message,
+        errorCategory: categorized.category,
+      });
+      this.patch({ screenShareEnabled: false, error: categorized.message });
+      this.refreshParticipants();
+      throw new Error(categorized.message);
+    }
+  }
+
+  private async runSwitchScreenShare(
+    generation: number,
+    input: {
+      sourceId: string;
+      sourceKind: ScreenShareSourceKind;
+      sourceName: string;
+      shareAudio: boolean;
+    },
+  ): Promise<void> {
+    const room = this.room;
+    if (!room) throw new Error("Screen sharing couldn't start.");
+    const previous = { ...this.snapshot.screenShare };
+    this.patchScreenShare({
+      phase: "starting",
+      error: null,
+      errorCategory: null,
+    });
+    let created: LocalTrack[] | null = null;
+    try {
+      const captured = await this.createScreenCaptureTracks(
+        room,
+        input.shareAudio,
+        input.sourceId,
+        generation,
+      );
+      created = captured.tracks;
+      if (generation !== this.screenGeneration || this.room !== room) {
+        for (const track of created) track.stop();
+        return;
+      }
+      // Old share stays live until capture succeeds — then replace publications.
+      await this.unpublishLocalScreenTracks(room);
+      const audioPublished = await this.publishCreatedScreenTracks(
+        room,
+        created,
+        generation,
+        captured.audioOk,
+      );
+      created = null;
+      if (generation !== this.screenGeneration || this.room !== room) {
+        await room.localParticipant.setScreenShareEnabled(false).catch(() => undefined);
+        return;
+      }
+      this.patchScreenShare({
+        phase: "publishing",
+        sourceId: input.sourceId,
+        sourceKind: input.sourceKind,
+        sourceName: input.sourceName,
+        audioRequested: input.shareAudio,
+        audioAvailable: audioPublished,
+        audioUnavailableNotice:
+          input.shareAudio && !audioPublished
+            ? "Screen audio isn't available for this source."
+            : null,
+        error: null,
+        errorCategory: null,
+      });
+      this.patch({ screenShareEnabled: true, error: null });
+      this.refreshParticipants();
+    } catch (error) {
+      if (created) {
+        for (const track of created) track.stop();
+      }
+      await window.orrbit.media.clearDisplaySource().catch(() => undefined);
+      if (generation !== this.screenGeneration) return;
+      const stillSharing = Boolean(
+        room.localParticipant.getTrackPublication(Track.Source.ScreenShare),
+      );
+      const categorized = categorizeScreenShareError(error);
+      if (stillSharing) {
+        // Capture failed before replace — keep the live share and surface a friendly error.
+        this.patchScreenShare({
+          ...previous,
+          phase: "publishing",
+          error: null,
+          errorCategory: null,
+        });
+        this.patch({ screenShareEnabled: true, error: categorized.message });
+        this.refreshParticipants();
+        throw new Error(categorized.message);
+      }
+      this.patchScreenShare({
+        ...idleScreenSharePublishState(),
+        phase: "failed",
+        error: categorized.message,
+        errorCategory: categorized.category,
+      });
+      this.patch({ screenShareEnabled: false, error: categorized.message });
+      this.refreshParticipants();
+      throw new Error(categorized.message);
+    }
+  }
+
+  private async publishScreenTracks(
+    room: Room,
+    shareAudio: boolean,
+    sourceId: string,
+    generation: number,
+  ): Promise<boolean> {
+    const captured = await this.createScreenCaptureTracks(
+      room,
+      shareAudio,
+      sourceId,
+      generation,
+    );
+    return this.publishCreatedScreenTracks(room, captured.tracks, generation, captured.audioOk);
+  }
+
+  private async createScreenCaptureTracks(
+    room: Room,
+    shareAudio: boolean,
+    sourceId: string,
+    generation: number,
+  ): Promise<{ tracks: LocalTrack[]; audioOk: boolean }> {
+    const preset = screenResolution(this.settings?.screenShareQuality ?? "text");
+    const contentHint =
+      this.settings?.screenShareQuality === "smooth" ? ("motion" as const) : ("text" as const);
+
+    let tracks: LocalTrack[];
+    let audioOk = false;
+    try {
+      tracks = await room.localParticipant.createScreenTracks({
+        audio: shareAudio,
+        contentHint,
+        resolution: preset.resolution,
+      });
+      audioOk = tracks.some((track) => track.kind === Track.Kind.Audio);
+    } catch (error) {
+      if (!shareAudio) throw error;
+      // Audio must not cancel video — re-arm pending without loopback and retry video-only.
+      await window.orrbit.media.selectDisplaySource(sourceId, false);
+      if (generation !== this.screenGeneration) throw new Error("cancelled");
+      tracks = await room.localParticipant.createScreenTracks({
+        audio: false,
+        contentHint,
+        resolution: preset.resolution,
+      });
+      audioOk = false;
+    }
+
+    if (generation !== this.screenGeneration) {
+      for (const track of tracks) track.stop();
+      throw new Error("cancelled");
+    }
+    return { tracks, audioOk };
+  }
+
+  private async publishCreatedScreenTracks(
+    room: Room,
+    tracks: LocalTrack[],
+    generation: number,
+    audioOk: boolean,
+  ): Promise<boolean> {
+    const preset = screenResolution(this.settings?.screenShareQuality ?? "text");
+    const publishOptions = {
+      screenShareEncoding: preset.encoding,
+      simulcast: true,
+      videoCodec: "vp8" as const,
+    };
+    this.clearScreenTrackListeners();
+    for (const track of tracks) {
+      await room.localParticipant.publishTrack(track, publishOptions);
+      const media = track.mediaStreamTrack;
+      const onEnded = () => {
+        if (this.screenGeneration !== generation) return;
+        void this.handleLocalScreenEnded();
+      };
+      media.addEventListener("ended", onEnded);
+      this.screenTrackCleanups.push(() => media.removeEventListener("ended", onEnded));
+    }
+    return audioOk;
+  }
+
+  private async unpublishLocalScreenTracks(room: Room): Promise<void> {
+    this.clearScreenTrackListeners();
+    const publications = [...room.localParticipant.trackPublications.values()].filter(
+      (publication) =>
+        publication.source === Track.Source.ScreenShare ||
+        publication.source === Track.Source.ScreenShareAudio,
+    );
+    for (const publication of publications) {
+      const track = publication.track;
+      if (!track) continue;
+      await room.localParticipant.unpublishTrack(track, true);
+    }
+  }
+
+  private async runStopScreenShare(generation: number, prior: Promise<void> | null): Promise<void> {
+    this.patchScreenShare({ phase: "stopping", error: null, errorCategory: null });
+    await prior?.catch(() => undefined);
+    this.clearScreenTrackListeners();
+    await window.orrbit.media.clearDisplaySource().catch(() => undefined);
+    const room = this.room;
+    if (room) {
+      await room.localParticipant.setScreenShareEnabled(false).catch(() => undefined);
+    }
+    if (generation !== this.screenGeneration) return;
+    this.patchScreenShare(idleScreenSharePublishState());
+    this.patch({ screenShareEnabled: false });
+    this.refreshParticipants();
+  }
+
+  private async handleLocalScreenEnded(): Promise<void> {
+    const generation = ++this.screenGeneration;
+    this.clearScreenTrackListeners();
+    await window.orrbit.media.clearDisplaySource().catch(() => undefined);
+    if (this.room) {
+      await this.room.localParticipant.setScreenShareEnabled(false).catch(() => undefined);
+    }
+    if (generation !== this.screenGeneration) return;
+    this.screenOp = null;
+    this.patchScreenShare({
+      ...idleScreenSharePublishState(),
+      phase: "idle",
+      error: "Screen sharing stopped.",
+      errorCategory: "cancelled",
+    });
+    this.patch({ screenShareEnabled: false, error: "Screen sharing stopped." });
+    this.refreshParticipants();
+  }
+
   private bindRoom(room: Room): void {
     const refresh = () => this.refreshParticipants();
     for (const event of [
@@ -384,8 +818,6 @@ class VoiceSessionManager {
       RoomEvent.ParticipantDisconnected,
       RoomEvent.TrackSubscribed,
       RoomEvent.TrackUnsubscribed,
-      RoomEvent.TrackPublished,
-      RoomEvent.TrackUnpublished,
       RoomEvent.TrackMuted,
       RoomEvent.TrackUnmuted,
       RoomEvent.LocalTrackPublished,
@@ -396,35 +828,213 @@ class VoiceSessionManager {
     ]) {
       room.on(event, refresh);
     }
+
+    room.on(RoomEvent.TrackPublished, (publication, participant) => {
+      if (!participant.isLocal) {
+        this.applySubscriptionPolicy(publication as RemoteTrackPublication, participant.identity);
+      }
+      this.refreshParticipants();
+      if (
+        this.preferredWatchUserId === participant.identity &&
+        isScreenSource(publication.source) &&
+        this.watchingUserId !== participant.identity
+      ) {
+        void this.watchScreenShare(participant.identity).catch(() => undefined);
+      }
+    });
+
+    room.on(RoomEvent.TrackUnpublished, (publication, participant) => {
+      if (
+        publication.source === Track.Source.ScreenShare &&
+        this.watchingUserId === participant.identity
+      ) {
+        this.watchingUserId = null;
+        this.preferredWatchUserId = null;
+        this.subscribingUserIds.delete(participant.identity);
+        this.patch({ watchingScreenUserId: null });
+      }
+      this.refreshParticipants();
+    });
+
+    room.on(RoomEvent.ParticipantConnected, (participant) => {
+      for (const publication of participant.trackPublications.values()) {
+        this.applySubscriptionPolicy(publication, participant.identity);
+      }
+      this.refreshParticipants();
+    });
+
+    room.on(RoomEvent.ParticipantDisconnected, (participant) => {
+      if (this.watchingUserId === participant.identity) {
+        this.watchingUserId = null;
+        this.preferredWatchUserId = null;
+        this.subscribingUserIds.delete(participant.identity);
+        this.patch({ watchingScreenUserId: null });
+      }
+      this.refreshParticipants();
+    });
+
     room.on(RoomEvent.Reconnecting, () => {
       this.reconnectHistory = [...this.reconnectHistory.slice(-9), new Date().toISOString()];
       this.patch({ state: "reconnecting" });
     });
     room.on(RoomEvent.Reconnected, () => {
+      this.subscribeExistingRemoteTracks(room);
+      if (this.preferredWatchUserId) {
+        const stillSharing = [...room.remoteParticipants.values()].some(
+          (participant) =>
+            participant.identity === this.preferredWatchUserId &&
+            Boolean(participant.getTrackPublication(Track.Source.ScreenShare)),
+        );
+        if (stillSharing) {
+          void this.watchScreenShare(this.preferredWatchUserId).catch(() => {
+            this.preferredWatchUserId = null;
+            this.watchingUserId = null;
+            this.patch({ watchingScreenUserId: null });
+            this.refreshParticipants();
+          });
+        } else {
+          this.preferredWatchUserId = null;
+          this.watchingUserId = null;
+          this.patch({ watchingScreenUserId: null });
+        }
+      }
+      // Reconcile local publisher flag with actual publications.
+      const stillPublishing = Boolean(
+        room.localParticipant.getTrackPublication(Track.Source.ScreenShare),
+      );
+      if (!stillPublishing && this.snapshot.screenShareEnabled) {
+        this.clearScreenTrackListeners();
+        this.patchScreenShare(idleScreenSharePublishState());
+        this.patch({ screenShareEnabled: false });
+      }
       this.patch({ state: "connected", error: null });
       this.refreshParticipants();
     });
     room.on(RoomEvent.Disconnected, () => {
       if (this.room !== room) return;
       this.room = null;
+      this.clearScreenTrackListeners();
       this.clearTimers();
       this.pttCleanup?.();
       this.pttCleanup = null;
-      this.patch({ state: "disconnected", participants: [] });
+      this.watchingUserId = null;
+      this.preferredWatchUserId = null;
+      this.patch({
+        state: "disconnected",
+        participants: [],
+        watchingScreenUserId: null,
+        screenShare: idleScreenSharePublishState(),
+        screenShareEnabled: false,
+      });
       void window.orrbit.updates?.setContext({ inCall: false });
     });
+  }
+
+  private subscribeExistingRemoteTracks(room: Room): void {
+    for (const participant of room.remoteParticipants.values()) {
+      for (const publication of participant.trackPublications.values()) {
+        this.applySubscriptionPolicy(publication, participant.identity);
+      }
+    }
+  }
+
+  private applySubscriptionPolicy(
+    publication: RemoteTrackPublication,
+    participantIdentity: string,
+  ): void {
+    if (isScreenSource(publication.source)) {
+      const shouldWatch =
+        this.watchingUserId === participantIdentity ||
+        this.preferredWatchUserId === participantIdentity;
+      publication.setSubscribed(Boolean(shouldWatch));
+      return;
+    }
+    if (!publication.isSubscribed) publication.setSubscribed(true);
+  }
+
+  private findRemoteParticipant(userId: string): RemoteParticipant | undefined {
+    const room = this.room;
+    if (!room) return undefined;
+    return [...room.remoteParticipants.values()].find(
+      (participant) => participant.identity === userId,
+    );
+  }
+
+  private async setScreenSubscriptions(userId: string, subscribed: boolean): Promise<void> {
+    if (this.room?.localParticipant.identity === userId) return;
+    const participant = this.findRemoteParticipant(userId);
+    if (!participant) {
+      if (!subscribed) return;
+      throw new Error("missing_participant");
+    }
+    const video = participant.getTrackPublication(Track.Source.ScreenShare) as
+      | RemoteTrackPublication
+      | undefined;
+    const audio = participant.getTrackPublication(Track.Source.ScreenShareAudio) as
+      | RemoteTrackPublication
+      | undefined;
+    if (subscribed && !video) throw new Error("missing_screen");
+    video?.setSubscribed(subscribed);
+    audio?.setSubscribed(subscribed);
+    if (subscribed) this.applyViewerQuality(userId);
+    if (subscribed) {
+      await waitFor(
+        () => Boolean(video?.track),
+        4_000,
+        "We couldn't load this stream. Try again.",
+      );
+    }
+  }
+
+  private applyViewerQuality(userId: string): void {
+    const participant = this.findRemoteParticipant(userId);
+    const publication = participant?.getTrackPublication(Track.Source.ScreenShare) as
+      | RemoteTrackPublication
+      | undefined;
+    if (!publication) return;
+    const quality = this.viewerQuality.get(userId) ?? "auto";
+    if (quality === "auto") {
+      publication.setVideoQuality(VideoQuality.HIGH);
+      return;
+    }
+    publication.setVideoQuality(
+      quality === "high"
+        ? VideoQuality.HIGH
+        : quality === "medium"
+          ? VideoQuality.MEDIUM
+          : VideoQuality.LOW,
+    );
   }
 
   private refreshParticipants(): void {
     const room = this.room;
     if (!room) return;
+    const localScreen = Boolean(
+      room.localParticipant.getTrackPublication(Track.Source.ScreenShare),
+    );
+    const localScreenAudio = Boolean(
+      room.localParticipant.getTrackPublication(Track.Source.ScreenShareAudio),
+    );
     const participants = [room.localParticipant, ...room.remoteParticipants.values()].map((item) =>
       this.participantView(item),
     );
     this.snapshot = {
       ...this.snapshot,
       cameraEnabled: room.localParticipant.isCameraEnabled,
-      screenShareEnabled: room.localParticipant.isScreenShareEnabled,
+      screenShareEnabled: localScreen,
+      screenShare: {
+        ...this.snapshot.screenShare,
+        phase: localScreen
+          ? "publishing"
+          : this.snapshot.screenShare.phase === "starting" ||
+              this.snapshot.screenShare.phase === "stopping"
+            ? this.snapshot.screenShare.phase
+            : this.snapshot.screenShare.phase === "failed"
+              ? "failed"
+              : "idle",
+        audioAvailable: localScreen ? localScreenAudio : false,
+      },
+      watchingScreenUserId: this.watchingUserId,
       participants,
     };
     this.applyRemoteAudioPreferences();
@@ -434,10 +1044,17 @@ class VoiceSessionManager {
 
   private participantView(participant: Participant): VoiceParticipantView {
     this.loadPlayback(participant.identity);
-    const audio = participant.getTrackPublication(Track.Source.Microphone)?.track;
-    const camera = participant.getTrackPublication(Track.Source.Camera)?.track;
-    const screen = participant.getTrackPublication(Track.Source.ScreenShare)?.track;
-    const screenAudio = participant.getTrackPublication(Track.Source.ScreenShareAudio)?.track;
+    const audioPub = participant.getTrackPublication(Track.Source.Microphone);
+    const cameraPub = participant.getTrackPublication(Track.Source.Camera);
+    const screenPub = participant.getTrackPublication(Track.Source.ScreenShare);
+    const screenAudioPub = participant.getTrackPublication(Track.Source.ScreenShareAudio);
+    const screenShareAvailable = Boolean(screenPub);
+    const screenShareAudioAvailable = Boolean(screenAudioPub);
+    const screenShareViewing = participant.isLocal
+      ? screenShareAvailable
+      : this.watchingUserId === participant.identity;
+    const screenShareSubscribing =
+      !participant.isLocal && this.subscribingUserIds.has(participant.identity);
     return {
       userId: participant.identity,
       displayName: participant.name || participant.identity,
@@ -447,32 +1064,56 @@ class VoiceSessionManager {
       quality: qualityName(participant.connectionQuality),
       microphoneEnabled: participant.isMicrophoneEnabled,
       cameraEnabled: participant.isCameraEnabled,
-      screenShareEnabled: participant.isScreenShareEnabled,
+      screenShareAvailable,
+      screenShareAudioAvailable,
+      screenShareViewing,
+      screenShareSubscribing,
+      screenShareEnabled: screenShareAvailable,
       mutedByMe: this.locallyMuted.has(participant.identity),
       volume: this.localVolumes.get(participant.identity) ?? 1,
-      audioTrack: (audio as AttachableMediaTrack | undefined) ?? null,
-      cameraTrack: (camera as AttachableMediaTrack | undefined) ?? null,
-      screenTrack: (screen as AttachableMediaTrack | undefined) ?? null,
-      screenAudioTrack: (screenAudio as AttachableMediaTrack | undefined) ?? null,
+      screenStreamVolume: this.screenStreamVolumes.get(participant.identity) ?? 1,
+      screenStreamMuted: this.screenStreamMuted.has(participant.identity),
+      viewerQuality: this.viewerQuality.get(participant.identity) ?? "auto",
+      audioTrack: (audioPub?.track as AttachableMediaTrack | undefined) ?? null,
+      cameraTrack: (cameraPub?.track as AttachableMediaTrack | undefined) ?? null,
+      screenTrack:
+        screenShareViewing || screenShareSubscribing
+          ? ((screenPub?.track as AttachableMediaTrack | undefined) ?? null)
+          : null,
+      screenAudioTrack:
+        screenShareViewing
+          ? ((screenAudioPub?.track as AttachableMediaTrack | undefined) ?? null)
+          : null,
     };
   }
 
   private applyRemoteAudioPreferences(): void {
     if (!this.room) return;
     for (const participant of this.room.remoteParticipants.values()) {
-      const muted = shouldSuppressRemoteAudio(
+      const micMuted = shouldSuppressRemoteAudio(
         this.snapshot.selfDeafened,
         this.snapshot.serverDeafened,
         this.locallyMuted.has(participant.identity),
       );
-      const volume =
+      const micVolume =
         (this.localVolumes.get(participant.identity) ?? 1) * (this.settings?.outputVolume ?? 1);
-      for (const source of [Track.Source.Microphone, Track.Source.ScreenShareAudio]) {
-        const track = participant.getTrackPublication(source)?.track as
-          | RemoteAudioTrack
-          | undefined;
-        track?.setVolume(muted ? 0 : Math.max(0, Math.min(1, volume)));
-      }
+      const mic = participant.getTrackPublication(Track.Source.Microphone)?.track as
+        | RemoteAudioTrack
+        | undefined;
+      mic?.setVolume(micMuted ? 0 : Math.max(0, Math.min(1, micVolume)));
+
+      // Screen audio is independent of per-user mic mute/volume.
+      const screenMuted =
+        this.snapshot.selfDeafened ||
+        this.snapshot.serverDeafened ||
+        this.screenStreamMuted.has(participant.identity) ||
+        this.watchingUserId !== participant.identity;
+      const screenVolume =
+        (this.screenStreamVolumes.get(participant.identity) ?? 1) *
+        (this.settings?.outputVolume ?? 1);
+      const screenAudio = participant.getTrackPublication(Track.Source.ScreenShareAudio)
+        ?.track as RemoteAudioTrack | undefined;
+      screenAudio?.setVolume(screenMuted ? 0 : Math.max(0, Math.min(1, screenVolume)));
     }
   }
 
@@ -493,8 +1134,8 @@ class VoiceSessionManager {
       microphonePublished: local.microphoneEnabled,
       selfDeafened: this.snapshot.selfDeafened,
       cameraPublished: local.cameraEnabled,
-      screenSharePublished: local.screenShareEnabled,
-      screenShareAudioPublished: local.screenShareEnabled,
+      screenSharePublished: local.screenShareAvailable,
+      screenShareAudioPublished: local.screenShareAudioAvailable,
       speaking: local.speaking,
       connectionQuality: local.quality,
     });
@@ -582,6 +1223,11 @@ class VoiceSessionManager {
     }
   }
 
+  private clearScreenTrackListeners(): void {
+    for (const cleanup of this.screenTrackCleanups) cleanup();
+    this.screenTrackCleanups = [];
+  }
+
   private clearTimers(): void {
     if (this.stateTimer !== null) window.clearTimeout(this.stateTimer);
     if (this.heartbeatTimer !== null) window.clearInterval(this.heartbeatTimer);
@@ -589,6 +1235,10 @@ class VoiceSessionManager {
     this.stateTimer = null;
     this.heartbeatTimer = null;
     this.releaseTimer = null;
+  }
+
+  private patchScreenShare(patch: Partial<ScreenSharePublishState>): void {
+    this.patch({ screenShare: { ...this.snapshot.screenShare, ...patch } });
   }
 
   private patch(patch: Partial<VoiceSessionSnapshot>): void {
@@ -599,6 +1249,26 @@ class VoiceSessionManager {
   private emit(): void {
     for (const listener of this.listeners) listener(this.snapshot);
   }
+}
+
+function isScreenSource(source: Track.Source): boolean {
+  return source === Track.Source.ScreenShare || source === Track.Source.ScreenShareAudio;
+}
+
+function waitFor(predicate: () => boolean, timeoutMs: number, message: string): Promise<void> {
+  if (predicate()) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const started = Date.now();
+    const timer = window.setInterval(() => {
+      if (predicate()) {
+        window.clearInterval(timer);
+        resolve();
+      } else if (Date.now() - started >= timeoutMs) {
+        window.clearInterval(timer);
+        reject(new Error(message));
+      }
+    }, 50);
+  });
 }
 
 function videoResolution(quality: MachineSettings["videoQuality"]) {

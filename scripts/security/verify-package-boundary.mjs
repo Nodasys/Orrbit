@@ -13,6 +13,7 @@ const requiredMediaGuards = new Set([
   "desktopCapturer",
   "media:list-display-sources",
   "media:select-display-source",
+  "media:clear-display-source",
   "setPermissionCheckHandler",
   "setPermissionRequestHandler",
   "setDisplayMediaRequestHandler",

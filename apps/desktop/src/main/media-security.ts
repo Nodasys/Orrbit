@@ -23,12 +23,21 @@ const displaySourceOptions = {
   fetchWindowIcons: true,
 };
 
+/** Keep the capturer source object — re-fetching IDs between select and getDisplayMedia is the main flake. */
+type PendingDisplaySource = {
+  source: Electron.DesktopCapturerSource;
+  shareAudio: boolean;
+  expiresAt: number;
+  generation: number;
+};
+
 export function registerMediaSecurity(
   ipcMain: IpcMain,
   getWindow: () => BrowserWindow | null,
 ): void {
   const appSession = session.defaultSession;
-  let pendingDisplaySource: { id: string; shareAudio: boolean; expiresAt: number } | null = null;
+  let pendingDisplaySource: PendingDisplaySource | null = null;
+  let pendingGeneration = 0;
 
   const trustedIpcSender = (event: Electron.IpcMainInvokeEvent) => {
     const win = getWindow();
@@ -39,6 +48,10 @@ export function registerMediaSecurity(
         event.senderFrame === win.webContents.mainFrame &&
         trustedRenderer(event.sender.id, event.senderFrame.url, getWindow),
     );
+  };
+
+  const clearPending = () => {
+    pendingDisplaySource = null;
   };
 
   ipcMain.handle(MEDIA_CHANNELS.LIST_DISPLAY_SOURCES, async (event) => {
@@ -63,16 +76,25 @@ export function registerMediaSecurity(
     ) {
       throw new Error("Display source selection is invalid");
     }
+    // One enumeration for the handoff object — do not re-fetch again in the display-media handler.
     const source = (await desktopCapturer.getSources(displaySourceOptions)).find(
       (candidate) => candidate.id === selection.id,
     );
-    if (!source) throw new Error("The selected display source is no longer available");
+    if (!source) throw new Error("SOURCE_GONE: The selected display source is no longer available");
+    const generation = ++pendingGeneration;
     pendingDisplaySource = {
-      id: source.id,
+      source,
       shareAudio: selection.shareAudio && process.platform === "win32",
-      expiresAt: Date.now() + 30_000,
+      expiresAt: Date.now() + 15_000,
+      generation,
     };
-    return { ok: true } as const;
+    return { ok: true as const, generation };
+  });
+
+  ipcMain.handle(MEDIA_CHANNELS.CLEAR_DISPLAY_SOURCE, async (event) => {
+    if (!trustedIpcSender(event)) throw new Error("Display capture is unavailable");
+    clearPending();
+    return { ok: true as const };
   });
 
   appSession.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
@@ -90,6 +112,7 @@ export function registerMediaSecurity(
   appSession.setDisplayMediaRequestHandler(async (request, callback) => {
     const win = getWindow();
     const selection = pendingDisplaySource;
+    // Consume once so a second getDisplayMedia cannot steal a stale grant.
     pendingDisplaySource = null;
     if (
       !win ||
@@ -103,15 +126,9 @@ export function registerMediaSecurity(
       callback({});
       return;
     }
-    const source = (await desktopCapturer.getSources(displaySourceOptions)).find(
-      (candidate) => candidate.id === selection.id,
-    );
-    if (!source) {
-      callback({});
-      return;
-    }
+    // Use the captured DesktopCapturerSource from select time — no third getSources race.
     callback({
-      video: source,
+      video: selection.source,
       audio: request.audioRequested && selection.shareAudio ? "loopback" : undefined,
     });
   });

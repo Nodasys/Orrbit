@@ -96,7 +96,11 @@ export interface OrrbitBridgeApi {
   };
   media: {
     listDisplaySources: () => Promise<DisplayMediaSource[]>;
-    selectDisplaySource: (id: string, shareAudio: boolean) => Promise<{ ok: true }>;
+    selectDisplaySource: (
+      id: string,
+      shareAudio: boolean,
+    ) => Promise<{ ok: true; generation: number }>;
+    clearDisplaySource: () => Promise<{ ok: true }>;
   };
   offline: {
     load: (accountId: string) => Promise<OfflineAccountState>;

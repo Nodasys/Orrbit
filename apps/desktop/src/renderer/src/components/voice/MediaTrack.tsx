@@ -4,9 +4,12 @@ import type { AttachableMediaTrack } from "../../lib/voice-session-manager.js";
 export function VideoTrack({
   track,
   mirrored = false,
+  fit = "cover",
 }: {
   track: AttachableMediaTrack;
   mirrored?: boolean;
+  /** Desktop shares should contain (readable text); cameras may cover. */
+  fit?: "cover" | "contain";
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
@@ -21,7 +24,7 @@ export function VideoTrack({
       autoPlay
       playsInline
       muted
-      className={`h-full w-full object-cover ${mirrored ? "-scale-x-100" : ""}`}
+      className={`h-full w-full ${fit === "contain" ? "object-contain" : "object-cover"} ${mirrored ? "-scale-x-100" : ""}`}
     />
   );
 }

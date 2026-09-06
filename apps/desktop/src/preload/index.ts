@@ -103,8 +103,13 @@ const api = {
   media: {
     listDisplaySources: (): Promise<DisplayMediaSource[]> =>
       ipcRenderer.invoke(MEDIA_CHANNELS.LIST_DISPLAY_SOURCES),
-    selectDisplaySource: (id: string, shareAudio: boolean): Promise<{ ok: true }> =>
+    selectDisplaySource: (
+      id: string,
+      shareAudio: boolean,
+    ): Promise<{ ok: true; generation: number }> =>
       ipcRenderer.invoke(MEDIA_CHANNELS.SELECT_DISPLAY_SOURCE, { id, shareAudio }),
+    clearDisplaySource: (): Promise<{ ok: true }> =>
+      ipcRenderer.invoke(MEDIA_CHANNELS.CLEAR_DISPLAY_SOURCE),
   },
   offline: {
     load: (accountId: string): Promise<OfflineAccountState> =>

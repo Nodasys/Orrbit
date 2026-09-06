@@ -38,6 +38,7 @@ export const EXTERNAL_LINK_CHANNELS = {
 export const MEDIA_CHANNELS = {
   LIST_DISPLAY_SOURCES: "media:list-display-sources",
   SELECT_DISPLAY_SOURCE: "media:select-display-source",
+  CLEAR_DISPLAY_SOURCE: "media:clear-display-source",
 } as const;
 
 export const BADGE_CHANNELS = {
