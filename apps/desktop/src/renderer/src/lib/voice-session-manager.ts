@@ -418,7 +418,7 @@ class VoiceSessionManager {
       this.subscribingUserIds.delete(userId);
       this.patch({ watchingScreenUserId: userId });
       this.refreshParticipants();
-    } catch (error) {
+    } catch (_error) {
       this.subscribingUserIds.delete(userId);
       this.preferredWatchUserId = this.watchingUserId;
       this.refreshParticipants();
@@ -689,12 +689,7 @@ class VoiceSessionManager {
     sourceId: string,
     generation: number,
   ): Promise<boolean> {
-    const captured = await this.createScreenCaptureTracks(
-      room,
-      shareAudio,
-      sourceId,
-      generation,
-    );
+    const captured = await this.createScreenCaptureTracks(room, shareAudio, sourceId, generation);
     return this.publishCreatedScreenTracks(room, captured.tracks, generation, captured.audioOk);
   }
 
@@ -978,11 +973,7 @@ class VoiceSessionManager {
     audio?.setSubscribed(subscribed);
     if (subscribed) this.applyViewerQuality(userId);
     if (subscribed) {
-      await waitFor(
-        () => Boolean(video?.track),
-        4_000,
-        "We couldn't load this stream. Try again.",
-      );
+      await waitFor(() => Boolean(video?.track), 4_000, "We couldn't load this stream. Try again.");
     }
   }
 
@@ -1080,10 +1071,9 @@ class VoiceSessionManager {
         screenShareViewing || screenShareSubscribing
           ? ((screenPub?.track as AttachableMediaTrack | undefined) ?? null)
           : null,
-      screenAudioTrack:
-        screenShareViewing
-          ? ((screenAudioPub?.track as AttachableMediaTrack | undefined) ?? null)
-          : null,
+      screenAudioTrack: screenShareViewing
+        ? ((screenAudioPub?.track as AttachableMediaTrack | undefined) ?? null)
+        : null,
     };
   }
 
@@ -1111,8 +1101,9 @@ class VoiceSessionManager {
       const screenVolume =
         (this.screenStreamVolumes.get(participant.identity) ?? 1) *
         (this.settings?.outputVolume ?? 1);
-      const screenAudio = participant.getTrackPublication(Track.Source.ScreenShareAudio)
-        ?.track as RemoteAudioTrack | undefined;
+      const screenAudio = participant.getTrackPublication(Track.Source.ScreenShareAudio)?.track as
+        | RemoteAudioTrack
+        | undefined;
       screenAudio?.setVolume(screenMuted ? 0 : Math.max(0, Math.min(1, screenVolume)));
     }
   }

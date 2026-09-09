@@ -181,15 +181,11 @@ export async function disableTwoFactor(
 
 async function consumeRecoveryCode(userId: string, code: string): Promise<boolean> {
   const codeHash = hashToken(code.trim().toUpperCase());
-  const stored = await prisma.recoveryCode.findFirst({
+  const claimed = await prisma.recoveryCode.updateMany({
     where: { userId, codeHash, usedAt: null },
-  });
-  if (!stored) return false;
-  await prisma.recoveryCode.update({
-    where: { id: stored.id },
     data: { usedAt: new Date() },
   });
-  return true;
+  return claimed.count === 1;
 }
 
 export async function verifyLoginTwoFactor(userId: string, code: string): Promise<boolean> {

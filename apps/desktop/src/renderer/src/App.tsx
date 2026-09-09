@@ -264,11 +264,19 @@ function AuthenticatedRuntime() {
       await useConversationStore.getState().restoreSubscriptions();
       await useDmStore.getState().restoreSubscriptions();
       useThreadStore.getState().restoreSubscriptions();
-      await syncManager.recover();
-      await useNotificationStore.getState().refreshSummary();
-      await useNotificationStore.getState().flushPendingActions();
-      await outbox.flush();
     });
+    const unregisterOptionalSync = connectionManager.registerRecoveryHook(
+      async () => {
+        await syncManager.recover();
+        await useNotificationStore.getState().refreshSummary();
+        await useNotificationStore
+          .getState()
+          .flushPendingActions()
+          .catch(() => undefined);
+        await outbox.flush();
+      },
+      { optional: true },
+    );
     void window.orrbit.diagnostics.logStartup({
       process: "renderer",
       stage: "application_shell",
@@ -276,6 +284,7 @@ function AuthenticatedRuntime() {
       durationMs: performance.now() - startedAt,
     });
     return () => {
+      unregisterOptionalSync();
       unregisterRecovery();
       stopManager();
     };

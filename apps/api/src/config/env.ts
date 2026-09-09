@@ -394,3 +394,8 @@ if (isProd && !smtpConfigured && !env.ORRBIT_SELF_HOSTED) {
 if (isProd && env.ENCRYPTION_MASTER_KEY === DEV_ENCRYPTION_KEY) {
   throw new Error("Set a unique ENCRYPTION_MASTER_KEY in production");
 }
+
+const INSECURE_UPDATER_INTERNAL_TOKEN = "dev_updater_internal_token_change_me";
+if (isProd && env.UPDATER_INTERNAL_TOKEN === INSECURE_UPDATER_INTERNAL_TOKEN) {
+  throw new Error("Set a unique UPDATER_INTERNAL_TOKEN in production");
+}

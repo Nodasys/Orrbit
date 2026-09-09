@@ -11,10 +11,10 @@ import { increment, observe } from "./lib/metrics.js";
 import { isPublicUploadPath } from "./lib/public-upload-path.js";
 import { errorHandler } from "./middlewares/error-handler.js";
 import { assertClientWritesCompatible } from "./modules/compatibility/compatibility.service.js";
+import { GROUP_ICON_MAX_BYTES } from "./modules/dm/group-icon.service.js";
 import { assertWritesAllowed } from "./modules/operations/operations.service.js";
 import { AVATAR_MAX_BYTES } from "./modules/settings/avatar.service.js";
 import { WORKSPACE_ICON_MAX_BYTES } from "./modules/workspaces/workspace-icon.service.js";
-import { GROUP_ICON_MAX_BYTES } from "./modules/dm/group-icon.service.js";
 import { registerRoutes } from "./routes/index.js";
 
 const apiRoot = dirname(fileURLToPath(import.meta.url));
@@ -82,7 +82,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   await app.register(cors, {
-    origin: corsOrigins.length > 0 ? corsOrigins : true,
+    origin: corsOrigins.length > 0 ? corsOrigins : isProd ? false : true,
     credentials: true,
   });
 

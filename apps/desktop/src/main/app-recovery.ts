@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve } from "node:path";
 import { redactSensitive } from "@orrbit/shared";
 import { app, type BrowserWindow, type IpcMain, screen, session } from "electron";
 import { RECOVERY_CHANNELS } from "../ipc-channels.js";
@@ -153,7 +153,8 @@ function deleteGpuCaches(): void {
   const root = resolve(app.getPath("userData"));
   for (const name of ["GPUCache", "DawnCache"]) {
     const target = resolve(root, name);
-    if (target.startsWith(`${root}\\`) && existsSync(target)) {
+    const nested = relative(root, target);
+    if (!nested.startsWith("..") && !isAbsolute(nested) && existsSync(target)) {
       rmSync(target, { recursive: true, force: true });
     }
   }

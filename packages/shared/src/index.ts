@@ -11,6 +11,7 @@ export * from "./constants/instance-roles.js";
 export * from "./constants/limits.js";
 export * from "./constants/media.js";
 export * from "./constants/notifications.js";
+export * from "./constants/notification-retention.js";
 export * from "./constants/permissions.js";
 export * from "./constants/presence.js";
 export * from "./constants/roles.js";

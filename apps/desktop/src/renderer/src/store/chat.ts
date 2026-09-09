@@ -567,10 +567,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
       socketManager.leaveChannel(previousChannelId);
     }
     useVoiceStore.getState().clearPresence();
+    const cachedChannels =
+      (await cachedRows<ChannelDTO>(`navigation:channels:${workspaceId}`).catch(() => null)) ?? [];
     set({
       activeWorkspaceId: workspaceId,
-      loadingChannels: true,
-      channels: [],
+      loadingChannels: cachedChannels.length === 0,
+      channels: cachedChannels,
       activeChannelId: null,
       workspaceMembers: [],
       myWorkspaceMember: null,
@@ -1316,7 +1318,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   async syncMissedMessages(channelId) {
     const existing = get().messagesByChannel[channelId] ?? [];
-    const last = existing[existing.length - 1];
+    const last = [...existing]
+      .reverse()
+      .find((item) => item.id && !item.id.startsWith("temp-") && item.deliveryState !== "failed");
     if (!last) return;
     try {
       const page = await api.listMessages(channelId, { after: last.id, limit: 50 });

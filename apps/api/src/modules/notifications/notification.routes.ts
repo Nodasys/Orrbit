@@ -9,7 +9,7 @@ import {
 } from "@orrbit/shared";
 import type { FastifyInstance } from "fastify";
 import { NotFoundError } from "../../lib/errors.js";
-import { requireChannelAccess } from "../../lib/permissions.js";
+import { requireChannelAccess, requireWorkspaceMembership } from "../../lib/permissions.js";
 import { prisma } from "../../lib/prisma.js";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import {
@@ -18,6 +18,7 @@ import {
 } from "../settings/preferences.service.js";
 import {
   dismissNotification,
+  dismissReadNotifications,
   listNotifications,
   markNotificationsRead,
   muteTarget,
@@ -54,6 +55,12 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
     const { notificationId } = notificationIdParamSchema.parse(request.params);
     await dismissNotification(user.id, notificationId);
     return { ok: true };
+  });
+
+  app.post("/notifications/clear-read", async (request) => {
+    const user = requireUser(request);
+    const cleared = await dismissReadNotifications(user.id);
+    return { ok: true, cleared };
   });
 
   app.post("/channels/:channelId/read", async (request) => {
@@ -108,6 +115,7 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
     const user = requireUser(request);
     const workspaceId = (request.params as { workspaceId: string }).workspaceId;
     const body = workspaceNotifyOverrideSchema.parse(request.body);
+    await requireWorkspaceMembership(user.id, workspaceId);
     const prefs = await getNotificationPreferences(user.id);
     const next = {
       ...prefs,
@@ -120,6 +128,7 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
     const user = requireUser(request);
     const channelId = (request.params as { channelId: string }).channelId;
     const body = channelNotifyOverrideSchema.parse(request.body);
+    await requireChannelAccess(user.id, channelId);
     const prefs = await getNotificationPreferences(user.id);
     const next = {
       ...prefs,

@@ -25,6 +25,7 @@ export const useConnectionStore = create<ConnectionState>((set) => ({
   lastSyncAt: null,
   manualRecoveryInFlight: false,
   nextRetryMs: null,
+  syncInFlight: false,
 
   hydrate() {
     return connectionManager.subscribe((snapshot) => {

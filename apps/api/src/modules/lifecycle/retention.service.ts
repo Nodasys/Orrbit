@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { toEncryptedMessageFields } from "../../lib/message-crypto.js";
 import { prisma } from "../../lib/prisma.js";
 import { runMediaCleanup } from "../media/cleanup.service.js";
+import { cleanupExpiredNotifications } from "../notifications/notification-retention.js";
 import { getStorageAdapter } from "../media/storage/index.js";
 import { applyRetention } from "../operations/backup.service.js";
 import {
@@ -18,6 +19,7 @@ const phases = [
   "sessions",
   "reports",
   "audit_logs",
+  "notifications",
   "message_tombstones",
   "media",
   "backups",
@@ -179,6 +181,16 @@ export async function processRetentionPhase(job: LifecycleJob): Promise<void> {
         await updateLifecycleProgress(job.id, { incrementProcessedItems: rows.length });
         return;
       }
+    }
+    await advance(job.id, "notifications");
+    return;
+  }
+
+  if (job.phase === "notifications") {
+    const removed = await cleanupExpiredNotifications(BATCH);
+    if (removed > 0) {
+      await updateLifecycleProgress(job.id, { incrementProcessedItems: removed });
+      return;
     }
     await advance(job.id, "message_tombstones");
     return;

@@ -139,8 +139,13 @@ export async function operationsRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.get("/metrics", async (request, reply) => {
-    const token = request.headers.authorization?.replace(/^Bearer\s+/i, "");
-    if (!env.METRICS_TOKEN || token !== env.METRICS_TOKEN) {
+    const token = request.headers.authorization?.replace(/^Bearer\s+/i, "") ?? "";
+    const expected = env.METRICS_TOKEN ?? "";
+    const valid =
+      expected.length > 0 &&
+      token.length === expected.length &&
+      timingSafeEqual(Buffer.from(token), Buffer.from(expected));
+    if (!valid) {
       return reply.code(401).send({ error: "Unauthorized" });
     }
     return reply.type("text/plain; version=0.0.4").send(renderPrometheus());

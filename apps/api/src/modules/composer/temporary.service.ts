@@ -7,8 +7,10 @@ import type {
 import { SOCKET_EVENTS } from "@orrbit/shared";
 import { env } from "../../config/env.js";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { requireChannelAccess } from "../../lib/permissions.js";
 import { prisma } from "../../lib/prisma.js";
 import { emitToUser } from "../../websocket/emitter.js";
+import { requireActiveDmMember } from "../dm/dm-access.js";
 
 const accessTokens = new Map<string, { policyId: string; viewerId: string; expiresAt: number }>();
 
@@ -122,6 +124,26 @@ export async function openTemporaryMedia(
 ): Promise<TemporaryOpenResultDTO> {
   if (!env.TEMPORARY_MESSAGES_ENABLED) {
     throw new BadRequestError("Temporary messages are disabled");
+  }
+
+  const existingPolicy = await prisma.temporaryMessagePolicy.findUnique({
+    where: { id: policyId },
+    select: {
+      id: true,
+      authorId: true,
+      channelMessage: { select: { channelId: true } },
+      dmMessage: { select: { conversationId: true } },
+    },
+  });
+  if (!existingPolicy) throw new NotFoundError("Temporary media not found");
+
+  // Membership gate before any view consumption (prevents burn IDOR).
+  if (existingPolicy.channelMessage) {
+    await requireChannelAccess(viewerId, existingPolicy.channelMessage.channelId);
+  } else if (existingPolicy.dmMessage) {
+    await requireActiveDmMember(viewerId, existingPolicy.dmMessage.conversationId);
+  } else if (existingPolicy.authorId !== viewerId) {
+    throw new NotFoundError("Temporary media not found");
   }
 
   const result = await prisma.$transaction(async (tx) => {

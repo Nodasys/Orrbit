@@ -28,14 +28,22 @@ export interface ConnectionSnapshot {
   lastSyncAt: string | null;
   manualRecoveryInFlight: boolean;
   nextRetryMs: number | null;
+  /** Soft sync in progress while transport stays connected — does not drive reconnect chrome. */
+  syncInFlight: boolean;
 }
 
-type RecoveryHook = () => void | Promise<void>;
+type RecoveryHookOptions = { optional?: boolean };
+type RecoveryHook = (() => void | Promise<void>) & { __orrbitOptional?: boolean };
 type SnapshotListener = (snapshot: ConnectionSnapshot) => void;
 
 const API_HEALTH_TIMEOUT_MS = 5_000;
 const SOCKET_CONNECT_TIMEOUT_MS = 15_000;
 const SYNC_TIMEOUT_MS = 20_000;
+const OPTIONAL_HOOK_TIMEOUT_MS = 8_000;
+/** Require several hard API failures before demoting a healthy connection. */
+const API_FAILURE_THRESHOLD = 3;
+const API_FAILURE_WINDOW_MS = 8_000;
+const PROBE_TRIGGERS = new Set(["focus", "visibility", "system-resume"]);
 
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -55,11 +63,15 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): 
 }
 
 function logEvent(message: string, details?: Record<string, unknown>): void {
-  if (!import.meta.env.DEV) return;
+  try {
+    if (!import.meta.env?.DEV) return;
+  } catch {
+    return;
+  }
   console.info("[connection]", message, redactSensitive(details ?? {}));
 }
 
-class ConnectionManager {
+export class ConnectionManager {
   private snapshot: ConnectionSnapshot = {
     phase: "initializing",
     apiReachable: true,
@@ -73,6 +85,7 @@ class ConnectionManager {
     lastSyncAt: null,
     manualRecoveryInFlight: false,
     nextRetryMs: null,
+    syncInFlight: false,
   };
 
   private listeners = new Set<SnapshotListener>();
@@ -83,6 +96,7 @@ class ConnectionManager {
   private activeRecoveryAttemptId = 0;
   private nextDiagnosticOperationId = 0;
   private cleanupFns: Array<() => void> = [];
+  private recentApiFailures: number[] = [];
 
   getState(): ConnectionSnapshot {
     return this.snapshot;
@@ -94,7 +108,8 @@ class ConnectionManager {
     return () => this.listeners.delete(listener);
   }
 
-  registerRecoveryHook(hook: RecoveryHook): () => void {
+  registerRecoveryHook(hook: RecoveryHook, options?: RecoveryHookOptions): () => void {
+    if (options?.optional) hook.__orrbitOptional = true;
     this.recoveryHooks.add(hook);
     return () => this.recoveryHooks.delete(hook);
   }
@@ -116,6 +131,7 @@ class ConnectionManager {
         apiReachable: false,
         socketConnected: false,
         nextRetryMs: null,
+        syncInFlight: false,
       });
     };
     const onVisibility = () => {
@@ -127,7 +143,6 @@ class ConnectionManager {
       logEvent("window focus");
       void this.recover("focus");
     };
-    // Resume after OS sleep without tearing down the live socket path when healthy.
     const onResume = () => {
       logEvent("system resume");
       void this.recover("system-resume");
@@ -148,6 +163,7 @@ class ConnectionManager {
       const apiReachable = this.snapshot.apiReachable;
       this.patch({
         socketConnected: false,
+        syncInFlight: false,
         lastDisconnectReason: reason,
         phase: !navigator.onLine ? "offline" : apiReachable ? "degraded" : "disconnected",
       });
@@ -181,6 +197,7 @@ class ConnectionManager {
     for (const cleanup of this.cleanupFns) cleanup();
     this.cleanupFns = [];
     this.recoveryPromise = null;
+    this.recentApiFailures = [];
   }
 
   async recoverNow(): Promise<boolean> {
@@ -210,34 +227,87 @@ class ConnectionManager {
       socketConnected: false,
       sessionValid: false,
       nextRetryMs: null,
+      syncInFlight: false,
     });
   }
 
   notifyApiSuccess(): void {
+    this.recentApiFailures = [];
     if (!this.snapshot.apiReachable) {
       this.patch({ apiReachable: true });
     }
   }
 
-  notifyApiNetworkFailure(): void {
+  /**
+   * Soft API failure signal. Caller cancellations (AbortError) must not reach here.
+   * Healthy connections require repeated hard failures before demotion.
+   */
+  notifyApiNetworkFailure(options?: { soft?: boolean }): void {
+    if (!navigator.onLine) {
+      this.patch({ phase: "offline", apiReachable: false });
+      return;
+    }
+
+    const now = Date.now();
+    this.recentApiFailures = this.recentApiFailures.filter(
+      (stamp) => now - stamp < API_FAILURE_WINDOW_MS,
+    );
+    this.recentApiFailures.push(now);
+
+    if (options?.soft || this.recentApiFailures.length < API_FAILURE_THRESHOLD) {
+      if (
+        this.snapshot.apiReachable &&
+        this.recentApiFailures.length >= API_FAILURE_THRESHOLD - 1
+      ) {
+        // Keep phase calm; only flip reachability after threshold.
+      }
+      logEvent("api failure noted", {
+        count: this.recentApiFailures.length,
+        soft: Boolean(options?.soft),
+        phase: this.snapshot.phase,
+      });
+      return;
+    }
+
     if (this.snapshot.apiReachable) {
       this.patch({ apiReachable: false });
     }
-    if (this.snapshot.phase === "connected" || this.snapshot.phase === "degraded") {
-      this.patch({ phase: navigator.onLine ? "disconnected" : "offline" });
+    // Do not demote while transport is healthy — probe instead.
+    if (socketManager.connectionState === "connected" && this.snapshot.sessionValid) {
+      void this.probeHealth("api-network-failure");
+      return;
     }
-    if (navigator.onLine) this.scheduleRetry("api-network-failure");
+    if (this.snapshot.phase === "connected" || this.snapshot.phase === "degraded") {
+      this.patch({ phase: "disconnected" });
+    }
+    this.scheduleRetry("api-network-failure");
+  }
+
+  private isTransportHealthy(): boolean {
+    return (
+      socketManager.connectionState === "connected" &&
+      this.snapshot.sessionValid &&
+      (this.snapshot.phase === "connected" ||
+        this.snapshot.phase === "synchronizing" ||
+        this.snapshot.phase === "degraded")
+    );
   }
 
   private async recover(trigger: string, force = false): Promise<boolean> {
     if (!this.started) return false;
     if (!navigator.onLine) {
-      this.patch({ phase: "offline", apiReachable: false, nextRetryMs: null });
+      this.patch({ phase: "offline", apiReachable: false, nextRetryMs: null, syncInFlight: false });
       return false;
     }
 
     if (this.recoveryPromise && !force) {
       return this.recoveryPromise;
+    }
+
+    // Focus/visibility/resume: probe in the background; never flash reconnect chrome first.
+    if (!force && PROBE_TRIGGERS.has(trigger) && this.isTransportHealthy()) {
+      void this.probeHealth(trigger);
+      return true;
     }
 
     if (
@@ -257,12 +327,39 @@ class ConnectionManager {
     return this.recoveryPromise;
   }
 
+  /** Background health check that does not visually demote a healthy connection until failure is confirmed. */
+  private async probeHealth(trigger: string): Promise<void> {
+    logEvent("probe started", { trigger, phase: this.snapshot.phase });
+    const healthy = await this.checkApiHealth();
+    if (!this.started) return;
+    if (healthy) {
+      this.recentApiFailures = [];
+      this.patch({ apiReachable: true });
+      if (
+        this.snapshot.phase === "degraded" &&
+        socketManager.connectionState === "connected" &&
+        this.snapshot.sessionValid
+      ) {
+        this.patch({ phase: "connected", lastError: null, nextRetryMs: null });
+      }
+      return;
+    }
+    this.patch({ apiReachable: false });
+    if (socketManager.connectionState !== "connected") {
+      if (this.snapshot.phase === "connected" || this.snapshot.phase === "degraded") {
+        this.patch({ phase: "disconnected" });
+      }
+      this.scheduleRetry(`probe-failed:${trigger}`);
+    }
+  }
+
   private async runRecovery(attemptId: number, trigger: string): Promise<boolean> {
     this.cancelRetryTimer();
     this.patch({
       attemptId,
       phase: "reconnecting",
       nextRetryMs: null,
+      syncInFlight: false,
     });
     logEvent("recovery started", { attemptId, trigger, retryCount: this.snapshot.retryCount });
 
@@ -296,7 +393,17 @@ class ConnectionManager {
       );
       if (attemptId !== this.activeRecoveryAttemptId) return false;
 
-      this.patch({ phase: "synchronizing", socketConnected: true });
+      // Transport is up — mark connected before optional sync so UI stays calm.
+      this.patch({
+        phase: "connected",
+        socketConnected: true,
+        apiReachable: true,
+        syncInFlight: true,
+        lastConnectedAt: new Date().toISOString(),
+        lastError: null,
+        nextRetryMs: null,
+      });
+
       await this.diagnosticOperation(
         attemptId,
         "synchronizing_messages",
@@ -312,20 +419,27 @@ class ConnectionManager {
         socketConnected: true,
         apiReachable: true,
         retryCount: 0,
-        lastConnectedAt: new Date().toISOString(),
+        syncInFlight: false,
         lastSyncAt: new Date().toISOString(),
         lastError: null,
         nextRetryMs: null,
       });
+      this.recentApiFailures = [];
       logEvent("recovery complete", { attemptId });
       return true;
     } catch (error) {
       if (attemptId !== this.activeRecoveryAttemptId) return false;
       const message = error instanceof Error ? error.message : "Recovery failed";
       logEvent("recovery failed", { attemptId, message });
+      const socketUp = socketManager.connectionState === "connected";
       this.patch({
-        phase: navigator.onLine ? (this.snapshot.apiReachable ? "degraded" : "failed") : "offline",
-        socketConnected: socketManager.connectionState === "connected",
+        phase: navigator.onLine
+          ? socketUp || this.snapshot.apiReachable
+            ? "degraded"
+            : "failed"
+          : "offline",
+        socketConnected: socketUp,
+        syncInFlight: false,
         lastError: message,
       });
       this.scheduleRetry("recovery-failed");
@@ -398,7 +512,19 @@ class ConnectionManager {
   private async runRecoveryHooks(attemptId: number): Promise<void> {
     for (const hook of this.recoveryHooks) {
       if (attemptId !== this.activeRecoveryAttemptId) return;
-      await hook();
+      const optional = Boolean(hook.__orrbitOptional);
+      try {
+        if (optional) {
+          await withTimeout(Promise.resolve(hook()), OPTIONAL_HOOK_TIMEOUT_MS, "Optional sync");
+        } else {
+          await hook();
+        }
+      } catch (error) {
+        if (!optional) throw error;
+        logEvent("optional recovery hook failed", {
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
     }
   }
 
@@ -450,13 +576,23 @@ class ConnectionManager {
   private scheduleRetry(reason: string): void {
     if (!this.started || !navigator.onLine) return;
     if (this.retryTimer) return;
+    if (this.recoveryPromise) return;
 
     const nextRetryCount = this.snapshot.retryCount + 1;
     const delay = computeBackoffDelayMs(nextRetryCount);
     logEvent("retry scheduled", { reason, delay, nextRetryCount });
+    // Stay in degraded/disconnected while waiting — do not flash "reconnecting" during backoff.
+    const waitingPhase =
+      this.snapshot.phase === "offline"
+        ? "offline"
+        : this.snapshot.phase === "failed"
+          ? "failed"
+          : this.snapshot.apiReachable || socketManager.connectionState === "connected"
+            ? "degraded"
+            : "disconnected";
     this.patch({
       retryCount: nextRetryCount,
-      phase: this.snapshot.phase === "offline" ? "offline" : "reconnecting",
+      phase: waitingPhase,
       nextRetryMs: delay,
     });
 
@@ -481,3 +617,8 @@ class ConnectionManager {
 }
 
 export const connectionManager = new ConnectionManager();
+
+/** Exported for focused regression tests. */
+export function shouldIgnoreApiFailureForConnection(error: unknown): boolean {
+  return error instanceof DOMException && error.name === "AbortError";
+}

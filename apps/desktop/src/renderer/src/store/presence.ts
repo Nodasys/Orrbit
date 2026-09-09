@@ -302,7 +302,7 @@ export function ensurePresenceSocketBinding(): () => void {
   if (presenceSocketBound) return () => undefined;
   presenceSocketBound = true;
 
-  return socketManager.bindSocket("presence", (socket, generation) => {
+  const detach = socketManager.bindSocket("presence", (socket, generation) => {
     usePresenceStore.setState({ transportGeneration: generation });
 
     const onPresence = (payload: {
@@ -323,4 +323,9 @@ export function ensurePresenceSocketBinding(): () => void {
       socket.off(SOCKET_EVENTS.PRESENCE_UPDATED, onPresence);
     };
   });
+
+  return () => {
+    detach();
+    presenceSocketBound = false;
+  };
 }

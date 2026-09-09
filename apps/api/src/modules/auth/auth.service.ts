@@ -437,7 +437,24 @@ export async function login(input: LoginInput, metadata: SessionMetadata): Promi
     });
 
     return {
-      user: toUserDTO(user),
+      user: {
+        id: user.id,
+        email: "",
+        displayName: user.displayName ?? "Orrbit user",
+        username: null,
+        avatarUrl: null,
+        jobTitle: null,
+        phone: null,
+        company: null,
+        location: null,
+        emailVerified: false,
+        twoFactorEnabled: true,
+        usernameChangeAvailableAt: null,
+        accountState: user.accountState,
+        onboardingVersion: 0,
+        onboardingCompletedAt: null,
+        createdAt: user.createdAt.toISOString(),
+      },
       requires2fa: true,
       challengeToken: rawChallenge,
     };

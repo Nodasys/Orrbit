@@ -5,8 +5,9 @@ import type {
   DocumentSearchQuery,
 } from "@orrbit/shared";
 import { DISCOVERY_LIMITS } from "@orrbit/shared";
-import { ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { requireChannelAccess } from "../../lib/permissions.js";
 import { prisma } from "../../lib/prisma.js";
+import { requireActiveDmMember } from "../dm/dm-access.js";
 import { assertCanAccessAttachment } from "./delivery.service.js";
 
 function escapeLike(value: string): string {
@@ -31,24 +32,11 @@ function highlight(text: string, query: string): string {
 }
 
 async function assertDmAccess(userId: string, conversationId: string): Promise<void> {
-  const member = await prisma.dmMember.findFirst({
-    where: { conversationId, userId, leftAt: null },
-    select: { id: true },
-  });
-  if (!member) throw new ForbiddenError("Not a conversation member");
+  await requireActiveDmMember(userId, conversationId);
 }
 
 async function assertChannelAccess(userId: string, channelId: string): Promise<void> {
-  const channel = await prisma.channel.findFirst({
-    where: { id: channelId, deletedAt: null },
-    select: { workspaceId: true },
-  });
-  if (!channel) throw new NotFoundError("Channel not found");
-  const member = await prisma.workspaceMember.findFirst({
-    where: { workspaceId: channel.workspaceId, userId },
-    select: { id: true },
-  });
-  if (!member) throw new ForbiddenError("Not a workspace member");
+  await requireChannelAccess(userId, channelId);
 }
 
 export async function searchAttachments(

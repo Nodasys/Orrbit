@@ -84,6 +84,8 @@ export async function revokeSession(userId: string, sessionId: string): Promise<
     targetType: "session",
     targetId: sessionId,
   });
+  const { disconnectSessionSockets } = await import("../../websocket/emitter.js");
+  await disconnectSessionSockets(sessionId, "session_revoked");
 }
 
 export async function revokeOtherSessions(userId: string, keepSessionId?: string): Promise<number> {

@@ -115,6 +115,8 @@ export async function disableInstanceMember(actorId: string, targetUserId: strin
     action: "instance.member_disabled",
     metadata: { targetUserId },
   });
+  const { disconnectUserSockets } = await import("../../websocket/emitter.js");
+  await disconnectUserSockets(targetUserId, "account_disabled");
 }
 
 export async function restoreInstanceMember(actorId: string, targetUserId: string): Promise<void> {

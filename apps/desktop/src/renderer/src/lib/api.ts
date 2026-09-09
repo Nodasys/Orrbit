@@ -354,13 +354,19 @@ export class ApiClient {
       if (res.status === 204) return undefined as T;
       return (await res.json()) as T;
     } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        // Caller cancelled the request — not a connectivity failure.
+        throw error;
+      }
       if (
         error instanceof TypeError ||
-        (error instanceof DOMException && ["AbortError", "TimeoutError"].includes(error.name)) ||
+        (error instanceof DOMException && error.name === "TimeoutError") ||
         (error instanceof ApiError && error.status >= 500)
       ) {
         void import("./connection-manager.js").then(({ connectionManager }) => {
-          connectionManager.notifyApiNetworkFailure();
+          connectionManager.notifyApiNetworkFailure({
+            soft: error instanceof ApiError && error.status >= 500 && error.status < 600,
+          });
         });
       }
       throw error;
@@ -616,7 +622,7 @@ export class ApiClient {
     query: {
       cursor?: string;
       limit?: number;
-      tab?: "all" | "mentions" | "conversations";
+      tab?: "all" | "mentions" | "conversations" | "messages" | "calls" | "invites" | "other";
       unreadOnly?: boolean;
     } = {},
   ): Promise<{ notifications: NotificationDTO[]; nextCursor: string | null }> {
@@ -655,6 +661,13 @@ export class ApiClient {
 
   async dismissNotification(notificationId: string): Promise<void> {
     await this.request(`/notifications/${notificationId}/dismiss`, { method: "POST" });
+  }
+
+  async clearReadNotifications(): Promise<number> {
+    const data = await this.request<{ cleared: number }>("/notifications/clear-read", {
+      method: "POST",
+    });
+    return data.cleared;
   }
 
   async markChannelRead(channelId: string, lastReadMessageId?: string): Promise<UnreadSummaryDTO> {

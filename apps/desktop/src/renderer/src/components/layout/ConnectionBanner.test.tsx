@@ -30,20 +30,42 @@ test("a connection error remains visible and actionable without raw lastError te
       phase: "failed",
       lastError: "Failed to fetch",
       manualRecoveryInFlight: false,
+      syncInFlight: false,
     }),
   );
-  const view = render(<ConnectionBanner />, {
-    container: document.getElementById("root")!,
-  });
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  const view = render(<ConnectionBanner />, { container });
   const alert = view.getByRole("alert");
   assert.match(alert.textContent ?? "", /Still trying to reach Orrbit/i);
   assert.doesNotMatch(alert.textContent ?? "", /Failed to fetch/i);
   assert.ok(view.getByRole("button", { name: /Try again/i }));
 
-  await act(() => useConnectionStore.setState({ phase: "reconnecting" }));
+  await act(async () => {
+    useConnectionStore.setState({ phase: "reconnecting" });
+    await new Promise((resolve) => setTimeout(resolve, 750));
+  });
   assert.match(view.getByRole("status").textContent ?? "", /Connection interrupted/i);
   assert.doesNotMatch(view.getByRole("status").textContent ?? "", /Failed to fetch/i);
   view.unmount();
+  container.remove();
+});
+
+test("healthy connected phase does not show a connection notice", async () => {
+  await act(() =>
+    useConnectionStore.setState({
+      phase: "connected",
+      syncInFlight: true,
+      lastError: null,
+    }),
+  );
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  const view = render(<ConnectionBanner />, { container });
+  assert.equal(view.container.querySelector("[role='alert']"), null);
+  assert.equal(view.container.querySelector("[role='status']"), null);
+  view.unmount();
+  container.remove();
 });
 
 test("closing settings with zero workspaces returns home, not a workspace gate", async () => {

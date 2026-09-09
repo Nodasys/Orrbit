@@ -20,7 +20,12 @@ import {
   validateUsernameFormat,
 } from "@orrbit/shared";
 import { Prisma } from "@prisma/client";
-import { BadRequestError, ConflictError, ForbiddenError } from "../../lib/errors.js";
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  UnauthorizedError,
+} from "../../lib/errors.js";
 import { hashPassword, verifyPassword } from "../../lib/password.js";
 import { prisma } from "../../lib/prisma.js";
 import { isPrismaUniqueViolation, mapPrismaUniqueViolation } from "../../lib/prisma-errors.js";
@@ -198,6 +203,7 @@ export async function goBackInstallation(userId?: string): Promise<InstallationS
 export async function createInitialAdministrator(
   input: unknown,
   metadata: authService.SessionMetadata,
+  installationToken?: string,
 ): Promise<InstallationAdministratorResultDTO> {
   await enforceRateLimit(
     rateLimitKey("installation-admin", metadata.ipAddress ?? "unknown"),
@@ -226,6 +232,15 @@ export async function createInitialAdministrator(
     if (existing) {
       const completedSteps = parseCompletedSteps(row.completedSteps);
       if (completedSteps.includes("administrator") || row.state !== "administrator_creation") {
+        const session = await validateInstallationSession(installationToken);
+        const sessionOk = session?.userId === existing.id;
+        const passwordOk =
+          existing.email === email && (await verifyPassword(existing.passwordHash, body.password));
+        if (!sessionOk && !passwordOk) {
+          throw new UnauthorizedError(
+            "An administrator already exists. Sign in with that account to continue setup.",
+          );
+        }
         const tokens = await authService.issueBootstrapTokens(existing.id, metadata);
         const installationSessionToken = await createInstallationSession(existing.id);
         return {

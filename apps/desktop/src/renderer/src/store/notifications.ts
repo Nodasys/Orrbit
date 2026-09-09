@@ -7,6 +7,7 @@ import {
 import { create } from "zustand";
 import type { DeepLinkCommand } from "../../../preload/bridge-types.js";
 import { api } from "../lib/api.js";
+import type { NotificationFilterId } from "../lib/notification-ui.js";
 import { nativeNotificationText } from "../lib/notification-presentation.js";
 import { socketManager } from "../lib/socket.js";
 import { getUserFacingErrorMessage } from "../lib/user-facing-error.js";
@@ -34,14 +35,17 @@ interface NotificationState {
   summary: UnreadSummaryDTO;
   loading: boolean;
   panelOpen: boolean;
+  filter: NotificationFilterId;
   error: string | null;
   hydrate: () => () => void;
   refreshSummary: () => Promise<void>;
   loadNotifications: (reset?: boolean) => Promise<void>;
   setPanelOpen: (open: boolean) => void;
+  setFilter: (filter: NotificationFilterId) => void;
   markRead: (notificationIds?: string[]) => Promise<void>;
   markAllRead: () => Promise<void>;
   dismiss: (notificationId: string) => Promise<void>;
+  clearRead: () => Promise<void>;
   openNotification: (notification: NotificationDTO) => Promise<void>;
   markActiveChannelRead: () => Promise<void>;
   flushPendingActions: () => Promise<void>;
@@ -132,6 +136,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
   summary: emptySummary(),
   loading: false,
   panelOpen: false,
+  filter: "all",
   error: null,
 
   hydrate() {
@@ -255,11 +260,13 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
   async loadNotifications(reset = false) {
     set({ loading: true, error: null });
     try {
+      const filter = get().filter;
       const cursor = reset ? undefined : (get().nextCursor ?? undefined);
       const page = await api.listNotifications({
         cursor: reset ? undefined : cursor,
         limit: 25,
-        tab: "all",
+        tab: filter === "unread" || filter === "all" ? "all" : filter,
+        unreadOnly: filter === "unread" ? true : undefined,
       });
       set((state) => ({
         loading: false,
@@ -277,6 +284,12 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
   setPanelOpen(open) {
     set({ panelOpen: open });
     if (open) void get().loadNotifications(true);
+  },
+
+  setFilter(filter) {
+    if (get().filter === filter) return;
+    set({ filter, items: [], nextCursor: null });
+    void get().loadNotifications(true);
   },
 
   async markRead(notificationIds) {
@@ -327,59 +340,76 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
     await get().refreshSummary();
   },
 
+  async clearRead() {
+    const cleared = await api.clearReadNotifications();
+    if (cleared > 0) {
+      set((state) => ({
+        items: state.items.filter((item) => !item.readAt),
+      }));
+      await get().refreshSummary();
+    }
+  },
+
   async openNotification(notification) {
     set({ panelOpen: false });
-    const contactUserId =
-      typeof notification.metadata?.fromUserId === "string"
-        ? notification.metadata.fromUserId
-        : notification.actorUserId;
-    if (
-      contactUserId &&
-      (notification.type === "DM_CONTACT_REQUEST" || notification.type === "DM_CONTACT_ACCEPTED")
-    ) {
-      useUserProfileStore.getState().openFullProfile(contactUserId);
-      if (!notification.readAt) await get().markRead([notification.id]);
-      return;
-    }
-    const dmConversationId =
-      typeof notification.metadata?.dmConversationId === "string"
-        ? notification.metadata.dmConversationId
-        : null;
+    try {
+      const contactUserId =
+        typeof notification.metadata?.fromUserId === "string"
+          ? notification.metadata.fromUserId
+          : notification.actorUserId;
+      if (
+        contactUserId &&
+        (notification.type === "DM_CONTACT_REQUEST" || notification.type === "DM_CONTACT_ACCEPTED")
+      ) {
+        useUserProfileStore.getState().openFullProfile(contactUserId);
+        if (!notification.readAt) await get().markRead([notification.id]);
+        return;
+      }
+      const dmConversationId =
+        typeof notification.metadata?.dmConversationId === "string"
+          ? notification.metadata.dmConversationId
+          : null;
 
-    if (dmConversationId) {
-      useUiStore.getState().selectDm(dmConversationId);
-      await useDmStore.getState().openConversation(dmConversationId);
+      if (dmConversationId) {
+        useUiStore.getState().selectDm(dmConversationId);
+        await useDmStore.getState().openConversation(dmConversationId);
+        if (notification.messageId) {
+          window.setTimeout(() => {
+            document
+              .querySelector(`[data-message-id="${notification.messageId}"]`)
+              ?.scrollIntoView({ behavior: "smooth", block: "center" });
+          }, 120);
+        }
+        if (!notification.readAt) {
+          await get().markRead([notification.id]);
+        }
+        return;
+      }
+
+      if (notification.workspaceId) {
+        await useChatStore.getState().selectWorkspace(notification.workspaceId);
+      }
+      if (notification.channelId) {
+        useUiStore.getState().selectChannel(notification.channelId);
+        await useChatStore.getState().selectChannel(notification.channelId);
+      }
       if (notification.messageId) {
+        useMessageUiStore.getState().setHighlightMessageId(notification.messageId);
         window.setTimeout(() => {
           document
             .querySelector(`[data-message-id="${notification.messageId}"]`)
             ?.scrollIntoView({ behavior: "smooth", block: "center" });
+          window.setTimeout(() => useMessageUiStore.getState().setHighlightMessageId(null), 1800);
         }, 120);
       }
       if (!notification.readAt) {
         await get().markRead([notification.id]);
       }
-      return;
-    }
-
-    if (notification.workspaceId) {
-      await useChatStore.getState().selectWorkspace(notification.workspaceId);
-    }
-    if (notification.channelId) {
-      useUiStore.getState().selectChannel(notification.channelId);
-      await useChatStore.getState().selectChannel(notification.channelId);
-    }
-    if (notification.messageId) {
-      useMessageUiStore.getState().setHighlightMessageId(notification.messageId);
-      window.setTimeout(() => {
-        document
-          .querySelector(`[data-message-id="${notification.messageId}"]`)
-          ?.scrollIntoView({ behavior: "smooth", block: "center" });
-        window.setTimeout(() => useMessageUiStore.getState().setHighlightMessageId(null), 1800);
-      }, 120);
-    }
-    if (!notification.readAt) {
-      await get().markRead([notification.id]);
+    } catch (error) {
+      set({
+        error: getUserFacingErrorMessage(error, "generic"),
+        panelOpen: true,
+      });
     }
   },
 
@@ -409,6 +439,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
       summary: emptySummary(),
       loading: false,
       panelOpen: false,
+      filter: "all",
       error: null,
     });
   },

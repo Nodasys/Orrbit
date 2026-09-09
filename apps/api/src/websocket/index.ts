@@ -25,7 +25,7 @@ import {
 import type { DefaultEventsMap } from "socket.io";
 import { Server as IOServer, type Socket } from "socket.io";
 import { z } from "zod";
-import { corsOrigins } from "../config/env.js";
+import { corsOrigins, isProd } from "../config/env.js";
 import { gauge, increment } from "../lib/metrics.js";
 import {
   requireChannelAccess,
@@ -73,6 +73,7 @@ import {
 interface SocketData {
   userId: string;
   displayName: string;
+  sessionId: string | null;
   capabilities: ClientCapability[];
   compatibility: CompatibilityDTO;
   reportsCompatibility: boolean;
@@ -84,7 +85,7 @@ type OrrbitSocket = Socket<DefaultEventsMap, DefaultEventsMap, DefaultEventsMap,
 export function initSocketServer(httpServer: HttpServer): IOServer {
   const io = new IOServer(httpServer, {
     cors: {
-      origin: corsOrigins.length > 0 ? corsOrigins : true,
+      origin: corsOrigins.length > 0 ? corsOrigins : isProd ? false : true,
       credentials: true,
     },
   });
@@ -117,12 +118,21 @@ export function initSocketServer(httpServer: HttpServer): IOServer {
       }
       const user = await prisma.user.findUnique({
         where: { id: payload.sub },
-        select: { id: true, displayName: true, deletedAt: true },
+        select: {
+          id: true,
+          displayName: true,
+          deletedAt: true,
+          disabledAt: true,
+          accountState: true,
+        },
       });
-      if (!user || user.deletedAt) throw new Error("User not found");
+      if (!user || user.deletedAt || user.disabledAt || user.accountState !== "active") {
+        throw new Error("User not found");
+      }
 
       socket.data.userId = user.id;
       socket.data.displayName = user.displayName;
+      socket.data.sessionId = payload.sid ?? null;
       const reportsCompatibility = typeof socket.handshake.auth?.clientVersion === "string";
       const descriptor = clientDescriptorFromHeaders({
         "x-client-version": String(socket.handshake.auth?.clientVersion ?? "0.0.0"),
@@ -288,12 +298,17 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
   socket.on(SOCKET_EVENTS.CHANNEL_LEAVE, async (raw, ack?: (res: unknown) => void) => {
     try {
       const { channelId } = channelLeavePayloadSchema.parse(raw);
-      await socket.leave(channelRoom(channelId));
-      socket.to(channelRoom(channelId)).emit(SOCKET_EVENTS.CHANNEL_USER_LEFT, {
-        channelId,
-        userId,
-        displayName,
-      });
+      const room = channelRoom(channelId);
+      const wasInRoom = socket.rooms.has(room);
+      await socket.leave(room);
+      // Only broadcast leave if this socket was actually in the room (prevents spoofing).
+      if (wasInRoom) {
+        socket.to(room).emit(SOCKET_EVENTS.CHANNEL_USER_LEFT, {
+          channelId,
+          userId,
+          displayName,
+        });
+      }
       ack?.({ ok: true });
     } catch (err) {
       emitError(socket, err, ack);
@@ -413,9 +428,10 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
   });
 
   // --- Typing indicators (ephemeral; not persisted) ---
-  socket.on(SOCKET_EVENTS.MESSAGE_TYPING_START, (raw) => {
+  socket.on(SOCKET_EVENTS.MESSAGE_TYPING_START, async (raw) => {
     try {
       const { channelId } = typingPayloadSchema.parse(raw);
+      await requireChannelAccess(userId, channelId);
       socket.to(channelRoom(channelId)).emit(SOCKET_EVENTS.TYPING_UPDATE, {
         channelId,
         userId,
@@ -423,13 +439,14 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
         isTyping: true,
       });
     } catch {
-      /* ignore malformed typing events */
+      /* ignore malformed / unauthorized typing events */
     }
   });
 
-  socket.on(SOCKET_EVENTS.MESSAGE_TYPING_STOP, (raw) => {
+  socket.on(SOCKET_EVENTS.MESSAGE_TYPING_STOP, async (raw) => {
     try {
       const { channelId } = typingPayloadSchema.parse(raw);
+      await requireChannelAccess(userId, channelId);
       socket.to(channelRoom(channelId)).emit(SOCKET_EVENTS.TYPING_UPDATE, {
         channelId,
         userId,
@@ -437,7 +454,7 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
         isTyping: false,
       });
     } catch {
-      /* ignore malformed typing events */
+      /* ignore malformed / unauthorized typing events */
     }
   });
 
@@ -486,9 +503,10 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
     }
   });
 
-  socket.on(SOCKET_EVENTS.THREAD_TYPING_START, (raw) => {
+  socket.on(SOCKET_EVENTS.THREAD_TYPING_START, async (raw) => {
     try {
       const { channelId, threadRootMessageId } = threadTypingPayloadSchema.parse(raw);
+      await requireChannelAccess(userId, channelId);
       socket.to(threadRoom(threadRootMessageId)).emit(SOCKET_EVENTS.THREAD_TYPING_UPDATE, {
         channelId,
         threadRootMessageId,
@@ -501,9 +519,10 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
     }
   });
 
-  socket.on(SOCKET_EVENTS.THREAD_TYPING_STOP, (raw) => {
+  socket.on(SOCKET_EVENTS.THREAD_TYPING_STOP, async (raw) => {
     try {
       const { channelId, threadRootMessageId } = threadTypingPayloadSchema.parse(raw);
+      await requireChannelAccess(userId, channelId);
       socket.to(threadRoom(threadRootMessageId)).emit(SOCKET_EVENTS.THREAD_TYPING_UPDATE, {
         channelId,
         threadRootMessageId,

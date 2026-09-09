@@ -102,10 +102,13 @@ export const useThreadStore = create<ThreadState>((set, get) => ({
   },
 
   sendThreadReply(channelId, threadRootMessageId, input) {
+    const user = useAuthStore.getState().user;
+    if (!user) {
+      set({ sendingReply: false, error: "Not signed in" });
+      return;
+    }
     set({ sendingReply: true, error: null });
     const tempId = `temp-${crypto.randomUUID()}`;
-    const user = useAuthStore.getState().user;
-    if (!user) return;
     const optimistic: MessageDTO = {
       id: tempId,
       clientTempId: tempId,
@@ -144,6 +147,7 @@ export const useThreadStore = create<ThreadState>((set, get) => ({
       })
       .catch(() => {
         set((state) => ({
+          sendingReply: false,
           repliesByThread: {
             ...state.repliesByThread,
             [threadRootMessageId]: (state.repliesByThread[threadRootMessageId] ?? []).map((item) =>
@@ -200,6 +204,7 @@ export const useThreadStore = create<ThreadState>((set, get) => ({
         const existing = state.repliesByThread[rootId] ?? [];
         if (record.state === "cancelled") {
           return {
+            sendingReply: false,
             repliesByThread: {
               ...state.repliesByThread,
               [rootId]: existing.filter((item) => item.clientTempId !== record.clientMessageId),
@@ -237,6 +242,7 @@ export const useThreadStore = create<ThreadState>((set, get) => ({
           updatedAt: record.updatedAt,
         };
         return {
+          sendingReply: record.state === "failed" ? false : state.sendingReply,
           repliesByThread: {
             ...state.repliesByThread,
             [rootId]: previous

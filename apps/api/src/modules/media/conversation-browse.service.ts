@@ -5,29 +5,18 @@ import type {
   MediaCategory,
 } from "@orrbit/shared";
 import { publicBaseUrl } from "../../config/env.js";
-import { ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { NotFoundError } from "../../lib/errors.js";
+import { requireChannelAccess } from "../../lib/permissions.js";
 import { prisma } from "../../lib/prisma.js";
+import { requireActiveDmMember } from "../dm/dm-access.js";
 import { toMediaAttachmentDTO } from "./media-mapper.js";
 
 async function assertDmMember(userId: string, conversationId: string): Promise<void> {
-  const member = await prisma.dmMember.findFirst({
-    where: { conversationId, userId, leftAt: null },
-    select: { id: true },
-  });
-  if (!member) throw new ForbiddenError("Not a conversation member");
+  await requireActiveDmMember(userId, conversationId);
 }
 
 async function assertChannelMember(userId: string, channelId: string): Promise<void> {
-  const channel = await prisma.channel.findFirst({
-    where: { id: channelId, deletedAt: null },
-    select: { workspaceId: true },
-  });
-  if (!channel) throw new NotFoundError("Channel not found");
-  const member = await prisma.workspaceMember.findFirst({
-    where: { workspaceId: channel.workspaceId, userId },
-    select: { id: true },
-  });
-  if (!member) throw new ForbiddenError("Not a workspace member");
+  await requireChannelAccess(userId, channelId);
 }
 
 function decodeCursor(cursor?: string): { createdAt: Date; id: string } | null {

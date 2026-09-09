@@ -8,11 +8,19 @@ import {
   statfsSync,
   writeFileSync,
 } from "node:fs";
-import { join, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { ORRBIT_API_COMPATIBILITY_VERSION, parseSemVer, satisfiesMinimum } from "@orrbit/shared";
-import { app, BrowserWindow, type IpcMain, Notification, nativeImage, powerMonitor, shell } from "electron";
+import {
+  app,
+  BrowserWindow,
+  type IpcMain,
+  Notification,
+  nativeImage,
+  powerMonitor,
+  shell,
+} from "electron";
 import { markRecoveryExit } from "./app-recovery.js";
 import { DESKTOP_UPDATE_CHANNELS } from "./desktop-updates-channels.js";
 import {
@@ -380,7 +388,8 @@ function sanitizePackage(value: unknown): PendingPackage | null {
   }
   const root = resolve(packagesDir());
   const path = resolve(item.path);
-  if (!path.startsWith(`${root}\\`)) return null;
+  const nested = relative(root, path);
+  if (nested.startsWith("..") || isAbsolute(nested)) return null;
   return {
     channel: item.channel as DesktopUpdateChannel,
     version: item.version,
@@ -1045,7 +1054,8 @@ async function applyPendingInstall(reason: "restart" | "close" | "now" | "idle")
   const pkg = state.pendingPackage;
   if (!pkg?.verified || !existsSync(pkg.path)) return false;
   const root = resolve(packagesDir());
-  if (!resolve(pkg.path).startsWith(`${root}\\`)) return false;
+  const nested = relative(root, resolve(pkg.path));
+  if (nested.startsWith("..") || isAbsolute(nested)) return false;
   if (!isNewerVersion(pkg.version, app.getVersion())) {
     state.lastError = "Update is not newer than the installed version";
     writeState(state);
@@ -1276,7 +1286,15 @@ async function maybeInstallAtStartup(): Promise<boolean> {
     title: "Updating Orrbit",
     backgroundColor: "#0b0d12",
     ...(progressIcon && !progressIcon.isEmpty() ? { icon: progressIcon } : {}),
-    webPreferences: { contextIsolation: true, nodeIntegration: false },
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  progress.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  progress.webContents.on("will-navigate", (event) => {
+    event.preventDefault();
   });
   const html = `<!doctype html><html><body style="margin:0;font-family:system-ui;background:#0b0d12;color:#e8eaed;display:flex;align-items:center;justify-content:center;height:100vh">
     <div style="text-align:center;padding:24px">

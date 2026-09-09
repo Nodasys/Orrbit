@@ -61,7 +61,9 @@ export type NotificationPreferencesInput = z.infer<typeof notificationPreference
 export const listNotificationsQuerySchema = z.object({
   cursor: z.string().uuid().optional(),
   limit: z.coerce.number().int().min(1).max(50).default(25),
-  tab: z.enum(["all", "mentions", "conversations"]).default("all"),
+  tab: z
+    .enum(["all", "mentions", "conversations", "messages", "calls", "invites", "other"])
+    .default("all"),
   unreadOnly: z.coerce.boolean().optional(),
 });
 

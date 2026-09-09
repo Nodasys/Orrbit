@@ -280,7 +280,16 @@ export async function getOrFetchLinkPreview(
     const meta = parseMetaTags(html);
     title = meta.title ?? null;
     description = meta.description ?? null;
-    imageUrl = meta.imageUrl ?? null;
+    imageUrl = null;
+    if (meta.imageUrl) {
+      try {
+        const absolute = new URL(meta.imageUrl, url).toString();
+        await assertSafeUrl(absolute);
+        imageUrl = sanitizeMeta(absolute, 2000);
+      } catch {
+        imageUrl = null;
+      }
+    }
     status = title || description || imageUrl ? "ready" : "unsupported";
   }
 

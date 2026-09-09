@@ -3,26 +3,38 @@ import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
 import { useConnectionStore } from "../../store/connection.js";
 import { Button } from "../ui/Button.js";
-import { Icon } from "../ui/Icons.js";
+import { Icon, type IconName } from "../ui/Icons.js";
+
+const SHOW_DELAY_MS = 700;
 
 /**
- * Compact connection notice. Shows phase-based normal language only —
- * never appends raw transport / HTTP / exception strings.
+ * Compact connection notice. Healthy connections stay quiet.
+ * Synchronizing while connected does not show reconnect chrome.
+ * Icons are SVG-only — never emoji.
  */
 export function ConnectionBanner() {
   const { t } = useTranslation();
   const phase = useConnectionStore((state) => state.phase);
+  const syncInFlight = useConnectionStore((state) => state.syncInFlight);
   const previousPhase = useRef(phase);
   const [showRestored, setShowRestored] = useState(false);
+  const [visible, setVisible] = useState(false);
   const manualRecoveryInFlight = useConnectionStore((state) => state.manualRecoveryInFlight);
   const retryNow = useConnectionStore((state) => state.retryNow);
+
+  const problemPhase =
+    phase !== "connected" &&
+    phase !== "initializing" &&
+    phase !== "synchronizing" &&
+    !(phase === "authenticating" && syncInFlight);
 
   useEffect(() => {
     const wasProblem =
       previousPhase.current !== "connected" && previousPhase.current !== "initializing";
     if (wasProblem && phase === "connected") {
       setShowRestored(true);
-      const timer = window.setTimeout(() => setShowRestored(false), 2_500);
+      setVisible(false);
+      const timer = window.setTimeout(() => setShowRestored(false), 2_200);
       previousPhase.current = phase;
       return () => window.clearTimeout(timer);
     }
@@ -30,33 +42,54 @@ export function ConnectionBanner() {
     return undefined;
   }, [phase]);
 
+  useEffect(() => {
+    if (!problemPhase) {
+      setVisible(false);
+      return;
+    }
+    // Offline / failed are actionable immediately; transient reconnect gets a short grace.
+    if (phase === "offline" || phase === "failed") {
+      setVisible(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setVisible(true), SHOW_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [problemPhase, phase]);
+
   if (showRestored) {
     return (
       <div
         role="status"
         aria-live="polite"
-        className="app-no-drag flex shrink-0 items-center gap-2 border-b border-success/25 bg-success/10 px-4 py-2 text-xs text-content"
+        className="app-no-drag pointer-events-none absolute left-1/2 top-3 z-[60] flex -translate-x-1/2 items-center gap-2 rounded-full border border-success/30 bg-bg-panel/95 px-3 py-1.5 text-xs text-content shadow-lg backdrop-blur"
       >
-        <Icon name="spark" size={14} className="text-success" />
+        <Icon name="check" size={14} className="text-success" />
         <span className="font-medium">{t("connection.restored")}</span>
       </div>
     );
   }
 
-  if (phase === "connected" || phase === "initializing") return null;
+  if (!visible || !problemPhase) return null;
+
+  const iconName: IconName =
+    phase === "offline"
+      ? "wifiOff"
+      : phase === "failed"
+        ? "alert"
+        : phase === "degraded"
+          ? "wifi"
+          : "refresh";
 
   const title =
     phase === "offline"
       ? t("connection.offlineTitle")
-      : phase === "synchronizing"
-        ? t("connection.synchronizing")
-        : phase === "failed"
-          ? t("connection.failedTitle")
-          : phase === "degraded"
-            ? t("connection.degradedTitle")
-            : phase === "authenticating"
-              ? t("connection.authenticating")
-              : t("connection.reconnectingTitle");
+      : phase === "failed"
+        ? t("connection.failedTitle")
+        : phase === "degraded"
+          ? t("connection.degradedTitle")
+          : phase === "authenticating"
+            ? t("connection.authenticating")
+            : t("connection.reconnectingTitle");
 
   const detail =
     phase === "offline"
@@ -84,24 +117,20 @@ export function ConnectionBanner() {
       role={urgent ? "alert" : "status"}
       aria-live={urgent ? "assertive" : "polite"}
       className={cn(
-        "app-no-drag flex shrink-0 items-center justify-between gap-3 border-b px-4 py-2.5 text-xs",
+        "app-no-drag absolute left-1/2 top-3 z-[60] flex -translate-x-1/2 items-center gap-3 rounded-xl border px-3 py-2 text-xs shadow-xl backdrop-blur",
         urgent
-          ? "border-danger/25 bg-danger-muted/80 text-danger-fg"
-          : "border-border/80 bg-bg-raised/90 text-content shadow-sm",
+          ? "border-danger/30 bg-bg-panel/95 text-danger-fg"
+          : "border-border bg-bg-panel/95 text-content",
       )}
     >
-      <div className="flex min-w-0 items-start gap-2.5">
-        <span
-          className={cn(
-            "mt-0.5 h-2 w-2 shrink-0 rounded-full",
-            urgent ? "bg-danger" : "bg-brand animate-pulse",
-          )}
-          aria-hidden
-        />
-        <div className="min-w-0">
-          <p className="font-medium leading-snug">{title}</p>
-          {detail ? <p className="mt-0.5 text-[11px] opacity-80">{detail}</p> : null}
-        </div>
+      <Icon
+        name={iconName}
+        size={15}
+        className={cn(urgent ? "text-danger" : "text-brand", !urgent && "animate-spin")}
+      />
+      <div className="min-w-0">
+        <p className="font-medium leading-snug">{title}</p>
+        {detail ? <p className="mt-0.5 text-[11px] text-content-muted">{detail}</p> : null}
       </div>
       {showRetry && (
         <Button

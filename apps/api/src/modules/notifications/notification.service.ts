@@ -20,6 +20,7 @@ import {
 import { getNotificationPreferences } from "../settings/preferences.service.js";
 import { appendSyncEvent, dispatchSyncEvent } from "../sync/sync.service.js";
 import { mapPriority, previewFromContent, toNotificationDTO } from "./notification.mapper.js";
+import { cleanupExpiredNotifications, notificationTypesForTab } from "./notification-retention.js";
 import { type MuteState, resolveNotificationPolicy } from "./policy.resolver.js";
 import { bumpChannelUnread, getUnreadSummary, publishUnreadSummary } from "./unread.service.js";
 
@@ -269,6 +270,9 @@ export async function listNotifications(
   userId: string,
   rawQuery: unknown,
 ): Promise<{ notifications: NotificationDTO[]; nextCursor: string | null }> {
+  // Opportunistic bounded cleanup — indexed timestamps, never full-table scan.
+  void cleanupExpiredNotifications(25).catch(() => undefined);
+
   const query = listNotificationsQuerySchema.parse(rawQuery);
   const where: Prisma.NotificationWhereInput = {
     userId,
@@ -276,16 +280,10 @@ export async function listNotifications(
   };
 
   if (query.unreadOnly) where.readAt = null;
-  if (query.tab === "mentions") {
-    where.type = {
-      in: [
-        "PERSONAL_MENTION",
-        "ROLE_MENTION",
-        "EVERYONE_MENTION",
-        "HERE_MENTION",
-        "CONVERSATION_MENTION",
-      ],
-    };
+
+  const typeFilter = notificationTypesForTab(query.tab);
+  if (typeFilter) {
+    where.type = { in: typeFilter };
   } else if (query.tab === "conversations") {
     where.OR = [
       { conversationId: { not: null } },
@@ -353,6 +351,24 @@ export async function dismissNotification(userId: string, notificationId: string
   });
   emitNotificationDismissed(userId, notificationId);
   await publishUnreadSummary(userId);
+}
+
+/** Soft-dismiss all read notifications for the user. */
+export async function dismissReadNotifications(userId: string): Promise<number> {
+  const rows = await prisma.notification.findMany({
+    where: { userId, dismissedAt: null, readAt: { not: null } },
+    select: { id: true },
+    take: 200,
+  });
+  if (!rows.length) return 0;
+  const now = new Date();
+  await prisma.notification.updateMany({
+    where: { id: { in: rows.map((row) => row.id) } },
+    data: { dismissedAt: now },
+  });
+  for (const row of rows) emitNotificationDismissed(userId, row.id);
+  await publishUnreadSummary(userId);
+  return rows.length;
 }
 
 export async function muteTarget(

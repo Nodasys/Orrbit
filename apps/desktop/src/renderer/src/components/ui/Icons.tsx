@@ -43,7 +43,16 @@ export type IconName =
   | "volume"
   | "volumeMute"
   | "zoomIn"
-  | "zoomOut";
+  | "zoomOut"
+  | "check"
+  | "alert"
+  | "wifi"
+  | "wifiOff"
+  | "refresh"
+  | "userPlus"
+  | "info"
+  | "more"
+  | "trash";
 
 interface IconProps extends SVGProps<SVGSVGElement> {
   name: IconName;
@@ -244,6 +253,59 @@ const paths: Record<IconName, React.ReactNode> = {
     <>
       <circle cx="11" cy="11" r="7" />
       <path d="m20 20-3.5-3.5M8 11h6" />
+    </>
+  ),
+  check: <path d="M5 12l5 5L20 7" />,
+  alert: (
+    <>
+      <path d="M12 3 2.5 20h19L12 3Z" />
+      <path d="M12 9v5M12 17h.01" />
+    </>
+  ),
+  wifi: (
+    <>
+      <path d="M5 12.5a10 10 0 0 1 14 0" />
+      <path d="M8.5 15.5a5 5 0 0 1 7 0" />
+      <path d="M12 19h.01" />
+    </>
+  ),
+  wifiOff: (
+    <>
+      <path d="M3 3l18 18" />
+      <path d="M16.7 11.3A10 10 0 0 0 5 12.5" />
+      <path d="M9.2 14.8a5 5 0 0 0-.7.7" />
+      <path d="M12 19h.01" />
+      <path d="M14.5 15.5a5 5 0 0 1 1.2-.8" />
+    </>
+  ),
+  refresh: (
+    <>
+      <path d="M21 12a9 9 0 1 1-2.6-6.2" />
+      <path d="M21 3v6h-6" />
+    </>
+  ),
+  userPlus: (
+    <>
+      <circle cx="9" cy="8" r="3" />
+      <path d="M3 20a6 6 0 0 1 12 0M17 11v6M14 14h6" />
+    </>
+  ),
+  info: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5M12 8h.01" />
+    </>
+  ),
+  more: (
+    <>
+      <circle cx="6" cy="12" r="1.2" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" />
+      <circle cx="18" cy="12" r="1.2" fill="currentColor" stroke="none" />
+    </>
+  ),
+  trash: (
+    <>
+      <path d="M4 7h16M9 7V5h6v2M7 7l1 14h8l1-14" />
     </>
   ),
 };

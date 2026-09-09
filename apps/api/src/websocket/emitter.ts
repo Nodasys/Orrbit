@@ -154,6 +154,35 @@ export function emitToUser(userId: string, event: string, payload: unknown): voi
   io?.to(userRoom(userId)).emit(event, payload);
 }
 
+/** Force-disconnect all sockets for a user (session revoke / account disable). */
+export async function disconnectUserSockets(
+  userId: string,
+  reason = "session_revoked",
+): Promise<void> {
+  const server = io;
+  if (!server) return;
+  const sockets = await server.in(userRoom(userId)).fetchSockets();
+  for (const socket of sockets) {
+    socket.emit(SOCKET_EVENTS.SESSION_FORCE_DISCONNECT, { reason });
+    socket.disconnect(true);
+  }
+}
+
+/** Disconnect sockets whose handshake session matches a revoked session id. */
+export async function disconnectSessionSockets(
+  sessionId: string,
+  reason = "session_revoked",
+): Promise<void> {
+  const server = io;
+  if (!server) return;
+  for (const socket of await server.fetchSockets()) {
+    if (socket.data.sessionId === sessionId) {
+      socket.emit(SOCKET_EVENTS.SESSION_FORCE_DISCONNECT, { reason });
+      socket.disconnect(true);
+    }
+  }
+}
+
 export function emitVoicePresenceUpdated(
   viewerIds: string[],
   presence: VoiceChannelPresenceDTO,

@@ -64,6 +64,8 @@ export const SOCKET_EVENTS = {
 
   // lifecycle
   ERROR: "orrbit:error",
+  /** Server forces client disconnect after session revoke / account disable. */
+  SESSION_FORCE_DISCONNECT: "session:force_disconnect",
 
   // system updates
   UPDATE_PROGRESS: "system:update:progress",

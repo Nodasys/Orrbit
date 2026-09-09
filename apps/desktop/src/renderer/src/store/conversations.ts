@@ -440,12 +440,14 @@ export const useConversationStore = create<ConversationState>((set, get) => {
       const previous = get().selectedConversationId;
       if (previous === conversationId && get().selectedConversation) return;
       if (previous) socketManager.leaveConversation(previous);
+      const keepDetails = previous === conversationId ? get().selectedConversation : null;
+      const keepMessages = previous === conversationId ? get().messages : [];
       set({
         selectedConversationId: conversationId,
-        selectedConversation: null,
-        messages: [],
-        messagesHasMore: false,
-        messagesNextCursor: null,
+        selectedConversation: keepDetails,
+        messages: keepMessages,
+        messagesHasMore: keepMessages.length > 0 ? get().messagesHasMore : false,
+        messagesNextCursor: keepMessages.length > 0 ? get().messagesNextCursor : null,
         typingUsers: [],
         loadingDetails: Boolean(conversationId),
         error: null,
@@ -468,7 +470,10 @@ export const useConversationStore = create<ConversationState>((set, get) => {
       } catch (error) {
         if (get().selectedConversationId === conversationId) {
           socketManager.leaveConversation(conversationId);
-          set({ loadingDetails: false, error: toMessage(error) });
+          set({
+            loadingDetails: false,
+            error: keepDetails || keepMessages.length ? null : toMessage(error),
+          });
         }
       }
     },

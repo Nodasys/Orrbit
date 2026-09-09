@@ -62,7 +62,11 @@ export async function installationRoutes(app: FastifyInstance): Promise<void> {
       userAgent: String(request.headers["user-agent"] ?? "").slice(0, 512),
     };
     return {
-      result: await installationService.createInitialAdministrator(request.body, metadata),
+      result: await installationService.createInitialAdministrator(
+        request.body,
+        metadata,
+        getInstallationToken(request),
+      ),
     };
   });
 
