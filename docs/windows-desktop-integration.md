@@ -20,18 +20,20 @@ No polling or parallel native-state store is used.
 
 ## Packaged branding
 
-`apps/desktop/public/images/logo.png` is the canonical 1024×1024 transparent
-Orrbit source. The renderer uses a relative URL and `electron-vite` builds with
-`base: "./"`, so the logo resolves beside the packaged `index.html` instead of
-against the root of a `file://` URL.
+`apps/desktop/public/images/logo.png` is the canonical square transparent
+Orrbit source (normalized to 1024×1024 by the icon generator). The renderer
+uses a relative URL and `electron-vite` builds with `base: "./"`, so the logo
+resolves beside the packaged `index.html` instead of against the root of a
+`file://` URL.
 
 Every desktop build runs `scripts/desktop/generate-icons.mjs` before bundling.
-The generator validates the canonical dimensions and alpha channel, writes the
-PNG sizes plus the multi-resolution ICO, and verifies that the ICO contains
-16×16 and 256×256 entries. `validate-packaged-assets.mjs` then rejects
-root-relative renderer assets and missing packaged branding. Main-process,
-tray, window, and notification icons resolve from application resources and do
-not depend on `process.cwd()`.
+The generator validates the canonical square/alpha channel, writes PNG sizes
+(`16`–`512`), `icon.png`, `tray.png` (32×32), and a multi-resolution ICO, and
+verifies that the ICO contains 16×16 and 256×256 entries.
+`validate-packaged-assets.mjs` then rejects root-relative renderer assets and
+missing packaged branding. Main-process window/notification icons resolve from
+`icon.ico`/`icon.png`; the system tray prefers `tray.png`. None of these
+depend on `process.cwd()`.
 
 Windows may retain icons for an old executable or pinned shortcut. Release
 validation therefore uses a clean Windows profile and checks the installed

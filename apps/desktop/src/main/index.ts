@@ -134,6 +134,17 @@ function resolveLogoPath(): string | undefined {
   return candidates.find((path) => existsSync(path));
 }
 
+/** Prefer a small dedicated tray PNG; fall back to the app icon. */
+function resolveTrayIconPath(): string | undefined {
+  const resourcesPath = process.resourcesPath;
+  const candidates = [
+    ...(resourcesPath ? [join(resourcesPath, "tray.png")] : []),
+    join(__dirname, "../../resources/tray.png"),
+    resolveLogoPath(),
+  ].filter((path): path is string => Boolean(path));
+  return candidates.find((path) => existsSync(path));
+}
+
 function resolveAppIcon(): Electron.NativeImage | undefined {
   const logoPath = resolveLogoPath();
   if (!logoPath) return undefined;
@@ -262,7 +273,7 @@ app.whenReady().then(async () => {
   );
   desktopIntegration = new DesktopIntegration(
     () => mainWindow ?? createWindow(icon),
-    resolveLogoPath(),
+    resolveTrayIconPath(),
     machineSettings,
   );
   ipcMain.handle(DESKTOP_INTEGRATION_CHANNELS.SET_STATE, (_event, value: unknown) =>

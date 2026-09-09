@@ -21,6 +21,8 @@ extraResources:
     to: icon.ico
   - from: resources/icon.png
     to: icon.png
+  - from: resources/tray.png
+    to: tray.png
   - from: resources/update-config.json
     to: update-config.json
 

@@ -12,7 +12,7 @@ import { join, resolve } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { ORRBIT_API_COMPATIBILITY_VERSION, parseSemVer, satisfiesMinimum } from "@orrbit/shared";
-import { app, BrowserWindow, type IpcMain, Notification, powerMonitor, shell } from "electron";
+import { app, BrowserWindow, type IpcMain, Notification, nativeImage, powerMonitor, shell } from "electron";
 import { markRecoveryExit } from "./app-recovery.js";
 import { DESKTOP_UPDATE_CHANNELS } from "./desktop-updates-channels.js";
 import {
@@ -1256,6 +1256,15 @@ async function maybeInstallAtStartup(): Promise<boolean> {
     return false;
   }
 
+  const progressIconCandidates = [
+    ...(process.resourcesPath
+      ? [join(process.resourcesPath, "icon.ico"), join(process.resourcesPath, "icon.png")]
+      : []),
+    join(__dirname, "../../resources/icon.ico"),
+    join(__dirname, "../../resources/icon.png"),
+  ];
+  const progressIconPath = progressIconCandidates.find((path) => existsSync(path));
+  const progressIcon = progressIconPath ? nativeImage.createFromPath(progressIconPath) : undefined;
   const progress = new BrowserWindow({
     width: 420,
     height: 180,
@@ -1266,6 +1275,7 @@ async function maybeInstallAtStartup(): Promise<boolean> {
     autoHideMenuBar: true,
     title: "Updating Orrbit",
     backgroundColor: "#0b0d12",
+    ...(progressIcon && !progressIcon.isEmpty() ? { icon: progressIcon } : {}),
     webPreferences: { contextIsolation: true, nodeIntegration: false },
   });
   const html = `<!doctype html><html><body style="margin:0;font-family:system-ui;background:#0b0d12;color:#e8eaed;display:flex;align-items:center;justify-content:center;height:100vh">

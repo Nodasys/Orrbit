@@ -52,5 +52,9 @@ for (const file of textFiles) {
 await access(join(renderer, "images/logo.png"));
 await access(join(root, "apps/desktop/resources/icon.ico"));
 await access(join(root, "apps/desktop/resources/icon.png"));
+await access(join(root, "apps/desktop/resources/tray.png"));
+for (const size of [16, 24, 32, 48, 64, 128, 256, 512]) {
+  await access(join(root, `apps/desktop/resources/icons/${size}x${size}.png`));
+}
 
 console.log("Packaged renderer assets are valid.");
