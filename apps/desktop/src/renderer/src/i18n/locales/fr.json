@@ -2340,8 +2340,8 @@
       "safeMode": "Mode sans échec"
     },
     "diagnostics": {
-      "title": "Diagnostics et dépannage",
-      "description": "Comprenez l’état d’Orrbit, testez sa connexion, réparez les composants jetables et créez un rapport privé.",
+      "title": "Diagnostics",
+      "description": "Vérifiez la connexion, la livraison des messages, le stockage local et l’état d’Orrbit.",
       "application": "Application",
       "version": "Version et canal",
       "environment": "Environnement",
@@ -2349,7 +2349,7 @@
       "connection": "Connexion",
       "connectionState": "État de la connexion",
       "synchronization": "Dernière synchronisation réussie",
-      "connectionTest": "Test de connexion contrôlé",
+      "connectionTest": "Test de connexion",
       "connectionTestDescription": "Teste uniquement le serveur Orrbit configuré, avec un délai maximal de cinq secondes.",
       "runTest": "Lancer le test",
       "cancelTest": "Annuler",
@@ -2363,7 +2363,7 @@
       "localState": "État local privé",
       "localCounts": "{{drafts}} brouillons · {{pendingAttachments}} pièces jointes en attente · {{interruptedTransfers}} interrompus",
       "noPrivateContent": "Seuls les compteurs sont affichés. Le contenu des messages et brouillons n’est jamais inclus.",
-      "retryFailed": "Réessayer les échecs temporaires",
+      "retryFailed": "Réessayer les messages en échec",
       "retry": "Réessayer",
       "retried_one": "{{count}} message relancé.",
       "retried_other": "{{count}} messages relancés.",
@@ -2377,30 +2377,248 @@
       "backgroundState": "Arrière-plan, zone de notification et confidentialité",
       "resourcePolicy": "Politique adaptative",
       "globalShortcut": "Raccourci global",
-      "repairs": "Outils de réparation sûrs",
+      "repairs": "Outils de dépannage",
       "reconnect": "Reconnecter Orrbit",
-      "reconnectDescription": "Utilise le gestionnaire de connexion et la réconciliation existants.",
+      "reconnectDescription": "Redémarre la connexion d’Orrbit sans vous déconnecter.",
       "reconnectComplete": "Récupération de la connexion terminée.",
-      "repairCaches": "Réparer les caches d’exécution jetables",
-      "repairCachesDescription": "Efface les caches Chromium, service worker, shader et GPU. Les brouillons, messages en attente, identifiants et données de retour arrière sont conservés.",
+      "repairCaches": "Réparer les données temporaires",
+      "repairCachesDescription": "Reconstruit le cache local jetable sans supprimer vos messages ni votre compte.",
+      "repairCachesConfirm": "Cela efface uniquement les caches d’exécution temporaires. Les brouillons, messages en attente, identifiants et données de retour arrière restent sur cet appareil.",
       "repair": "Réparer",
-      "cacheRepaired": "Les caches jetables ont été réparés. Redémarrez Orrbit si le problème persiste.",
-      "logs": "Journaux assainis",
+      "cacheRepaired": "Les données temporaires ont été réparées. Redémarrez Orrbit si le problème persiste.",
+      "logs": "Journaux",
       "openLogs": "Ouvrir le dossier",
       "clearOldLogs": "Effacer les anciens journaux",
       "oldLogsCleared": "Les anciens journaux rotatifs ont été effacés.",
-      "enableVerbose": "Activer le mode détaillé 30 min",
-      "disableVerbose": "Désactiver le mode détaillé",
+      "enableVerbose": "Activer les journaux détaillés 30 min",
+      "disableVerbose": "Désactiver les journaux détaillés",
+      "verboseEnabled": "Les journaux détaillés sont actifs pendant 30 minutes.",
+      "verboseDisabled": "Les journaux détaillés sont désactivés.",
       "restartNormal": "Redémarrer normalement",
       "restartSafe": "Essayer le mode sans échec une fois",
       "restart": "Redémarrer",
       "export": "Export de diagnostic",
-      "sanitizedReport": "Rapport de diagnostic assaini",
+      "sanitizedReport": "Rapport de diagnostic privé",
       "reportDescription": "Prévisualisez ou enregistrez l’état agrégé et les événements récents assainis. Orrbit ne l’envoie jamais automatiquement.",
       "preview": "Prévisualiser",
       "exportAction": "Exporter en JSON",
       "previewTitle": "Aperçu du rapport",
-      "advancedDescription": "Mode développeur et réinitialisation de la machine."
+      "advancedDescription": "Mode développeur et réinitialisation de la machine.",
+      "actionFailed": "Cette action n’a pas pu être terminée. Réessayez.",
+      "severity": {
+        "healthy": "Sain",
+        "informational": "Info",
+        "warning": "Attention",
+        "error": "Problème",
+        "checking": "Vérification"
+      },
+      "overall": {
+        "healthy": "Orrbit fonctionne normalement",
+        "healthyDetail": "Tout ce qui est nécessaire pour la messagerie est disponible.",
+        "warning": "Certains points demandent votre attention",
+        "warningDetail": "La messagerie peut encore fonctionner, mais Orrbit a trouvé un point à corriger.",
+        "error": "Orrbit rencontre des problèmes de connexion",
+        "errorDetail": "Les messages peuvent être retardés jusqu’à la résolution du problème.",
+        "checking": "Vérification de l’état d’Orrbit",
+        "checkingDetail": "Collecte de l’état actuel de la connexion et de l’application.",
+        "info": "Orrbit est globalement en bon état",
+        "infoDetail": "Rien de critique. Consultez les détails ci-dessous si vous souhaitez plus d’informations."
+      },
+      "run": {
+        "action": "Lancer le diagnostic",
+        "complete": "Diagnostic terminé",
+        "partial": "Diagnostic terminé avec des résultats partiels",
+        "failed": "Le diagnostic n’a pas pu se terminer",
+        "success": "Diagnostic terminé avec succès.",
+        "partialConnection": "L’état local a été actualisé, mais le test de connexion au serveur a échoué.",
+        "partialStorage": "Le serveur est joignable, mais les données de diagnostic locales n’ont pas pu être actualisées.",
+        "failure": "Le diagnostic n’a pas pu se terminer. Réessayez dans un instant.",
+        "steps": {
+          "idle": "",
+          "connection": "Vérification de la connexion…",
+          "messages": "Vérification de la livraison des messages…",
+          "storage": "Vérification du stockage local…",
+          "application": "Vérification de l’application et des mises à jour…",
+          "done": "Diagnostic terminé"
+        }
+      },
+      "category": {
+        "connection": {
+          "label": "Connexion",
+          "connected": "Connecté",
+          "connectedDetail": "L’API et la messagerie en temps réel sont disponibles.",
+          "degraded": "Connexion limitée",
+          "degradedDetail": "Orrbit atteint le serveur, mais la messagerie en temps réel est indisponible.",
+          "reconnecting": "Reconnexion",
+          "reconnectingDetail": "Orrbit rétablit sa connexion.",
+          "offline": "Hors ligne",
+          "offlineDetail": "Cet appareil ne peut pas joindre le serveur Orrbit pour le moment.",
+          "failed": "Échec de connexion",
+          "failedDetail": "Orrbit n’a pas pu établir une connexion sécurisée.",
+          "checking": "Vérification",
+          "checkingDetail": "Vérification de l’état de la connexion."
+        },
+        "messages": {
+          "label": "Messages",
+          "healthy": "À jour",
+          "healthyDetail": "Aucun message n’attend d’être envoyé.",
+          "pending": "Envoi en cours",
+          "pendingDetail": "{{queued}} en attente · {{sending}} en cours",
+          "failed": "Problème de livraison",
+          "failedDetail_one": "{{count}} message n’a pas pu être livré",
+          "failedDetail_other": "{{count}} messages n’ont pas pu être livrés",
+          "interrupted": "Transferts interrompus",
+          "interruptedDetail_one": "{{count}} transfert de pièce jointe a été interrompu",
+          "interruptedDetail_other": "{{count}} transferts de pièces jointes ont été interrompus"
+        },
+        "storage": {
+          "label": "Stockage",
+          "healthy": "Normal",
+          "healthyDetail": "{{used}} utilisés localement",
+          "checking": "Vérification",
+          "checkingDetail": "Lecture de l’utilisation du stockage local.",
+          "unavailable": "Indisponible",
+          "unavailableDetail": "Les détails du stockage local ne sont pas disponibles pour le moment."
+        },
+        "application": {
+          "label": "Application",
+          "healthy": "Saine",
+          "healthyDetail": "Orrbit {{version}}",
+          "safeMode": "Mode sans échec",
+          "safeModeDetail": "Orrbit {{version}} tourne avec des fonctions réduites.",
+          "checking": "Vérification",
+          "checkingDetail": "Lecture de l’état de l’application.",
+          "unavailable": "Indisponible",
+          "unavailableDetail": "Les détails de l’application ne sont pas disponibles pour le moment."
+        },
+        "updates": {
+          "label": "Mises à jour",
+          "healthy": "À jour",
+          "healthyDetail": "{{channel}} · Orrbit {{version}}",
+          "available": "Mise à jour disponible",
+          "availableDetail": "{{channel}} · {{version}}",
+          "ready": "Prête à installer",
+          "readyDetail": "{{channel}} · {{version}}",
+          "failed": "Problème de mise à jour",
+          "failedDetail": "La dernière vérification sur {{channel}} ne s’est pas terminée correctement.",
+          "unavailable": "Indisponible",
+          "unavailableDetail": "L’état des mises à jour n’est pas disponible pour le moment."
+        }
+      },
+      "issues": {
+        "title": "Problèmes détectés",
+        "offline": {
+          "title": "Pas de connexion réseau",
+          "detail": "Orrbit ne peut pas joindre le serveur tant que cet appareil n’est pas de nouveau en ligne."
+        },
+        "failed": {
+          "title": "Échec de connexion",
+          "detail": "Orrbit n’a pas pu rétablir une session valide. Essayez de reconnecter."
+        },
+        "realtime": {
+          "title": "Connexion temps réel indisponible",
+          "detail": "Orrbit atteint l’API, mais ne peut pas établir la connexion temps réel."
+        },
+        "reconnecting": {
+          "title": "Connexion temps réel interrompue",
+          "detail": "Les messages peuvent arriver en retard jusqu’à la reconnexion d’Orrbit."
+        },
+        "messagesFailed": {
+          "title_one": "{{count}} message n’a pas pu être livré",
+          "title_other": "{{count}} messages n’ont pas pu être livrés",
+          "detail": "Relancez l’envoi sans modifier vos brouillons ni votre compte."
+        },
+        "safeMode": {
+          "title": "Mode sans échec actif",
+          "detail": "Certaines fonctions sont temporairement limitées après un redémarrage de récupération."
+        },
+        "updateFailed": {
+          "title": "Échec de la vérification des mises à jour",
+          "detail": "Orrbit n’a pas pu terminer la dernière vérification. Vous pouvez continuer à utiliser cette version."
+        }
+      },
+      "tools": {
+        "title": "Outils de dépannage",
+        "description": "Actions sûres qui redémarrent ou réparent des parties d’Orrbit sans supprimer votre compte.",
+        "retryDescription": "Renvoie les messages qui ont échoué temporairement.",
+        "logsDescription": "Ouvrez ou nettoyez les journaux locaux assainis. Le contenu des messages n’y figure pas.",
+        "restartNormalDescription": "Quitte le mode sans échec et redémarre Orrbit normalement.",
+        "restartSafeDescription": "Redémarre une fois avec des fonctions réduites pour aider à récupérer après un problème de démarrage.",
+        "verboseDescription": "Ajoute plus de détails aux journaux locaux pendant un court moment. Les secrets restent masqués."
+      },
+      "advanced": {
+        "title": "Diagnostics avancés",
+        "summary": "Détails techniques pour le support. Masqués par défaut.",
+        "runtimeValue": "{{mode}} · {{uptime}} s · {{health}}",
+        "connectionValue": "{{phase}} · {{api}} · {{realtime}}",
+        "apiConnected": "API connectée",
+        "apiUnavailable": "API indisponible",
+        "realtimeConnected": "Temps réel connecté",
+        "realtimeUnavailable": "Temps réel indisponible",
+        "totalLocal": "Utilisation locale totale",
+        "localSystemsUnavailable": "Non disponible dans cette version",
+        "updateValue": "{{lifecycle}} · dernière vérification {{checked}}",
+        "backgroundValue": "{{mode}} · zone de notification {{tray}} · {{privacy}}",
+        "shortcutValue": "{{accelerator}} · {{reason}}"
+      },
+      "support": {
+        "title": "Besoin d’aide ?",
+        "description": "Créez un rapport de diagnostic privé à partager avec le support.",
+        "privacy": "Le contenu des messages et brouillons, les mots de passe, les jetons et les secrets de chiffrement ne sont jamais inclus.",
+        "exported": "Rapport de diagnostic exporté."
+      },
+      "phases": {
+        "initializing": "Démarrage",
+        "connected": "Connecté",
+        "degraded": "Limité",
+        "disconnected": "Déconnecté",
+        "reconnecting": "Reconnexion",
+        "authenticating": "Connexion",
+        "synchronizing": "Synchronisation",
+        "offline": "Hors ligne",
+        "failed": "Échec"
+      },
+      "updateLifecycle": {
+        "idle": "Inactif",
+        "checking": "Vérification",
+        "available": "Disponible",
+        "downloading": "Téléchargement",
+        "verifying": "Vérification",
+        "waiting_install": "En attente d’installation",
+        "installing": "Installation",
+        "validating": "Validation",
+        "updated": "Mis à jour",
+        "failed": "Échec",
+        "rollback_available": "Retour arrière disponible",
+        "rolling_back": "Retour arrière"
+      },
+      "channels": {
+        "stable": "Stable",
+        "beta": "Bêta",
+        "development": "Développement"
+      },
+      "activity": {
+        "active": "Actif",
+        "unfocused": "Sans focus",
+        "hidden": "En arrière-plan",
+        "minimized": "Réduit",
+        "system-suspended": "Système en veille"
+      },
+      "privacy": {
+        "preview": "Aperçus de messages",
+        "sender": "Expéditeur uniquement",
+        "generic": "Notifications génériques"
+      },
+      "policyReasons": {
+        "battery": "Sur batterie",
+        "energy_saver": "Économie d’énergie",
+        "limited_network": "Réseau limité",
+        "offline": "Hors ligne",
+        "screen_locked": "Écran verrouillé",
+        "safe_mode": "Mode sans échec",
+        "hidden": "En arrière-plan",
+        "unfocused": "Sans focus"
+      }
     },
     "performance": {
       "title": "Performances et utilisation des données",

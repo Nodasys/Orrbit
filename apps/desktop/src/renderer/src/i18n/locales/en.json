@@ -2415,8 +2415,8 @@
       "safeMode": "Safe mode"
     },
     "diagnostics": {
-      "title": "Diagnostics and troubleshooting",
-      "description": "Understand Orrbit’s current health, test its connection, repair disposable components, and create a private support report.",
+      "title": "Diagnostics",
+      "description": "Check Orrbit’s connection, message delivery, local storage, and application health.",
       "application": "Application",
       "version": "Version and channel",
       "environment": "Operating environment",
@@ -2424,7 +2424,7 @@
       "connection": "Connection",
       "connectionState": "Connection state",
       "synchronization": "Last successful synchronization",
-      "connectionTest": "Controlled connection test",
+      "connectionTest": "Connection test",
       "connectionTestDescription": "Checks Orrbit’s configured server only, with a five-second timeout.",
       "runTest": "Run test",
       "cancelTest": "Cancel",
@@ -2438,7 +2438,7 @@
       "localState": "Private local state",
       "localCounts": "{{drafts}} drafts · {{pendingAttachments}} pending attachments · {{interruptedTransfers}} interrupted",
       "noPrivateContent": "Only counts are shown. Message and draft contents are never included.",
-      "retryFailed": "Retry temporary failures",
+      "retryFailed": "Retry failed messages",
       "retry": "Retry",
       "retried_one": "Retried {{count}} message.",
       "retried_other": "Retried {{count}} messages.",
@@ -2452,30 +2452,248 @@
       "backgroundState": "Background, tray, and privacy",
       "resourcePolicy": "Adaptive resource policy",
       "globalShortcut": "Global shortcut",
-      "repairs": "Safe repair tools",
+      "repairs": "Troubleshooting tools",
       "reconnect": "Reconnect Orrbit",
-      "reconnectDescription": "Uses the existing connection manager and reconciliation flow.",
+      "reconnectDescription": "Restarts Orrbit’s connection without signing you out.",
       "reconnectComplete": "Connection recovery finished.",
-      "repairCaches": "Repair disposable runtime caches",
-      "repairCachesDescription": "Clears Chromium, service-worker, shader, and GPU caches. Drafts, queued messages, credentials, and rollback data are preserved.",
+      "repairCaches": "Repair temporary data",
+      "repairCachesDescription": "Rebuilds disposable local cache without deleting your messages or account.",
+      "repairCachesConfirm": "This clears temporary runtime caches only. Drafts, queued messages, credentials, and rollback data stay on this device.",
       "repair": "Repair",
-      "cacheRepaired": "Disposable runtime caches were repaired. Restart Orrbit if the issue continues.",
-      "logs": "Sanitized logs",
+      "cacheRepaired": "Temporary data was repaired. Restart Orrbit if the issue continues.",
+      "logs": "Logs",
       "openLogs": "Open folder",
       "clearOldLogs": "Clear old logs",
       "oldLogsCleared": "Old rotated logs were cleared.",
-      "enableVerbose": "Enable verbose for 30 min",
-      "disableVerbose": "Disable verbose",
+      "enableVerbose": "Enable detailed logs for 30 min",
+      "disableVerbose": "Disable detailed logs",
+      "verboseEnabled": "Detailed logging is on for 30 minutes.",
+      "verboseDisabled": "Detailed logging is off.",
       "restartNormal": "Restart normally",
       "restartSafe": "Try safe mode once",
       "restart": "Restart",
       "export": "Diagnostic export",
-      "sanitizedReport": "Sanitized diagnostic report",
+      "sanitizedReport": "Private diagnostic report",
       "reportDescription": "Preview or save aggregate state and recent sanitized lifecycle events. Orrbit never uploads it automatically.",
       "preview": "Preview",
       "exportAction": "Export JSON",
       "previewTitle": "Report preview",
-      "advancedDescription": "Developer mode and machine reset."
+      "advancedDescription": "Developer mode and machine reset.",
+      "actionFailed": "That action could not be completed. Try again.",
+      "severity": {
+        "healthy": "Healthy",
+        "informational": "Info",
+        "warning": "Needs attention",
+        "error": "Problem",
+        "checking": "Checking"
+      },
+      "overall": {
+        "healthy": "Orrbit is working normally",
+        "healthyDetail": "Everything required for messaging is available.",
+        "warning": "Some issues need your attention",
+        "warningDetail": "Messaging may still work, but Orrbit found something worth fixing.",
+        "error": "Orrbit is having connection problems",
+        "errorDetail": "Messages may be delayed until the problem is resolved.",
+        "checking": "Checking Orrbit’s health",
+        "checkingDetail": "Gathering the latest connection and application status.",
+        "info": "Orrbit is mostly healthy",
+        "infoDetail": "Nothing critical is wrong. Review the details below if you want more information."
+      },
+      "run": {
+        "action": "Run diagnostics",
+        "complete": "Diagnostics finished",
+        "partial": "Diagnostics finished with limited results",
+        "failed": "Diagnostics could not finish",
+        "success": "Diagnostics finished successfully.",
+        "partialConnection": "Local status was refreshed, but the server connection test failed.",
+        "partialStorage": "The server is reachable, but local diagnostic data could not be refreshed.",
+        "failure": "Diagnostics could not finish. Try again in a moment.",
+        "steps": {
+          "idle": "",
+          "connection": "Checking connection…",
+          "messages": "Checking message delivery…",
+          "storage": "Checking local storage…",
+          "application": "Checking application and updates…",
+          "done": "Diagnostics finished"
+        }
+      },
+      "category": {
+        "connection": {
+          "label": "Connection",
+          "connected": "Connected",
+          "connectedDetail": "API and realtime messaging are available.",
+          "degraded": "Limited connection",
+          "degradedDetail": "Orrbit can reach the server, but realtime messaging is unavailable.",
+          "reconnecting": "Reconnecting",
+          "reconnectingDetail": "Orrbit is restoring its connection.",
+          "offline": "Offline",
+          "offlineDetail": "This device cannot reach the Orrbit server right now.",
+          "failed": "Connection failed",
+          "failedDetail": "Orrbit could not complete a secure connection.",
+          "checking": "Checking",
+          "checkingDetail": "Verifying connection status."
+        },
+        "messages": {
+          "label": "Messages",
+          "healthy": "All caught up",
+          "healthyDetail": "No messages are waiting to be sent.",
+          "pending": "Sending in progress",
+          "pendingDetail": "{{queued}} waiting · {{sending}} sending",
+          "failed": "Delivery problem",
+          "failedDetail_one": "{{count}} message could not be delivered",
+          "failedDetail_other": "{{count}} messages could not be delivered",
+          "interrupted": "Interrupted transfers",
+          "interruptedDetail_one": "{{count}} attachment transfer was interrupted",
+          "interruptedDetail_other": "{{count}} attachment transfers were interrupted"
+        },
+        "storage": {
+          "label": "Storage",
+          "healthy": "Normal",
+          "healthyDetail": "{{used}} used locally",
+          "checking": "Checking",
+          "checkingDetail": "Reading local storage usage.",
+          "unavailable": "Unavailable",
+          "unavailableDetail": "Local storage details are not currently available."
+        },
+        "application": {
+          "label": "Application",
+          "healthy": "Healthy",
+          "healthyDetail": "Orrbit {{version}}",
+          "safeMode": "Safe mode",
+          "safeModeDetail": "Orrbit {{version}} is running with reduced features.",
+          "checking": "Checking",
+          "checkingDetail": "Reading application status.",
+          "unavailable": "Unavailable",
+          "unavailableDetail": "Application details are not currently available."
+        },
+        "updates": {
+          "label": "Updates",
+          "healthy": "Up to date",
+          "healthyDetail": "{{channel}} · Orrbit {{version}}",
+          "available": "Update available",
+          "availableDetail": "{{channel}} · {{version}}",
+          "ready": "Ready to install",
+          "readyDetail": "{{channel}} · {{version}}",
+          "failed": "Update issue",
+          "failedDetail": "The last update check on {{channel}} did not finish successfully.",
+          "unavailable": "Unavailable",
+          "unavailableDetail": "Update status is not currently available."
+        }
+      },
+      "issues": {
+        "title": "Issues detected",
+        "offline": {
+          "title": "No network connection",
+          "detail": "Orrbit cannot reach the server until this device is online again."
+        },
+        "failed": {
+          "title": "Connection failed",
+          "detail": "Orrbit could not restore a working session. Try reconnecting."
+        },
+        "realtime": {
+          "title": "Realtime connection unavailable",
+          "detail": "Orrbit can reach the API, but cannot establish the realtime connection."
+        },
+        "reconnecting": {
+          "title": "Realtime connection interrupted",
+          "detail": "Messages may arrive late until Orrbit reconnects."
+        },
+        "messagesFailed": {
+          "title_one": "{{count}} message could not be delivered",
+          "title_other": "{{count}} messages could not be delivered",
+          "detail": "Retry sending without changing your drafts or signed-in account."
+        },
+        "safeMode": {
+          "title": "Safe mode is active",
+          "detail": "Some features are temporarily limited after a recovery restart."
+        },
+        "updateFailed": {
+          "title": "Update check failed",
+          "detail": "Orrbit could not finish the last update check. You can keep using this version."
+        }
+      },
+      "tools": {
+        "title": "Troubleshooting tools",
+        "description": "Safe actions that restart or repair parts of Orrbit without deleting your account.",
+        "retryDescription": "Resends messages that failed temporarily.",
+        "logsDescription": "Open or clean sanitized local logs. Message contents are not included.",
+        "restartNormalDescription": "Leaves safe mode and restarts Orrbit normally.",
+        "restartSafeDescription": "Restarts once with reduced features to help recover from startup problems.",
+        "verboseDescription": "Adds more detail to local logs for a short time. Secrets stay redacted."
+      },
+      "advanced": {
+        "title": "Advanced diagnostics",
+        "summary": "Technical details for support. Hidden by default.",
+        "runtimeValue": "{{mode}} · {{uptime}}s · {{health}}",
+        "connectionValue": "{{phase}} · {{api}} · {{realtime}}",
+        "apiConnected": "API connected",
+        "apiUnavailable": "API unavailable",
+        "realtimeConnected": "Realtime connected",
+        "realtimeUnavailable": "Realtime unavailable",
+        "totalLocal": "Total local usage",
+        "localSystemsUnavailable": "Not available in this version",
+        "updateValue": "{{lifecycle}} · last checked {{checked}}",
+        "backgroundValue": "{{mode}} · tray {{tray}} · {{privacy}}",
+        "shortcutValue": "{{accelerator}} · {{reason}}"
+      },
+      "support": {
+        "title": "Need more help?",
+        "description": "Create a private diagnostic report you can share with support.",
+        "privacy": "Message contents, draft contents, passwords, tokens, and encryption secrets are never included.",
+        "exported": "Diagnostic report exported."
+      },
+      "phases": {
+        "initializing": "Starting",
+        "connected": "Connected",
+        "degraded": "Limited",
+        "disconnected": "Disconnected",
+        "reconnecting": "Reconnecting",
+        "authenticating": "Signing in",
+        "synchronizing": "Synchronizing",
+        "offline": "Offline",
+        "failed": "Failed"
+      },
+      "updateLifecycle": {
+        "idle": "Idle",
+        "checking": "Checking",
+        "available": "Available",
+        "downloading": "Downloading",
+        "verifying": "Verifying",
+        "waiting_install": "Waiting to install",
+        "installing": "Installing",
+        "validating": "Validating",
+        "updated": "Updated",
+        "failed": "Failed",
+        "rollback_available": "Rollback available",
+        "rolling_back": "Rolling back"
+      },
+      "channels": {
+        "stable": "Stable",
+        "beta": "Beta",
+        "development": "Development"
+      },
+      "activity": {
+        "active": "Active",
+        "unfocused": "Unfocused",
+        "hidden": "In background",
+        "minimized": "Minimized",
+        "system-suspended": "System suspended"
+      },
+      "privacy": {
+        "preview": "Show message previews",
+        "sender": "Show sender only",
+        "generic": "Generic notifications"
+      },
+      "policyReasons": {
+        "battery": "On battery",
+        "energy_saver": "Energy saver",
+        "limited_network": "Limited network",
+        "offline": "Offline",
+        "screen_locked": "Screen locked",
+        "safe_mode": "Safe mode",
+        "hidden": "In background",
+        "unfocused": "Unfocused"
+      }
     },
     "performance": {
       "title": "Performance and data usage",

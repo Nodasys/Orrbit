@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { findSettingsNavItem, resolveSettingsSectionId } from "../../settings/navigation.js";
+import { DiagnosticsSection } from "./diagnostics/DiagnosticsSection.js";
 import {
   MyAccountSection,
   PrivacySection,
@@ -25,7 +26,6 @@ import {
   BackupsSection,
   ConnectionsSection,
   DataStorageSection,
-  DiagnosticsSection,
   ExportDataSection,
   FeatureRequestsSection,
   HelpCenterSection,
