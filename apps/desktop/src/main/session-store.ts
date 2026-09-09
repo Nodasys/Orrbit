@@ -6,7 +6,7 @@ import {
   ORRBIT_LOCAL_DATA_SCHEMA_VERSION,
   type UserDTO,
 } from "@orrbit/shared";
-import { app, type IpcMain, safeStorage } from "electron";
+import { app, type BrowserWindow, type IpcMain, safeStorage } from "electron";
 import { SESSION_CHANNELS } from "../ipc-channels.js";
 import { readInstanceConnectionSettings } from "./instance-connection.js";
 import {
@@ -18,6 +18,7 @@ import {
   requiredString,
   type StoredSession,
 } from "./session-vault-core.js";
+import { trustedIpcHandler } from "./trusted-renderer.js";
 
 const SESSION_FILE = () => join(app.getPath("userData"), "orrbit-session.bin");
 
@@ -117,7 +118,13 @@ async function readStored(): Promise<StoredSession | null> {
     // The legacy format may be encrypted or plaintext; migration validates it
     // against the server before replacing the source file.
   }
-  return migrateLegacy(raw);
+  try {
+    return await migrateLegacy(raw);
+  } catch {
+    // Corrupt / undecryptable vault: clear and force a clean sign-in.
+    await removeSession();
+    return null;
+  }
 }
 
 async function migrateLegacy(raw: Buffer): Promise<StoredSession | null> {
@@ -279,30 +286,64 @@ async function logout(): Promise<void> {
   await removeSession();
 }
 
-export function registerSessionHandlers(ipcMain: IpcMain): void {
-  ipcMain.handle(SESSION_CHANNELS.RESTORE, () => restore());
-  ipcMain.handle(SESSION_CHANNELS.LOGIN, (_event, input: unknown) => auth("/auth/login", input));
-  ipcMain.handle(SESSION_CHANNELS.LOGIN_2FA, (_event, input: unknown) =>
-    auth("/auth/login/2fa", input),
+/**
+ * Session IPC returns short-lived access tokens to the renderer for API/Socket auth.
+ * Refresh tokens never leave main (safeStorage vault). Prefer narrowing access-token
+ * exposure further via a main-process request proxy when networking can move safely.
+ */
+export function registerSessionHandlers(
+  ipcMain: IpcMain,
+  getWindow: () => BrowserWindow | null,
+): void {
+  const t = <A extends unknown[], R>(handler: (event: never, ...args: A) => R) =>
+    trustedIpcHandler(getWindow, handler as never);
+
+  ipcMain.handle(
+    SESSION_CHANNELS.RESTORE,
+    t(() => restore()),
   );
-  ipcMain.handle(SESSION_CHANNELS.REGISTER, (_event, input: unknown) =>
-    auth("/auth/register", input),
+  ipcMain.handle(
+    SESSION_CHANNELS.LOGIN,
+    t((_e, input: unknown) => auth("/auth/login", input)),
   );
-  ipcMain.handle(SESSION_CHANNELS.INSTALL_ADMIN, async (_event, input: unknown) => {
-    if (!isRecord(input)) throw new Error("Invalid administrator input");
-    const instance = await activeInstance();
-    const response = await jsonRequest<{
-      result: AuthResult & { installationSessionToken: string };
-    }>(instance.apiBaseUrl, "/installation/administrator", input);
-    const installationSessionToken = requiredString(
-      response.result.installationSessionToken,
-      "installation session",
-    );
-    const session = await saveAuthResult(instance.id, response.result);
-    return { session, installationSessionToken };
-  });
-  ipcMain.handle(SESSION_CHANNELS.REFRESH, () => refresh());
-  ipcMain.handle(SESSION_CHANNELS.UPDATE_USER, (_event, user: unknown) => updateUser(user));
-  ipcMain.handle(SESSION_CHANNELS.LOGOUT, () => logout());
-  ipcMain.handle(SESSION_CHANNELS.CLEAR, () => removeSession());
+  ipcMain.handle(
+    SESSION_CHANNELS.LOGIN_2FA,
+    t((_e, input: unknown) => auth("/auth/login/2fa", input)),
+  );
+  ipcMain.handle(
+    SESSION_CHANNELS.REGISTER,
+    t((_e, input: unknown) => auth("/auth/register", input)),
+  );
+  ipcMain.handle(
+    SESSION_CHANNELS.INSTALL_ADMIN,
+    t(async (_e, input: unknown) => {
+      if (!isRecord(input)) throw new Error("Invalid administrator input");
+      const instance = await activeInstance();
+      const response = await jsonRequest<{
+        result: AuthResult & { installationSessionToken: string };
+      }>(instance.apiBaseUrl, "/installation/administrator", input);
+      const installationSessionToken = requiredString(
+        response.result.installationSessionToken,
+        "installation session",
+      );
+      const session = await saveAuthResult(instance.id, response.result);
+      return { session, installationSessionToken };
+    }),
+  );
+  ipcMain.handle(
+    SESSION_CHANNELS.REFRESH,
+    t(() => refresh()),
+  );
+  ipcMain.handle(
+    SESSION_CHANNELS.UPDATE_USER,
+    t((_e, user: unknown) => updateUser(user)),
+  );
+  ipcMain.handle(
+    SESSION_CHANNELS.LOGOUT,
+    t(() => logout()),
+  );
+  ipcMain.handle(
+    SESSION_CHANNELS.CLEAR,
+    t(() => removeSession()),
+  );
 }

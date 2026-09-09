@@ -68,6 +68,7 @@ export const createDmMessageSchema = z
 
 export const updateDmMessageSchema = z.object({
   content: z.string().trim().min(1).max(DM_LIMITS.MESSAGE_MAX_LENGTH),
+  expectedVersion: z.number().int().positive(),
 });
 
 export const listDmMessagesQuerySchema = z.object({

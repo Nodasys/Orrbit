@@ -1,5 +1,3 @@
-import dns from "node:dns/promises";
-import net from "node:net";
 import {
   extractUrls,
   isSafeExternalUrl,
@@ -19,6 +17,7 @@ import {
   getMemberDisplayNames,
   mentionMessageSelect,
 } from "../messages/mention.service.js";
+import { pinnedHttpRequest, resolvePublicAddresses } from "./ssrf-guard.js";
 
 const PREVIEW_USER_AGENT = "OrrbitLinkPreview/1.0";
 const MAX_REDIRECTS = 3;
@@ -27,55 +26,11 @@ const MAX_BODY_BYTES = 512_000;
 const CACHE_TTL_SECONDS = 86_400;
 const PREVIEW_EXPIRY_HOURS = 24;
 
-const BLOCKED_HOSTS = new Set(["localhost", "metadata.google.internal", "metadata.google"]);
-
-function isPrivateIPv4(ip: string): boolean {
-  const parts = ip.split(".").map(Number);
-  if (parts.length !== 4 || parts.some((part) => Number.isNaN(part))) return true;
-  const a = parts[0]!;
-  const b = parts[1]!;
-  if (a === 0 || a === 10 || a === 127) return true;
-  if (a === 169 && b === 254) return true;
-  if (a === 172 && b >= 16 && b <= 31) return true;
-  if (a === 192 && b === 168) return true;
-  if (a === 100 && b >= 64 && b <= 127) return true;
-  return false;
-}
-
-function isPrivateIPv6(ip: string): boolean {
-  const normalized = ip.toLowerCase();
-  if (normalized === "::1" || normalized === "::") return true;
-  if (normalized.startsWith("fe80:")) return true;
-  if (normalized.startsWith("fc") || normalized.startsWith("fd")) return true;
-  if (normalized.startsWith("::ffff:")) {
-    return isPrivateIPv4(normalized.slice(7));
-  }
-  return false;
-}
-
-function isPrivateIp(ip: string): boolean {
-  if (net.isIPv4(ip)) return isPrivateIPv4(ip);
-  if (net.isIPv6(ip)) return isPrivateIPv6(ip);
-  return true;
-}
-
-async function assertSafeHost(hostname: string): Promise<void> {
-  const lower = hostname.toLowerCase();
-  if (BLOCKED_HOSTS.has(lower)) throw new BadRequestError("URL not allowed");
-  if (lower.endsWith(".local") || lower.endsWith(".internal")) {
-    throw new BadRequestError("URL not allowed");
-  }
-  const addresses = await dns.lookup(hostname, { all: true });
-  if (addresses.length === 0) throw new BadRequestError("URL not allowed");
-  for (const { address } of addresses) {
-    if (isPrivateIp(address)) throw new BadRequestError("URL not allowed");
-  }
-}
-
 async function assertSafeUrl(urlStr: string): Promise<URL> {
   if (!isSafeExternalUrl(urlStr)) throw new BadRequestError("URL not allowed");
   const url = new URL(urlStr);
-  await assertSafeHost(url.hostname);
+  if (url.username || url.password) throw new BadRequestError("URL not allowed");
+  await resolvePublicAddresses(url.hostname);
   return url;
 }
 
@@ -127,14 +82,18 @@ function parseMetaTags(html: string): {
 async function fetchHtmlWithRedirects(startUrl: URL): Promise<string | null> {
   let current = startUrl;
   for (let redirect = 0; redirect <= MAX_REDIRECTS; redirect++) {
-    await assertSafeHost(current.hostname);
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    let pinned;
     try {
-      const response = await fetch(current.toString(), {
+      pinned = (await resolvePublicAddresses(current.hostname))[0]!;
+    } catch {
+      return null;
+    }
+    try {
+      const response = await pinnedHttpRequest(current, {
         method: "GET",
-        redirect: "manual",
-        signal: controller.signal,
+        timeoutMs: TIMEOUT_MS,
+        maxBodyBytes: MAX_BODY_BYTES,
+        pinned,
         headers: {
           "User-Agent": PREVIEW_USER_AGENT,
           Accept: "text/html,application/xhtml+xml",
@@ -142,41 +101,60 @@ async function fetchHtmlWithRedirects(startUrl: URL): Promise<string | null> {
       });
 
       if (response.status >= 300 && response.status < 400) {
-        const location = response.headers.get("location");
+        const location = Array.isArray(response.headers.location)
+          ? response.headers.location[0]
+          : response.headers.location;
         if (!location) return null;
         const next = new URL(location, current);
-        if (!isSafeExternalUrl(next.toString())) return null;
+        if (!isSafeExternalUrl(next.toString()) || next.username || next.password) return null;
+        // Re-validate destination before following (blocks redirect-to-private).
+        await resolvePublicAddresses(next.hostname);
         current = next;
         continue;
       }
 
-      const contentType = response.headers.get("content-type") ?? "";
+      const contentType = String(response.headers["content-type"] ?? "");
       if (!contentType.includes("text/html") && !contentType.includes("application/xhtml")) {
         return null;
       }
 
-      const reader = response.body?.getReader();
-      if (!reader) return null;
-
-      const chunks: Uint8Array[] = [];
-      let total = 0;
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        total += value.length;
-        if (total > MAX_BODY_BYTES) return null;
-        chunks.push(value);
-      }
-
-      const decoder = new TextDecoder("utf-8", { fatal: false });
-      return decoder.decode(Buffer.concat(chunks.map((chunk) => Buffer.from(chunk))));
+      return new TextDecoder("utf-8", { fatal: false }).decode(response.body);
     } catch {
       return null;
-    } finally {
-      clearTimeout(timer);
     }
   }
   return null;
+}
+
+/** Probe og:image with the same DNS-pinned connect path (no ambient proxy / rebinding). */
+async function assertSafeImageUrl(urlStr: string): Promise<string | null> {
+  try {
+    const url = await assertSafeUrl(urlStr);
+    const pinned = (await resolvePublicAddresses(url.hostname))[0]!;
+    const response = await pinnedHttpRequest(url, {
+      method: "HEAD",
+      timeoutMs: TIMEOUT_MS,
+      maxBodyBytes: 1024,
+      pinned,
+      headers: {
+        "User-Agent": PREVIEW_USER_AGENT,
+        Accept: "image/*,*/*;q=0.8",
+      },
+    });
+    if (response.status >= 300 && response.status < 400) {
+      const location = Array.isArray(response.headers.location)
+        ? response.headers.location[0]
+        : response.headers.location;
+      if (!location) return null;
+      const next = new URL(location, url);
+      await assertSafeUrl(next.toString());
+      return sanitizeMeta(next.toString(), 2000);
+    }
+    if (response.status < 200 || response.status >= 400) return null;
+    return sanitizeMeta(url.toString(), 2000);
+  } catch {
+    return null;
+  }
 }
 
 function toLinkPreviewDTO(row: {
@@ -241,9 +219,8 @@ export async function getOrFetchLinkPreview(
   let url: URL;
   try {
     url = await assertSafeUrl(urlStr);
-  } catch (error) {
-    const reason = error instanceof BadRequestError ? error.message : "URL not allowed";
-    return buildFailedPreview(urlStr, reason);
+  } catch {
+    return buildFailedPreview(urlStr, "That link can't be previewed.");
   }
 
   const normalizedUrl = normalizeUrl(url);
@@ -282,13 +259,8 @@ export async function getOrFetchLinkPreview(
     description = meta.description ?? null;
     imageUrl = null;
     if (meta.imageUrl) {
-      try {
-        const absolute = new URL(meta.imageUrl, url).toString();
-        await assertSafeUrl(absolute);
-        imageUrl = sanitizeMeta(absolute, 2000);
-      } catch {
-        imageUrl = null;
-      }
+      const absolute = new URL(meta.imageUrl, url).toString();
+      imageUrl = await assertSafeImageUrl(absolute);
     }
     status = title || description || imageUrl ? "ready" : "unsupported";
   }

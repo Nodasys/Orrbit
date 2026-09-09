@@ -2253,10 +2253,11 @@ export class ApiClient {
   updateDmMessage(
     messageId: string,
     content: string,
+    expectedVersion: number,
   ): Promise<import("@orrbit/shared").DmMessageDTO> {
     return this.request(`/dm/messages/${messageId}`, {
       method: "PATCH",
-      body: JSON.stringify({ content }),
+      body: JSON.stringify({ content, expectedVersion }),
     });
   }
 

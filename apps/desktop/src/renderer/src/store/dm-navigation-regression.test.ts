@@ -36,6 +36,7 @@ function mockMessage(
     hiddenForMe: false,
     editedAt: null,
     revisionCount: 0,
+    version: 1,
     createdAt: new Date().toISOString(),
     reactions: [],
     attachments: [],

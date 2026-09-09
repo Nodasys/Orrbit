@@ -47,6 +47,7 @@ import {
 import { trustedPackageUrl } from "./desktop-updates-trust.js";
 import { safeUnlink, verifyUpdatePackage } from "./desktop-updates-verify.js";
 import { isNewerVersion } from "./desktop-updates-version.js";
+import { trustedIpcHandler } from "./trusted-renderer.js";
 
 export { DESKTOP_UPDATE_CHANNELS } from "./desktop-updates-channels.js";
 export type {
@@ -1356,12 +1357,22 @@ export async function prepareDesktopUpdatesBeforeWindow(): Promise<void> {
   await maybeInstallAtStartup();
 }
 
-export function registerDesktopUpdateHandlers(ipcMain: IpcMain): void {
-  ipcMain.handle(DESKTOP_UPDATE_CHANNELS.GET_STATUS, () => toStatus(readState()));
+export function registerDesktopUpdateHandlers(
+  ipcMain: IpcMain,
+  getWindow: () => BrowserWindow | null,
+): void {
+  const guard = <A extends unknown[], R>(
+    handler: (event: Electron.IpcMainInvokeEvent, ...args: A) => R,
+  ) => trustedIpcHandler(getWindow, handler);
+
+  ipcMain.handle(
+    DESKTOP_UPDATE_CHANNELS.GET_STATUS,
+    guard(() => toStatus(readState())),
+  );
 
   ipcMain.handle(
     DESKTOP_UPDATE_CHANNELS.SET_CHANNEL,
-    async (_event, channel: DesktopUpdateChannel) => {
+    guard(async (_event, channel: DesktopUpdateChannel) => {
       if (!CHANNELS.has(channel)) throw new Error("Invalid update channel");
       if (
         channel === "development" &&
@@ -1390,64 +1401,86 @@ export function registerDesktopUpdateHandlers(ipcMain: IpcMain): void {
         state.lifecycle = "idle";
       }
       state.channel = channel;
-      if (previous === "stable" && channel !== "stable" && state.preferences.autoDownload) {
-        // Keep preference; user explicitly chose a less stable channel.
-      }
       if (channel === "stable" && previous !== "stable") {
         state.preferences.autoDownload = defaultAutoDownloadForChannel(channel);
       }
       writeState(state);
       emitStatus(state);
       return checkForDesktopUpdate({ manual: true, silent: false });
-    },
+    }),
   );
 
   ipcMain.handle(
     DESKTOP_UPDATE_CHANNELS.SET_PREFERENCES,
-    (_event, patch: Partial<DesktopUpdatePreferences>) => {
+    guard((_event, patch: Partial<DesktopUpdatePreferences>) => {
       const state = readState();
       state.preferences = sanitizePreferences({ ...state.preferences, ...patch }, state.channel);
       writeState(state);
       return emitStatus(state);
-    },
+    }),
   );
 
-  ipcMain.handle(DESKTOP_UPDATE_CHANNELS.CHECK, () =>
-    checkForDesktopUpdate({ manual: true, silent: false }),
+  ipcMain.handle(
+    DESKTOP_UPDATE_CHANNELS.CHECK,
+    guard(() => checkForDesktopUpdate({ manual: true, silent: false })),
   );
-  ipcMain.handle(DESKTOP_UPDATE_CHANNELS.DOWNLOAD, () => downloadDesktopUpdate({ silent: false }));
-  ipcMain.handle(DESKTOP_UPDATE_CHANNELS.INSTALL, async () => {
-    const state = readState();
-    if (state.pendingPackage?.verified) {
-      if (isUnsafeToRestart(runtimeContext)) {
-        throw new Error("Orrbit is busy. Try again when you are not actively working.");
+  ipcMain.handle(
+    DESKTOP_UPDATE_CHANNELS.DOWNLOAD,
+    guard(() => downloadDesktopUpdate({ silent: false })),
+  );
+  ipcMain.handle(
+    DESKTOP_UPDATE_CHANNELS.INSTALL,
+    guard(async () => {
+      const state = readState();
+      if (state.pendingPackage?.verified) {
+        if (isUnsafeToRestart(runtimeContext)) {
+          throw new Error("Orrbit is busy. Try again when you are not actively working.");
+        }
+        await applyPendingInstall("now");
+        return toStatus(readState());
       }
-      await applyPendingInstall("now");
-      return toStatus(readState());
-    }
-    throw new Error("No verified desktop update is available to install");
-  });
+      throw new Error("No verified desktop update is available to install");
+    }),
+  );
 
   ipcMain.handle(
     DESKTOP_UPDATE_CHANNELS.SCHEDULE_INSTALL,
-    (_event, mode: DesktopInstallBehavior) => {
+    guard((_event, mode: DesktopInstallBehavior) => {
       if (!INSTALL_BEHAVIORS.has(mode)) throw new Error("Invalid install behavior");
       return scheduleInstall(mode);
-    },
+    }),
   );
 
-  ipcMain.handle(DESKTOP_UPDATE_CHANNELS.SNOOZE, () => snoozeReadyReminder());
-  ipcMain.handle(DESKTOP_UPDATE_CHANNELS.RELAUNCH, () => relaunchDesktopApp());
-  ipcMain.handle(DESKTOP_UPDATE_CHANNELS.GET_HISTORY, () => readState().history);
-  ipcMain.handle(DESKTOP_UPDATE_CHANNELS.ROLLBACK, () => rollbackDesktopUpdate());
+  ipcMain.handle(
+    DESKTOP_UPDATE_CHANNELS.SNOOZE,
+    guard(() => snoozeReadyReminder()),
+  );
+  ipcMain.handle(
+    DESKTOP_UPDATE_CHANNELS.RELAUNCH,
+    guard(() => relaunchDesktopApp()),
+  );
+  ipcMain.handle(
+    DESKTOP_UPDATE_CHANNELS.GET_HISTORY,
+    guard(() => readState().history),
+  );
+  ipcMain.handle(
+    DESKTOP_UPDATE_CHANNELS.ROLLBACK,
+    guard(() => rollbackDesktopUpdate()),
+  );
 
-  ipcMain.handle(DESKTOP_UPDATE_CHANNELS.SET_CONTEXT, (_event, patch: Partial<RuntimeContext>) => {
-    runtimeContext = { ...runtimeContext, ...patch };
-    return { ok: true };
-  });
+  ipcMain.handle(
+    DESKTOP_UPDATE_CHANNELS.SET_CONTEXT,
+    guard((_event, patch: Partial<RuntimeContext>) => {
+      runtimeContext = { ...runtimeContext, ...patch };
+      return { ok: true };
+    }),
+  );
 
-  ipcMain.handle(DESKTOP_UPDATE_CHANNELS.SET_NETWORK, (_event, patch: { metered?: boolean }) => {
-    if (typeof patch?.metered === "boolean") runtimeContext.metered = patch.metered;
-    return { ok: true };
-  });
+  ipcMain.handle(
+    DESKTOP_UPDATE_CHANNELS.SET_NETWORK,
+    guard((_event, patch: { metered?: boolean }) => {
+      if (typeof patch?.metered === "boolean") runtimeContext.metered = patch.metered;
+      return { ok: true };
+    }),
+  );
 }

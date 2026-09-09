@@ -8,6 +8,8 @@ import { DesktopUpdateHost } from "./components/updates/DesktopUpdateHost.js";
 import { useDesktopIntegration } from "./hooks/useDesktopIntegration.js";
 import { flushPendingActivation, handleActivation } from "./lib/activation-router.js";
 import { connectionManager } from "./lib/connection-manager.js";
+import { hydrateFeatureFlags, subscribeFeatureFlags } from "./lib/feature-flags.js";
+import { offlineAccountId } from "./lib/offline-account.js";
 import { outbox } from "./lib/outbox.js";
 import { syncManager } from "./lib/sync-manager.js";
 import { startAppActivityBridge } from "./store/app-activity.js";
@@ -17,10 +19,12 @@ import { useConnectionStore } from "./store/connection.js";
 import { useConversationStore } from "./store/conversations.js";
 import { useDmStore } from "./store/dm.js";
 import { useNotificationStore } from "./store/notifications.js";
+import { ensurePresenceSocketBinding } from "./store/presence.js";
 import { useSettingsStore } from "./store/settings.js";
 import { useStartupStore } from "./store/startup.js";
 import { useThreadStore } from "./store/thread.js";
 import { useUiStore } from "./store/ui.js";
+import { useVoiceStore } from "./store/voice.js";
 import { AppShell } from "./views/AppShell.js";
 import { EntryAuthView } from "./views/entry/EntryAuthView.js";
 import { OnboardingView } from "./views/entry/OnboardingView.js";
@@ -240,15 +244,63 @@ function AuthenticatedApp() {
 
 function AuthenticatedRuntime() {
   const attachDmRealtime = useDmStore((state) => state.attachRealtime);
+  const attachChannelRealtime = useChatStore((state) => state.attachRealtime);
+  const attachConversationRealtime = useConversationStore((state) => state.attachRealtime);
+  const loadWorkspaces = useChatStore((state) => state.loadWorkspaces);
+  const initializeVoice = useVoiceStore((state) => state.initialize);
   const hydrateConnection = useConnectionStore((state) => state.hydrate);
   const sessionValid = useConnectionStore((state) => state.sessionValid);
   const connectionPhase = useConnectionStore((state) => state.phase);
   const lastError = useConnectionStore((state) => state.lastError);
   const logout = useAuthStore((state) => state.logout);
+  const accountId = useAuthStore((s) => (s.user ? offlineAccountId(s.user.id) : null));
+  const syncAccountId = useAuthStore((s) => s.user?.id ?? null);
 
   useEffect(() => hydrateConnection(), [hydrateConnection]);
   useEffect(() => useNotificationStore.getState().hydrate(), []);
   useEffect(() => attachDmRealtime(), [attachDmRealtime]);
+  useEffect(() => initializeVoice(), [initializeVoice]);
+  useEffect(() => ensurePresenceSocketBinding(), []);
+
+  // Channel/conversation binders stay mounted while Settings is open so realtime is not dropped.
+  useEffect(() => {
+    void loadWorkspaces();
+    const detachChannel = attachChannelRealtime();
+    const detachConversation = attachConversationRealtime();
+    return () => {
+      detachChannel();
+      detachConversation();
+    };
+  }, [loadWorkspaces, attachChannelRealtime, attachConversationRealtime]);
+
+  useEffect(() => {
+    if (!accountId) return;
+    const unsubscribe = outbox.subscribe((event) => {
+      useChatStore.getState().applyOutboxEvent(event);
+      useDmStore.getState().applyOutboxEvent(event);
+      useThreadStore.getState().applyOutboxEvent(event);
+    });
+    void outbox.hydrate(accountId);
+    return unsubscribe;
+  }, [accountId]);
+
+  useEffect(() => {
+    if (syncAccountId) void hydrateFeatureFlags(syncAccountId);
+    return subscribeFeatureFlags(() => undefined);
+  }, [syncAccountId]);
+
+  useEffect(() => {
+    if (!syncAccountId) {
+      syncManager.reset();
+      return;
+    }
+    syncManager.activate(syncAccountId);
+    return syncManager.subscribe((event) =>
+      useChatStore
+        .getState()
+        .applySyncEvent("scopeKind" in event ? event : { type: "sync.snapshot" }),
+    );
+  }, [syncAccountId]);
 
   useEffect(() => {
     const startedAt = performance.now();

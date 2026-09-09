@@ -1984,12 +1984,13 @@ model DmMessage {
   forwardedFrom          DmMessage?     @relation("DmForward", fields: [forwardedFromMessageId], references: [id], onDelete: SetNull)
   forwards               DmMessage[]    @relation("DmForward")
   forwardAttribution     Boolean        @default(true)
-  editedAt               DateTime?
+  editedAt              DateTime?
   deletedAt              DateTime?
   retentionRedactedAt    DateTime?
   deletedForEveryone     Boolean        @default(false)
   clientMessageId        String?
   sequence               BigInt         @default(0)
+  version                Int            @default(1)
   createdAt              DateTime       @default(now())
   updatedAt              DateTime       @updatedAt
 

@@ -99,6 +99,7 @@ export interface DmMessageDTO {
   temporary?: import("./composer-dto.js").TemporaryPolicyDTO | null;
   editedAt: string | null;
   revisionCount: number;
+  version: number;
   deletedAt: string | null;
   deletedForEveryone: boolean;
   hiddenForMe: boolean;

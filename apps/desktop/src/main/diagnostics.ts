@@ -10,7 +10,15 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { app, dialog, type IpcMain, Notification, session, shell } from "electron";
+import {
+  app,
+  dialog,
+  type BrowserWindow,
+  type IpcMain,
+  Notification,
+  session,
+  shell,
+} from "electron";
 import { DIAGNOSTICS_CHANNELS } from "../ipc-channels.js";
 import type {
   DiagnosticRepairAction,
@@ -28,6 +36,7 @@ import {
   shouldRateLimitLog,
   shouldRotateLog,
 } from "./diagnostics-core.js";
+import { trustedIpcHandler } from "./trusted-renderer.js";
 import { getE2eeFoundationStorageStatus } from "./e2ee-state-store.js";
 import { readMachineSettings } from "./machine-settings.js";
 
@@ -253,7 +262,10 @@ async function repair(action: DiagnosticRepairAction): Promise<{ ok: true }> {
   return { ok: true };
 }
 
-export function registerDiagnosticsHandlers(ipcMain: IpcMain): void {
+export function registerDiagnosticsHandlers(
+  ipcMain: IpcMain,
+  getWindow: () => BrowserWindow | null,
+): void {
   void clearExpiredLogs();
   diagnosticLog("info", "startup-stage", {
     applicationVersion: app.getVersion(),
@@ -263,63 +275,92 @@ export function registerDiagnosticsHandlers(ipcMain: IpcMain): void {
     durationMs: Date.now() - startedAt,
     errorCategory: null,
   });
-  ipcMain.handle(DIAGNOSTICS_CHANNELS.GET, () => buildSnapshot());
-  ipcMain.handle(DIAGNOSTICS_CHANNELS.PREVIEW_REPORT, (_event, renderer: unknown) =>
-    createReport(renderer),
+  const guard = <A extends unknown[], R>(
+    handler: (event: Electron.IpcMainInvokeEvent, ...args: A) => R,
+  ) => trustedIpcHandler(getWindow, handler);
+
+  ipcMain.handle(
+    DIAGNOSTICS_CHANNELS.GET,
+    guard(() => buildSnapshot()),
   );
-  ipcMain.handle(DIAGNOSTICS_CHANNELS.EXPORT_REPORT, async (_event, renderer: unknown) => {
-    const report = await createReport(renderer);
-    const result = await dialog.showSaveDialog({
-      defaultPath: `orrbit-diagnostics-${report.reportId}.json`,
-      filters: [{ name: "JSON", extensions: ["json"] }],
-    });
-    if (result.canceled || !result.filePath) return { ok: false, canceled: true };
-    await writeFile(result.filePath, `${JSON.stringify(report, null, 2)}\n`, {
-      encoding: "utf8",
-      mode: 0o600,
-    });
-    diagnosticLog("info", "diagnostic-report-exported");
-    return { ok: true, canceled: false };
-  });
-  ipcMain.handle(DIAGNOSTICS_CHANNELS.REPAIR, (_event, action: unknown) => {
-    if (!isDiagnosticRepairAction(action)) throw new Error("Unsupported repair action");
-    return repair(action);
-  });
-  ipcMain.handle(DIAGNOSTICS_CHANNELS.OPEN_LOGS, async () => {
-    await mkdir(LOG_DIR(), { recursive: true });
-    const reason = await shell.openPath(LOG_DIR());
-    return reason ? { ok: false, reason } : { ok: true };
-  });
-  ipcMain.handle(DIAGNOSTICS_CHANNELS.CLEAR_OLD_LOGS, () => repair("old-logs"));
-  ipcMain.handle(DIAGNOSTICS_CHANNELS.SET_VERBOSE, (_event, enabled: unknown) => {
-    if (typeof enabled !== "boolean") throw new Error("Invalid verbose logging state");
-    verboseUntil = enabled ? Date.now() + 30 * 60_000 : 0;
-    cachedSnapshot = null;
-    diagnosticLog("info", enabled ? "verbose-diagnostics-enabled" : "verbose-diagnostics-disabled");
-    return { verboseUntil: verboseUntil ? new Date(verboseUntil).toISOString() : null };
-  });
-  ipcMain.handle(DIAGNOSTICS_CHANNELS.STARTUP_EVENT, (_event, input: unknown) => {
-    if (!isStartupDiagnosticEvent(input)) throw new Error("Invalid startup diagnostic event");
-    diagnosticLog(
-      input.outcome === "failed" || input.outcome === "timed_out" ? "error" : "info",
-      "startup-stage",
-      {
-        applicationVersion: app.getVersion(),
-        process: input.process,
-        stage: input.stage,
-        outcome: input.outcome,
-        durationMs: input.durationMs,
-        errorCategory: input.errorCategory ?? null,
-        attemptId: input.attemptId ?? null,
-        operationId: input.operationId ?? null,
-        callSite: input.callSite ?? null,
-        transport: input.transport ?? null,
-        destinationHostname: input.destinationHostname ?? null,
-        endpointCategory: input.endpointCategory ?? null,
-        cancellationReason: input.cancellationReason ?? null,
-      },
-    );
-  });
+  ipcMain.handle(
+    DIAGNOSTICS_CHANNELS.PREVIEW_REPORT,
+    guard((_event, renderer: unknown) => createReport(renderer)),
+  );
+  ipcMain.handle(
+    DIAGNOSTICS_CHANNELS.EXPORT_REPORT,
+    guard(async (_event, renderer: unknown) => {
+      const report = await createReport(renderer);
+      const result = await dialog.showSaveDialog({
+        defaultPath: `orrbit-diagnostics-${report.reportId}.json`,
+        filters: [{ name: "JSON", extensions: ["json"] }],
+      });
+      if (result.canceled || !result.filePath) return { ok: false, canceled: true };
+      await writeFile(result.filePath, `${JSON.stringify(report, null, 2)}\n`, {
+        encoding: "utf8",
+        mode: 0o600,
+      });
+      diagnosticLog("info", "diagnostic-report-exported");
+      return { ok: true, canceled: false };
+    }),
+  );
+  ipcMain.handle(
+    DIAGNOSTICS_CHANNELS.REPAIR,
+    guard((_event, action: unknown) => {
+      if (!isDiagnosticRepairAction(action)) throw new Error("Unsupported repair action");
+      return repair(action);
+    }),
+  );
+  ipcMain.handle(
+    DIAGNOSTICS_CHANNELS.OPEN_LOGS,
+    guard(async () => {
+      await mkdir(LOG_DIR(), { recursive: true });
+      const reason = await shell.openPath(LOG_DIR());
+      return reason ? { ok: false, reason } : { ok: true };
+    }),
+  );
+  ipcMain.handle(
+    DIAGNOSTICS_CHANNELS.CLEAR_OLD_LOGS,
+    guard(() => repair("old-logs")),
+  );
+  ipcMain.handle(
+    DIAGNOSTICS_CHANNELS.SET_VERBOSE,
+    guard((_event, enabled: unknown) => {
+      if (typeof enabled !== "boolean") throw new Error("Invalid verbose logging state");
+      verboseUntil = enabled ? Date.now() + 30 * 60_000 : 0;
+      cachedSnapshot = null;
+      diagnosticLog(
+        "info",
+        enabled ? "verbose-diagnostics-enabled" : "verbose-diagnostics-disabled",
+      );
+      return { verboseUntil: verboseUntil ? new Date(verboseUntil).toISOString() : null };
+    }),
+  );
+  ipcMain.handle(
+    DIAGNOSTICS_CHANNELS.STARTUP_EVENT,
+    guard((_event, input: unknown) => {
+      if (!isStartupDiagnosticEvent(input)) throw new Error("Invalid startup diagnostic event");
+      diagnosticLog(
+        input.outcome === "failed" || input.outcome === "timed_out" ? "error" : "info",
+        "startup-stage",
+        {
+          applicationVersion: app.getVersion(),
+          process: input.process,
+          stage: input.stage,
+          outcome: input.outcome,
+          durationMs: input.durationMs,
+          errorCategory: input.errorCategory ?? null,
+          attemptId: input.attemptId ?? null,
+          operationId: input.operationId ?? null,
+          callSite: input.callSite ?? null,
+          transport: input.transport ?? null,
+          destinationHostname: input.destinationHostname ?? null,
+          endpointCategory: input.endpointCategory ?? null,
+          cancellationReason: input.cancellationReason ?? null,
+        },
+      );
+    }),
+  );
   diagnosticLog("info", "diagnostics-ready", { packaged: app.isPackaged });
 }
 

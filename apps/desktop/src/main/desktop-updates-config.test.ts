@@ -48,7 +48,28 @@ test("hostile or malformed unsigned-channel configuration fails closed", () => {
     null,
   );
   assert.equal(parseDesktopReleaseConfig({ feeds: { stable: "file:///tmp/feed" } }), null);
+  assert.equal(parseDesktopReleaseConfig("{not-json"), null);
+  assert.equal(parseDesktopReleaseConfig({ publicKeyPem: 12 }), null);
   assert.ok(parseDesktopReleaseConfig({ allowUnsignedAuthenticodeChannels: ["stable", "beta"] }));
+});
+
+test("shipped stable config permits unsigned Authenticode without development channel", () => {
+  const shipped = parseDesktopReleaseConfig({
+    feedUrl: "https://updates.example/manifest.json",
+    feeds: {
+      stable: "https://updates.example/stable/manifest.json",
+      beta: "https://updates.example/beta/manifest.json",
+    },
+    publicKeyPem: "-----BEGIN PUBLIC KEY-----\nMIIB\n-----END PUBLIC KEY-----",
+    allowDevelopmentChannel: false,
+    allowUnsignedAuthenticodeChannels: ["stable", "beta"],
+  });
+  assert.ok(shipped);
+  assert.equal(desktopUpdateTrustPolicy("stable", shipped, true, "win32").requireSignature, true);
+  assert.equal(
+    desktopUpdateTrustPolicy("stable", shipped, true, "win32").requireAuthenticode,
+    false,
+  );
 });
 
 test("renderer-selectable channels cannot alter the packaged policy", () => {

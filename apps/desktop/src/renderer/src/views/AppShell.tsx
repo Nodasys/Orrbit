@@ -24,33 +24,23 @@ import { usePresenceActivity } from "../hooks/usePresenceActivity.js";
 import { usePreventWindowFileNavigation } from "../hooks/usePreventWindowFileNavigation.js";
 import {
   hasFeatureFlagSnapshot,
-  hydrateFeatureFlags,
   isFeatureEnabled,
   subscribeFeatureFlags,
 } from "../lib/feature-flags.js";
 import { offlineAccountId } from "../lib/offline-account.js";
-import { outbox } from "../lib/outbox.js";
-import { syncManager } from "../lib/sync-manager.js";
 import { useAuthStore } from "../store/auth.js";
 import { useChatStore } from "../store/chat.js";
 import { useConversationStore } from "../store/conversations.js";
 import { useDmStore } from "../store/dm.js";
 import { useNotificationStore } from "../store/notifications.js";
-import { ensurePresenceSocketBinding } from "../store/presence.js";
 import { useSettingsStore } from "../store/settings.js";
 import { useThreadStore } from "../store/thread.js";
 import { useUiStore } from "../store/ui.js";
-import { useVoiceStore } from "../store/voice.js";
 import { HomeView } from "./HomeView.js";
 
 export function AppShell() {
   const { t } = useTranslation();
-  const initializeVoice = useVoiceStore((state) => state.initialize);
   const accountId = useAuthStore((s) => (s.user ? offlineAccountId(s.user.id) : null));
-  const syncAccountId = useAuthStore((s) => s.user?.id ?? null);
-  const loadWorkspaces = useChatStore((s) => s.loadWorkspaces);
-  const attachChannelRealtime = useChatStore((s) => s.attachRealtime);
-  const attachConversationRealtime = useConversationStore((s) => s.attachRealtime);
   const workspaces = useChatStore((s) => s.workspaces);
   const loadingWorkspaces = useChatStore((s) => s.loadingWorkspaces);
   const activeWorkspaceId = useChatStore((s) => s.activeWorkspaceId);
@@ -68,8 +58,6 @@ export function AppShell() {
   const clearSelection = useUiStore((s) => s.clearSelection);
   const hydrateConversationsPanel = useUiStore((s) => s.hydrateConversationsPanel);
 
-  useEffect(() => initializeVoice(), [initializeVoice]);
-  useEffect(() => ensurePresenceSocketBinding(), []);
   const machine = useSettingsStore((s) => s.machine);
   const hydrateMachine = useSettingsStore((s) => s.hydrateMachine);
   const [, setFeatureRevision] = useState(0);
@@ -81,57 +69,7 @@ export function AppShell() {
   usePresenceActivity();
   usePreventWindowFileNavigation();
 
-  useEffect(() => {
-    if (!accountId) return;
-    const startedAt = performance.now();
-    void window.orrbit.diagnostics.logStartup({
-      process: "renderer",
-      stage: "preparing_local_data",
-      outcome: "started",
-      durationMs: 0,
-    });
-    const unsubscribe = outbox.subscribe((event) => {
-      useChatStore.getState().applyOutboxEvent(event);
-      useDmStore.getState().applyOutboxEvent(event);
-      useThreadStore.getState().applyOutboxEvent(event);
-    });
-    void outbox.hydrate(accountId).then(
-      () =>
-        window.orrbit.diagnostics.logStartup({
-          process: "renderer",
-          stage: "preparing_local_data",
-          outcome: "succeeded",
-          durationMs: performance.now() - startedAt,
-        }),
-      () =>
-        window.orrbit.diagnostics.logStartup({
-          process: "renderer",
-          stage: "preparing_local_data",
-          outcome: "failed",
-          errorCategory: "local_data_error",
-          durationMs: performance.now() - startedAt,
-        }),
-    );
-    return unsubscribe;
-  }, [accountId]);
-
-  useEffect(() => {
-    if (syncAccountId) void hydrateFeatureFlags(syncAccountId);
-    return subscribeFeatureFlags(() => setFeatureRevision((value) => value + 1));
-  }, [syncAccountId]);
-
-  useEffect(() => {
-    if (!syncAccountId) {
-      syncManager.reset();
-      return;
-    }
-    syncManager.activate(syncAccountId);
-    return syncManager.subscribe((event) =>
-      useChatStore
-        .getState()
-        .applySyncEvent("scopeKind" in event ? event : { type: "sync.snapshot" }),
-    );
-  }, [syncAccountId]);
+  useEffect(() => subscribeFeatureFlags(() => setFeatureRevision((value) => value + 1)), []);
 
   useEffect(() => {
     if (!accountId) return;
@@ -180,31 +118,6 @@ export function AppShell() {
   useEffect(() => {
     if (machine) hydrateConversationsPanel(machine);
   }, [machine, hydrateConversationsPanel]);
-
-  useEffect(() => {
-    const startedAt = performance.now();
-    void window.orrbit.diagnostics.logStartup({
-      process: "renderer",
-      stage: "loading_workspaces",
-      outcome: "started",
-      durationMs: 0,
-    });
-    void loadWorkspaces().then(() =>
-      window.orrbit.diagnostics.logStartup({
-        process: "renderer",
-        stage: "loading_workspaces",
-        outcome: useChatStore.getState().error ? "failed" : "succeeded",
-        durationMs: performance.now() - startedAt,
-        errorCategory: useChatStore.getState().error ? "WORKSPACE_LOAD_FAILED" : undefined,
-      }),
-    );
-    const detachChannel = attachChannelRealtime();
-    const detachConversation = attachConversationRealtime();
-    return () => {
-      detachChannel();
-      detachConversation();
-    };
-  }, [loadWorkspaces, attachChannelRealtime, attachConversationRealtime]);
 
   useEffect(() => {
     void setConversationWorkspace(activeWorkspaceId);

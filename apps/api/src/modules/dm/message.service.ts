@@ -575,17 +575,35 @@ export async function updateDmMessage(
   const { message } = await requireDmMessageAccess(userId, messageId);
   await assertCanEditMessage(userId, message);
 
-  await createRevisionFromMessage(message, userId);
+  if (message.version !== input.expectedVersion) {
+    throw new AppError(409, "MESSAGE_EDIT_CONFLICT", "This message was changed on another device", {
+      currentVersion: message.version,
+    });
+  }
 
   const encrypted = toEncryptedMessageFields(input.content);
-  const updated = await prisma.dmMessage.update({
-    where: { id: messageId },
-    data: {
-      ...encrypted,
-      searchText: redactSpoilers(input.content).slice(0, 2000),
-      editedAt: new Date(),
-    },
-    include: messageInclude,
+  const updated = await prisma.$transaction(async (tx) => {
+    await createRevisionFromMessage(message, userId, tx);
+    const changed = await tx.dmMessage.updateMany({
+      where: { id: messageId, version: input.expectedVersion, deletedAt: null },
+      data: {
+        ...encrypted,
+        searchText: redactSpoilers(input.content).slice(0, 2000),
+        editedAt: new Date(),
+        version: { increment: 1 },
+      },
+    });
+    if (changed.count !== 1) {
+      throw new AppError(
+        409,
+        "MESSAGE_EDIT_CONFLICT",
+        "This message was changed on another device",
+      );
+    }
+    return tx.dmMessage.findUniqueOrThrow({
+      where: { id: messageId },
+      include: messageInclude,
+    });
   });
 
   const dto = await toDmMessageDTO(updated, userId);

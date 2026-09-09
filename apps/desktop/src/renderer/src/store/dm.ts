@@ -11,7 +11,7 @@ import {
   SOCKET_EVENTS,
 } from "@orrbit/shared";
 import { create } from "zustand";
-import { api } from "../lib/api.js";
+import { ApiError, api } from "../lib/api.js";
 import {
   isConversationListDto,
   parseGroupMemberEventPayload,
@@ -149,7 +149,7 @@ interface DmState {
   markRead: (conversationId: string, lastReadMessageId: string) => Promise<void>;
   loadOlderMessages: (conversationId: string) => Promise<void>;
   toggleReaction: (conversationId: string, messageId: string, emoji: string) => Promise<void>;
-  editMessage: (messageId: string, content: string) => Promise<void>;
+  editMessage: (messageId: string, content: string) => Promise<"ok" | "conflict" | "error">;
   deleteMessage: (messageId: string, forEveryone?: boolean) => Promise<void>;
   startEditingMessage: (messageId: string | null) => void;
   enterSelectionMode: (messageIds?: string[]) => void;
@@ -1120,6 +1120,7 @@ export const useDmStore = create<DmState>((set, get) => ({
       attachments: [],
       editedAt: null,
       revisionCount: 0,
+      version: 1,
       deletedAt: null,
       deletedForEveryone: false,
       hiddenForMe: false,
@@ -1325,6 +1326,7 @@ export const useDmStore = create<DmState>((set, get) => ({
           attachments: previous?.attachments ?? [],
           editedAt: record.updatedAt !== record.createdAt ? record.updatedAt : null,
           revisionCount: 0,
+          version: previous?.version ?? 1,
           deletedAt: null,
           deletedForEveryone: false,
           hiddenForMe: false,
@@ -1611,10 +1613,33 @@ export const useDmStore = create<DmState>((set, get) => ({
   },
 
   async editMessage(messageId, content) {
+    const conversationId = get().activeConversationId;
+    const existing = conversationId
+      ? (get().messagesByConversation[conversationId] ?? []).find((item) => item.id === messageId)
+      : undefined;
+    const expectedVersion = existing?.version ?? 1;
     try {
-      await api.updateDmMessage(messageId, content);
+      const updated = await api.updateDmMessage(messageId, content, expectedVersion);
+      if (conversationId) {
+        set((state) => ({
+          messagesByConversation: {
+            ...state.messagesByConversation,
+            [conversationId]: (state.messagesByConversation[conversationId] ?? []).map((item) =>
+              item.id === messageId ? updated : item,
+            ),
+          },
+          editingMessageId: null,
+          error: null,
+        }));
+      }
+      return "ok";
     } catch (err) {
+      if (err instanceof ApiError && err.code === "MESSAGE_EDIT_CONFLICT") {
+        set({ error: null });
+        return "conflict";
+      }
       set({ error: toMessage(err) });
+      return "error";
     }
   },
 

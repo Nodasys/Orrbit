@@ -21,6 +21,7 @@ const message = (id: string, createdAt: string): DmMessageDTO =>
     attachments: [],
     editedAt: null,
     revisionCount: 0,
+    version: 1,
     deletedAt: null,
     deletedForEveryone: false,
     hiddenForMe: false,

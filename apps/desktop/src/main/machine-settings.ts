@@ -4,6 +4,7 @@ import { app, BrowserWindow, type IpcMain, session } from "electron";
 import { MACHINE_CHANNELS } from "../ipc-channels.js";
 import type { AppMetadata, MachineSettings } from "../preload/bridge-types.js";
 import { boundedNumber, safeVideoQuality } from "./machine-settings-voice-core.js";
+import { trustedIpcHandler } from "./trusted-renderer.js";
 
 /** Sync cache for before-input-event guards (must decide synchronously). */
 let developerModeCache = false;
@@ -378,37 +379,58 @@ export async function updateMachineSettings(
   return next;
 }
 
-export function registerMachineSettingsHandlers(ipcMain: IpcMain): void {
-  ipcMain.handle(MACHINE_CHANNELS.GET, () => readMachineSettings());
-  ipcMain.handle(MACHINE_CHANNELS.SET, async (_event, patch: Partial<MachineSettings>) => {
-    const current = await readMachineSettings();
-    const next = await updateMachineSettings(patch);
-    if (current.developerMode && !next.developerMode) {
+export function registerMachineSettingsHandlers(
+  ipcMain: IpcMain,
+  getWindow: () => BrowserWindow | null,
+): void {
+  const guard = <A extends unknown[], R>(
+    handler: (event: Electron.IpcMainInvokeEvent, ...args: A) => R,
+  ) => trustedIpcHandler(getWindow, handler);
+
+  ipcMain.handle(
+    MACHINE_CHANNELS.GET,
+    guard(() => readMachineSettings()),
+  );
+  ipcMain.handle(
+    MACHINE_CHANNELS.SET,
+    guard(async (_event, patch: Partial<MachineSettings>) => {
+      const current = await readMachineSettings();
+      const next = await updateMachineSettings(patch);
+      if (current.developerMode && !next.developerMode) {
+        const { closeAllDevTools } = await import("./devtools.js");
+        closeAllDevTools();
+      }
+      return next;
+    }),
+  );
+  ipcMain.handle(
+    MACHINE_CHANNELS.RESET,
+    guard(async () => {
+      const next = { ...DEFAULT_MACHINE_SETTINGS };
+      developerModeCache = next.developerMode;
+      await queueWrite(next);
+      broadcast(next);
       const { closeAllDevTools } = await import("./devtools.js");
       closeAllDevTools();
-    }
-    return next;
-  });
-  ipcMain.handle(MACHINE_CHANNELS.RESET, async () => {
-    const next = { ...DEFAULT_MACHINE_SETTINGS };
-    developerModeCache = next.developerMode;
-    await queueWrite(next);
-    broadcast(next);
-    const { closeAllDevTools } = await import("./devtools.js");
-    closeAllDevTools();
-    return next;
-  });
-  ipcMain.handle(MACHINE_CHANNELS.CLEAR_CACHE, async () => {
-    await session.defaultSession.clearCache();
-  });
+      return next;
+    }),
+  );
+  ipcMain.handle(
+    MACHINE_CHANNELS.CLEAR_CACHE,
+    guard(async () => {
+      await session.defaultSession.clearCache();
+    }),
+  );
   ipcMain.handle(
     MACHINE_CHANNELS.METADATA,
-    (): AppMetadata => ({
-      name: app.getName(),
-      version: app.getVersion(),
-      electronVersion: process.versions.electron,
-      platform: process.platform,
-      isPackaged: app.isPackaged,
-    }),
+    guard(
+      (): AppMetadata => ({
+        name: app.getName(),
+        version: app.getVersion(),
+        electronVersion: process.versions.electron,
+        platform: process.platform,
+        isPackaged: app.isPackaged,
+      }),
+    ),
   );
 }

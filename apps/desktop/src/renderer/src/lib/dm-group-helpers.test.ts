@@ -150,6 +150,7 @@ test("localizeDmSystemMessage prefers named server content and detects icon chan
     temporary: null,
     editedAt: null,
     revisionCount: 0,
+    version: 1,
     deletedAt: null,
     deletedForEveryone: false,
     hiddenForMe: false,

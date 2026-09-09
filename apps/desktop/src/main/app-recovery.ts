@@ -4,6 +4,7 @@ import { redactSensitive } from "@orrbit/shared";
 import { app, type BrowserWindow, type IpcMain, screen, session } from "electron";
 import { RECOVERY_CHANNELS } from "../ipc-channels.js";
 import { recoveryForLaunch, rendererRecoveryAction } from "./recovery-policy.js";
+import { trustedIpcHandler } from "./trusted-renderer.js";
 
 type ExitReason = "running" | "quit" | "restart" | "update" | "shutdown";
 
@@ -309,40 +310,69 @@ async function markHealthy(context: unknown): Promise<RecoveryStatus> {
 export function registerRecoveryHandlers(
   ipcMain: IpcMain,
   onHealthy?: () => void | Promise<void>,
+  getWindow?: () => BrowserWindow | null,
 ): void {
   healthyCallback = onHealthy ?? null;
-  ipcMain.handle(RECOVERY_CHANNELS.GET, () => getRecoveryStatus());
-  ipcMain.handle(RECOVERY_CHANNELS.HEALTHY, (_event, context: unknown) => markHealthy(context));
-  ipcMain.handle(RECOVERY_CHANNELS.SAVE_CONTEXT, (_event, context: unknown) => {
-    if (!context || typeof context !== "object") throw new Error("Invalid recovery context");
-    const value = context as { activeView?: unknown; route?: unknown; selection?: unknown };
-    state.lastContext = {
-      activeView: typeof value.activeView === "string" ? value.activeView.slice(0, 100) : null,
-      route: typeof value.route === "string" ? value.route.slice(0, 100) : null,
-      selection: sanitizeSelection(value.selection),
-    };
-    persist();
-    return getRecoveryStatus();
-  });
-  ipcMain.handle(RECOVERY_CHANNELS.REPAIR_CACHES, async () => {
-    await session.defaultSession.clearCache();
-    await session.defaultSession.clearStorageData({
-      storages: ["serviceworkers", "cachestorage", "shadercache"],
-    });
-    deleteGpuCaches();
-    event("caches-repaired");
-    return { ok: true };
-  });
-  ipcMain.handle(RECOVERY_CHANNELS.RESTART_SAFE, () => relaunch("persistent"));
-  ipcMain.handle(RECOVERY_CHANNELS.RESTART_SAFE_ONCE, () => relaunch("once"));
-  ipcMain.handle(RECOVERY_CHANNELS.RESTART_NORMAL, () => {
-    state.startupFailures = 0;
-    state.safeMode = false;
-    state.safeModePersistent = false;
-    persist();
-    relaunch(false);
-  });
-  ipcMain.handle(RECOVERY_CHANNELS.QUIT, () => app.quit());
+  const guard = <A extends unknown[], R>(
+    handler: (event: Electron.IpcMainInvokeEvent, ...args: A) => R,
+  ) => (getWindow ? trustedIpcHandler(getWindow, handler) : handler);
+
+  ipcMain.handle(
+    RECOVERY_CHANNELS.GET,
+    guard(() => getRecoveryStatus()),
+  );
+  ipcMain.handle(
+    RECOVERY_CHANNELS.HEALTHY,
+    guard((_event, context: unknown) => markHealthy(context)),
+  );
+  ipcMain.handle(
+    RECOVERY_CHANNELS.SAVE_CONTEXT,
+    guard((_event, context: unknown) => {
+      if (!context || typeof context !== "object") throw new Error("Invalid recovery context");
+      const value = context as { activeView?: unknown; route?: unknown; selection?: unknown };
+      state.lastContext = {
+        activeView: typeof value.activeView === "string" ? value.activeView.slice(0, 100) : null,
+        route: typeof value.route === "string" ? value.route.slice(0, 100) : null,
+        selection: sanitizeSelection(value.selection),
+      };
+      persist();
+      return getRecoveryStatus();
+    }),
+  );
+  ipcMain.handle(
+    RECOVERY_CHANNELS.REPAIR_CACHES,
+    guard(async () => {
+      await session.defaultSession.clearCache();
+      await session.defaultSession.clearStorageData({
+        storages: ["serviceworkers", "cachestorage", "shadercache"],
+      });
+      deleteGpuCaches();
+      event("caches-repaired");
+      return { ok: true };
+    }),
+  );
+  ipcMain.handle(
+    RECOVERY_CHANNELS.RESTART_SAFE,
+    guard(() => relaunch("persistent")),
+  );
+  ipcMain.handle(
+    RECOVERY_CHANNELS.RESTART_SAFE_ONCE,
+    guard(() => relaunch("once")),
+  );
+  ipcMain.handle(
+    RECOVERY_CHANNELS.RESTART_NORMAL,
+    guard(() => {
+      state.startupFailures = 0;
+      state.safeMode = false;
+      state.safeModePersistent = false;
+      persist();
+      relaunch(false);
+    }),
+  );
+  ipcMain.handle(
+    RECOVERY_CHANNELS.QUIT,
+    guard(() => app.quit()),
+  );
 
   app.on("child-process-gone", (_event, details) => {
     if (details.type === "GPU" && details.reason !== "clean-exit") {

@@ -58,6 +58,7 @@ export function DmMessageItem({
   const highlighted = useMessageUiStore((s) => s.highlightMessageId === message.id);
   const [showRevisions, setShowRevisions] = useState(false);
   const [editDraft, setEditDraft] = useState(message.content);
+  const [editConflict, setEditConflict] = useState(false);
   const reactionTarget = useReactionPickerStore((s) => s.target);
 
   const isMine = message.senderId === currentUserId;
@@ -299,26 +300,95 @@ export function DmMessageItem({
               <textarea
                 className="w-full rounded border border-white/30 bg-transparent p-1 text-sm"
                 value={editDraft}
-                onChange={(e) => setEditDraft(e.target.value)}
+                onChange={(e) => {
+                  setEditConflict(false);
+                  setEditDraft(e.target.value);
+                }}
                 rows={3}
               />
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    if (message.clientMessageId && message.deliveryState !== "sent") {
-                      editQueuedMessage(message.clientMessageId, editDraft);
-                      startEdit(null);
-                    } else {
-                      void editMessage(message.id, editDraft).then(() => startEdit(null));
-                    }
-                  }}
-                >
-                  {t("common.save", { defaultValue: "Save" })}
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => startEdit(null)}>
-                  {t("common.cancel", { defaultValue: "Cancel" })}
-                </Button>
+              {editConflict && (
+                <p className="text-xs text-warning" role="alert">
+                  {t("dm.editConflict", {
+                    defaultValue: "This message was changed on another device.",
+                  })}
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {!editConflict ? (
+                  <>
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        if (message.clientMessageId && message.deliveryState !== "sent") {
+                          editQueuedMessage(message.clientMessageId, editDraft);
+                          startEdit(null);
+                          return;
+                        }
+                        void editMessage(message.id, editDraft).then((result) => {
+                          if (result === "ok") startEdit(null);
+                          else if (result === "conflict") setEditConflict(true);
+                        });
+                      }}
+                    >
+                      {t("common.save", { defaultValue: "Save" })}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setEditConflict(false);
+                        startEdit(null);
+                      }}
+                    >
+                      {t("common.cancel", { defaultValue: "Cancel" })}
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        void jumpToMessage(conversationId, message.id).then(() => {
+                          const latest = useDmStore
+                            .getState()
+                            .messagesByConversation[conversationId]?.find(
+                              (item) => item.id === message.id,
+                            );
+                          setEditDraft(latest?.content ?? message.content);
+                          setEditConflict(false);
+                        });
+                      }}
+                    >
+                      {t("dm.reloadLatest", { defaultValue: "Reload latest" })}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        void copyToClipboard(editDraft);
+                      }}
+                    >
+                      {t("dm.copyMyEdit", { defaultValue: "Copy my edit" })}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        void jumpToMessage(conversationId, message.id).then(() => {
+                          const latest = useDmStore
+                            .getState()
+                            .messagesByConversation[conversationId]?.find(
+                              (item) => item.id === message.id,
+                            );
+                          setEditDraft(latest?.content ?? message.content);
+                          setEditConflict(false);
+                        });
+                      }}
+                    >
+                      {t("dm.editAgain", { defaultValue: "Edit again" })}
+                    </Button>
+                  </>
+                )}
               </div>
             </div>
           ) : deleted ? (

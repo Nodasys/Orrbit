@@ -46,12 +46,17 @@ import {
   getGlobalShortcutStatus,
   registerGlobalShortcut,
 } from "./global-shortcut.js";
-import { registerInstanceConnectionHandlers } from "./instance-connection.js";
+import {
+  registerInstanceConnectionHandlers,
+  readInstanceConnectionSettings,
+} from "./instance-connection.js";
 import { readMachineSettings, registerMachineSettingsHandlers } from "./machine-settings.js";
 import { registerMediaSecurity } from "./media-security.js";
 import { registerOfflineStoreHandlers } from "./offline-store.js";
 import { PRESENCE_IDLE_CHANNELS } from "./presence-idle.js";
 import { registerSessionHandlers } from "./session-store.js";
+import { applyInstanceCsp, installRendererCsp } from "./csp-session.js";
+import { isSafeExternalUrl } from "./url-safety.js";
 
 // Before ready: AppUserModelID, product name, stable userData path.
 applyAppIdentity();
@@ -113,12 +118,7 @@ function applyHardwareAccelerationFromDisk(): void {
 applyHardwareAccelerationFromDisk();
 
 function isSafeNavigationUrl(url: string): boolean {
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "http:" || parsed.protocol === "https:";
-  } catch {
-    return false;
-  }
+  return isSafeExternalUrl(url);
 }
 
 const isDev = !app.isPackaged;
@@ -230,6 +230,14 @@ function createWindow(icon: Electron.NativeImage | undefined): BrowserWindow {
 
 app.whenReady().then(async () => {
   installDevToolsGuards();
+  installRendererCsp(isDev);
+  try {
+    const settings = await readInstanceConnectionSettings();
+    const active = settings.instances.find((item) => item.id === settings.activeInstanceId);
+    applyInstanceCsp(active?.apiBaseUrl ?? null);
+  } catch {
+    applyInstanceCsp(null);
+  }
   const machineSettings = await readMachineSettings();
   registerDesktopUpdateLifecycle();
   await prepareDesktopUpdatesBeforeWindow();
@@ -254,16 +262,17 @@ app.whenReady().then(async () => {
     }
   }
 
-  registerSessionHandlers(ipcMain);
-  registerRecoveryHandlers(ipcMain, markDesktopUpdateHealthy);
-  registerDiagnosticsHandlers(ipcMain);
-  registerMachineSettingsHandlers(ipcMain);
-  registerMediaSecurity(ipcMain, () => mainWindow);
-  registerInstanceConnectionHandlers(ipcMain);
-  registerExternalLinkHandlers(ipcMain);
+  const getMainWindow = () => mainWindow;
+  registerSessionHandlers(ipcMain, getMainWindow);
+  registerRecoveryHandlers(ipcMain, markDesktopUpdateHealthy, getMainWindow);
+  registerDiagnosticsHandlers(ipcMain, getMainWindow);
+  registerMachineSettingsHandlers(ipcMain, getMainWindow);
+  registerMediaSecurity(ipcMain, getMainWindow);
+  registerInstanceConnectionHandlers(ipcMain, getMainWindow);
+  registerExternalLinkHandlers(ipcMain, getMainWindow);
   registerDesktopNotificationHandlers();
-  registerOfflineStoreHandlers(ipcMain);
-  registerDesktopUpdateHandlers(ipcMain);
+  registerOfflineStoreHandlers(ipcMain, getMainWindow);
+  registerDesktopUpdateHandlers(ipcMain, getMainWindow);
   registerDevToolsHandlers(ipcMain);
   registerAppActivityHandlers();
   registerE2eeFoundationHandlers(ipcMain, () => mainWindow);

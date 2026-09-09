@@ -113,6 +113,7 @@ export type DmMessageRow = {
   deletedForEveryone: boolean;
   clientMessageId: string | null;
   sequence: bigint;
+  version?: number;
   createdAt: Date;
   sender?: UserRow | null;
   replyToMessage?: {
@@ -274,6 +275,7 @@ export async function toDmMessageDTO(
     temporary,
     editedAt: row.editedAt?.toISOString() ?? null,
     revisionCount: row._count?.revisions ?? 0,
+    version: row.version ?? 1,
     deletedAt: row.deletedAt?.toISOString() ?? null,
     deletedForEveryone: row.deletedForEveryone,
     hiddenForMe: Boolean(options?.hiddenForMe),

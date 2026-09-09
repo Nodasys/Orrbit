@@ -67,6 +67,7 @@ async function resolveSessionId(
   existingSessionId?: string | null,
   metadata?: SessionMetadata,
 ): Promise<string> {
+  // Refresh path: reuse the caller's session. Interactive login always creates a new session.
   if (existingSessionId) {
     const session = await prisma.userSession.findFirst({
       where: { id: existingSessionId, userId, revokedAt: null },
@@ -74,13 +75,6 @@ async function resolveSessionId(
     });
     if (session) return session.id;
   }
-
-  const activeSession = await prisma.userSession.findFirst({
-    where: { userId, revokedAt: null },
-    orderBy: { lastActiveAt: "desc" },
-    select: { id: true },
-  });
-  if (activeSession) return activeSession.id;
 
   const session = await prisma.userSession.create({
     data: {

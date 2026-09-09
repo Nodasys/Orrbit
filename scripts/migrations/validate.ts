@@ -44,8 +44,12 @@ const migrationNames = readdirSync(migrationsRoot, { withFileTypes: true })
   .map((entry) => entry.name)
   .sort();
 const foundationIndex = migrationNames.indexOf("20260729120000_e2ee_foundation");
-assert.equal(migrationNames.at(-1), "20260803132000_voice_video_foundation");
+assert.equal(migrationNames.at(-1), "20260909190000_dm_message_version");
 assert(foundationIndex > 0, "E2EE foundation migration is missing");
+assert(
+  migrationNames.includes("20260803132000_voice_video_foundation"),
+  "Voice/video foundation migration is missing",
+);
 
 const channelEncrypted = toEncryptedMessageFields("legacy workspace message");
 const dmEncrypted = toEncryptedMessageFields("legacy direct message");
@@ -185,6 +189,14 @@ async function assertFoundationSchema(client: PrismaClient): Promise<void> {
   `;
   assert.equal(Number(voice[0]?.voiceTables), 4);
   assert.equal(Number(voice[0]?.stableFlags), 2);
+
+  const dmVersion = await client.$queryRaw<Array<{ column_default: string | null }>>`
+    SELECT column_default
+    FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'DmMessage' AND column_name = 'version'
+  `;
+  assert.equal(dmVersion.length, 1);
+  assert.match(String(dmVersion[0]?.column_default ?? ""), /1/);
 }
 
 function sqlValue(value: string): string {
@@ -351,6 +363,12 @@ async function validateUpgrade(): Promise<void> {
       FROM "DmMessage" WHERE "id" = ${ids.dmMessage}::uuid`;
     assert.equal(decryptMessageContent(retained[0]!), "legacy direct message");
     assert.equal(retained[0]?.searchText, "legacy direct message");
+
+    const versions = await client.$queryRaw<Array<{ id: string; version: number }>>`
+      SELECT "id"::text AS id, "version" FROM "DmMessage" ORDER BY "sequence"
+    `;
+    assert.equal(versions.length, 2);
+    assert.ok(versions.every((row) => row.version === 1));
 
     const counts = await client.$queryRaw<
       Array<{

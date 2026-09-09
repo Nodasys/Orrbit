@@ -69,8 +69,10 @@ test("existing direct-message workflows remain server-encrypted without E2EE sid
 
     const edited = await updateDmMessage(alice.id, sent.id, {
       content: "edited legacy message",
+      expectedVersion: 1,
     });
     assert.equal(edited.content, "edited legacy message");
+    assert.equal(edited.version, 2);
     assert.equal(await prisma.dmMessageRevision.count({ where: { messageId: sent.id } }), 1);
 
     const reply = await createDmMessage(bob.id, direct.id, {

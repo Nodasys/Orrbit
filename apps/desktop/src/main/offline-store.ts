@@ -1,8 +1,24 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join } from "node:path";
-import { app, type IpcMain, safeStorage } from "electron";
+import {
+  copyFile,
+  mkdir,
+  readFile,
+  realpath,
+  rename,
+  stat,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import {
+  app,
+  type BrowserWindow,
+  type IpcMain,
+  type IpcMainInvokeEvent,
+  safeStorage,
+} from "electron";
 import { OFFLINE_CHANNELS } from "../ipc-channels.js";
+import { isSafeStagedSourcePath, pathIsInsideRoot } from "./offline-path-guard.js";
 import {
   clearOfflineAccount,
   emptyOfflineAccount,
@@ -25,9 +41,11 @@ import {
   validateDraft,
   validateOutbox,
 } from "./offline-store-core.js";
+import { requireTrustedRenderer } from "./trusted-renderer.js";
 
 const FILE = () => join(app.getPath("userData"), "offline-state.bin");
 const TEMP_FILE = () => `${FILE()}.tmp`;
+const STAGING_ROOT = () => join(app.getPath("userData"), "offline-staging");
 let writes = Promise.resolve();
 
 async function readState(): Promise<OfflineStoreState> {
@@ -44,8 +62,6 @@ async function readState(): Promise<OfflineStoreState> {
   try {
     return recoverOfflineStore(JSON.parse(safeStorage.decryptString(raw)));
   } catch {
-    // One-time migration from the former plaintext fallback. Validate before
-    // atomically replacing the source; corrupt data is never overwritten.
     const migrated = recoverOfflineStore(JSON.parse(raw.toString("utf8")));
     await writeState(migrated);
     return migrated;
@@ -87,8 +103,47 @@ function assertAccountSize(value: OfflineAccountState): void {
   }
 }
 
-export function registerOfflineStoreHandlers(ipcMain: IpcMain): void {
-  ipcMain.handle(OFFLINE_CHANNELS.LOAD, async (_event, accountId: unknown) => {
+async function assertPathInsideRoot(candidate: string, root: string): Promise<string> {
+  const resolvedRoot = await realpath(root).catch(async () => {
+    await mkdir(root, { recursive: true });
+    return realpath(root);
+  });
+  const resolved = await realpath(candidate);
+  if (!pathIsInsideRoot(resolved, resolvedRoot)) {
+    throw new Error("Path escapes offline staging root");
+  }
+  return resolved;
+}
+
+async function stageCopy(accountId: string, sourcePath: string, size: number): Promise<string> {
+  const stagingDir = join(STAGING_ROOT(), accountId);
+  await mkdir(stagingDir, { recursive: true });
+  const stagingRoot = await realpath(STAGING_ROOT());
+  const dest = resolve(stagingDir, randomUUID());
+  const parent = await realpath(dirname(dest)).catch(async () => {
+    await mkdir(dirname(dest), { recursive: true });
+    return realpath(dirname(dest));
+  });
+  if (!pathIsInsideRoot(parent, stagingRoot) && parent !== stagingRoot) {
+    throw new Error("Invalid staging destination");
+  }
+  await copyFile(sourcePath, dest);
+  const info = await stat(dest);
+  if (!info.isFile() || info.size !== size) {
+    await unlink(dest).catch(() => undefined);
+    throw new Error("Deferred attachment copy failed");
+  }
+  return assertPathInsideRoot(dest, STAGING_ROOT());
+}
+
+export function registerOfflineStoreHandlers(
+  ipcMain: IpcMain,
+  getWindow: () => BrowserWindow | null,
+): void {
+  const trust = (event: IpcMainInvokeEvent) => requireTrustedRenderer(event, getWindow);
+
+  ipcMain.handle(OFFLINE_CHANNELS.LOAD, async (event, accountId: unknown) => {
+    trust(event);
     validateAccountId(accountId);
     const current = (await readState()).accounts[accountId] ?? emptyOfflineAccount();
     return {
@@ -105,7 +160,8 @@ export function registerOfflineStoreHandlers(ipcMain: IpcMain): void {
       ),
     };
   });
-  ipcMain.handle(OFFLINE_CHANNELS.PUT_DRAFT, (_event, value: unknown) => {
+  ipcMain.handle(OFFLINE_CHANNELS.PUT_DRAFT, (event, value: unknown) => {
+    trust(event);
     validateDraft(value);
     return mutate((state) => {
       const current = account(state, value.accountId);
@@ -117,7 +173,8 @@ export function registerOfflineStoreHandlers(ipcMain: IpcMain): void {
   });
   ipcMain.handle(
     OFFLINE_CHANNELS.DELETE_DRAFT,
-    (_event, value: { accountId?: unknown; key?: unknown }) => {
+    (event, value: { accountId?: unknown; key?: unknown }) => {
+      trust(event);
       const accountId = value?.accountId;
       validateAccountId(accountId);
       if (typeof value?.key !== "string" || !value.key || value.key.length > 300) {
@@ -129,7 +186,8 @@ export function registerOfflineStoreHandlers(ipcMain: IpcMain): void {
       });
     },
   );
-  ipcMain.handle(OFFLINE_CHANNELS.PUT_OUTBOX, (_event, value: unknown) => {
+  ipcMain.handle(OFFLINE_CHANNELS.PUT_OUTBOX, (event, value: unknown) => {
+    trust(event);
     validateOutbox(value);
     return mutate((state) => {
       const current = account(state, value.accountId);
@@ -148,7 +206,8 @@ export function registerOfflineStoreHandlers(ipcMain: IpcMain): void {
   });
   ipcMain.handle(
     OFFLINE_CHANNELS.DELETE_OUTBOX,
-    (_event, value: { accountId?: unknown; clientMessageId?: unknown }) => {
+    (event, value: { accountId?: unknown; clientMessageId?: unknown }) => {
+      trust(event);
       const accountId = value?.accountId;
       validateAccountId(accountId);
       if (
@@ -165,7 +224,8 @@ export function registerOfflineStoreHandlers(ipcMain: IpcMain): void {
       });
     },
   );
-  ipcMain.handle(OFFLINE_CHANNELS.PUT_CACHE, (_event, value: unknown) => {
+  ipcMain.handle(OFFLINE_CHANNELS.PUT_CACHE, (event, value: unknown) => {
+    trust(event);
     validateCache(value);
     return mutate((state) => {
       const current = account(state, value.accountId);
@@ -179,7 +239,7 @@ export function registerOfflineStoreHandlers(ipcMain: IpcMain): void {
   ipcMain.handle(
     OFFLINE_CHANNELS.STAGE_FILE,
     async (
-      _event,
+      event,
       value: {
         accountId?: unknown;
         sourcePath?: unknown;
@@ -188,15 +248,13 @@ export function registerOfflineStoreHandlers(ipcMain: IpcMain): void {
         type?: unknown;
       },
     ) => {
+      trust(event);
       const accountId = value?.accountId;
       validateAccountId(accountId);
       if (
         typeof value.sourcePath !== "string" ||
-        !isAbsolute(value.sourcePath) ||
         typeof value.name !== "string" ||
-        !value.name ||
-        value.name.length > 255 ||
-        basename(value.sourcePath).toLowerCase() !== value.name.toLowerCase() ||
+        !isSafeStagedSourcePath(value.sourcePath, value.name) ||
         typeof value.size !== "number" ||
         !Number.isSafeInteger(value.size) ||
         value.size < 0 ||
@@ -210,13 +268,14 @@ export function registerOfflineStoreHandlers(ipcMain: IpcMain): void {
       if (!info.isFile() || info.size !== value.size) {
         throw new Error("Deferred attachment source is unavailable");
       }
+      const stagedPath = await stageCopy(accountId, value.sourcePath, value.size);
       const record: OfflineAttachmentRecord = {
         id: randomUUID(),
         accountId,
         name: value.name,
         size: value.size,
         type: value.type,
-        sourcePath: value.sourcePath,
+        sourcePath: stagedPath,
         createdAt: new Date().toISOString(),
       };
       validateAttachment(record);
@@ -233,7 +292,8 @@ export function registerOfflineStoreHandlers(ipcMain: IpcMain): void {
   );
   ipcMain.handle(
     OFFLINE_CHANNELS.READ_FILE,
-    async (_event, value: { accountId?: unknown; id?: unknown }) => {
+    async (event, value: { accountId?: unknown; id?: unknown }) => {
+      trust(event);
       const accountId = value?.accountId;
       validateAccountId(accountId);
       if (typeof value.id !== "string" || value.id.length > 100) {
@@ -243,7 +303,8 @@ export function registerOfflineStoreHandlers(ipcMain: IpcMain): void {
         (item) => item.id === value.id,
       );
       if (!record) throw new Error("Deferred attachment not found");
-      const info = await stat(record.sourcePath).catch(() => null);
+      const safePath = await assertPathInsideRoot(record.sourcePath, STAGING_ROOT());
+      const info = await stat(safePath).catch(() => null);
       if (!info?.isFile() || info.size !== record.size) {
         throw new Error("MISSING_ATTACHMENT");
       }
@@ -252,25 +313,38 @@ export function registerOfflineStoreHandlers(ipcMain: IpcMain): void {
         name: record.name,
         size: record.size,
         type: record.type,
-        data: await readFile(record.sourcePath),
+        data: await readFile(safePath),
       };
     },
   );
   ipcMain.handle(
     OFFLINE_CHANNELS.DELETE_FILE,
-    (_event, value: { accountId?: unknown; id?: unknown }) => {
+    async (event, value: { accountId?: unknown; id?: unknown }) => {
+      trust(event);
       const accountId = value?.accountId;
       validateAccountId(accountId);
       if (typeof value.id !== "string" || value.id.length > 100) {
         throw new Error("Invalid deferred attachment id");
       }
-      return mutate((state) => {
+      let removePath: string | null = null;
+      await mutate((state) => {
         const current = account(state, accountId);
+        const found = current.attachments.find((item) => item.id === value.id);
+        removePath = found?.sourcePath ?? null;
         current.attachments = current.attachments.filter((item) => item.id !== value.id);
       });
+      if (removePath) {
+        try {
+          const safePath = await assertPathInsideRoot(removePath, STAGING_ROOT());
+          await unlink(safePath).catch(() => undefined);
+        } catch {
+          /* ignore escape / missing */
+        }
+      }
     },
   );
-  ipcMain.handle(OFFLINE_CHANNELS.CLEAR_ACCOUNT, (_event, accountId: unknown) => {
+  ipcMain.handle(OFFLINE_CHANNELS.CLEAR_ACCOUNT, (event, accountId: unknown) => {
+    trust(event);
     validateAccountId(accountId);
     return mutate((state) => Object.assign(state, clearOfflineAccount(state, accountId)));
   });

@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { IpcMain } from "electron";
+import type { BrowserWindow, IpcMain } from "electron";
 import { app } from "electron";
 import { INSTANCE_CONNECTION_CHANNELS } from "../ipc-channels.js";
 import { diagnosticLog } from "./diagnostics.js";
@@ -11,6 +11,8 @@ import {
   repairInstanceConnectionSettings,
   type SavedInstanceConnection,
 } from "./instance-connection-core.js";
+import { trustedIpcHandler } from "./trusted-renderer.js";
+import { applyInstanceCsp } from "./csp-session.js";
 
 export type {
   InstanceConnectionSettings,
@@ -96,35 +98,53 @@ function activeSummary(settings: InstanceConnectionSettings): Record<string, unk
   };
 }
 
-export function registerInstanceConnectionHandlers(ipcMain: IpcMain): void {
-  ipcMain.handle(INSTANCE_CONNECTION_CHANNELS.GET, async () => {
-    const settings = await readInstanceConnectionSettings();
-    diagnosticLog("info", "instance-config-loaded", activeSummary(settings));
-    return settings;
-  });
+export function registerInstanceConnectionHandlers(
+  ipcMain: IpcMain,
+  getWindow: () => BrowserWindow | null,
+): void {
+  const guard = <A extends unknown[], R>(
+    handler: (event: Electron.IpcMainInvokeEvent, ...args: A) => R,
+  ) => trustedIpcHandler(getWindow, handler);
+
+  const syncCsp = (settings: InstanceConnectionSettings) => {
+    const active = settings.instances.find((item) => item.id === settings.activeInstanceId);
+    applyInstanceCsp(active?.apiBaseUrl ?? null);
+  };
+
+  ipcMain.handle(
+    INSTANCE_CONNECTION_CHANNELS.GET,
+    guard(async () => {
+      const settings = await readInstanceConnectionSettings();
+      syncCsp(settings);
+      diagnosticLog("info", "instance-config-loaded", activeSummary(settings));
+      return settings;
+    }),
+  );
   ipcMain.handle(
     INSTANCE_CONNECTION_CHANNELS.SET,
-    async (_event, next: InstanceConnectionSettings) => {
+    guard(async (_event, next: InstanceConnectionSettings) => {
       const sanitized = sanitizeSettingsInput(next);
       await queueWrite(sanitized);
+      syncCsp(sanitized);
       return sanitized;
-    },
+    }),
   );
   ipcMain.handle(
     INSTANCE_CONNECTION_CHANNELS.SET_ACTIVE,
-    async (_event, instanceId: string | null) => {
+    guard(async (_event, instanceId: string | null) => {
       const current = await readInstanceConnectionSettings();
       const next = sanitizeSettingsInput({
         ...current,
         activeInstanceId: instanceId,
       });
       await queueWrite(next);
+      syncCsp(next);
       return next;
-    },
+    }),
   );
   ipcMain.handle(
     INSTANCE_CONNECTION_CHANNELS.ADD,
-    async (_event, instance: SavedInstanceConnection) => {
+    guard(async (_event, instance: SavedInstanceConnection) => {
       const current = await readInstanceConnectionSettings();
       const incoming = repairInstanceConnectionSettings(
         { activeInstanceId: instance?.id ?? null, instances: [instance] },
@@ -135,27 +155,30 @@ export function registerInstanceConnectionHandlers(ipcMain: IpcMain): void {
       const next = sanitizeSettingsInput({
         activeInstanceId: instance?.id ?? null,
         instances: [
-          // Instances added over IPC come from explicit user flows; keep a
-          // previously recorded origin when the entry is only being refreshed.
           { ...instance, origin: existing?.origin ?? instance?.origin ?? "user" },
           ...current.instances.filter((item) => item.id !== instance?.id),
         ],
       });
       await queueWrite(next);
+      syncCsp(next);
       return next;
-    },
+    }),
   );
-  ipcMain.handle(INSTANCE_CONNECTION_CHANNELS.REMOVE, async (_event, instanceId: string) => {
-    const current = await readInstanceConnectionSettings();
-    const instances = current.instances.filter((item) => item.id !== instanceId);
-    const next = sanitizeSettingsInput({
-      activeInstanceId:
-        current.activeInstanceId === instanceId
-          ? (instances[0]?.id ?? null)
-          : current.activeInstanceId,
-      instances,
-    });
-    await queueWrite(next);
-    return next;
-  });
+  ipcMain.handle(
+    INSTANCE_CONNECTION_CHANNELS.REMOVE,
+    guard(async (_event, instanceId: string) => {
+      const current = await readInstanceConnectionSettings();
+      const instances = current.instances.filter((item) => item.id !== instanceId);
+      const next = sanitizeSettingsInput({
+        activeInstanceId:
+          current.activeInstanceId === instanceId
+            ? (instances[0]?.id ?? null)
+            : current.activeInstanceId,
+        instances,
+      });
+      await queueWrite(next);
+      syncCsp(next);
+      return next;
+    }),
+  );
 }

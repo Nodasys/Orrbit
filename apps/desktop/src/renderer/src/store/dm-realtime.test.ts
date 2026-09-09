@@ -21,6 +21,7 @@ function message(id: string, sequence: string, clientMessageId?: string): DmMess
     hiddenForMe: false,
     editedAt: null,
     revisionCount: 0,
+    version: 1,
     createdAt: `2026-07-31T00:00:0${sequence}.000Z`,
     reactions: [],
     attachments: [],
