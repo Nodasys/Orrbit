@@ -7,6 +7,7 @@ import { api } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
 import { useChatStore } from "../../store/chat.js";
 import { useConversationStore } from "../../store/conversations.js";
+import { useMessageUiStore } from "../../store/messageUi.js";
 import { useUiStore } from "../../store/ui.js";
 import { Icon } from "../ui/Icons.js";
 import { Spinner } from "../ui/Spinner.js";
@@ -131,6 +132,17 @@ export function WorkspaceSearchDialog() {
     if ((hit.type === "message" || hit.type === "link") && hit.channelId) {
       await selectChannel(hit.channelId);
       selectUiChannel(hit.channelId);
+      if (hit.messageId) {
+        // Land on the message itself, loading the history around it when needed.
+        const messageId = hit.messageId;
+        useMessageUiStore.getState().setHighlightMessageId(messageId);
+        await useChatStore.getState().jumpToMessage(hit.channelId, messageId);
+        window.setTimeout(() => {
+          if (useMessageUiStore.getState().highlightMessageId === messageId) {
+            useMessageUiStore.getState().setHighlightMessageId(null);
+          }
+        }, 2200);
+      }
     }
   };
 

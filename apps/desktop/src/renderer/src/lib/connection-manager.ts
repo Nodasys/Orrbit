@@ -319,10 +319,16 @@ export class ConnectionManager {
     }
 
     const attemptId = ++this.activeRecoveryAttemptId;
-    this.recoveryPromise = this.runRecovery(attemptId, trigger).finally(() => {
+    this.recoveryPromise = this.runRecovery(attemptId, trigger).then((recovered) => {
       if (this.activeRecoveryAttemptId === attemptId) {
         this.recoveryPromise = null;
+        // The retry can only be scheduled once this attempt is no longer the one in flight:
+        // from inside runRecovery, scheduleRetry sees it and bails, leaving the app stuck.
+        if (!recovered && this.snapshot.sessionValid !== false) {
+          this.scheduleRetry("recovery-failed");
+        }
       }
+      return recovered;
     });
     return this.recoveryPromise;
   }
@@ -442,7 +448,6 @@ export class ConnectionManager {
         syncInFlight: false,
         lastError: message,
       });
-      this.scheduleRetry("recovery-failed");
       return false;
     }
   }

@@ -275,6 +275,40 @@ describe("connection manager regressions", () => {
     assert.equal(connectionManager.getState().nextRetryMs, null);
   });
 
+  test("a failed recovery schedules another attempt", async () => {
+    (connectionManager as unknown as { started: boolean }).started = true;
+    patchSnapshot({
+      phase: "disconnected",
+      apiReachable: false,
+      socketConnected: false,
+      sessionValid: true,
+      retryCount: 0,
+    });
+    const previousFetch = globalThis.fetch;
+    Object.defineProperty(globalThis, "fetch", {
+      value: async () => {
+        throw new TypeError("connection refused");
+      },
+      configurable: true,
+      writable: true,
+    });
+    const recovered = await (
+      connectionManager as unknown as { recover: (t: string) => Promise<boolean> }
+    ).recover("online");
+    assert.equal(recovered, false);
+    assert.notEqual(
+      (connectionManager as unknown as { retryTimer: number | null }).retryTimer,
+      null,
+    );
+    assert.notEqual(connectionManager.getState().nextRetryMs, null);
+    (connectionManager as unknown as { cancelRetryTimer: () => void }).cancelRetryTimer();
+    Object.defineProperty(globalThis, "fetch", {
+      value: previousFetch,
+      configurable: true,
+      writable: true,
+    });
+  });
+
   test("recovery hooks register without duplicates when cleaned up", () => {
     const hook = async () => undefined;
     const a = connectionManager.registerRecoveryHook(hook);

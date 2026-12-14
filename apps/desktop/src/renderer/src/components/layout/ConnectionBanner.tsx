@@ -117,7 +117,7 @@ export function ConnectionBanner() {
       role={urgent ? "alert" : "status"}
       aria-live={urgent ? "assertive" : "polite"}
       className={cn(
-        "app-no-drag absolute left-1/2 top-3 z-[60] flex -translate-x-1/2 items-center gap-3 rounded-xl border px-3 py-2 text-xs shadow-xl backdrop-blur",
+        "app-no-drag absolute left-1/2 top-3 z-[60] flex w-max max-w-[min(34rem,calc(100%-2rem))] -translate-x-1/2 animate-slide-down items-center gap-3 rounded-xl border px-3 py-2 text-xs shadow-xl backdrop-blur",
         urgent
           ? "border-danger/30 bg-bg-panel/95 text-danger-fg"
           : "border-border bg-bg-panel/95 text-content",
@@ -128,13 +128,14 @@ export function ConnectionBanner() {
         size={15}
         className={cn(urgent ? "text-danger" : "text-brand", !urgent && "animate-spin")}
       />
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <p className="font-medium leading-snug">{title}</p>
         {detail ? <p className="mt-0.5 text-[11px] text-content-muted">{detail}</p> : null}
       </div>
       {showRetry && (
         <Button
           size="sm"
+          className="shrink-0 whitespace-nowrap"
           variant={urgent ? "subtle" : "ghost"}
           disabled={manualRecoveryInFlight}
           onClick={() => void retryNow()}

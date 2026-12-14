@@ -110,10 +110,23 @@
     backdrop-filter: none;
   }
 
-  /* Containers focused programmatically (dialogs, tabIndex -1) are not keyboard targets. */
+  /*
+   * Containers focused programmatically (dialogs, tabIndex -1) are not keyboard targets, and
+   * text fields already show focus with their caret: a ring around them reads as an error.
+   */
   :root.focus-visible-strong
   :focus-visible:not(.orrbit-field):not(.orrbit-composer-input):not(.composer-send-btn):not(
     [tabindex="-1"]
+  ):not(textarea):not(
+    input:is(
+      [type="text"],
+      [type="search"],
+      [type="email"],
+      [type="password"],
+      [type="url"],
+      [type="number"],
+      :not([type])
+    )
   ) {
     outline: 2px solid rgb(var(--color-brand));
     outline-offset: 2px;

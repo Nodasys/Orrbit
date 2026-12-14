@@ -2993,6 +2993,14 @@
     "createWorkspace": "Create a workspace"
   },
   "chat": {
-    "selectChannel": "Select a channel to start collaborating."
+    "selectChannel": "Select a channel to start collaborating.",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "loadingMessages": "Loading messages…",
+    "channelStart": "This is the beginning of the channel.",
+    "channelStartHint": "Send the first message below.",
+    "newMessages_one": "{{count}} new message",
+    "newMessages_other": "{{count}} new messages",
+    "jumpToLatest": "Jump to latest"
   }
 }
