@@ -1,18 +1,24 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, powerMonitor, shell } from "electron";
+import { app, BrowserWindow, ipcMain, Menu, powerMonitor, shell } from "electron";
 import { DEEP_LINK_CHANNELS, GLOBAL_SHORTCUT_CHANNELS } from "../ipc-channels.js";
 import {
   disposeAppActivityHandlers,
   registerAppActivityHandlers,
   trackWindowActivity,
 } from "./app-activity.js";
-import { applyAppIdentity, ORRBIT_PRODUCT_NAME } from "./app-identity.js";
+import {
+  applyAppIdentity,
+  ORRBIT_PRODUCT_NAME,
+  repairWindowsNotificationIdentity,
+} from "./app-identity.js";
 import {
   attachRecoveryToWindow,
   prepareAppRecovery,
   registerRecoveryHandlers,
 } from "./app-recovery.js";
+import { loadWindowIcon, resolveTrayIconPath, resolveWindowIconPath } from "./branding-icon.js";
+import { applyInstanceCsp, installRendererCsp } from "./csp-session.js";
 import {
   consumePendingDeepLink,
   dispatchDeepLink,
@@ -47,15 +53,15 @@ import {
   registerGlobalShortcut,
 } from "./global-shortcut.js";
 import {
-  registerInstanceConnectionHandlers,
   readInstanceConnectionSettings,
+  registerInstanceConnectionHandlers,
 } from "./instance-connection.js";
 import { readMachineSettings, registerMachineSettingsHandlers } from "./machine-settings.js";
 import { registerMediaSecurity } from "./media-security.js";
+import { pinActiveInstanceToReachableIpv4, rendererDevUrl } from "./network-address.js";
 import { registerOfflineStoreHandlers } from "./offline-store.js";
 import { PRESENCE_IDLE_CHANNELS } from "./presence-idle.js";
 import { registerSessionHandlers } from "./session-store.js";
-import { applyInstanceCsp, installRendererCsp } from "./csp-session.js";
 import { isSafeExternalUrl } from "./url-safety.js";
 
 // Before ready: AppUserModelID, product name, stable userData path.
@@ -78,6 +84,8 @@ let pendingDesktopAction = findDesktopLaunchAction(process.argv);
 if (!hasSingleInstanceLock) {
   app.quit();
 } else {
+  // Before ready: a dead IPv6 address must not win over a working IPv4 one.
+  pinActiveInstanceToReachableIpv4();
   app.on("second-instance", (_event, argv) => {
     const payload = findDeepLink(argv);
     if (payload) dispatchDeepLink(payload);
@@ -123,35 +131,6 @@ function isSafeNavigationUrl(url: string): boolean {
 
 const isDev = !app.isPackaged;
 
-function resolveLogoPath(): string | undefined {
-  const resourcesPath = process.resourcesPath;
-  const candidates = [
-    // Packaged: electron-builder extraResources
-    ...(resourcesPath ? [join(resourcesPath, "icon.ico"), join(resourcesPath, "icon.png")] : []),
-    join(__dirname, "../../resources/icon.ico"),
-    join(__dirname, "../../resources/icon.png"),
-  ];
-  return candidates.find((path) => existsSync(path));
-}
-
-/** Prefer a small dedicated tray PNG; fall back to the app icon. */
-function resolveTrayIconPath(): string | undefined {
-  const resourcesPath = process.resourcesPath;
-  const candidates = [
-    ...(resourcesPath ? [join(resourcesPath, "tray.png")] : []),
-    join(__dirname, "../../resources/tray.png"),
-    resolveLogoPath(),
-  ].filter((path): path is string => Boolean(path));
-  return candidates.find((path) => existsSync(path));
-}
-
-function resolveAppIcon(): Electron.NativeImage | undefined {
-  const logoPath = resolveLogoPath();
-  if (!logoPath) return undefined;
-  const icon = nativeImage.createFromPath(logoPath);
-  return icon.isEmpty() ? undefined : icon;
-}
-
 function applyWindowIcon(win: BrowserWindow, icon: Electron.NativeImage | undefined): void {
   if (!icon || win.isDestroyed()) return;
   win.setIcon(icon);
@@ -183,6 +162,7 @@ function createWindow(icon: Electron.NativeImage | undefined): BrowserWindow {
   desktopIntegration?.attachWindow(win);
 
   win.once("ready-to-show", () => {
+    applyWindowIcon(win, icon);
     if (!process.argv.includes("--hidden")) win.show();
   });
   win.webContents.once("did-finish-load", () => {
@@ -196,6 +176,25 @@ function createWindow(icon: Electron.NativeImage | undefined): BrowserWindow {
     if (mainWindow === win) mainWindow = null;
   });
   trackWindowActivity(win);
+
+  win.webContents.on("before-input-event", (event, input) => {
+    if (input.type !== "keyDown" || input.alt || input.shift) return;
+    if (!(input.control || input.meta) || input.key.toLowerCase() !== "w") return;
+    // Chromium treats Ctrl/Cmd+W as close-window when there is no menu. The signed-in
+    // shell installs __orrbitCloseTab; otherwise keep the shortcut as close-window.
+    event.preventDefault();
+    void win.webContents
+      .executeJavaScript(
+        "typeof window.__orrbitCloseTab==='function'&&window.__orrbitCloseTab()",
+        true,
+      )
+      .then((handled) => {
+        if (!handled && !win.isDestroyed()) win.close();
+      })
+      .catch(() => {
+        if (!win.isDestroyed()) win.close();
+      });
+  });
 
   win.webContents.on("will-navigate", (event, url) => {
     if (url !== win.webContents.getURL()) {
@@ -211,7 +210,7 @@ function createWindow(icon: Electron.NativeImage | undefined): BrowserWindow {
 
   const devServerUrl = process.env["ELECTRON_RENDERER_URL"];
   if (isDev && devServerUrl) {
-    void win.loadURL(devServerUrl);
+    void win.loadURL(rendererDevUrl(devServerUrl));
   } else {
     void win.loadFile(join(__dirname, "../renderer/index.html"));
   }
@@ -252,7 +251,8 @@ app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
   }
 
-  const icon = resolveAppIcon();
+  repairWindowsNotificationIdentity(resolveWindowIconPath());
+  const icon = loadWindowIcon();
   if (icon) {
     app.on("browser-window-created", (_event, window) => {
       applyWindowIcon(window, icon);

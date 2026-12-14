@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { resolveUserDataDirectoryName } from "./user-data-path.js";
+import { appUserModelId, shouldRemoveDevElectronShortcut } from "./windows-identity.js";
 
 const desktopRoot = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -34,5 +35,24 @@ describe("app identity packaging", () => {
     assert.match(yml, /productName:\s*Orrbit/);
     assert.match(yml, /executableName:\s*Orrbit/);
     assert.doesNotMatch(yml, /productName:\s*Electron/i);
+  });
+
+  it("keeps development toasts off the packaged Windows app id", () => {
+    assert.equal(appUserModelId(true), "com.nodasys.orrbit");
+    assert.equal(appUserModelId(false), "com.nodasys.orrbit.dev");
+    assert.equal(
+      shouldRemoveDevElectronShortcut({
+        target: "C:\\dev\\node_modules\\electron\\dist\\electron.exe",
+        appUserModelId: "com.nodasys.orrbit",
+      }),
+      true,
+    );
+    assert.equal(
+      shouldRemoveDevElectronShortcut({
+        target: "C:\\Users\\me\\AppData\\Local\\Programs\\Orrbit\\Orrbit.exe",
+        appUserModelId: "com.nodasys.orrbit",
+      }),
+      false,
+    );
   });
 });

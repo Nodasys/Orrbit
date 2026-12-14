@@ -4,6 +4,7 @@ export type WorkspaceSettingsSection =
   | "overview"
   | "features"
   | "gifs"
+  | "integrations"
   | "members"
   | "invitations"
   | "roles"

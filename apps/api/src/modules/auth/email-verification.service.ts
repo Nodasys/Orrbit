@@ -12,6 +12,7 @@ import { toUserDTO } from "../../lib/mappers.js";
 import { verifyPassword } from "../../lib/password.js";
 import { prisma } from "../../lib/prisma.js";
 import { recordSecurityAudit } from "../../lib/security-audit.js";
+import { notifyMemberJoined } from "../integrations/webhook.service.js";
 
 const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 const EMAIL_CHANGE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -79,14 +80,15 @@ export async function verifyEmail(
   });
   const nextAccountState =
     installation?.registrationPolicy === "approval_required" ? "pending_approval" : "active";
-  const user = await prisma.$transaction(async (tx) => {
+  const verified = await prisma.$transaction(async (tx) => {
+    let joinedWorkspaceId: string | null = null;
     const claim = await tx.emailVerificationToken.updateMany({
       where: { id: stored.id, usedAt: null, expiresAt: { gt: now } },
       data: { usedAt: now },
     });
     if (claim.count !== 1) {
       const current = await tx.user.findUnique({ where: { id: stored.userId } });
-      if (current?.emailVerified) return current;
+      if (current?.emailVerified) return { user: current, joinedWorkspaceId: null };
       throw new BadRequestError("Invalid or expired verification token");
     }
     const updated = await tx.user.update({
@@ -135,6 +137,7 @@ export async function verifyEmail(
               await tx.workspaceMember.create({
                 data: { workspaceId: invite.workspaceId, userId: stored.userId, role: "member" },
               });
+              joinedWorkspaceId = invite.workspaceId;
             }
           }
           const accepted =
@@ -159,9 +162,11 @@ export async function verifyEmail(
         }
       }
     }
-    return updated;
+    return { user: updated, joinedWorkspaceId };
   });
+  const user = verified.user;
 
+  if (verified.joinedWorkspaceId) notifyMemberJoined(verified.joinedWorkspaceId, user.displayName);
   await recordSecurityAudit({
     userId: user.id,
     action: "account.email_verified",

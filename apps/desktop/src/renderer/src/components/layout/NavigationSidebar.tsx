@@ -15,6 +15,7 @@ import { useConversationStore } from "../../store/conversations.js";
 import { useDmStore } from "../../store/dm.js";
 import { useNotificationStore } from "../../store/notifications.js";
 import { useSettingsStore } from "../../store/settings.js";
+import { runWithNewTab } from "../../store/tabs.js";
 import { useUiStore } from "../../store/ui.js";
 import { useVoiceStore } from "../../store/voice.js";
 import { openContextMenu } from "../context-menu/ContextMenu.js";
@@ -178,7 +179,10 @@ export function NavigationSidebar() {
           active={activeView === "dm" || activeSelection?.kind === "dm"}
           importantCount={dmUnread > 0 ? dmUnread : undefined}
           hasUnread={dmUnread > 0}
-          onClick={openMessages}
+          onClick={(event) => void runWithNewTab(event, openMessages)}
+          onAuxClick={(event) => {
+            if (event.button === 1) void runWithNewTab(event, openMessages);
+          }}
         />
 
         {conversationsEnabled && (
@@ -278,7 +282,12 @@ export function NavigationSidebar() {
                     }
                     importantCount={badge?.importantCount}
                     hasUnread={badge?.hasUnread}
-                    onClick={() => void chooseChannel(channel.id)}
+                    onClick={(event) => void runWithNewTab(event, () => chooseChannel(channel.id))}
+                    onAuxClick={(event) => {
+                      if (event.button === 1) {
+                        void runWithNewTab(event, () => chooseChannel(channel.id));
+                      }
+                    }}
                     onContextMenu={(event) =>
                       openContextMenu(event, buildChannelContextMenu(channel))
                     }
@@ -345,6 +354,7 @@ function NavButton({
   importantCount,
   hasUnread,
   onClick,
+  onAuxClick,
   onContextMenu,
 }: {
   icon: IconName;
@@ -353,13 +363,18 @@ function NavButton({
   count?: number;
   importantCount?: number;
   hasUnread?: boolean;
-  onClick: () => void;
+  onClick: (event: React.MouseEvent) => void;
+  onAuxClick?: (event: React.MouseEvent) => void;
   onContextMenu?: (event: React.MouseEvent) => void;
 }) {
   const mentionLabel = formatImportantBadgeCount(importantCount ?? 0);
   return (
     <button
+      onMouseDown={(event) => {
+        if (event.button === 1) event.preventDefault();
+      }}
       onClick={onClick}
+      onAuxClick={onAuxClick}
       onContextMenu={onContextMenu}
       className={cn(
         "flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-xs transition-colors",

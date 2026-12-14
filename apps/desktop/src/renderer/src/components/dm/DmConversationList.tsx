@@ -6,6 +6,7 @@ import { groupListMessagePreview } from "../../lib/dm-group-helpers.js";
 import { visibleDmPresence } from "../../lib/dm-presence.js";
 import { type DmFilter, dmConversationTitle, useDmStore } from "../../store/dm.js";
 import { useDisplayPresence } from "../../store/presence.js";
+import { runWithNewTab } from "../../store/tabs.js";
 import { Avatar } from "../ui/Avatar.js";
 import { Icon } from "../ui/Icons.js";
 import { Spinner } from "../ui/Spinner.js";
@@ -53,7 +54,13 @@ function ListRow({
   return (
     <button
       type="button"
-      onClick={onSelect}
+      onMouseDown={(event) => {
+        if (event.button === 1) event.preventDefault();
+      }}
+      onClick={(event) => void runWithNewTab(event, onSelect)}
+      onAuxClick={(event) => {
+        if (event.button === 1) void runWithNewTab(event, onSelect);
+      }}
       className={cn(
         "relative flex w-full gap-2.5 px-3 py-2 text-left outline-none transition-colors focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brand",
         active ? "bg-selected text-selected-fg" : "hover:bg-bg-hover/70",

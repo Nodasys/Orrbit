@@ -26,9 +26,10 @@ export function buildRendererCsp(options: { apiBaseUrl: string | null; isDev: bo
   connect.add("https:");
   connect.add("wss:");
 
+  const scriptSrc = options.isDev ? "script-src 'self' 'unsafe-inline'" : "script-src 'self'";
   return [
     "default-src 'self'",
-    "script-src 'self'",
+    scriptSrc,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https: http:",
     "media-src 'self' blob: data: https: http:",

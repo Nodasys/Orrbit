@@ -154,7 +154,8 @@
       "current": "Current",
       "lastActive": "Last active",
       "unknownDevice": "Unknown device",
-      "untrust": "Untrust"
+      "untrust": "Untrust",
+      "credentialStorage": "The refresh credential is protected for this Windows user and is not exposed through the renderer bridge. A process running as the same Windows user may still be able to request decryption. This is not E2EE."
     },
     "dangerZone": {
       "title": "Danger zone",
@@ -242,6 +243,26 @@
     "featureConversationsDescription": "Enable conversations",
     "featureFolders": "Folders",
     "featureFoldersDescription": "Enable folders",
+    "integrations": "Integrations",
+    "integrationsDescription": "Post update notes and new members to Discord, Slack, or any HTTPS webhook.",
+    "integrationsProvider": "App",
+    "integrationsDiscord": "Discord",
+    "integrationsSlack": "Slack",
+    "integrationsGeneric": "Other webhook",
+    "integrationsName": "Name",
+    "integrationsAddress": "Webhook address",
+    "integrationsAddressHint": "Paste the address from Discord (channel settings, Integrations, Webhooks) or Slack. Orrbit stores it on your server and never shows the secret again.",
+    "integrationsEvents": "Send when",
+    "integrationsUpdate": "An Orrbit update is published (version, fixes, and news)",
+    "integrationsMember": "Someone joins the workspace",
+    "integrationsAdd": "Add webhook",
+    "integrationsEmpty": "No webhooks yet.",
+    "integrationsTest": "Send test",
+    "integrationsAnnounce": "Post latest update",
+    "integrationsRemove": "Remove",
+    "integrationsManageHint": "Only people who can manage the workspace can change these.",
+    "integrationsOpen": "Set up webhooks",
+    "integrationsSettingsHint": "Discord, Slack, and other webhooks are configured per workspace.",
     "members": "Members",
     "membersDescription": "View and manage people in this workspace.",
     "invitations": "Invitations",
@@ -322,6 +343,12 @@
     "createChannel": "Create channel",
     "noChannels": "No channels yet",
     "searchPlaceholder": "Search"
+  },
+  "tabs": {
+    "list": "Open tabs",
+    "new": "New tab",
+    "close": "Close {{title}}",
+    "untitled": "Tab"
   },
   "home": {
     "title": "Home",
@@ -2114,7 +2141,7 @@
       "default": "Default",
       "reset": "Reset",
       "resetOne": "Shortcut reset.",
-      "electronManaged": "Managed by Electron",
+      "electronManaged": "Built-in shortcut",
       "navHint": "View and customize keyboard shortcuts."
     },
     "unavailable": {
@@ -2158,6 +2185,18 @@
       },
       "goForward": {
         "label": "Go forward"
+      },
+      "newTab": {
+        "label": "New tab"
+      },
+      "closeTab": {
+        "label": "Close tab"
+      },
+      "nextTab": {
+        "label": "Next tab"
+      },
+      "previousTab": {
+        "label": "Previous tab"
       },
       "goToConversation": {
         "label": "Go to conversation or channel"
@@ -2420,6 +2459,8 @@
       "application": "Application",
       "version": "Version and channel",
       "environment": "Operating environment",
+      "desktopRuntime": "Desktop runtime {{version}}",
+      "desktopRuntimeLabel": "Desktop runtime",
       "runtime": "Current runtime",
       "connection": "Connection",
       "connectionState": "Connection state",
@@ -2709,7 +2750,7 @@
       "maximumDownload": "Maximum automatic download size",
       "cacheLink": "View current storage and clear disposable caches.",
       "cacheLimit": "Maximum cache size",
-      "cacheLimitUnavailable": "Electron does not provide a reliable per-cache quota on this platform.",
+      "cacheLimitUnavailable": "This platform does not provide a reliable per-cache quota.",
       "loadImage": "Load image",
       "loadVideo": "Press Play to load video",
       "loadFullQuality": "Load full quality"

@@ -29,6 +29,7 @@ import {
   signAccessToken,
 } from "../../lib/tokens.js";
 import { getBuiltinRoleId } from "../instance-admin/instance-roles.seed.js";
+import { notifyMemberJoined } from "../integrations/webhook.service.js";
 import { hashInviteToken } from "../workspaces/invite.service.js";
 import * as emailVerification from "./email-verification.service.js";
 import * as twoFactor from "./two-factor.service.js";
@@ -359,6 +360,9 @@ export async function register(
       ipAddress: metadata.ipAddress,
       userAgent: metadata.userAgent,
     });
+    if (inviteActive && accountState === "active" && invitation?.workspaceId) {
+      notifyMemberJoined(invitation.workspaceId, user.displayName);
+    }
   }
 
   return registrationResult(user, metadata, inviteActive ? invitation?.workspaceId : undefined);

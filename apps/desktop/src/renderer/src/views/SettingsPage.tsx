@@ -84,7 +84,7 @@ export function SettingsPage() {
   const showContent = settingsMobilePane === "content";
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-bg">
+    <div className="flex h-full min-h-0 flex-col bg-bg">
       <header className="app-drag flex h-12 shrink-0 items-center justify-between border-b border-border bg-bg-panel px-4">
         <div className="flex items-center gap-2">
           <button

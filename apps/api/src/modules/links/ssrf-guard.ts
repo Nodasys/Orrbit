@@ -76,6 +76,7 @@ export async function pinnedHttpRequest(
   options: {
     method?: string;
     headers?: Record<string, string>;
+    body?: string;
     timeoutMs: number;
     maxBodyBytes: number;
     pinned?: { address: string; family: 4 | 6 };
@@ -130,6 +131,6 @@ export async function pinnedHttpRequest(
       reject(new Error("timeout"));
     });
     req.on("error", reject);
-    req.end();
+    req.end(options.body);
   });
 }

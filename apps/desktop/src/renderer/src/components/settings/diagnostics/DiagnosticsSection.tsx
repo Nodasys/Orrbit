@@ -801,7 +801,7 @@ export function DiagnosticsSection() {
               label={t("desktopSystems.diagnostics.environment")}
               value={
                 snapshot
-                  ? `${snapshot.application.operatingSystem} · Electron ${snapshot.application.electronVersion}`
+                  ? `${snapshot.application.operatingSystem} · ${t("desktopSystems.diagnostics.desktopRuntime", { version: snapshot.application.electronVersion })}`
                   : t("desktopSystems.status.unavailable")
               }
             />

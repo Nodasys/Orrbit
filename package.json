@@ -33,7 +33,7 @@
     "release:stable": "node scripts/desktop/release.mjs --channel stable",
     "release:internal": "node scripts/desktop/release.mjs --channel development",
     "release:all": "node scripts/desktop/release.mjs --channel development --publish-all",
-    "test:release": "node --test scripts/desktop/release.test.mjs",
+    "test:release": "node --test scripts/desktop/release.test.mjs scripts/desktop/ensure-electron.test.mjs",
     "dev:rpi": "npx dotenv-cli -e .env.raspberry -e .env.raspberry.local -- npm run dev --workspace @orrbit/desktop -- --mode raspberry",
     "dev:updater": "npm run dev --workspace @orrbit/update-worker",
     "update:build": "npx tsx scripts/update/build-package.ts",
@@ -55,7 +55,7 @@
     "test:installation": "npm run test:installation --workspace @orrbit/api",
     "test:instance-auth": "npm run test:instance-auth --workspace @orrbit/api",
     "test:instance-bootstrap": "npm run test:instance-bootstrap --workspace @orrbit/api",
-    "test:startup-routing": "node --import tsx --test apps/desktop/src/renderer/src/lib/startup-routing.test.ts apps/desktop/src/renderer/src/lib/startup-control.test.ts apps/desktop/src/renderer/src/lib/startup-coordinator.test.ts apps/desktop/src/renderer/src/lib/dm-presence.test.ts apps/desktop/src/renderer/src/store/startup.test.ts apps/desktop/src/renderer/src/store/startup-runtime.test.ts apps/desktop/src/renderer/src/store/ui.test.ts apps/desktop/src/main/deep-link-url.test.ts",
+    "test:startup-routing": "node --import tsx --test apps/desktop/src/renderer/src/lib/startup-routing.test.ts apps/desktop/src/renderer/src/lib/startup-control.test.ts apps/desktop/src/renderer/src/lib/startup-coordinator.test.ts apps/desktop/src/renderer/src/lib/dm-presence.test.ts apps/desktop/src/renderer/src/store/startup.test.ts apps/desktop/src/renderer/src/store/startup-runtime.test.ts apps/desktop/src/renderer/src/store/ui.test.ts apps/desktop/src/main/deep-link-url.test.ts && node --import tsx --test apps/desktop/src/renderer/src/store/tabs.test.ts",
     "test:onboarding": "node --import tsx --test apps/desktop/src/renderer/src/views/entry/OnboardingView.test.tsx apps/desktop/src/renderer/src/components/modals/CreateWorkspaceModal.test.tsx apps/desktop/src/renderer/src/components/workspace-settings/WorkspaceSettingsPanel.test.tsx",
     "test:dm-client": "node --import tsx --test apps/desktop/src/renderer/src/lib/socket.test.ts apps/desktop/src/renderer/src/lib/dm-group-helpers.test.ts apps/desktop/src/renderer/src/store/dm-realtime.test.ts apps/desktop/src/renderer/src/store/dm-group-events.test.ts apps/desktop/src/renderer/src/store/dm-navigation-regression.test.ts apps/desktop/src/renderer/src/store/channel-navigation-regression.test.ts apps/desktop/src/renderer/src/components/dm/dm-message-layout.test.ts apps/desktop/src/renderer/src/store/presence-revision.test.ts",
     "test:presence": "dotenv -e .env -- node --import tsx --import ./apps/api/src/tests/test-lifecycle.ts --test packages/shared/src/constants/presence.test.ts apps/api/src/websocket/presence.test.ts apps/api/src/websocket/presence-accuracy.test.ts apps/api/src/websocket/emitter.test.ts apps/desktop/src/renderer/src/store/presence-revision.test.ts apps/desktop/src/renderer/src/lib/dm-presence.test.ts",
@@ -63,7 +63,7 @@
     "test:status": "node --import tsx --test packages/shared/src/utils/status-aggregation.test.ts",
     "test:connection": "node --import tsx --test apps/desktop/src/renderer/src/lib/connection-manager.test.ts apps/desktop/src/renderer/src/lib/user-facing-error.test.ts apps/desktop/src/renderer/src/lib/anchored-popover.test.ts apps/desktop/src/renderer/src/store/reactionPicker.test.ts apps/desktop/src/renderer/src/components/layout/ConnectionBanner.test.tsx",
     "test:desktop-media": "node --import tsx --test apps/desktop/src/renderer/src/components/media/*.test.ts apps/desktop/src/main/devtools.test.ts apps/desktop/src/main/app-identity.test.ts apps/desktop/src/renderer/src/lib/app-activity.test.ts",
-    "test:desktop-integration": "node --import tsx --test apps/desktop/src/main/desktop-integration-core.test.ts apps/desktop/src/main/desktop-notification-core.test.ts apps/desktop/src/main/offline-store-core.test.ts apps/desktop/src/main/offline-store-path.test.ts apps/desktop/src/main/trusted-renderer.test.ts apps/desktop/src/main/csp-policy.test.ts apps/desktop/src/renderer/src/lib/outbox-core.test.ts apps/desktop/src/renderer/src/lib/notification-presentation.test.ts",
+    "test:desktop-integration": "node --import tsx --test apps/desktop/src/main/desktop-integration-core.test.ts apps/desktop/src/main/desktop-notification-core.test.ts apps/desktop/src/main/offline-store-core.test.ts apps/desktop/src/main/offline-store-path.test.ts apps/desktop/src/main/trusted-renderer.test.ts apps/desktop/src/main/csp-policy.test.ts apps/desktop/src/main/network-address.test.ts apps/desktop/src/renderer/src/lib/outbox-core.test.ts apps/desktop/src/renderer/src/lib/notification-presentation.test.ts",
     "test:desktop-reliability": "node --import tsx --test packages/shared/src/utils/redaction.test.ts apps/desktop/src/main/instance-connection-core.test.ts apps/desktop/src/main/session-vault-core.test.ts apps/desktop/src/main/session-boundary.test.ts apps/desktop/src/main/desktop-updates-config.test.ts apps/desktop/src/main/desktop-updates-manifest.test.ts apps/desktop/src/main/desktop-updates-policy.test.ts apps/desktop/src/main/desktop-updates-verify.test.ts apps/desktop/src/main/desktop-updates-trust.test.ts apps/desktop/src/main/recovery-policy.test.ts apps/desktop/src/main/url-safety.test.ts",
     "test:desktop-systems": "node --import tsx --test apps/desktop/src/main/diagnostics-core.test.ts apps/desktop/src/main/resource-policy.test.ts apps/desktop/src/main/global-shortcut-core.test.ts apps/desktop/src/renderer/src/lib/transfer-scheduler.test.ts apps/desktop/src/renderer/src/lib/focus.test.ts apps/desktop/src/renderer/src/components/updates/desktop-update-presentation.test.ts apps/desktop/src/renderer/src/components/settings/diagnostics/diagnostics-health.test.ts",
     "test:notifications": "node --import tsx --test packages/shared/src/constants/notifications.test.ts apps/api/src/modules/notifications/policy.resolver.test.ts apps/api/src/modules/notifications/notification-retention.test.ts apps/desktop/src/renderer/src/lib/notification-ui.test.ts",
@@ -118,6 +118,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.5.6",
     "dotenv-cli": "^7.4.4",
+    "electron": "^43.2.0",
     "typescript": "^5.6.3"
   },
   "engines": {

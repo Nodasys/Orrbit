@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { DeepLinkPayload } from "../../preload/bridge-types.js";
 import { CommandHost } from "./commands/CommandHost.js";
 import { ErrorBoundary } from "./components/ErrorBoundary.js";
+import { TabBar } from "./components/layout/TabBar.js";
 import { CenteredSpinner, Spinner } from "./components/ui/Spinner.js";
 import { DesktopUpdateHost } from "./components/updates/DesktopUpdateHost.js";
 import { useDesktopIntegration } from "./hooks/useDesktopIntegration.js";
@@ -22,6 +23,7 @@ import { useNotificationStore } from "./store/notifications.js";
 import { ensurePresenceSocketBinding } from "./store/presence.js";
 import { useSettingsStore } from "./store/settings.js";
 import { useStartupStore } from "./store/startup.js";
+import { useTabsStore } from "./store/tabs.js";
 import { useThreadStore } from "./store/thread.js";
 import { useUiStore } from "./store/ui.js";
 import { useVoiceStore } from "./store/voice.js";
@@ -146,6 +148,7 @@ export function App() {
       resetChat();
       resetConversations();
       resetUi();
+      useTabsStore.getState().reset();
       resetAccount();
     }
   }, [status, resetChat, resetConversations, resetUi, resetAccount]);
@@ -202,6 +205,7 @@ export function App() {
 
 function AuthenticatedApp() {
   const activeView = useUiStore((s) => s.activeView);
+  const activeTabId = useTabsStore((s) => s.activeId);
   const compatibility = useStartupStore((s) => s.bootstrap?.compatibility ?? null);
   const { t } = useTranslation();
 
@@ -230,13 +234,23 @@ function AuthenticatedApp() {
               )}
             </div>
           )}
-        {activeView === "settings" ? (
-          <Suspense fallback={<CenteredSpinner label={t("common.starting")} />}>
-            <SettingsPage />
-          </Suspense>
-        ) : (
-          <AppShell />
-        )}
+        <div className="flex h-full min-h-0 w-full flex-col">
+          <TabBar />
+          <div
+            id="orrbit-tab-panel"
+            role="tabpanel"
+            aria-labelledby={`orrbit-tab-${activeTabId}`}
+            className="min-h-0 min-w-0 flex-1"
+          >
+            {activeView === "settings" ? (
+              <Suspense fallback={<CenteredSpinner label={t("common.starting")} />}>
+                <SettingsPage />
+              </Suspense>
+            ) : (
+              <AppShell />
+            )}
+          </div>
+        </div>
       </DesktopUpdateHost>
     </ErrorBoundary>
   );

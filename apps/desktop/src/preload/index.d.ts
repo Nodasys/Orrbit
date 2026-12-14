@@ -238,6 +238,8 @@ export interface OrrbitBridgeApi {
 declare global {
   interface Window {
     orrbit: OrrbitBridgeApi;
+    /** Set while the signed-in tab strip is mounted so Ctrl/Cmd+W closes a tab. */
+    __orrbitCloseTab?: () => boolean;
   }
 }
 
