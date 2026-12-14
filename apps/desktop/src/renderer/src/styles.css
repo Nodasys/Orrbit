@@ -110,8 +110,11 @@
     backdrop-filter: none;
   }
 
+  /* Containers focused programmatically (dialogs, tabIndex -1) are not keyboard targets. */
   :root.focus-visible-strong
-    :focus-visible:not(.orrbit-field):not(.orrbit-composer-input):not(.composer-send-btn) {
+  :focus-visible:not(.orrbit-field):not(.orrbit-composer-input):not(.composer-send-btn):not(
+    [tabindex="-1"]
+  ) {
     outline: 2px solid rgb(var(--color-brand));
     outline-offset: 2px;
   }

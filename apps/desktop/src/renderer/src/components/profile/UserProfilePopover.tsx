@@ -1,5 +1,5 @@
-import type { CompactProfileDTO, DisplayPresenceStatus } from "@orrbit/shared";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { DisplayPresenceStatus } from "@orrbit/shared";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { pushDismissHandler } from "../../commands/dismiss.js";
 import { useUserProfileStore } from "../../store/userProfile.js";
@@ -7,38 +7,19 @@ import { PresenceDot, presenceLabelKey } from "../presence/PresenceDot.js";
 import { Avatar } from "../ui/Avatar.js";
 import { Spinner } from "../ui/Spinner.js";
 import { FullProfileModal } from "./FullProfileModal.js";
-import { ProfileMoreMenu, ProfilePrimaryActions } from "./ProfileActions.js";
+import { ProfileBadges, ProfileMoreMenu, ProfilePrimaryActions } from "./ProfileActions.js";
 import { ProfileBanner } from "./ProfileBanner.js";
 import { profileDisplayName } from "./profile-display.js";
 
-const PANEL_WIDTH = 360;
+const PANEL_WIDTH = 320;
 
-function ProfileBadges({ profile }: { profile: CompactProfileDTO }) {
-  const { t } = useTranslation();
-  if (profile.badges.length === 0 && profile.roles.length === 0) return null;
+function InfoRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="mt-2.5 flex flex-wrap gap-1">
-      {profile.badges.map((badge) => (
-        <span
-          key={badge.id}
-          className="rounded-md bg-brand/15 px-1.5 py-0.5 text-[10px] font-medium text-brand"
-        >
-          {t(badge.labelKey, { defaultValue: badge.id })}
-        </span>
-      ))}
-      {profile.roles.map((role) => (
-        <span
-          key={role.id}
-          title={role.description ?? undefined}
-          className="rounded-md px-1.5 py-0.5 text-[10px] font-medium capitalize text-content"
-          style={{
-            backgroundColor: role.color ? `${role.color}22` : "rgb(var(--bg-hover))",
-            color: role.color ?? undefined,
-          }}
-        >
-          {role.name}
-        </span>
-      ))}
+    <div>
+      <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-content-faint">
+        {label}
+      </h3>
+      <div className="mt-1 text-[13px] leading-relaxed text-content-muted">{children}</div>
     </div>
   );
 }
@@ -62,6 +43,12 @@ export function UserProfilePopover() {
     const margin = 8;
     let left = anchor.x;
     let top = anchor.y;
+    const rect = anchor.rect;
+    // A trigger near the right edge (members panel) gets the card beside it, not over it.
+    if (rect && rect.left + panel.width > window.innerWidth - margin) {
+      left = Math.max(margin, rect.left - panel.width - 12);
+      top = Math.min(rect.top, window.innerHeight - panel.height - margin);
+    }
     if (left + panel.width > window.innerWidth - margin) {
       left = window.innerWidth - panel.width - margin;
     }
@@ -94,6 +81,32 @@ export function UserProfilePopover() {
   if (fullOpen) return <FullProfileModal />;
   if (!userId || !anchor) return null;
 
+  const avatar = compact ? (
+    <Avatar
+      name={profileDisplayName(compact)}
+      avatarUrl={compact.avatarUrl}
+      size={80}
+      status={(compact.presence as DisplayPresenceStatus) ?? undefined}
+      className="ring-[6px] ring-bg-panel"
+    />
+  ) : null;
+  const memberSince = compact?.joinedWorkspaceAt
+    ? new Date(compact.joinedWorkspaceAt).toLocaleDateString(i18n.language, {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })
+    : null;
+  const showMutual = Boolean(compact && compact.mutualWorkspaceCount > 0 && !compact.isSelf);
+  const hasDetails = Boolean(
+    compact &&
+      (compact.biographyPreview ||
+        compact.badges.length > 0 ||
+        compact.roles.length > 0 ||
+        memberSince ||
+        showMutual),
+  );
+
   return (
     <div className="pointer-events-none fixed inset-0 z-[70]">
       <div
@@ -102,7 +115,7 @@ export function UserProfilePopover() {
         aria-label={t("profile.title")}
         aria-modal="true"
         style={{ left: position.left, top: position.top, width: PANEL_WIDTH }}
-        className="pointer-events-auto absolute overflow-visible rounded-2xl border border-border bg-bg-panel shadow-2xl"
+        className="pointer-events-auto absolute overflow-visible rounded-2xl border border-border-subtle bg-bg-panel shadow-[0_16px_48px_rgba(0,0,0,0.35)]"
       >
         {loading && !compact ? (
           <div className="flex items-center justify-center p-10">
@@ -113,102 +126,80 @@ export function UserProfilePopover() {
         ) : compact ? (
           <>
             <div className="overflow-hidden rounded-t-2xl">
-              <ProfileBanner banner={compact.banner} heightClass="h-24" />
+              <ProfileBanner banner={compact.banner} heightClass="h-[84px]" />
             </div>
             <div className="relative px-4 pb-4">
-              <div className="-mt-10 mb-3">
+              <div className="-mt-11 flex items-end justify-between">
                 {compact.availableActions.includes("VIEW_FULL_PROFILE") ? (
                   <button
                     type="button"
                     onClick={() => openFull(compact.id)}
-                    className="rounded-lg outline-none ring-offset-2 ring-offset-bg-panel transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-brand"
+                    className="rounded-full outline-none transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-brand"
                     aria-label={t("profile.viewFull")}
                     title={t("profile.viewFull")}
                   >
-                    <Avatar
-                      name={profileDisplayName(compact)}
-                      avatarUrl={compact.avatarUrl}
-                      size={72}
-                      status={(compact.presence as DisplayPresenceStatus) ?? undefined}
-                      className="ring-[5px] ring-bg-panel"
-                    />
+                    {avatar}
                   </button>
                 ) : (
-                  <Avatar
-                    name={profileDisplayName(compact)}
-                    avatarUrl={compact.avatarUrl}
-                    size={72}
-                    status={(compact.presence as DisplayPresenceStatus) ?? undefined}
-                    className="ring-[5px] ring-bg-panel"
-                  />
+                  avatar
                 )}
+                {!compact.isSelf && <ProfileMoreMenu profile={compact} />}
               </div>
 
-              <div className="min-w-0">
+              <div className="mt-2.5 min-w-0">
                 <p className="truncate text-lg font-semibold leading-tight text-content">
                   {profileDisplayName(compact)}
                 </p>
+                <p className="mt-0.5 flex min-w-0 items-center gap-2.5 text-[13px] text-content-muted">
+                  {compact.username && <span className="truncate">@{compact.username}</span>}
+                  {compact.presence && (
+                    <span className="inline-flex shrink-0 items-center gap-1">
+                      <PresenceDot status={compact.presence as DisplayPresenceStatus} size={7} />
+                      {t(presenceLabelKey(compact.presence as DisplayPresenceStatus))}
+                    </span>
+                  )}
+                </p>
                 {compact.personalNickname && (
-                  <p className="mt-0.5 truncate text-xs text-content-muted">
+                  <p className="mt-0.5 truncate text-xs text-content-faint">
                     {compact.workspaceDisplayName || compact.displayName}
                   </p>
                 )}
-                {compact.username && (
-                  <p className="truncate text-xs text-content-faint">@{compact.username}</p>
-                )}
               </div>
 
-              {compact.presence && (
-                <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-bg-raised px-2 py-0.5 text-[11px] text-content-muted">
-                  <PresenceDot status={compact.presence as DisplayPresenceStatus} size={7} />
-                  {t(presenceLabelKey(compact.presence as DisplayPresenceStatus))}
-                </div>
-              )}
-
               {compact.customStatus && (
-                <p className="mt-2 rounded-md bg-bg-raised/80 px-2 py-1.5 text-xs text-content-muted">
+                <p className="mt-3 rounded-xl rounded-tl-sm bg-bg-raised px-3 py-2 text-[13px] text-content">
                   {compact.customStatus.emoji ? `${compact.customStatus.emoji} ` : ""}
                   {compact.customStatus.text}
                 </p>
               )}
 
-              {compact.biographyPreview && (
-                <section className="mt-3">
-                  <h3 className="text-[10px] font-semibold uppercase tracking-wide text-content-faint">
-                    {t("profile.about")}
-                  </h3>
-                  <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-content-muted">
-                    {compact.biographyPreview}
-                  </p>
-                </section>
+              {hasDetails && (
+                <div className="mt-3 space-y-3 rounded-xl border border-border-subtle bg-bg-raised/60 p-3">
+                  {compact.biographyPreview && (
+                    <InfoRow label={t("profile.about")}>
+                      <p className="line-clamp-3">{compact.biographyPreview}</p>
+                    </InfoRow>
+                  )}
+                  {(compact.badges.length > 0 || compact.roles.length > 0) && (
+                    <ProfileBadges profile={compact} />
+                  )}
+                  {(memberSince || showMutual) && (
+                    <div className="flex gap-6">
+                      {memberSince && (
+                        <InfoRow label={t("profile.memberSinceLabel")}>{memberSince}</InfoRow>
+                      )}
+                      {showMutual && (
+                        <InfoRow label={t("profile.mutualWorkspacesTitle")}>
+                          {compact.mutualWorkspaceCount}
+                        </InfoRow>
+                      )}
+                    </div>
+                  )}
+                </div>
               )}
 
-              <ProfileBadges profile={compact} />
-
-              <div className="mt-3 space-y-0.5 text-[11px] text-content-faint">
-                {compact.mutualWorkspaceCount > 0 && !compact.isSelf && (
-                  <p>
-                    {t("profile.mutualWorkspaces", {
-                      count: compact.mutualWorkspaceCount,
-                    })}
-                  </p>
-                )}
-                {compact.joinedWorkspaceAt && (
-                  <p>
-                    {t("profile.memberSinceWorkspace", {
-                      date: new Date(compact.joinedWorkspaceAt).toLocaleDateString(i18n.language, {
-                        day: "numeric",
-                        month: "long",
-                        year: "numeric",
-                      }),
-                    })}
-                  </p>
-                )}
-              </div>
-
-              <div className="mt-4 space-y-2 border-t border-border-subtle pt-3">
+              <div className="mt-3">
                 <ProfilePrimaryActions profile={compact} compact />
-                {!compact.isSelf && <ProfileMoreMenu profile={compact} />}
               </div>
             </div>
           </>

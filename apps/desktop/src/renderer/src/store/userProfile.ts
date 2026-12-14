@@ -7,6 +7,13 @@ import { useChatStore } from "./chat.js";
 export interface ProfileAnchor {
   x: number;
   y: number;
+  /** The trigger's box, so the card can open beside it when there is no room below. */
+  rect?: { left: number; top: number; right: number; bottom: number };
+}
+
+export function profileAnchorFromElement(element: HTMLElement): ProfileAnchor {
+  const { left, top, right, bottom } = element.getBoundingClientRect();
+  return { x: left, y: bottom + 4, rect: { left, top, right, bottom } };
 }
 
 interface UserProfileState {
@@ -110,6 +117,5 @@ export const useUserProfileStore = create<UserProfileState>((set, get) => ({
 }));
 
 export function profileAnchorFromEvent(event: React.MouseEvent): ProfileAnchor {
-  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-  return { x: rect.left, y: rect.bottom + 4 };
+  return profileAnchorFromElement(event.currentTarget as HTMLElement);
 }

@@ -13,7 +13,7 @@ import { dispatchComposerCommand } from "./composer-bridge.js";
 import { chord } from "./keys.js";
 import { useNavigationHistoryStore } from "./navigation-history.js";
 import { useCommandPaletteStore } from "./palette-store.js";
-import { registerCommands } from "./registry.js";
+import { registerCommands, unregisterCommand } from "./registry.js";
 import type { CommandDefinition, PlatformBindings } from "./types.js";
 
 function openChannelPanel(panel: "pinned" | "favorites"): void {
@@ -1220,6 +1220,9 @@ let registered = false;
 
 export function ensureAppCommandsRegistered(): void {
   if (registered) return;
+  // A hot reload re-evaluates this module while the registry keeps the previous
+  // definitions; replace them instead of failing on duplicate ids.
+  if (import.meta.hot) for (const definition of definitions) unregisterCommand(definition.id);
   registerCommands(definitions);
   registered = true;
 }
