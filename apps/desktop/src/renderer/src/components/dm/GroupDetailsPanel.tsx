@@ -15,7 +15,9 @@ import {
 } from "../../lib/dm-group-helpers.js";
 import { useAuthStore } from "../../store/auth.js";
 import { useDmStore } from "../../store/dm.js";
+import { usePanelWidth } from "../../store/panelWidths.js";
 import { ImageUploadField } from "../image-editor/ImageUploadField.js";
+import { PanelResizeHandle } from "../layout/PanelResizeHandle.js";
 import { ProfileTrigger } from "../profile/ProfileTrigger.js";
 import { Avatar } from "../ui/Avatar.js";
 import { Button } from "../ui/Button.js";
@@ -27,6 +29,7 @@ import { GroupCompositeAvatar } from "./GroupCompositeAvatar.js";
 export function GroupDetailsPanel() {
   const { t } = useTranslation();
   const currentUserId = useAuthStore((s) => s.user?.id);
+  const sideWidth = usePanelWidth("dmSide");
   const activeDetail = useDmStore((s) => s.activeDetail);
   const setGroupDetailsOpen = useDmStore((s) => s.setGroupDetailsOpen);
   const updateGroup = useDmStore((s) => s.updateGroup);
@@ -145,8 +148,12 @@ export function GroupDetailsPanel() {
   const atMemberLimit = activeDetail.memberCount >= DM_LIMITS.GROUP_MAX_MEMBERS;
 
   return (
-    <aside className="flex h-full min-h-0 w-full max-w-[360px] shrink-0 flex-col border-l border-border bg-bg-raised md:w-[320px]">
-      <div className="flex h-11 shrink-0 items-center justify-between border-b border-border px-3">
+    <aside
+      style={{ width: sideWidth }}
+      className="relative flex h-full min-h-0 shrink-0 flex-col border-l border-border-subtle bg-bg-raised"
+    >
+      <PanelResizeHandle panel="dmSide" edge="left" />
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle px-3">
         <p className="truncate text-xs font-semibold text-content">{t("dm.group.details.title")}</p>
         <button
           type="button"

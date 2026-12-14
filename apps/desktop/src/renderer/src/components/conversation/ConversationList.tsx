@@ -3,9 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
 import { useConversationStore } from "../../store/conversations.js";
+import { usePanelWidth } from "../../store/panelWidths.js";
 import { useSettingsStore } from "../../store/settings.js";
 import { useUiStore } from "../../store/ui.js";
 import { CollapsiblePanelToggle } from "../layout/CollapsiblePanelToggle.js";
+import { PanelResizeHandle } from "../layout/PanelResizeHandle.js";
 import { Icon } from "../ui/Icons.js";
 import { Spinner } from "../ui/Spinner.js";
 import {
@@ -59,6 +61,8 @@ export function ConversationList() {
     return () => clearTimeout(timer);
   }, [query, search, setSearch]);
 
+  const width = usePanelWidth("conversations");
+
   const chooseConversation = async (conversationId: string) => {
     selectUiConversation(conversationId);
     await selectConversation(conversationId);
@@ -66,13 +70,15 @@ export function ConversationList() {
 
   return (
     <section
+      style={collapsed ? undefined : { width }}
       className={cn(
-        "flex h-full shrink-0 flex-col overflow-hidden border-r border-border-subtle bg-bg-panel transition-[width] duration-200 ease-in-out",
-        collapsed ? "w-0 border-r-0" : "w-[300px]",
+        "relative flex h-full shrink-0 flex-col border-r border-border-subtle bg-bg-panel transition-[width] duration-200 ease-in-out",
+        collapsed ? "w-0 overflow-hidden border-r-0" : "overflow-visible",
         reducedMotion && "transition-none",
       )}
       aria-hidden={collapsed}
     >
+      {!collapsed && <PanelResizeHandle panel="conversations" edge="right" />}
       <header className="flex h-12 shrink-0 items-center gap-1 border-b border-border-subtle pl-4 pr-2">
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-[15px] font-semibold text-content">{viewTitle}</h1>

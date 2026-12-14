@@ -12,6 +12,7 @@ import {
 import { useChatStore } from "../../store/chat.js";
 import { useConversationStore } from "../../store/conversations.js";
 import { useNotificationStore } from "../../store/notifications.js";
+import { usePanelWidth } from "../../store/panelWidths.js";
 import { runWithNewTab } from "../../store/tabs.js";
 import { useUiStore } from "../../store/ui.js";
 import { useVoiceStore } from "../../store/voice.js";
@@ -22,6 +23,7 @@ import { ChannelIcon } from "../ui/ChannelIcon.js";
 import { Icon, type IconName } from "../ui/Icons.js";
 import { Spinner } from "../ui/Spinner.js";
 import { VoiceChannelParticipants } from "../voice/VoiceChannelParticipants.js";
+import { PanelResizeHandle } from "./PanelResizeHandle.js";
 
 const filters: Array<{ value: ConversationFilter; labelKey: string; icon: IconName }> = [
   { value: "mine", labelKey: "navigation.myInbox", icon: "inbox" },
@@ -101,6 +103,8 @@ export function NavigationSidebar() {
     await setFilters({ filter, folderId });
   };
 
+  const width = usePanelWidth("navigation");
+
   const chooseChannel = async (channelId: string) => {
     useUiStore.setState({ activeView: "workspace" });
     await selectChannel(channelId);
@@ -108,7 +112,11 @@ export function NavigationSidebar() {
   };
 
   return (
-    <aside className="ops-desk flex h-full w-[236px] shrink-0 flex-col border-r border-border-subtle bg-bg-raised">
+    <aside
+      style={{ width }}
+      className="ops-desk relative flex h-full shrink-0 flex-col border-r border-border-subtle bg-bg-raised"
+    >
+      <PanelResizeHandle panel="navigation" edge="right" />
       <div className="flex h-12 shrink-0 items-center gap-1 border-b border-border-subtle px-2">
         <button
           type="button"

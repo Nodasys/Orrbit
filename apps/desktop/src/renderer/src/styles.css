@@ -41,8 +41,8 @@
   :root {
     --caption-reserve: 0px;
   }
-  :root[data-platform="win32"],
-  :root[data-platform="linux"] {
+  :root[data-platform="win32"]:not([data-caption-overlay="false"]),
+  :root[data-platform="linux"]:not([data-caption-overlay="false"]) {
     --caption-reserve: max(
       138px,
       calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))
@@ -279,8 +279,13 @@
     align-items: stretch;
     gap: 0.75rem;
     border-bottom-width: 1px;
-    border-color: rgb(var(--color-border) / 1);
-    padding: 0.75rem 1rem;
+    border-color: rgb(var(--color-border-subtle) / 1);
+    padding: 0.875rem 1.125rem;
+    transition: background-color 150ms ease;
+  }
+
+  .settings-row:hover {
+    background-color: rgb(var(--color-bg-hover) / 0.25);
   }
 
   .settings-row:last-child {
@@ -430,4 +435,56 @@
 :root.reduce-motion .image-viewer-chrome,
 :root.reduce-motion .image-viewer-media {
   animation: none !important;
+}
+
+/* While a side panel is being dragged, keep the resize cursor and stop text selection everywhere. */
+:root.is-resizing-panel,
+:root.is-resizing-panel * {
+  cursor: col-resize !important;
+  user-select: none !important;
+  transition-property: none !important;
+}
+
+/* Settings slider: thin track filled up to the thumb with the accent colour. */
+.settings-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 1.25rem;
+  background: transparent;
+  cursor: pointer;
+}
+.settings-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    rgb(var(--color-brand)) 0,
+    rgb(var(--color-brand)) var(--range-fill, 50%),
+    rgb(var(--color-content-faint) / 0.25) var(--range-fill, 50%)
+  );
+}
+.settings-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: -5px;
+  height: 16px;
+  width: 16px;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow:
+    0 0 0 4px rgb(var(--color-brand) / 0.18),
+    0 1px 3px rgb(0 0 0 / 0.4);
+  transition: box-shadow 150ms ease, transform 150ms ease;
+}
+.settings-range:hover::-webkit-slider-thumb,
+.settings-range:focus-visible::-webkit-slider-thumb {
+  box-shadow:
+    0 0 0 6px rgb(var(--color-brand) / 0.25),
+    0 1px 3px rgb(0 0 0 / 0.4);
+}
+.settings-range:active::-webkit-slider-thumb {
+  transform: scale(1.1);
+}
+.settings-range:focus {
+  outline: none;
 }

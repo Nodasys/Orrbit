@@ -1,4 +1,4 @@
-import { type ButtonHTMLAttributes, forwardRef, type ReactNode } from "react";
+import { type ButtonHTMLAttributes, forwardRef, type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
 import { composerSendButtonClass } from "../../lib/fieldStyles.js";
@@ -137,17 +137,86 @@ export function ComposerSendButton({
 }
 
 /** Small character counter that only appears close to the limit. */
+const RING_RADIUS = 7.5;
+const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
+
+/**
+ * Remaining-characters bubble: a progress ring that eases in near the limit, turns amber in the
+ * last stretch and red (with a nudge and an explanatory bubble) once the message is too long.
+ */
 export function ComposerCharCount({ length, max }: { length: number; max: number }) {
-  if (length < max * 0.8) return null;
-  const over = length > max;
+  const { t } = useTranslation();
+  const visible = length >= max * 0.7;
+  const [mounted, setMounted] = useState(visible);
+
+  useEffect(() => {
+    if (visible) {
+      setMounted(true);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setMounted(false), 180);
+    return () => window.clearTimeout(timer);
+  }, [visible]);
+
+  if (!mounted) return null;
+
+  const remaining = max - length;
+  const over = remaining < 0;
+  const warn = !over && remaining <= Math.max(20, Math.round(max * 0.05));
+  const ratio = Math.min(Math.max(length / max, 0), 1);
+  const label = over
+    ? t("composer.charsOver", { count: -remaining })
+    : t("composer.charsLeft", { count: remaining });
+
   return (
-    <span
-      className={cn(
-        "animate-fade-in px-1 text-[11px] tabular-nums",
-        over ? "font-semibold text-danger" : "text-content-faint",
+    <div className="relative flex shrink-0 items-center">
+      {over && (
+        <div
+          role="alert"
+          className="pointer-events-none absolute bottom-full right-0 z-10 mb-2.5 w-max max-w-[16rem] animate-pop-in rounded-lg border border-danger/30 bg-bg-panel px-2.5 py-1.5 text-[12px] font-medium text-danger shadow-theme"
+        >
+          {label}
+          <span className="absolute -bottom-[5px] right-4 h-2.5 w-2.5 rotate-45 border-b border-r border-danger/30 bg-bg-panel" />
+        </div>
       )}
-    >
-      {max - length}
-    </span>
+      <div
+        title={label}
+        aria-label={label}
+        className={cn(
+          "flex h-7 items-center gap-1.5 rounded-full border pl-1 pr-2.5 text-[11.5px] font-semibold tabular-nums transition-[background-color,border-color,color,opacity,transform] duration-200 ease-out",
+          visible ? "animate-pop-in" : "scale-90 opacity-0",
+          over
+            ? "animate-nudge border-danger/40 bg-danger/10 text-danger"
+            : warn
+              ? "border-warning/35 bg-warning/10 text-warning"
+              : "border-border-subtle bg-bg-hover/70 text-content-muted",
+        )}
+      >
+        <svg width="20" height="20" viewBox="0 0 20 20" className="-rotate-90" aria-hidden>
+          <circle
+            cx="10"
+            cy="10"
+            r={RING_RADIUS}
+            fill="none"
+            stroke="currentColor"
+            strokeOpacity="0.18"
+            strokeWidth="2.5"
+          />
+          <circle
+            cx="10"
+            cy="10"
+            r={RING_RADIUS}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeDasharray={RING_LENGTH}
+            strokeDashoffset={RING_LENGTH * (1 - ratio)}
+            className="transition-[stroke-dashoffset] duration-300 ease-out"
+          />
+        </svg>
+        <span className="min-w-[2ch] text-right">{remaining.toLocaleString()}</span>
+      </div>
+    </div>
   );
 }

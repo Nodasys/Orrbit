@@ -2,14 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { GlobalShortcutStatus } from "../../../../../preload/bridge-types.js";
 import { useDataSaver } from "../../../hooks/useDataSaver.js";
+import { cn } from "../../../lib/cn.js";
 import { config } from "../../../lib/config.js";
 import { playTestSound } from "../../../lib/sound.js";
 import { SAFE_ACCENT_OPTIONS } from "../../../lib/themes.js";
 import { getUserFacingErrorMessage } from "../../../lib/user-facing-error.js";
 import { useAppActivityStore } from "../../../store/app-activity.js";
+import { usePanelWidthStore } from "../../../store/panelWidths.js";
 import { useSettingsStore } from "../../../store/settings.js";
 import { useUiStore } from "../../../store/ui.js";
 import { Button } from "../../ui/Button.js";
+import { Icon } from "../../ui/Icons.js";
 import { LanguageSelect } from "../LanguageSelect.js";
 import {
   ComingLaterRow,
@@ -26,20 +29,58 @@ import {
 import { ThemePicker } from "../ThemePicker.js";
 
 const ACCENT_COLORS = [
-  { value: "#f97316", label: "Orange" },
-  { value: "#5b7cfa", label: "Blue" },
-  { value: "#22c55e", label: "Green" },
-  { value: "#e0407e", label: "Pink" },
-  { value: "#8b5cf6", label: "Purple" },
-  { value: "#0ea5e9", label: "Sky" },
-  { value: "#f59e0b", label: "Amber" },
+  { value: "#f97316", key: "orange" },
+  { value: "#5b7cfa", key: "blue" },
+  { value: "#22c55e", key: "green" },
+  { value: "#e0407e", key: "pink" },
+  { value: "#8b5cf6", key: "purple" },
+  { value: "#0ea5e9", key: "sky" },
+  { value: "#f59e0b", key: "amber" },
 ].filter((option) => SAFE_ACCENT_OPTIONS.includes(option.value));
+
+function AccentPicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const { t } = useTranslation();
+  const label = t("settings.appearance.accentColor");
+  return (
+    <SettingsRow label={label} description={t("settings.appearance.accentHint")} controlCompact>
+      <div role="radiogroup" aria-label={label} className="flex flex-wrap items-center gap-2">
+        {ACCENT_COLORS.map((accent) => {
+          const selected = value.toLowerCase() === accent.value;
+          const name = t(`settings.appearance.accents.${accent.key}`);
+          return (
+            <button
+              key={accent.value}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              aria-label={name}
+              title={name}
+              onClick={() => onChange(accent.value)}
+              className={cn(
+                "flex h-7 w-7 items-center justify-center rounded-full transition-transform duration-150 hover:scale-110",
+                "focus:outline-none focus-visible:ring-2 focus-visible:ring-content/60 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-raised",
+                selected && "ring-2 ring-offset-2 ring-offset-bg-raised",
+              )}
+              style={{
+                backgroundColor: accent.value,
+                ...(selected ? { ["--tw-ring-color" as string]: accent.value } : {}),
+              }}
+            >
+              {selected && <Icon name="check" size={14} className="animate-pop-in text-white" />}
+            </button>
+          );
+        })}
+      </div>
+    </SettingsRow>
+  );
+}
 
 export function AppearanceSection() {
   const { t } = useTranslation();
   const machine = useSettingsStore((s) => s.machine);
   const updateMachine = useSettingsStore((s) => s.updateMachine);
   const saveState = useSettingsStore((s) => s.saveState);
+  const resetPanelWidths = usePanelWidthStore((s) => s.resetAll);
 
   if (!machine) return null;
 
@@ -53,10 +94,8 @@ export function AppearanceSection() {
         value={machine.appearance}
         onChange={(appearance) => void updateMachine({ appearance })}
       />
-      <SelectRow
-        label={t("settings.appearance.accentColor")}
+      <AccentPicker
         value={machine.accentColor}
-        options={ACCENT_COLORS}
         onChange={(accentColor) => void updateMachine({ accentColor })}
       />
       <SelectRow
@@ -97,18 +136,16 @@ export function AppearanceSection() {
           void updateMachine({ borderIntensity: borderIntensity as typeof machine.borderIntensity })
         }
       />
-      <SelectRow
-        label={t("settings.appearance.sidebarSize")}
-        value={machine.sidebarSize}
-        options={[
-          { value: "compact", label: "Compact" },
-          { value: "default", label: "Default" },
-          { value: "wide", label: "Wide" },
-        ]}
-        onChange={(sidebarSize) =>
-          void updateMachine({ sidebarSize: sidebarSize as typeof machine.sidebarSize })
-        }
-      />
+      <SettingsRow
+        label={t("settings.appearance.panelWidths")}
+        description={t("settings.appearance.panelWidthsHint")}
+        controlCompact
+      >
+        <Button size="sm" variant="subtle" onClick={() => resetPanelWidths()}>
+          <Icon name="reset" size={13} />
+          {t("settings.appearance.panelWidthsReset")}
+        </Button>
+      </SettingsRow>
       <SliderRow
         label={t("settings.fontScale", { defaultValue: "Text size" })}
         value={machine.fontScale}
@@ -119,7 +156,7 @@ export function AppearanceSection() {
         onChange={(fontScale) => void updateMachine({ fontScale })}
       />
       <SliderRow
-        label="Interface zoom"
+        label={t("settings.text.interfaceZoom")}
         value={machine.interfaceZoom}
         min={0.85}
         max={2}
@@ -128,7 +165,7 @@ export function AppearanceSection() {
         onChange={(interfaceZoom) => void updateMachine({ interfaceZoom })}
       />
       <ToggleRow
-        label="Rounded corners"
+        label={t("settings.text.roundedCorners")}
         checked={machine.roundedCorners}
         onChange={(roundedCorners) => void updateMachine({ roundedCorners })}
       />
@@ -145,7 +182,7 @@ export function AppearanceSection() {
         onChange={(showAvatars) => void updateMachine({ showAvatars })}
       />
       <ToggleRow
-        label="Show timestamps"
+        label={t("settings.text.showTimestamps")}
         checked={machine.showTimestamps}
         onChange={(showTimestamps) => void updateMachine({ showTimestamps })}
       />
@@ -155,7 +192,7 @@ export function AppearanceSection() {
         onChange={(visible) => void updateMachine({ operationsDeskCollapsed: !visible })}
       />
       <ToggleRow
-        label="Show member list"
+        label={t("settings.text.showMemberList")}
         checked={machine.showMemberList}
         onChange={(showMemberList) => void updateMachine({ showMemberList })}
       />
@@ -205,9 +242,9 @@ export function AccessibilitySection() {
         value={machine.colorBlindFilter}
         options={[
           { value: "none", label: t("desktopSystems.accessibility.none") },
-          { value: "protanopia", label: "Protanopia" },
-          { value: "deuteranopia", label: "Deuteranopia" },
-          { value: "tritanopia", label: "Tritanopia" },
+          { value: "protanopia", label: t("settings.text.protanopia") },
+          { value: "deuteranopia", label: t("settings.text.deuteranopia") },
+          { value: "tritanopia", label: t("settings.text.tritanopia") },
         ]}
         onChange={(colorBlindFilter) =>
           void updateMachine({
@@ -256,12 +293,12 @@ export function AccessibilitySection() {
         onClick={() => useUiStore.getState().setSettingsSection("help.shortcuts")}
       />
       <ComingLaterRow
-        label="Captions"
-        reason="Captions require media playback support that is not ready yet."
+        label={t("settings.text.captions")}
+        reason={t("settings.text.captionsRequireMediaPlaybackSupportThat")}
       />
       <ComingLaterRow
-        label="Autoplay media"
-        reason="Use Messages and media / Data saver for playback preferences."
+        label={t("settings.text.autoplayMedia")}
+        reason={t("settings.text.useMessagesAndMediaDataSaver")}
       />
     </SettingsSection>
   );
@@ -368,105 +405,117 @@ export function NotificationsSection() {
   const setSettingsSection = useUiStore((s) => s.setSettingsSection);
 
   if (loading && !notifications) {
-    return <p className="text-sm text-content-muted">Loading notification settings…</p>;
+    return <p className="text-sm text-content-muted">{t("common.loading")}</p>;
   }
   if (!notifications) {
     return (
       <p className="text-sm text-content-muted">
-        Notification preferences are unavailable right now.
+        {t("settings.text.notificationPreferencesAreUnavailableRightNow")}
       </p>
     );
   }
 
   return (
-    <SettingsSection
-      title={t("settings.nav.notifications", { defaultValue: "Notifications" })}
-      description="Choose how and when Orrbit alerts you. Sound volume is under Sounds."
-      action={<SaveFeedback state={saveState} />}
-    >
-      <ToggleRow
-        label="Desktop notifications"
-        checked={notifications.desktop}
-        onChange={(desktop) => void updateNotifications({ desktop })}
-      />
-      <ToggleRow
-        label="Notification sounds"
-        description="Server preference for whether alerts may play sound. Device mute/volume is under Sounds."
-        checked={notifications.sounds}
-        onChange={(sounds) => void updateNotifications({ sounds })}
-      />
-      <SectionNavLink
-        label={t("settings.nav.sounds", { defaultValue: "Sounds" })}
-        description="Master mute, volume, and test tone for this device."
-        onClick={() => setSettingsSection("application.sounds")}
-      />
-      <ToggleRow
-        label="Personal mentions"
-        checked={notifications.personalMentions}
-        onChange={(personalMentions) => void updateNotifications({ personalMentions })}
-      />
-      <ToggleRow
-        label="Replies to my messages"
-        checked={notifications.replies}
-        onChange={(replies) => void updateNotifications({ replies })}
-      />
-      <ToggleRow
-        label="Followed conversations & threads"
-        checked={notifications.followedConversations}
-        onChange={(followedConversations) => void updateNotifications({ followedConversations })}
-      />
-      <ToggleRow
-        label="Direct messages"
-        checked={notifications.directMessages}
-        onChange={(directMessages) => void updateNotifications({ directMessages })}
-      />
-      <ToggleRow
-        label="Group / channel messages"
-        checked={notifications.groupMessages}
-        onChange={(groupMessages) => void updateNotifications({ groupMessages })}
-      />
-      <ToggleRow
-        label="Mentions only (channels)"
-        checked={notifications.mentionsOnly}
-        onChange={(mentionsOnly) => void updateNotifications({ mentionsOnly })}
-      />
-      <ToggleRow
-        label="Workspace activity"
-        checked={notifications.workspace}
-        onChange={(workspace) => void updateNotifications({ workspace })}
-      />
-      <ToggleRow
-        label="Security alerts"
-        checked={notifications.security}
-        onChange={(security) => void updateNotifications({ security })}
-      />
-      <ToggleRow
-        label="Show message preview"
-        checked={notifications.preview}
-        onChange={(preview) => void updateNotifications({ preview })}
-      />
-      <ToggleRow
-        label="Show taskbar badge"
-        checked={notifications.showTaskbarBadge}
-        onChange={(showTaskbarBadge) => void updateNotifications({ showTaskbarBadge })}
-      />
-      <ToggleRow
-        label="Suppress mentions while muted"
-        checked={notifications.suppressMentionsWhileMuted}
-        onChange={(suppressMentionsWhileMuted) =>
-          void updateNotifications({ suppressMentionsWhileMuted })
-        }
-      />
-      <SliderRow
-        label="Banner duration"
-        value={notifications.durationSeconds}
-        min={1}
-        max={60}
-        step={1}
-        formatValue={(value) => `${value}s`}
-        onChange={(durationSeconds) => void updateNotifications({ durationSeconds })}
-      />
-    </SettingsSection>
+    <>
+      <SettingsSection
+        title={t("settings.nav.notifications", { defaultValue: "Notifications" })}
+        description={t("settings.text.chooseHowAndWhenOrrbitAlerts")}
+        action={<SaveFeedback state={saveState} />}
+      >
+        <ToggleRow
+          label={t("settings.text.desktopNotifications")}
+          checked={notifications.desktop}
+          onChange={(desktop) => void updateNotifications({ desktop })}
+        />
+        <ToggleRow
+          label={t("settings.text.notificationSounds")}
+          description={t("settings.text.serverPreferenceForWhetherAlertsMay")}
+          checked={notifications.sounds}
+          onChange={(sounds) => void updateNotifications({ sounds })}
+        />
+        <SectionNavLink
+          label={t("settings.nav.sounds", { defaultValue: "Sounds" })}
+          description={t("settings.text.masterMuteVolumeAndTestTone")}
+          onClick={() => setSettingsSection("application.sounds")}
+        />
+      </SettingsSection>
+      <SettingsSection
+        title={t("settings.notificationGroups.events")}
+        description={t("settings.notificationGroups.eventsHint")}
+      >
+        <ToggleRow
+          label={t("settings.text.personalMentions")}
+          checked={notifications.personalMentions}
+          onChange={(personalMentions) => void updateNotifications({ personalMentions })}
+        />
+        <ToggleRow
+          label={t("settings.text.repliesToMyMessages")}
+          checked={notifications.replies}
+          onChange={(replies) => void updateNotifications({ replies })}
+        />
+        <ToggleRow
+          label={t("settings.text.followedConversationsThreads")}
+          checked={notifications.followedConversations}
+          onChange={(followedConversations) => void updateNotifications({ followedConversations })}
+        />
+        <ToggleRow
+          label={t("settings.text.directMessages")}
+          checked={notifications.directMessages}
+          onChange={(directMessages) => void updateNotifications({ directMessages })}
+        />
+        <ToggleRow
+          label={t("settings.text.groupChannelMessages")}
+          checked={notifications.groupMessages}
+          onChange={(groupMessages) => void updateNotifications({ groupMessages })}
+        />
+        <ToggleRow
+          label={t("settings.text.mentionsOnlyChannels")}
+          checked={notifications.mentionsOnly}
+          onChange={(mentionsOnly) => void updateNotifications({ mentionsOnly })}
+        />
+        <ToggleRow
+          label={t("settings.text.workspaceActivity")}
+          checked={notifications.workspace}
+          onChange={(workspace) => void updateNotifications({ workspace })}
+        />
+        <ToggleRow
+          label={t("settings.text.securityAlerts")}
+          checked={notifications.security}
+          onChange={(security) => void updateNotifications({ security })}
+        />
+      </SettingsSection>
+      <SettingsSection
+        title={t("settings.notificationGroups.display")}
+        description={t("settings.notificationGroups.displayHint")}
+      >
+        <ToggleRow
+          label={t("settings.text.showMessagePreview")}
+          checked={notifications.preview}
+          onChange={(preview) => void updateNotifications({ preview })}
+        />
+        <ToggleRow
+          label={t("settings.text.showTaskbarBadge")}
+          checked={notifications.showTaskbarBadge}
+          onChange={(showTaskbarBadge) => void updateNotifications({ showTaskbarBadge })}
+        />
+        <ToggleRow
+          label={t("settings.text.suppressMentionsWhileMuted")}
+          checked={notifications.suppressMentionsWhileMuted}
+          onChange={(suppressMentionsWhileMuted) =>
+            void updateNotifications({ suppressMentionsWhileMuted })
+          }
+        />
+        <SliderRow
+          label={t("settings.text.bannerDuration")}
+          value={notifications.durationSeconds}
+          min={1}
+          max={60}
+          step={1}
+          formatValue={(value) => `${value}s`}
+          onChange={(durationSeconds) => void updateNotifications({ durationSeconds })}
+        />
+      </SettingsSection>
+    </>
   );
 }
 
@@ -503,12 +552,12 @@ export function WindowsBackgroundSection() {
   return (
     <div className="flex flex-col gap-6">
       <SettingsSection
-        title="Windows and background behavior"
-        description="Choose how Orrbit uses the notification area and Windows taskbar."
+        title={t("settings.text.windowsAndBackgroundBehavior")}
+        description={t("settings.text.chooseHowOrrbitUsesTheNotification")}
         action={<SaveFeedback state={saveState} />}
       >
         <ToggleRow
-          label="Show Orrbit in the system tray"
+          label={t("settings.text.showOrrbitInTheSystemTray")}
           checked={machine.showTray}
           onChange={(showTray) => void updateMachine({ showTray })}
         />
@@ -532,25 +581,25 @@ export function WindowsBackgroundSection() {
             : t("desktopSystems.status.checking")}
         </SettingsRow>
         <ToggleRow
-          label="Start Orrbit with Windows"
+          label={t("settings.text.startOrrbitWithWindows")}
           checked={machine.startWithWindows}
           onChange={(startWithWindows) => void updateMachine({ startWithWindows })}
         />
         <ToggleRow
-          label="Start minimized"
-          description="When Windows starts Orrbit, keep the main window in the notification area."
+          label={t("settings.text.startMinimized")}
+          description={t("settings.text.whenWindowsStartsOrrbitKeepThe")}
           checked={machine.startMinimized}
           disabled={!machine.startWithWindows}
           onChange={(startMinimized) => void updateMachine({ startMinimized })}
         />
         <SelectRow
-          label="When closing the Orrbit window"
+          label={t("settings.text.whenClosingTheOrrbitWindow")}
           value={machine.closeBehavior}
           options={[
-            { value: "tray", label: "Minimize to system tray" },
-            { value: "taskbar", label: "Minimize to taskbar" },
-            { value: "quit", label: "Fully quit Orrbit" },
-            { value: "ask", label: "Ask every time" },
+            { value: "tray", label: t("settings.text.minimizeToSystemTray") },
+            { value: "taskbar", label: t("settings.text.minimizeToTaskbar") },
+            { value: "quit", label: t("settings.text.fullyQuitOrrbit") },
+            { value: "ask", label: t("settings.text.askEveryTime") },
           ]}
           onChange={(closeBehavior) =>
             void updateMachine({
@@ -559,36 +608,36 @@ export function WindowsBackgroundSection() {
           }
         />
         <ToggleRow
-          label="Show unread badge on the taskbar"
+          label={t("settings.text.showUnreadBadgeOnTheTaskbar")}
           checked={notifications?.showTaskbarBadge ?? true}
           disabled={!notifications}
           onChange={(showTaskbarBadge) => void updateNotifications({ showTaskbarBadge })}
         />
         <ToggleRow
-          label="Flash the taskbar for important notifications"
+          label={t("settings.text.flashTheTaskbarForImportantNotifications")}
           checked={machine.flashTaskbar}
           onChange={(flashTaskbar) => void updateMachine({ flashTaskbar })}
         />
         <ToggleRow
-          label="Enable Windows jump list"
+          label={t("settings.text.enableWindowsJumpList")}
           checked={machine.enableJumpList}
           onChange={(enableJumpList) => void updateMachine({ enableJumpList })}
         />
         <ToggleRow
-          label="Show recent conversations in system menus"
-          description="Conversation names may be visible outside Orrbit. Message contents are never shown."
+          label={t("settings.text.showRecentConversationsInSystemMenus")}
+          description={t("settings.text.conversationNamesMayBeVisibleOutside")}
           checked={machine.showRecentSystemConversations}
           onChange={(showRecentSystemConversations) =>
             void updateMachine({ showRecentSystemConversations })
           }
         />
         <SelectRow
-          label="Windows notification privacy"
+          label={t("settings.text.windowsNotificationPrivacy")}
           value={machine.notificationPrivacy}
           options={[
-            { value: "preview", label: "Sender and message preview" },
-            { value: "sender", label: "Sender only" },
-            { value: "generic", label: "Generic notification only" },
+            { value: "preview", label: t("settings.text.senderAndMessagePreview") },
+            { value: "sender", label: t("settings.text.senderOnly") },
+            { value: "generic", label: t("settings.text.genericNotificationOnly") },
           ]}
           onChange={(notificationPrivacy) =>
             void updateMachine({
@@ -599,7 +648,7 @@ export function WindowsBackgroundSection() {
       </SettingsSection>
 
       <SettingsSection
-        title="Pause notifications"
+        title={t("settings.text.pauseNotifications")}
         description={
           paused
             ? "Desktop notifications and their sounds are paused. Messages still synchronize."
@@ -634,14 +683,14 @@ export function WindowsBackgroundSection() {
               variant="subtle"
               onClick={() => void updateMachine({ notificationPauseUntil: tomorrow.toISOString() })}
             >
-              Until tomorrow
+              {t("settings.text.untilTomorrow")}
             </Button>
             <Button
               size="sm"
               variant="subtle"
               onClick={() => void updateMachine({ notificationPauseUntil: "indefinite" })}
             >
-              Until resumed
+              {t("settings.text.untilResumed")}
             </Button>
             {paused && (
               <Button
@@ -654,15 +703,15 @@ export function WindowsBackgroundSection() {
           </div>
         </SettingsRow>
         <SettingsRow
-          label="Tray explanation"
-          description="Show the one-time explanation again the next time Orrbit closes to the tray."
+          label={t("settings.text.trayExplanation")}
+          description={t("settings.text.showTheOneTimeExplanationAgain")}
         >
           <Button
             size="sm"
             variant="ghost"
             onClick={() => void updateMachine({ trayExplanationShown: false })}
           >
-            Reset explanation
+            {t("settings.text.resetExplanation")}
           </Button>
         </SettingsRow>
       </SettingsSection>
@@ -682,21 +731,21 @@ export function SoundsSection() {
   return (
     <SettingsSection
       title={t("settings.nav.sounds", { defaultValue: "Sounds" })}
-      description="Device-level sound mute and volume. Delivery rules live under Notifications."
+      description={t("settings.text.deviceLevelSoundMuteAndVolume")}
       action={<SaveFeedback state={saveState} />}
     >
       <ToggleRow
-        label="Master sound"
-        description="When off, desktop notifications play silently on this device."
+        label={t("settings.text.masterSound")}
+        description={t("settings.text.whenOffDesktopNotificationsPlaySilently")}
         checked={machine.masterSoundEnabled}
         onChange={(masterSoundEnabled) => void updateMachine({ masterSoundEnabled })}
       />
       <ComingLaterRow
-        label="Message / mention sound split"
-        reason="Per-event device tones are not wired yet; use Notifications for delivery rules."
+        label={t("settings.text.messageMentionSoundSplit")}
+        reason={t("settings.text.perEventDeviceTonesAreNot")}
       />
       <SliderRow
-        label="Notification volume"
+        label={t("settings.text.notificationVolume")}
         value={machine.notificationVolume}
         min={0}
         max={1}
@@ -705,27 +754,27 @@ export function SoundsSection() {
         onChange={(notificationVolume) => void updateMachine({ notificationVolume })}
       />
       <SelectRow
-        label="Sound preset"
+        label={t("settings.text.soundPreset")}
         value={machine.soundPreset}
         options={[
-          { value: "default", label: "Default" },
-          { value: "soft", label: "Soft" },
-          { value: "urgent", label: "Urgent" },
+          { value: "default", label: t("settings.text.default") },
+          { value: "soft", label: t("settings.text.soft") },
+          { value: "urgent", label: t("settings.text.urgent") },
         ]}
         onChange={(soundPreset) => void updateMachine({ soundPreset })}
       />
-      <SettingsRow label="Test sound">
+      <SettingsRow label={t("settings.text.testSound")}>
         <Button
           size="sm"
           variant="subtle"
           onClick={() => playTestSound(machine.notificationVolume, machine.soundPreset)}
         >
-          Play test
+          {t("settings.text.playTest")}
         </Button>
       </SettingsRow>
       <SectionNavLink
         label={t("settings.nav.notifications", { defaultValue: "Notifications" })}
-        description="Canonical delivery preferences."
+        description={t("settings.text.canonicalDeliveryPreferences")}
         onClick={() => setSettingsSection("application.notifications")}
       />
     </SettingsSection>
@@ -733,12 +782,16 @@ export function SoundsSection() {
 }
 
 export function DevicesSection() {
+  const { t } = useTranslation();
   const setSettingsSection = useUiStore((s) => s.setSettingsSection);
   return (
-    <SettingsSection title="Devices" description="Signed-in devices are managed under Security.">
+    <SettingsSection
+      title={t("settings.text.devices")}
+      description={t("settings.text.signedInDevicesAreManagedUnder")}
+    >
       <SectionNavLink
-        label="Security and sessions"
-        description="Rename, trust, or revoke devices."
+        label={t("settings.text.securityAndSessions")}
+        description={t("settings.text.renameTrustOrRevokeDevices")}
         onClick={() => setSettingsSection("account.security")}
       />
     </SettingsSection>
@@ -799,7 +852,7 @@ export function VoiceVideoSection() {
     machine.pushToTalkAccelerator.trim().toLowerCase() ===
       machine.globalShortcutAccelerator.trim().toLowerCase();
   const options = (kind: MediaDeviceKind) => [
-    { value: "", label: "System default" },
+    { value: "", label: t("settings.text.systemDefault") },
     ...devices
       .filter((device) => device.kind === kind)
       .map((device, index) => ({
@@ -885,16 +938,19 @@ export function VoiceVideoSection() {
   return (
     <SettingsSection
       title={t("settings.nav.voiceVideo", { defaultValue: "Voice and video" })}
-      description="Device preferences and WebRTC processing. Tests capture media only while active."
+      description={t("settings.text.devicePreferencesAndWebrtcProcessingTests")}
       action={<SaveFeedback state={saveState} />}
     >
       <SelectRow
-        label="Microphone"
+        label={t("settings.text.microphone")}
         value={machine.inputDeviceId ?? ""}
         options={options("audioinput")}
         onChange={(inputDeviceId) => void updateMachine({ inputDeviceId: inputDeviceId || null })}
       />
-      <SettingsRow label="Microphone test" description="Stops automatically after eight seconds.">
+      <SettingsRow
+        label={t("settings.text.microphoneTest")}
+        description={t("settings.text.stopsAutomaticallyAfterEightSeconds")}
+      >
         <div className="flex w-full items-center gap-3">
           <Button
             size="sm"
@@ -907,7 +963,7 @@ export function VoiceVideoSection() {
           <div
             className="h-2 flex-1 overflow-hidden rounded-full bg-border"
             role="meter"
-            aria-label="Microphone input level"
+            aria-label={t("settings.text.microphoneInputLevel")}
             aria-valuenow={Math.round(micLevel * 100)}
           >
             <div
@@ -918,7 +974,7 @@ export function VoiceVideoSection() {
         </div>
       </SettingsRow>
       <SliderRow
-        label="Input volume"
+        label={t("settings.text.inputVolume")}
         value={machine.inputVolume}
         min={0}
         max={1}
@@ -927,7 +983,7 @@ export function VoiceVideoSection() {
         onChange={(inputVolume) => void updateMachine({ inputVolume })}
       />
       <SelectRow
-        label="Speaker"
+        label={t("settings.text.speaker")}
         value={machine.outputDeviceId ?? ""}
         options={options("audiooutput")}
         onChange={(outputDeviceId) =>
@@ -935,7 +991,7 @@ export function VoiceVideoSection() {
         }
       />
       <SliderRow
-        label="Output volume"
+        label={t("settings.text.outputVolume")}
         value={machine.outputVolume}
         min={0}
         max={1}
@@ -943,18 +999,18 @@ export function VoiceVideoSection() {
         formatValue={(value) => `${Math.round(value * 100)}%`}
         onChange={(outputVolume) => void updateMachine({ outputVolume })}
       />
-      <SettingsRow label="Output test">
+      <SettingsRow label={t("settings.text.outputTest")}>
         <Button size="sm" variant="subtle" onClick={() => void testOutput()}>
-          Play tone
+          {t("settings.text.playTone")}
         </Button>
       </SettingsRow>
       <SelectRow
-        label="Camera"
+        label={t("settings.text.camera")}
         value={machine.videoDeviceId ?? ""}
         options={options("videoinput")}
         onChange={(videoDeviceId) => void updateMachine({ videoDeviceId: videoDeviceId || null })}
       />
-      <SettingsRow label="Camera preview">
+      <SettingsRow label={t("settings.text.cameraPreview")}>
         <div className="flex items-center gap-3">
           {cameraStream && (
             <video
@@ -971,26 +1027,26 @@ export function VoiceVideoSection() {
         </div>
       </SettingsRow>
       <SelectRow
-        label="Camera quality"
+        label={t("settings.text.cameraQuality")}
         value={machine.videoQuality}
         options={[
-          { value: "data-saver", label: "Data saver (360p)" },
-          { value: "auto", label: "Automatic" },
-          { value: "720p", label: "Standard (720p)" },
-          { value: "1080p", label: "High quality (1080p)" },
+          { value: "data-saver", label: t("settings.text.dataSaver360p") },
+          { value: "auto", label: t("settings.text.automatic") },
+          { value: "720p", label: t("settings.text.standard720p") },
+          { value: "1080p", label: t("settings.text.highQuality1080p") },
         ]}
         onChange={(videoQuality) =>
           void updateMachine({ videoQuality: videoQuality as typeof machine.videoQuality })
         }
       />
       <SelectRow
-        label="Screen-share quality"
+        label={t("settings.text.screenShareQuality")}
         value={machine.screenShareQuality}
         options={[
-          { value: "smooth", label: "Smooth" },
-          { value: "balanced", label: "Balanced" },
-          { value: "text", label: "Readable text" },
-          { value: "high", label: "High quality" },
+          { value: "smooth", label: t("settings.text.smooth") },
+          { value: "balanced", label: t("settings.text.balanced") },
+          { value: "text", label: t("settings.text.readableText") },
+          { value: "high", label: t("settings.text.highQuality") },
         ]}
         onChange={(screenShareQuality) =>
           void updateMachine({
@@ -999,32 +1055,32 @@ export function VoiceVideoSection() {
         }
       />
       <ToggleRow
-        label="Echo cancellation"
+        label={t("settings.text.echoCancellation")}
         checked={machine.echoCancellation}
         onChange={(echoCancellation) => void updateMachine({ echoCancellation })}
       />
       <ToggleRow
-        label="Noise suppression"
+        label={t("settings.text.noiseSuppression")}
         checked={machine.noiseSuppression}
         onChange={(noiseSuppression) => void updateMachine({ noiseSuppression })}
       />
       <ToggleRow
-        label="Automatic gain control"
+        label={t("settings.text.automaticGainControl")}
         checked={machine.autoGainControl}
         onChange={(autoGainControl) => void updateMachine({ autoGainControl })}
       />
       <ToggleRow
-        label="Voice activity detection"
+        label={t("settings.text.voiceActivityDetection")}
         checked={machine.voiceActivityDetection}
         onChange={(voiceActivityDetection) => void updateMachine({ voiceActivityDetection })}
       />
       <ToggleRow
-        label="Automatic sensitivity"
+        label={t("settings.text.automaticSensitivity")}
         checked={machine.automaticSensitivity}
         onChange={(automaticSensitivity) => void updateMachine({ automaticSensitivity })}
       />
       <SliderRow
-        label="Voice sensitivity"
+        label={t("settings.text.voiceSensitivity")}
         disabled={machine.automaticSensitivity}
         value={machine.voiceActivitySensitivity}
         min={0}
@@ -1034,19 +1090,19 @@ export function VoiceVideoSection() {
         onChange={(voiceActivitySensitivity) => void updateMachine({ voiceActivitySensitivity })}
       />
       <ToggleRow
-        label="Push to talk"
-        description="Hold the configured key while Orrbit is focused."
+        label={t("settings.text.pushToTalk")}
+        description={t("settings.text.holdTheConfiguredKeyWhileOrrbit")}
         checked={machine.pushToTalk}
         onChange={(pushToTalk) => void updateMachine({ pushToTalk })}
       />
       <TextFieldRow
-        label="Push-to-talk key"
+        label={t("settings.text.pushToTalkKey")}
         value={machine.pushToTalkAccelerator}
         disabled={!machine.pushToTalk}
         onChange={(pushToTalkAccelerator) => void updateMachine({ pushToTalkAccelerator })}
       />
       <SliderRow
-        label="Release delay"
+        label={t("settings.text.releaseDelay")}
         disabled={!machine.pushToTalk}
         value={machine.pushToTalkReleaseDelayMs}
         min={0}
@@ -1066,7 +1122,7 @@ export function VoiceVideoSection() {
         </p>
       )}
       <p className="px-4 pb-4 text-[11px] leading-5 text-content-faint">
-        Voice and video are encrypted in transit and routed through the Orrbit media server.
+        {t("settings.text.voiceAndVideoAreEncryptedIn")}
         End-to-end encryption and recording are not enabled.
       </p>
     </SettingsSection>
@@ -1082,55 +1138,55 @@ export function TextMediaSection() {
   return (
     <SettingsSection
       title={t("settings.nav.textMedia", { defaultValue: "Text and media" })}
-      description="How messages, links, and media are displayed."
+      description={t("settings.text.howMessagesLinksAndMediaAre")}
       action={<SaveFeedback state={saveState} />}
     >
       <ToggleRow
-        label="Message preview"
+        label={t("settings.text.messagePreview")}
         checked={textMedia.messagePreview}
         onChange={(messagePreview) => void updatePreferenceSection("textMedia", { messagePreview })}
       />
       <ToggleRow
-        label="Markdown rendering"
+        label={t("settings.text.markdownRendering")}
         checked={textMedia.markdownRendering}
         onChange={(markdownRendering) =>
           void updatePreferenceSection("textMedia", { markdownRendering })
         }
       />
       <ToggleRow
-        label="Link previews"
+        label={t("settings.text.linkPreviews")}
         checked={textMedia.linkPreviews}
         onChange={(linkPreviews) => void updatePreferenceSection("textMedia", { linkPreviews })}
       />
       <ToggleRow
-        label="Embedded media"
+        label={t("settings.text.embeddedMedia")}
         checked={textMedia.embeddedMedia}
         onChange={(embeddedMedia) => void updatePreferenceSection("textMedia", { embeddedMedia })}
       />
       <ToggleRow
-        label="GIF autoplay"
+        label={t("settings.text.gifAutoplay")}
         checked={textMedia.gifAutoplay}
         onChange={(gifAutoplay) => void updatePreferenceSection("textMedia", { gifAutoplay })}
       />
       <ToggleRow
-        label="Video autoplay"
+        label={t("settings.text.videoAutoplay")}
         checked={textMedia.videoAutoplay}
         onChange={(videoAutoplay) => void updatePreferenceSection("textMedia", { videoAutoplay })}
       />
       <ToggleRow
-        label="Image compression"
+        label={t("settings.text.imageCompression")}
         checked={textMedia.imageCompression}
         onChange={(imageCompression) =>
           void updatePreferenceSection("textMedia", { imageCompression })
         }
       />
       <SelectRow
-        label="Upload quality"
+        label={t("settings.text.uploadQuality")}
         value={textMedia.uploadQuality}
         options={[
-          { value: "original", label: "Original" },
-          { value: "balanced", label: "Balanced" },
-          { value: "compact", label: "Compact" },
+          { value: "original", label: t("settings.text.original") },
+          { value: "balanced", label: t("settings.text.balanced") },
+          { value: "compact", label: t("settings.text.compact") },
         ]}
         onChange={(uploadQuality) =>
           void updatePreferenceSection("textMedia", {
@@ -1139,10 +1195,10 @@ export function TextMediaSection() {
         }
       />
       <SelectRow
-        label="Emoji display"
+        label={t("settings.text.emojiDisplay")}
         value={textMedia.emojiDisplay}
         options={[
-          { value: "native", label: "Native" },
+          { value: "native", label: t("settings.text.native") },
           { value: "system", label: "System" },
         ]}
         onChange={(emojiDisplay) =>
@@ -1152,17 +1208,17 @@ export function TextMediaSection() {
         }
       />
       <ToggleRow
-        label="Animated emoji"
+        label={t("settings.text.animatedEmoji")}
         checked={textMedia.animatedEmoji}
         onChange={(animatedEmoji) => void updatePreferenceSection("textMedia", { animatedEmoji })}
       />
       <ToggleRow
-        label="Spellcheck"
+        label={t("settings.text.spellcheck")}
         checked={textMedia.spellcheck}
         onChange={(spellcheck) => void updatePreferenceSection("textMedia", { spellcheck })}
       />
       <ToggleRow
-        label="Confirm before delete"
+        label={t("settings.text.confirmBeforeDelete")}
         checked={textMedia.confirmBeforeDelete}
         onChange={(confirmBeforeDelete) =>
           void updatePreferenceSection("textMedia", { confirmBeforeDelete })
@@ -1432,13 +1488,13 @@ export function AdvancedSection() {
         )}
         <ToggleRow
           label={t("settings.advanced.hardwareAcceleration")}
-          description="Applies on next Orrbit restart (Chromium requires startup timing)."
+          description={t("settings.text.appliesOnNextOrrbitRestartChromium")}
           checked={machine.hardwareAcceleration}
           onChange={(hardwareAcceleration) => void updateMachine({ hardwareAcceleration })}
         />
         <SectionNavLink
           label={t("settings.nav.diagnostics", { defaultValue: "Diagnostics" })}
-          description="Connection status and clear cache live on the Diagnostics page."
+          description={t("settings.text.connectionStatusAndClearCacheLive")}
           onClick={() => useUiStore.getState().setSettingsSection("management.diagnostics")}
         />
         <SettingsRow

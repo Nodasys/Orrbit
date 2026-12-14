@@ -2,11 +2,13 @@ import type { ConversationPriority, ConversationStatus } from "@orrbit/shared";
 import { useTranslation } from "react-i18next";
 import { useChatStore } from "../../store/chat.js";
 import { useConversationStore } from "../../store/conversations.js";
+import { usePanelWidth } from "../../store/panelWidths.js";
 import { useUiStore } from "../../store/ui.js";
 import { AssignmentSelect } from "../ui/AssignmentSelect.js";
 import { Avatar } from "../ui/Avatar.js";
 import { LabelBadge, PriorityBadge, StatusBadge } from "../ui/ConversationBadges.js";
 import { Icon } from "../ui/Icons.js";
+import { PanelResizeHandle } from "./PanelResizeHandle.js";
 
 export function RightContextPanel() {
   const { t } = useTranslation();
@@ -24,8 +26,14 @@ export function RightContextPanel() {
   const updateConversation = useConversationStore((state) => state.updateConversation);
   const labels = useConversationStore((state) => state.workspaceLabels);
 
+  const width = usePanelWidth("context");
+
   return (
-    <aside className="flex h-full w-[272px] shrink-0 flex-col border-l border-border-subtle bg-bg-raised">
+    <aside
+      style={{ width }}
+      className="relative flex h-full shrink-0 flex-col border-l border-border-subtle bg-bg-raised"
+    >
+      <PanelResizeHandle panel="context" edge="left" />
       <header className="flex h-12 shrink-0 items-center border-b border-border-subtle px-4">
         <h2 className="text-[13px] font-semibold text-content">
           {t("context.conversationDetails")}

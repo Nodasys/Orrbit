@@ -557,7 +557,7 @@ export function SecuritySection() {
       >
         <SectionNavLink
           label={t("security.alerts.label")}
-          description="Canonical control: Notifications → Security alerts."
+          description={t("settings.text.canonicalControlNotificationsSecurityAlerts")}
           onClick={() => useUiStore.getState().setSettingsSection("application.notifications")}
         />
         <div className="border-t border-border px-4 py-4">
@@ -806,10 +806,12 @@ export function SecuritySection() {
         }
       >
         <SettingsRow
-          label="Login credential storage"
+          label={t("settings.text.loginCredentialStorage")}
           description={t("security.sessions.credentialStorage")}
         >
-          <span className="text-sm text-success">Protected for this Windows user</span>
+          <span className="text-sm text-success">
+            {t("settings.text.protectedForThisWindowsUser")}
+          </span>
         </SettingsRow>
         {activeSessions.length === 0 ? (
           <p className="px-4 py-4 text-sm text-content-muted">{t("security.sessions.empty")}</p>
@@ -903,7 +905,7 @@ export function SecuritySection() {
                 });
               }}
             >
-              Sign out all login sessions
+              {t("settings.text.signOutAllLoginSessions")}
             </Button>
           </div>
         )}
@@ -911,7 +913,7 @@ export function SecuritySection() {
 
       {showCryptographicFoundation && (
         <SettingsSection
-          title="Future encryption devices — internal foundation"
+          title={t("settings.text.futureEncryptionDevicesInternalFoundation")}
           description={`${SECURITY_LABELS.E2EE_UNAVAILABLE}. These records are separate from login sessions and contain no cryptographic identity or private key.`}
           action={
             <Button
@@ -920,13 +922,13 @@ export function SecuritySection() {
               disabled={cryptographicDeviceBusy}
               onClick={() => void registerCryptographicFoundation()}
             >
-              Register foundation record
+              {t("settings.text.registerFoundationRecord")}
             </Button>
           }
         >
           <SettingsRow
-            label="Device directory"
-            description="The version increases when a future recipient record changes. INCOMPLETE devices cannot receive encrypted content."
+            label={t("settings.text.deviceDirectory")}
+            description={t("settings.text.theVersionIncreasesWhenAFuture")}
           >
             <span className="text-sm text-content-muted">
               Version {cryptographicDirectory?.version ?? "—"}
@@ -953,7 +955,7 @@ export function SecuritySection() {
                   disabled={cryptographicDeviceBusy}
                   onClick={() => void revokeCryptographicFoundation(device.id)}
                 >
-                  Revoke foundation record
+                  {t("settings.text.revokeFoundationRecord")}
                 </Button>
               )}
             </article>
@@ -1052,7 +1054,7 @@ export function SecuritySection() {
             checked={eraseDeletedAccountData}
             onChange={(event) => setEraseDeletedAccountData(event.target.checked)}
           />
-          Remove this account's offline drafts, queue, attachments, and cache from this device
+          {t("settings.text.removeThisAccountSOfflineDrafts")}
         </label>
       </ConfirmDialog>
     </div>
@@ -1215,19 +1217,25 @@ export function PrivacySection() {
         }
       />
       <ComingLaterRow
-        label="Show activity status"
-        reason="Activity status visibility is not enforced by the API yet."
-      />
-      <ComingLaterRow label="Profile visibility" reason={featureReason("profileDiscovery")} />
-      <ComingLaterRow
-        label="Who can add me to groups"
-        reason="Group invitation policy is not enforced yet."
+        label={t("settings.text.showActivityStatus")}
+        reason={t("settings.text.activityStatusVisibilityIsNotEnforced")}
       />
       <ComingLaterRow
-        label="Personalized recommendations"
-        reason="Recommendations are not implemented."
+        label={t("settings.text.profileVisibility")}
+        reason={featureReason("profileDiscovery")}
       />
-      <ComingLaterRow label="Usage analytics" reason={featureReason("usageAnalytics")} />
+      <ComingLaterRow
+        label={t("settings.text.whoCanAddMeToGroups")}
+        reason={t("settings.text.groupInvitationPolicyIsNotEnforced")}
+      />
+      <ComingLaterRow
+        label={t("settings.text.personalizedRecommendations")}
+        reason={t("settings.text.recommendationsAreNotImplemented")}
+      />
+      <ComingLaterRow
+        label={t("settings.text.usageAnalytics")}
+        reason={featureReason("usageAnalytics")}
+      />
     </SettingsSection>
   );
 }

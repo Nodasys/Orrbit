@@ -57,11 +57,24 @@ export default {
           from: { opacity: "0" },
           to: { opacity: "1" },
         },
+        "settings-in": {
+          from: { opacity: "0", transform: "translateY(8px)" },
+          to: { opacity: "1", transform: "none" },
+        },
+        nudge: {
+          "0%, 100%": { transform: "translateX(0)" },
+          "20%": { transform: "translateX(-3px)" },
+          "40%": { transform: "translateX(3px)" },
+          "60%": { transform: "translateX(-2px)" },
+          "80%": { transform: "translateX(1px)" },
+        },
       },
       animation: {
         "pop-in": "pop-in 160ms cubic-bezier(0.22, 1, 0.36, 1) both",
         "slide-down": "slide-down 180ms cubic-bezier(0.22, 1, 0.36, 1) both",
         "fade-in": "fade-in 160ms ease-out both",
+        nudge: "nudge 320ms ease-in-out",
+        "settings-in": "settings-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both",
       },
       fontFamily: {
         sans: ["Inter", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],

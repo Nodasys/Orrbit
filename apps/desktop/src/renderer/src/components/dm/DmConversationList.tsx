@@ -5,8 +5,10 @@ import { cn } from "../../lib/cn.js";
 import { groupListMessagePreview } from "../../lib/dm-group-helpers.js";
 import { visibleDmPresence } from "../../lib/dm-presence.js";
 import { type DmFilter, dmConversationTitle, useDmStore } from "../../store/dm.js";
+import { usePanelWidth } from "../../store/panelWidths.js";
 import { useDisplayPresence } from "../../store/presence.js";
 import { runWithNewTab } from "../../store/tabs.js";
+import { PanelResizeHandle } from "../layout/PanelResizeHandle.js";
 import { Avatar } from "../ui/Avatar.js";
 import { Icon } from "../ui/Icons.js";
 import { Spinner } from "../ui/Spinner.js";
@@ -138,8 +140,14 @@ export function DmConversationList({
   const loading = useDmStore((s) => s.loadingConversations);
   const error = useDmStore((s) => s.error);
 
+  const width = usePanelWidth("dmList");
+
   return (
-    <section className="flex h-full w-[300px] shrink-0 flex-col overflow-hidden border-r border-border-subtle bg-bg-raised">
+    <section
+      style={{ width }}
+      className="relative flex h-full shrink-0 flex-col border-r border-border-subtle bg-bg-raised"
+    >
+      <PanelResizeHandle panel="dmList" edge="right" />
       <header className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle pl-4 pr-2">
         <h1 className="text-[15px] font-semibold text-content">{t("dm.title")}</h1>
         <div className="flex items-center gap-1">

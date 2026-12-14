@@ -38,11 +38,13 @@ export function WorkspacesSection() {
   return (
     <SettingsSection
       title={t("settings.nav.workspaces", { defaultValue: "Workspaces" })}
-      description="Switch workspaces or open workspace administration for the active one."
+      description={t("settings.text.switchWorkspacesOrOpenWorkspaceAdministration")}
     >
       {error && <p className="border-b border-border px-4 py-3 text-xs text-danger">{error}</p>}
       {workspaces.length === 0 ? (
-        <p className="px-4 py-4 text-sm text-content-muted">You are not in any workspace.</p>
+        <p className="px-4 py-4 text-sm text-content-muted">
+          {t("settings.text.youAreNotInAnyWorkspace")}
+        </p>
       ) : (
         workspaces.map((workspace) => (
           <SettingsRow
@@ -75,9 +77,9 @@ export function WorkspacesSection() {
 
       <ConfirmDialog
         open={confirmLeave !== null}
-        title="Leave workspace"
-        description="You will lose access to channels and conversations in this workspace."
-        confirmLabel="Leave workspace"
+        title={t("settings.text.leaveWorkspace")}
+        description={t("settings.text.youWillLoseAccessToChannels")}
+        confirmLabel={t("settings.text.leaveWorkspace")}
         destructive
         loading={leavingId !== null}
         onCancel={() => setConfirmLeave(null)}

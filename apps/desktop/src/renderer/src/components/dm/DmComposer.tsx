@@ -21,6 +21,7 @@ import { useDmStore } from "../../store/dm.js";
 import { ComposerAttachmentTray } from "../composer/ComposerAttachmentTray.js";
 import {
   ComposerBanner,
+  ComposerCharCount,
   ComposerSendButton,
   ComposerToolButton,
 } from "../composer/ComposerChrome.js";
@@ -267,9 +268,10 @@ export function DmComposer({
     )
       return;
     if (pending.some((item) => item.status === "uploading")) return;
+    if (content.length > DM_LIMITS.MESSAGE_MAX_LENGTH) return;
 
     sendMessage(conversationId, {
-      content: isBlankMessageContent(content) ? "" : content.slice(0, DM_LIMITS.MESSAGE_MAX_LENGTH),
+      content: isBlankMessageContent(content) ? "" : content,
       replyToMessageId: replyTarget?.id ?? draft?.replyToMessageId ?? null,
       parentId: threadRootId ?? null,
       quotedMessageIds: quoteIds,
@@ -364,10 +366,7 @@ export function DmComposer({
     const el = textareaRef.current;
     const start = el?.selectionStart ?? value.length;
     const end = el?.selectionEnd ?? value.length;
-    const next = `${value.slice(0, start)}${text}${value.slice(end)}`.slice(
-      0,
-      DM_LIMITS.MESSAGE_MAX_LENGTH,
-    );
+    const next = `${value.slice(0, start)}${text}${value.slice(end)}`;
     setValue(next);
     setDraft(conversationId, next, replyTarget?.id ?? null, deferredFiles, quoteIds);
     requestAnimationFrame(() => {
@@ -382,7 +381,8 @@ export function DmComposer({
       spoilerRanges.length === 0 &&
       deferredFiles.length === 0 &&
       !pending.some((item) => item.status === "ready")) ||
-    pending.some((item) => item.status === "uploading");
+    pending.some((item) => item.status === "uploading") ||
+    value.length > DM_LIMITS.MESSAGE_MAX_LENGTH;
 
   return (
     <div
@@ -527,7 +527,7 @@ export function DmComposer({
             aria-label={t("composer.messageInput", { defaultValue: "Message" })}
             onPaste={onPaste}
             onChange={(event) => {
-              const next = event.target.value.slice(0, DM_LIMITS.MESSAGE_MAX_LENGTH);
+              const next = event.target.value;
               setSpoilerRanges((prev) =>
                 prev.flatMap((range) => {
                   if (next.slice(range.start, range.end) === range.text) return [range];
@@ -612,6 +612,7 @@ export function DmComposer({
             onClick={wrapSelectionAsSpoiler}
           />
           <div className="flex-1" />
+          <ComposerCharCount length={value.length} max={DM_LIMITS.MESSAGE_MAX_LENGTH} />
           <ComposerSendButton disabled={sendDisabled} label={t("common.send")} onClick={submit} />
         </div>
         {dragOver && (
