@@ -5,6 +5,7 @@ import { cn, colorFromString, initials } from "../../lib/cn.js";
 import { buildWorkspaceContextMenu } from "../../lib/contextMenus.js";
 import { useChatStore } from "../../store/chat.js";
 import { useNotificationStore } from "../../store/notifications.js";
+import { newTabClickProps } from "../../store/tabs.js";
 import { useUiStore } from "../../store/ui.js";
 import { useWorkspaceSettingsStore } from "../../store/workspaceSettings.js";
 import { openContextMenu } from "../context-menu/ContextMenu.js";
@@ -36,7 +37,7 @@ export function WorkspaceRail() {
         title={`Orrbit · ${t("home.title")}`}
         aria-label={`Orrbit · ${t("home.title")}`}
         aria-current={activeView === "home" ? "page" : undefined}
-        onClick={selectHome}
+        {...newTabClickProps(selectHome)}
         className={cn(
           "app-no-drag relative flex h-8 w-8 shrink-0 items-center justify-center rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand/60",
           activeView === "home" ? "bg-brand/15" : "hover:bg-bg-hover",
@@ -58,7 +59,7 @@ export function WorkspaceRail() {
             <button
               key={workspace.id}
               title={workspace.name}
-              onClick={() => void activateWorkspace(workspace.id)}
+              {...newTabClickProps(() => activateWorkspace(workspace.id))}
               onContextMenu={(event) => {
                 if (workspace.id !== activeWorkspaceId) return;
                 openContextMenu(event, buildWorkspaceContextMenu());

@@ -1,6 +1,7 @@
 import type { ConversationSummaryDTO } from "@orrbit/shared";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
+import { runWithNewTab } from "../../store/tabs.js";
 import { Avatar } from "../ui/Avatar.js";
 import { LabelBadge, PriorityBadge, StatusBadge } from "../ui/ConversationBadges.js";
 
@@ -24,7 +25,13 @@ export function ConversationListItem({
     <div
       role="button"
       tabIndex={0}
-      onClick={onSelect}
+      onMouseDown={(event) => {
+        if (event.button === 1) event.preventDefault();
+      }}
+      onClick={(event) => void runWithNewTab(event, onSelect)}
+      onAuxClick={(event) => {
+        if (event.button === 1) void runWithNewTab(event, onSelect);
+      }}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();

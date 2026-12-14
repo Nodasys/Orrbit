@@ -6,6 +6,7 @@ import { SETTINGS_NAV } from "../settings/navigation.js";
 import { useChatStore } from "../store/chat.js";
 import { buildReplyTarget, useMessageUiStore } from "../store/messageUi.js";
 import { useSettingsStore } from "../store/settings.js";
+import { useTabsStore } from "../store/tabs.js";
 import { useUiStore } from "../store/ui.js";
 import { dispatchComposerCommand } from "./composer-bridge.js";
 import { chord } from "./keys.js";
@@ -232,6 +233,59 @@ const definitions: CommandDefinition[] = [
       const entry = useNavigationHistoryStore.getState().forward();
       if (entry) applyNavEntry(entry);
     },
+  },
+  {
+    id: "navigation.newTab",
+    labelKey: "commands.navigation.newTab.label",
+    category: "navigation",
+    defaultBindings: mod("KeyT"),
+    contexts: ["global"],
+    customizable: true,
+    paletteVisible: true,
+    keywords: ["tab", "new"],
+    allowInInput: true,
+    execute: () => useTabsStore.getState().openTab(),
+  },
+  {
+    id: "navigation.closeTab",
+    labelKey: "commands.navigation.closeTab.label",
+    category: "navigation",
+    defaultBindings: mod("KeyW"),
+    contexts: ["global"],
+    customizable: true,
+    paletteVisible: true,
+    keywords: ["tab", "close"],
+    allowInInput: true,
+    execute: () => {
+      const tabs = useTabsStore.getState();
+      tabs.closeTab(tabs.activeId);
+    },
+  },
+  {
+    id: "navigation.nextTab",
+    labelKey: "commands.navigation.nextTab.label",
+    category: "navigation",
+    defaultBindings: mod("Tab"),
+    contexts: ["global"],
+    customizable: true,
+    paletteVisible: true,
+    keywords: ["tab", "next"],
+    allowInInput: true,
+    allowRepeat: true,
+    execute: () => useTabsStore.getState().cycle(1),
+  },
+  {
+    id: "navigation.previousTab",
+    labelKey: "commands.navigation.previousTab.label",
+    category: "navigation",
+    defaultBindings: mod("Tab", { shift: true }),
+    contexts: ["global"],
+    customizable: true,
+    paletteVisible: true,
+    keywords: ["tab", "previous"],
+    allowInInput: true,
+    allowRepeat: true,
+    execute: () => useTabsStore.getState().cycle(-1),
   },
   {
     id: "navigation.goToConversation",

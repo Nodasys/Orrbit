@@ -323,6 +323,12 @@
     "noChannels": "No channels yet",
     "searchPlaceholder": "Search"
   },
+  "tabs": {
+    "list": "Open tabs",
+    "new": "New tab",
+    "close": "Close {{title}}",
+    "untitled": "Tab"
+  },
   "home": {
     "title": "Home",
     "subtitle": "Messages, contacts, and what needs your attention.",
@@ -2158,6 +2164,18 @@
       },
       "goForward": {
         "label": "Go forward"
+      },
+      "newTab": {
+        "label": "New tab"
+      },
+      "closeTab": {
+        "label": "Close tab"
+      },
+      "nextTab": {
+        "label": "Next tab"
+      },
+      "previousTab": {
+        "label": "Previous tab"
       },
       "goToConversation": {
         "label": "Go to conversation or channel"

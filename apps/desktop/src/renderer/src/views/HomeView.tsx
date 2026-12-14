@@ -18,6 +18,7 @@ import { useChatStore } from "../store/chat.js";
 import { dmConversationTitle, useDmStore } from "../store/dm.js";
 import { useNotificationStore } from "../store/notifications.js";
 import { usePresenceStore } from "../store/presence.js";
+import { newTabClickProps } from "../store/tabs.js";
 import { useToastStore } from "../store/toast.js";
 import { useUiStore } from "../store/ui.js";
 import { useUserProfileStore } from "../store/userProfile.js";
@@ -491,7 +492,7 @@ export function HomeView() {
                     <button
                       type="button"
                       key={`spotlight:${conv.id}`}
-                      onClick={() => void openConversation(conv.id)}
+                      {...newTabClickProps(() => openConversation(conv.id))}
                       className="flex items-center gap-3 rounded-lg border border-border/60 bg-bg-panel/90 p-2.5 text-left transition-all hover:border-brand/40 hover:bg-bg-hover hover:shadow-md"
                     >
                       <Avatar
@@ -623,7 +624,7 @@ export function HomeView() {
                         <button
                           type="button"
                           key={conversation.id}
-                          onClick={() => void openConversation(conversation.id)}
+                          {...newTabClickProps(() => openConversation(conversation.id))}
                           className={cn(
                             "group flex w-full items-center gap-3.5 px-4 py-3 text-left outline-none transition-all hover:bg-bg-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/60",
                             conversation.unreadCount > 0 && "bg-brand/5",

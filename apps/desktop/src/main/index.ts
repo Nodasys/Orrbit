@@ -197,6 +197,25 @@ function createWindow(icon: Electron.NativeImage | undefined): BrowserWindow {
   });
   trackWindowActivity(win);
 
+  win.webContents.on("before-input-event", (event, input) => {
+    if (input.type !== "keyDown" || input.alt || input.shift) return;
+    if (!(input.control || input.meta) || input.key.toLowerCase() !== "w") return;
+    // Chromium treats Ctrl/Cmd+W as close-window when there is no menu. The signed-in
+    // shell installs __orrbitCloseTab; otherwise keep the shortcut as close-window.
+    event.preventDefault();
+    void win.webContents
+      .executeJavaScript(
+        "typeof window.__orrbitCloseTab==='function'&&window.__orrbitCloseTab()",
+        true,
+      )
+      .then((handled) => {
+        if (!handled && !win.isDestroyed()) win.close();
+      })
+      .catch(() => {
+        if (!win.isDestroyed()) win.close();
+      });
+  });
+
   win.webContents.on("will-navigate", (event, url) => {
     if (url !== win.webContents.getURL()) {
       event.preventDefault();

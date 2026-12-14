@@ -91,6 +91,13 @@ export const useUiStore = create<UiState>((set, get) => ({
   },
 
   async closeSettings() {
+    const { useTabsStore } = await import("./tabs.js");
+    const tabs = useTabsStore.getState();
+    const active = tabs.tabs.find((tab) => tab.id === tabs.activeId);
+    if (active?.view === "settings" && tabs.tabs.length > 1) {
+      tabs.closeTab(active.id);
+      return;
+    }
     const { useChatStore } = await import("./chat.js");
     const hasWorkspace = useChatStore.getState().workspaces.length > 0;
     set({

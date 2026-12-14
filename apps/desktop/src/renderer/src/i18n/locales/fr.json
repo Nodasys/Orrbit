@@ -323,6 +323,12 @@
     "noChannels": "Aucun canal pour l’instant",
     "searchPlaceholder": "Rechercher"
   },
+  "tabs": {
+    "list": "Onglets ouverts",
+    "new": "Nouvel onglet",
+    "close": "Fermer {{title}}",
+    "untitled": "Onglet"
+  },
   "home": {
     "title": "Accueil",
     "subtitle": "Vos messages, contacts et éléments à suivre.",
@@ -2083,6 +2089,18 @@
       },
       "goForward": {
         "label": "Go forward"
+      },
+      "newTab": {
+        "label": "Nouvel onglet"
+      },
+      "closeTab": {
+        "label": "Fermer l'onglet"
+      },
+      "nextTab": {
+        "label": "Onglet suivant"
+      },
+      "previousTab": {
+        "label": "Onglet précédent"
       },
       "goToConversation": {
         "label": "Go to conversation or channel"
