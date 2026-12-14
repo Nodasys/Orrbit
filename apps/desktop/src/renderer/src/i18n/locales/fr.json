@@ -32,7 +32,8 @@
     "copyFailed": "Échec de la copie",
     "done": "Terminé",
     "clear": "Effacer",
-    "more": "Plus"
+    "more": "Plus",
+    "back": "Retour"
   },
   "auth": {
     "welcome": "Bon retour sur Orrbit",
@@ -605,7 +606,8 @@
       "join": "Rejoindre l’appel",
       "startVoice": "Démarrer un appel vocal",
       "startVideo": "Démarrer un appel vidéo"
-    }
+    },
+    "e2eeUnavailable": "Le chiffrement de bout en bout n'est pas disponible pour le moment. Orrbit n'enverra pas ce message par le canal lisible par le serveur."
   },
   "conversations": {
     "title": "Conversations",
@@ -726,7 +728,18 @@
     "scheduledFailedCount_one": "{{count}} en échec",
     "scheduledFailedCount_other": "{{count}} en échec",
     "scheduledFailed": "Envoi impossible",
-    "cancelScheduled": "Annuler le message programmé"
+    "cancelScheduled": "Annuler le message programmé",
+    "replyingTo": "En réponse à <b>{{author}}</b>",
+    "cancelReply": "Annuler la réponse",
+    "sourceMissing": "fichier source introuvable",
+    "queuedUpload": "en attente d'envoi",
+    "spoilerHint": "Masquer le texte sélectionné",
+    "scheduleMessage": "Programmer l'envoi",
+    "scheduleHintShort": "Envoyer plus tard",
+    "temporaryMessage": "Message temporaire",
+    "temporaryHintShort": "Le faire disparaître",
+    "customTime": "Date et heure personnalisées",
+    "severalTyping": "Plusieurs personnes écrivent…"
   },
   "message": {
     "sending": "Envoi en cours…",
@@ -2978,5 +2991,8 @@
     },
     "disableConfirm": "Désactiver ce compte ? La personne sera déconnectée et ne pourra plus se connecter.",
     "restoreMember": "Réactiver"
+  },
+  "chat": {
+    "selectChannel": "Sélectionnez un canal pour commencer à collaborer."
   }
 }

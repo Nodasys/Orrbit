@@ -56,7 +56,11 @@ export type IconName =
   | "pin"
   | "star"
   | "sidebar"
-  | "home";
+  | "home"
+  | "paperclip"
+  | "reply"
+  | "arrowUp"
+  | "quote";
 
 interface IconProps extends SVGProps<SVGSVGElement> {
   name: IconName;
@@ -329,6 +333,27 @@ const paths: Record<IconName, React.ReactNode> = {
     <>
       <path d="m3 11 9-7 9 7" />
       <path d="M5 10v10h14V10" />
+    </>
+  ),
+  paperclip: (
+    <path d="m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9" />
+  ),
+  reply: (
+    <>
+      <path d="M9 14 4 9l5-5" />
+      <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+    </>
+  ),
+  arrowUp: (
+    <>
+      <path d="M12 19V5" />
+      <path d="m5 12 7-7 7 7" />
+    </>
+  ),
+  quote: (
+    <>
+      <path d="M7 7h4v4c0 3-1.5 5-4 6" />
+      <path d="M14 7h4v4c0 3-1.5 5-4 6" />
     </>
   ),
 };

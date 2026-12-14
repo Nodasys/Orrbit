@@ -63,7 +63,7 @@ function ListRow({
       }}
       className={cn(
         "relative mx-2 flex w-[calc(100%-1rem)] items-center gap-2.5 rounded-lg px-2 py-2 text-left outline-none transition-colors focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brand",
-        active ? "bg-bg-hover" : "hover:bg-bg-hover/60",
+        active ? "bg-brand/[0.12]" : "hover:bg-bg-hover",
       )}
     >
       {conversation.type === "GROUP" ? (
@@ -165,7 +165,14 @@ export function DmConversationList({
         </div>
       </header>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-1 px-3 py-2.5">
+      <div
+        className="scrollbar-none flex shrink-0 items-center gap-0.5 overflow-x-auto py-2.5 pl-2.5 pr-6 [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]"
+        onWheel={(event) => {
+          // A plain mouse wheel scrolls the chip row sideways so every filter stays reachable.
+          if (event.deltaY !== 0 && event.deltaX === 0)
+            event.currentTarget.scrollLeft += event.deltaY;
+        }}
+      >
         {filters.map((item) => (
           <button
             key={item.value}
@@ -173,10 +180,10 @@ export function DmConversationList({
             aria-pressed={filter === item.value}
             onClick={() => void setFilter(item.value)}
             className={cn(
-              "h-6 shrink-0 rounded-full px-2.5 text-xs font-medium transition-colors",
+              "h-7 shrink-0 rounded-full px-2.5 text-xs font-medium transition-colors duration-150",
               filter === item.value
-                ? "bg-content text-bg"
-                : "bg-bg-hover/60 text-content-muted hover:bg-bg-hover hover:text-content",
+                ? "bg-brand/15 text-brand"
+                : "text-content-muted hover:bg-bg-hover hover:text-content",
             )}
           >
             {t(item.labelKey)}

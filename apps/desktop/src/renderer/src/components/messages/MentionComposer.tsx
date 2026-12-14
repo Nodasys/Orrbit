@@ -171,7 +171,12 @@ export const MentionComposer = forwardRef<MentionComposerHandle, MentionComposer
         .map((channel) => ({
           kind: "channel" as const,
           id: channel.id,
-          label: channel.kind === "VOICE" ? `[Voice] ${channel.name}` : channel.kind === "STAGE" ? `[Stage] ${channel.name}` : `#${channel.name}`,
+          label:
+            channel.kind === "VOICE"
+              ? `[Voice] ${channel.name}`
+              : channel.kind === "STAGE"
+                ? `[Stage] ${channel.name}`
+                : `#${channel.name}`,
           subtitle:
             channel.type === "private" ? t("composer.privateChannel") : t("composer.publicChannel"),
         }));
@@ -414,14 +419,14 @@ export const MentionComposer = forwardRef<MentionComposerHandle, MentionComposer
           />
 
           {menuOpen && (
-            <div className="absolute bottom-full left-0 z-20 mb-2 w-72 overflow-hidden rounded-md border border-border bg-bg-panel shadow-lg">
-              <div className="border-b border-border px-3 py-2 text-[11px] uppercase tracking-wide text-content-faint">
+            <div className="absolute bottom-full -left-2 z-20 mb-4 w-80 origin-bottom-left animate-pop-in overflow-hidden rounded-xl border border-border bg-bg-panel p-1 shadow-theme">
+              <div className="px-2.5 pb-1.5 pt-1.5 text-[11px] font-semibold text-content-faint">
                 {trigger?.type === "user"
                   ? t("composer.mentionUser")
                   : t("composer.channelReference")}
               </div>
               {suggestions.length > 0 ? (
-                <ul id={listId} role="listbox" className="max-h-56 overflow-y-auto py-1">
+                <ul id={listId} role="listbox" className="max-h-60 space-y-px overflow-y-auto">
                   {suggestions.map((suggestion, index) => (
                     <li key={`${suggestion.kind}-${suggestion.id}`}>
                       <button
@@ -434,7 +439,7 @@ export const MentionComposer = forwardRef<MentionComposerHandle, MentionComposer
                           applySuggestion(suggestion);
                         }}
                         className={cn(
-                          "flex w-full items-center gap-2 px-3 py-2 text-left text-sm",
+                          "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors",
                           index === activeIndex
                             ? "bg-bg-hover text-content"
                             : "text-content-muted hover:bg-bg-hover hover:text-content",
@@ -472,7 +477,7 @@ export const MentionComposer = forwardRef<MentionComposerHandle, MentionComposer
                   ))}
                 </ul>
               ) : (
-                <div className="px-3 py-3 text-sm text-content-faint">
+                <div className="px-2.5 pb-2.5 pt-1 text-sm text-content-faint">
                   {trigger?.query ? t("composer.noResults") : t("composer.typeToSearch")}
                 </div>
               )}

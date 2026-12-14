@@ -44,6 +44,25 @@ export default {
       boxShadow: {
         theme: "0 8px 24px rgb(var(--color-shadow) / 0.28)",
       },
+      keyframes: {
+        "pop-in": {
+          from: { opacity: "0", transform: "translateY(6px) scale(0.97)" },
+          to: { opacity: "1", transform: "none" },
+        },
+        "slide-down": {
+          from: { opacity: "0", transform: "translateY(-4px)" },
+          to: { opacity: "1", transform: "none" },
+        },
+        "fade-in": {
+          from: { opacity: "0" },
+          to: { opacity: "1" },
+        },
+      },
+      animation: {
+        "pop-in": "pop-in 160ms cubic-bezier(0.22, 1, 0.36, 1) both",
+        "slide-down": "slide-down 180ms cubic-bezier(0.22, 1, 0.36, 1) both",
+        "fade-in": "fade-in 160ms ease-out both",
+      },
       fontFamily: {
         sans: ["Inter", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
       },

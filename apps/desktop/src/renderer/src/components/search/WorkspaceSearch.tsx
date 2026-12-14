@@ -39,12 +39,12 @@ export function WorkspaceSearchButton() {
       type="button"
       onClick={() => setOpen(true)}
       title={shortcut ? `${t("search.placeholder")} · ${shortcut}` : t("search.placeholder")}
-      className="app-no-drag flex h-8 w-full items-center gap-2 rounded-md border border-border-subtle bg-bg px-2.5 text-left text-[13px] text-content-faint transition-colors hover:border-border hover:text-content-muted"
+      className="app-no-drag group flex h-8 w-full items-center gap-2 rounded-lg border border-border-subtle bg-bg/60 px-2.5 text-left text-[13px] text-content-faint transition-colors duration-150 hover:border-border hover:bg-bg hover:text-content-muted"
     >
       <Icon name="search" size={14} className="shrink-0" />
       <span className="min-w-0 flex-1 truncate">{t("search.short")}</span>
       {shortcut && (
-        <kbd className="shrink-0 rounded border border-border-subtle px-1 font-sans text-[10px] text-content-faint">
+        <kbd className="shrink-0 rounded-md bg-bg-hover px-1.5 py-px font-sans text-[10px] font-medium text-content-faint">
           {shortcut}
         </kbd>
       )}

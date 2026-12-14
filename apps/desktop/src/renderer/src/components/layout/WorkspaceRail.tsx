@@ -69,10 +69,10 @@ export function WorkspaceRail() {
       >
         <span
           className={cn(
-            "flex h-10 w-10 items-center justify-center rounded-xl transition-colors",
+            "flex h-10 w-10 items-center justify-center transition-[border-radius,background-color,color] duration-200",
             activeView === "dm"
-              ? "bg-brand text-brand-fg"
-              : "bg-bg-hover text-content-muted group-hover:bg-brand/90 group-hover:text-brand-fg",
+              ? "rounded-xl bg-brand text-brand-fg"
+              : "rounded-2xl bg-bg-hover text-content-muted group-hover:rounded-xl group-hover:bg-brand/90 group-hover:text-brand-fg",
           )}
         >
           <Icon name="message" size={19} />
@@ -104,7 +104,10 @@ export function WorkspaceRail() {
               }}
             >
               <span
-                className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl text-[13px] font-bold tracking-wide text-white"
+                className={cn(
+                  "flex h-10 w-10 items-center justify-center overflow-hidden text-[13px] font-bold tracking-wide text-white transition-[border-radius] duration-200",
+                  active ? "rounded-xl" : "rounded-2xl group-hover:rounded-xl",
+                )}
                 style={
                   workspace.iconUrl
                     ? undefined
@@ -126,7 +129,7 @@ export function WorkspaceRail() {
           title={t("rail.createWorkspace")}
           aria-label={t("rail.createWorkspace")}
           onClick={() => setCreateOpen(true)}
-          className="app-no-drag flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-dashed border-border text-content-faint transition-colors hover:border-success hover:bg-success/10 hover:text-success"
+          className="app-no-drag flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-dashed border-border text-content-faint transition-[border-radius,border-color,background-color,color] duration-200 hover:rounded-xl hover:border-success hover:bg-success/10 hover:text-success"
         >
           <Icon name="plus" size={16} />
         </button>

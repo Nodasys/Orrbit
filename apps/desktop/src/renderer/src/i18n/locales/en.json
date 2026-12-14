@@ -32,7 +32,8 @@
     "copyFailed": "Copy failed",
     "done": "Done",
     "clear": "Clear",
-    "more": "More"
+    "more": "More",
+    "back": "Back"
   },
   "auth": {
     "welcome": "Welcome back to Orrbit",
@@ -605,7 +606,8 @@
       "join": "Join call",
       "startVoice": "Start voice call",
       "startVideo": "Start video call"
-    }
+    },
+    "e2eeUnavailable": "End-to-end encryption is not currently available. Orrbit will not send this message through the server-readable pipeline."
   },
   "conversations": {
     "title": "Conversations",
@@ -726,7 +728,18 @@
     "scheduledFailedCount_one": "{{count}} failed",
     "scheduledFailedCount_other": "{{count}} failed",
     "scheduledFailed": "Could not be sent",
-    "cancelScheduled": "Cancel scheduled message"
+    "cancelScheduled": "Cancel scheduled message",
+    "replyingTo": "Replying to <b>{{author}}</b>",
+    "cancelReply": "Cancel reply",
+    "sourceMissing": "source file missing",
+    "queuedUpload": "queued for upload",
+    "spoilerHint": "Hide the selected text",
+    "scheduleMessage": "Schedule message",
+    "scheduleHintShort": "Send it later",
+    "temporaryMessage": "Temporary message",
+    "temporaryHintShort": "Make it disappear",
+    "customTime": "Custom date and time",
+    "severalTyping": "Several people are typing…"
   },
   "message": {
     "sending": "Sending…",
@@ -2978,5 +2991,8 @@
   "rail": {
     "label": "Navigation",
     "createWorkspace": "Create a workspace"
+  },
+  "chat": {
+    "selectChannel": "Select a channel to start collaborating."
   }
 }

@@ -340,6 +340,17 @@ export class ApiClient {
     return this.refreshing;
   }
 
+  /**
+   * Decides whether a request that got a 401 is worth one retry. A parallel request may
+   * already have rotated the token, and a session restored while offline has no access
+   * token yet: both recover without surfacing a "session expired" error.
+   */
+  private async recoverFromUnauthorized(sentToken: string | null): Promise<boolean> {
+    if (this.accessToken && this.accessToken !== sentToken) return true;
+    if (!this.accessToken && !this.sessionId) return false;
+    return this.refreshAccessToken();
+  }
+
   private async authRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
     const headers = new Headers(init.headers);
     headers.set("x-client-platform", "desktop");
@@ -348,13 +359,11 @@ export class ApiClient {
 
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
     try {
+      const sentToken = this.accessToken;
       let res = await this.doFetch(path, init);
 
-      if (res.status === 401 && this.accessToken) {
-        const refreshed = await this.refreshAccessToken();
-        if (refreshed) {
-          res = await this.doFetch(path, init);
-        }
+      if (res.status === 401 && (await this.recoverFromUnauthorized(sentToken))) {
+        res = await this.doFetch(path, init);
       }
 
       if (!res.ok) throw await this.parseError(res);
@@ -548,13 +557,15 @@ export class ApiClient {
     if (this.accessToken) headers.set("Authorization", `Bearer ${this.accessToken}`);
     if (this.sessionId) headers.set("x-session-id", this.sessionId);
 
+    const sentToken = this.accessToken;
     let res = await fetch(`${config.apiBase}${path}`, { method, headers, body: formData });
 
-    if (res.status === 401 && this.accessToken) {
-      const refreshed = await this.refreshAccessToken();
+    if (res.status === 401) {
+      const refreshed = await this.recoverFromUnauthorized(sentToken);
       if (refreshed) {
         const retryHeaders = new Headers();
         if (this.accessToken) retryHeaders.set("Authorization", `Bearer ${this.accessToken}`);
+        if (this.sessionId) retryHeaders.set("x-session-id", this.sessionId);
         res = await fetch(`${config.apiBase}${path}`, {
           method,
           headers: retryHeaders,
@@ -1557,10 +1568,10 @@ export class ApiClient {
         : null;
     if (!apiPath) return url;
 
+    const sentToken = this.accessToken;
     let res = await this.doFetch(apiPath, { method: "GET" });
-    if (res.status === 401 && this.accessToken) {
-      const refreshed = await this.refreshAccessToken();
-      if (refreshed) res = await this.doFetch(apiPath, { method: "GET" });
+    if (res.status === 401 && (await this.recoverFromUnauthorized(sentToken))) {
+      res = await this.doFetch(apiPath, { method: "GET" });
     }
     if (!res.ok) throw await this.parseError(res);
     const blob = await res.blob();
@@ -2011,9 +2022,17 @@ export class ApiClient {
                 }
                 return;
               }
-              reject(
-                new ApiError(xhr.status, "UPLOAD_FAILED", xhr.responseText || "Upload failed"),
-              );
+              // Surface the server's message, not the raw JSON body, in the attachment tile.
+              let code = "UPLOAD_FAILED";
+              let message = "Upload failed";
+              try {
+                const body = JSON.parse(xhr.responseText) as ApiErrorDTO;
+                code = body.error?.code ?? code;
+                message = body.error?.message ?? message;
+              } catch {
+                if (xhr.responseText) message = xhr.responseText.slice(0, 200);
+              }
+              reject(new ApiError(xhr.status, code, message));
             };
             xhr.onerror = () => reject(new ApiError(0, "NETWORK_ERROR", "Upload network error"));
             xhr.onabort = () => reject(new ApiError(0, "ABORTED", "Upload cancelled"));

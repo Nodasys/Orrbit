@@ -243,9 +243,7 @@ export function RightContextPanel() {
 function ContextSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="border-b border-border p-3">
-      <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.13em] text-content-faint">
-        {title}
-      </h3>
+      <h3 className="mb-2 text-[12px] font-semibold text-content-faint">{title}</h3>
       {children}
     </section>
   );

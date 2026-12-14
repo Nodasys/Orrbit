@@ -76,8 +76,11 @@ export function WorkspaceMembersPanel() {
           <div className="space-y-3">
             {grouped.map((group) => (
               <section key={group.status}>
-                <h3 className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-content-faint">
-                  {t(`presence.${group.status}`)} — {group.members.length}
+                <h3 className="mb-1 flex items-center gap-1.5 px-2 text-[12px] font-semibold text-content-faint">
+                  {t(`presence.${group.status}`)}
+                  <span className="rounded-md bg-bg-hover px-1.5 text-[10.5px] font-medium leading-[17px] tabular-nums">
+                    {group.members.length}
+                  </span>
                 </h3>
                 <div className="space-y-0.5">
                   {group.members.map((member) => (

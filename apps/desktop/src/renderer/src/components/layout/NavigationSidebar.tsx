@@ -1,7 +1,7 @@
 import { type ConversationFilter, formatImportantBadgeCount } from "@orrbit/shared";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { cn } from "../../lib/cn.js";
+import { cn, colorFromString, initials } from "../../lib/cn.js";
 import {
   buildChannelContextMenu,
   buildChannelsSectionContextMenu,
@@ -115,19 +115,37 @@ export function NavigationSidebar() {
           aria-haspopup="menu"
           onClick={(event) => openDropdownMenu(event.currentTarget, buildWorkspaceContextMenu())}
           onContextMenu={(event) => openContextMenu(event, buildWorkspaceContextMenu())}
-          className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 py-1.5 text-left hover:bg-bg-hover"
+          className="group flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-bg-hover"
         >
-          <span className="truncate text-[15px] font-semibold text-content">
+          {workspace && (
+            <span
+              className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-md text-[10px] font-bold text-white"
+              style={
+                workspace.iconUrl ? undefined : { backgroundColor: colorFromString(workspace.name) }
+              }
+            >
+              {workspace.iconUrl ? (
+                <img src={workspace.iconUrl} alt="" className="h-full w-full object-cover" />
+              ) : (
+                initials(workspace.name)
+              )}
+            </span>
+          )}
+          <span className="truncate text-[14.5px] font-semibold text-content">
             {workspace?.name ?? "Orrbit"}
           </span>
-          <Icon name="chevron" size={14} className="shrink-0 rotate-90 text-content-faint" />
+          <Icon
+            name="chevron"
+            size={13}
+            className="shrink-0 rotate-90 text-content-faint transition-colors group-hover:text-content"
+          />
         </button>
         <button
           type="button"
           title={t("layout.hideOperationsDesk")}
           aria-label={t("layout.hideOperationsDesk")}
           onClick={() => void useUiStore.getState().setOperationsDeskCollapsed(true)}
-          className="shrink-0 rounded-md p-1.5 text-content-faint hover:bg-bg-hover hover:text-content"
+          className="shrink-0 rounded-lg p-1.5 text-content-faint transition-colors hover:bg-bg-hover hover:text-content"
         >
           <Icon name="sidebar" size={16} />
         </button>
@@ -137,7 +155,7 @@ export function NavigationSidebar() {
         <WorkspaceSearchButton />
       </div>
 
-      <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
+      <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-4 pt-1">
         <NavSection
           title={t("navigation.channels")}
           collapsed={collapsed.includes("channels")}
@@ -149,7 +167,7 @@ export function NavigationSidebar() {
               title={t("navigation.createChannel")}
               aria-label={t("navigation.createChannel")}
               onClick={() => setCreateChannelOpen(true)}
-              className="rounded p-0.5 text-content-faint opacity-0 hover:bg-bg-hover hover:text-content focus-visible:opacity-100 group-hover/section:opacity-100"
+              className="rounded-md p-1 text-content-faint opacity-0 transition-opacity hover:bg-bg-hover hover:text-content focus-visible:opacity-100 group-hover/section:opacity-100"
             >
               <Icon name="plus" size={14} />
             </button>
@@ -167,25 +185,15 @@ export function NavigationSidebar() {
                 (activeSelection?.kind === "channel" && activeSelection.id === channel.id) ||
                 voiceChannelId === channel.id;
               // A collapsed section still surfaces what needs attention.
-              if (
-                collapsed.includes("channels") &&
-                !active &&
-                !badge?.hasUnread &&
-                !badge?.importantCount
-              ) {
-                return null;
-              }
+              const visible =
+                !collapsed.includes("channels") ||
+                active ||
+                Boolean(badge?.hasUnread) ||
+                Boolean(badge?.importantCount);
               return (
-                <div key={channel.id}>
+                <Reveal key={channel.id} show={visible}>
                   <NavButton
-                    icon={
-                      <ChannelIcon
-                        kind={channel.kind}
-                        type={channel.type}
-                        size={16}
-                        className={active ? "text-content" : "text-content-faint"}
-                      />
-                    }
+                    icon={<ChannelIcon kind={channel.kind} type={channel.type} size={16} />}
                     label={channel.name}
                     active={active}
                     importantCount={badge?.importantCount}
@@ -207,11 +215,11 @@ export function NavigationSidebar() {
                       workspaceId={workspaceId}
                     />
                   )}
-                </div>
+                </Reveal>
               );
             })
           ) : (
-            <p className="px-2 py-1 text-xs text-content-faint">{t("navigation.noChannels")}</p>
+            <p className="px-2 py-1 text-[12px] text-content-faint">{t("navigation.noChannels")}</p>
           )}
         </NavSection>
 
@@ -227,15 +235,15 @@ export function NavigationSidebar() {
             {filters.map((item) => {
               const active =
                 inboxActive && filtersState.filter === item.value && !filtersState.folderId;
-              if (collapsed.includes("inbox") && !active) return null;
               return (
-                <NavButton
-                  key={item.value}
-                  icon={<Icon name={item.icon} size={15} />}
-                  label={t(item.labelKey)}
-                  active={active}
-                  onClick={() => void chooseFilter(item.value)}
-                />
+                <Reveal key={item.value} show={!collapsed.includes("inbox") || active}>
+                  <NavButton
+                    icon={<Icon name={item.icon} size={15} />}
+                    label={t(item.labelKey)}
+                    active={active}
+                    onClick={() => void chooseFilter(item.value)}
+                  />
+                </Reveal>
               );
             })}
           </NavSection>
@@ -251,20 +259,22 @@ export function NavigationSidebar() {
             {folders.length ? (
               folders.map((folder) => {
                 const active = inboxActive && filtersState.folderId === folder.id;
-                if (collapsed.includes("folders") && !active) return null;
                 return (
-                  <NavButton
-                    key={folder.id}
-                    icon={<Icon name="folder" size={15} />}
-                    label={folder.name}
-                    count={folder.conversationCount}
-                    active={active}
-                    onClick={() => void chooseFilter("all", folder.id)}
-                  />
+                  <Reveal key={folder.id} show={!collapsed.includes("folders") || active}>
+                    <NavButton
+                      icon={<Icon name="folder" size={15} />}
+                      label={folder.name}
+                      count={folder.conversationCount}
+                      active={active}
+                      onClick={() => void chooseFilter("all", folder.id)}
+                    />
+                  </Reveal>
                 );
               })
             ) : collapsed.includes("folders") ? null : (
-              <p className="px-2 py-1 text-xs text-content-faint">{t("navigation.noFolders")}</p>
+              <p className="px-2 py-1 text-[12px] text-content-faint">
+                {t("navigation.noFolders")}
+              </p>
             )}
           </NavSection>
         )}
@@ -272,6 +282,21 @@ export function NavigationSidebar() {
 
       <CreateChannelModal open={createChannelOpen} onClose={() => setCreateChannelOpen(false)} />
     </aside>
+  );
+}
+
+/** Animates an item in and out of a collapsed section instead of popping it. */
+function Reveal({ show, children }: { show: boolean; children: React.ReactNode }) {
+  return (
+    <div
+      aria-hidden={!show}
+      className={cn(
+        "grid transition-[grid-template-rows,opacity,visibility] duration-200 ease-out",
+        show ? "visible grid-rows-[1fr] opacity-100" : "invisible grid-rows-[0fr] opacity-0",
+      )}
+    >
+      <div className="min-h-0 overflow-hidden">{children}</div>
+    </div>
   );
 }
 
@@ -291,20 +316,24 @@ function NavSection({
   children: React.ReactNode;
 }) {
   return (
-    <section className="group/section mt-4 first:mt-2" onContextMenu={onContextMenu}>
-      <div className="mb-0.5 flex h-6 items-center justify-between pl-1 pr-1.5">
+    <section className="group/section mt-5 first:mt-1" onContextMenu={onContextMenu}>
+      <div className="mb-1 flex h-6 items-center justify-between pl-2 pr-1">
         <button
           type="button"
           aria-expanded={!collapsed}
           onClick={onToggle}
-          className="flex min-w-0 items-center gap-1 rounded text-[11px] font-semibold uppercase tracking-[0.08em] text-content-faint hover:text-content-muted"
+          className="flex min-w-0 items-center gap-1 rounded text-[12px] font-semibold text-content-faint transition-colors hover:text-content-muted"
         >
+          <span className="truncate">{title}</span>
           <Icon
             name="chevron"
             size={11}
-            className={cn("shrink-0 transition-transform", !collapsed && "rotate-90")}
+            className={cn(
+              "shrink-0 transition-[transform,opacity] duration-200",
+              !collapsed && "rotate-90",
+              collapsed ? "opacity-100" : "opacity-0 group-hover/section:opacity-100",
+            )}
           />
-          <span className="truncate">{title}</span>
         </button>
         {action}
       </div>
@@ -347,27 +376,39 @@ function NavButton({
       onAuxClick={onAuxClick}
       onContextMenu={onContextMenu}
       className={cn(
-        "relative flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13.5px] transition-colors",
+        "group/item relative flex h-[30px] w-full items-center gap-2.5 rounded-lg px-2 text-left text-[13.5px]",
+        "transition-[background-color,color] duration-150 active:scale-[0.99]",
         active
-          ? "bg-bg-hover font-medium text-content"
+          ? "bg-brand/[0.12] font-medium text-content"
           : emphasized
-            ? "font-semibold text-content hover:bg-bg-hover/70"
-            : "text-content-muted hover:bg-bg-hover/70 hover:text-content",
+            ? "font-semibold text-content hover:bg-bg-hover"
+            : "text-content-muted hover:bg-bg-hover hover:text-content",
       )}
     >
-      {emphasized && !active && (
-        <span aria-hidden className="absolute -left-2 h-2 w-1 rounded-r-full bg-content" />
-      )}
-      <span className={cn("flex shrink-0", active ? "text-content" : "text-content-faint")}>
+      <span
+        className={cn(
+          "flex shrink-0 transition-colors",
+          active ? "text-brand" : "text-content-faint group-hover/item:text-content-muted",
+        )}
+      >
         {icon}
       </span>
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {mentionLabel ? (
-        <span className="min-w-[18px] rounded-full bg-danger px-1.5 text-center text-[11px] font-bold leading-[18px] text-white">
+        <span className="min-w-[18px] animate-pop-in rounded-full bg-danger px-1.5 text-center text-[10.5px] font-bold leading-[18px] text-white">
           {mentionLabel}
         </span>
+      ) : hasUnread && !active ? (
+        <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-content" />
       ) : count !== undefined ? (
-        <span className="text-[11px] tabular-nums text-content-faint">{count}</span>
+        <span
+          className={cn(
+            "rounded-md px-1.5 text-[11px] tabular-nums leading-[18px]",
+            active ? "bg-brand/15 text-brand" : "text-content-faint",
+          )}
+        >
+          {count}
+        </span>
       ) : null}
     </button>
   );

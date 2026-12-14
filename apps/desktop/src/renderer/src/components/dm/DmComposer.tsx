@@ -7,17 +7,24 @@ import {
   type MediaAttachmentDTO,
 } from "@orrbit/shared";
 import { useEffect, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import type { OfflineAttachmentPlaceholder } from "../../../../preload/bridge-types.js";
 import { api } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
 import { canSendMessages } from "../../lib/connection-send-policy.js";
-import { composerSendButtonClass, composerShellClass } from "../../lib/fieldStyles.js";
+import { composerInputClass, composerShellClass } from "../../lib/fieldStyles.js";
 import { filesFromDataTransfer, isFileDrag } from "../../lib/file-drag.js";
 import { offlineAccountId } from "../../lib/offline-account.js";
 import { useAuthStore } from "../../store/auth.js";
 import { useConnectionStore } from "../../store/connection.js";
 import { useDmStore } from "../../store/dm.js";
+import { ComposerAttachmentTray } from "../composer/ComposerAttachmentTray.js";
+import {
+  ComposerBanner,
+  ComposerSendButton,
+  ComposerToolButton,
+} from "../composer/ComposerChrome.js";
+import { EmojiPickerPopover } from "../messages/EmojiPicker.js";
 import { Icon } from "../ui/Icons.js";
 
 const EMPTY_QUOTE_IDS: string[] = [];
@@ -34,12 +41,6 @@ interface PendingFile {
   sendAsDocument: boolean;
   spoiler: boolean;
   previewUrl?: string;
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export function DmComposer({
@@ -77,6 +78,8 @@ export function DmComposer({
     Array<{ id: string; start: number; end: number; text: string }>
   >([]);
   const [dragOver, setDragOver] = useState(false);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const [recentEmojis, setRecentEmojis] = useState<string[]>([]);
   const dragDepth = useRef(0);
   const typingRef = useRef(false);
   const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -90,7 +93,15 @@ export function DmComposer({
   }, [pending.length]);
 
   useEffect(() => {
-    setValue(draft?.content ?? "");
+    void api
+      .getUserEmojiUsage()
+      .then((result) => setRecentEmojis(result.usage.map((item) => item.emoji)))
+      .catch(() => undefined);
+  }, []);
+
+  // Only a conversation switch resets the composer: the draft changes on every keystroke.
+  useEffect(() => {
+    setValue(useDmStore.getState().draftsByConversation[conversationId]?.content ?? "");
     setSpoilerRanges([]);
     setPending((list) => {
       for (const item of list) {
@@ -109,7 +120,7 @@ export function DmComposer({
         setDeferredFiles(state.attachments.filter((item) => ids.has(item.id)));
       });
     }
-  }, [conversationId, draft?.content]);
+  }, [conversationId]);
 
   useEffect(() => {
     setValue(draft?.content ?? "");
@@ -349,301 +360,270 @@ export function DmComposer({
     if (files.length) void uploadFiles(files);
   };
 
+  const insertAtCaret = (text: string) => {
+    const el = textareaRef.current;
+    const start = el?.selectionStart ?? value.length;
+    const end = el?.selectionEnd ?? value.length;
+    const next = `${value.slice(0, start)}${text}${value.slice(end)}`.slice(
+      0,
+      DM_LIMITS.MESSAGE_MAX_LENGTH,
+    );
+    setValue(next);
+    setDraft(conversationId, next, replyTarget?.id ?? null, deferredFiles, quoteIds);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(start + text.length, start + text.length);
+    });
+  };
+
+  const sendDisabled =
+    !canQueue ||
+    (isBlankMessageContent(value) &&
+      spoilerRanges.length === 0 &&
+      deferredFiles.length === 0 &&
+      !pending.some((item) => item.status === "ready")) ||
+    pending.some((item) => item.status === "uploading");
+
   return (
     <div
-      className="relative px-3 pb-3 pt-2"
+      className="relative px-4 pb-4 pt-1"
       onDragEnter={onDragEnter}
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
       onDrop={onDrop}
     >
-      {replyTarget && (
-        <div className="mb-2 flex items-start justify-between gap-2 rounded-md border border-border bg-bg-panel px-3 py-2">
-          <div className="min-w-0">
-            <p className="text-[11px] text-content-faint">
-              {t("dm.replyingTo", {
-                author:
-                  replyTarget.sender?.nickname ||
-                  replyTarget.sender?.displayName ||
-                  replyTarget.sender?.username ||
-                  t("dm.unknownUser"),
-              })}
-            </p>
-            <p className="truncate text-sm text-content-muted">{replyTarget.content}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setReplyTarget(conversationId, null)}
-            className="shrink-0 rounded-md p-1 text-content-faint hover:bg-bg-hover hover:text-content"
-          >
-            <Icon name="close" size={14} />
-          </button>
-        </div>
-      )}
-      {quoteIds.length > 0 && (
-        <div className="mb-2 flex flex-wrap items-center gap-2 rounded-md border border-border bg-bg-panel px-3 py-2">
-          <p className="text-[11px] text-content-faint">
-            {t("dm.quotingCount", { count: quoteIds.length })}
-          </p>
-          {quoteIds.map((id) => {
-            const msg = messages.find((m) => m.id === id);
-            return (
-              <span
-                key={id}
-                className="max-w-[140px] truncate rounded bg-bg-raised px-2 py-0.5 text-[11px] text-content-muted"
-              >
-                {msg?.content?.slice(0, 40) || id.slice(0, 8)}
-              </span>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => clearQuoteTargets(conversationId)}
-            className="ml-auto text-[11px] text-content-faint hover:text-content"
-          >
-            {t("common.clear", { defaultValue: "Clear" })}
-          </button>
-        </div>
-      )}
-      {spoilerRanges.length > 0 && (
-        <div className="mb-2 flex flex-wrap gap-1">
-          {spoilerRanges.map((range) => (
-            <span
-              key={range.id}
-              className="inline-flex max-w-full items-center gap-1 rounded-md border border-border bg-bg-raised px-2 py-0.5 text-[11px] text-content-muted"
-            >
-              <Icon name="eyeOff" size={12} className="shrink-0 text-content-faint" />
-              <span className="truncate">{range.text}</span>
-              <button
-                type="button"
-                className="shrink-0 rounded p-0.5 text-content-faint hover:bg-bg-hover hover:text-content"
-                onClick={() =>
-                  setSpoilerRanges((prev) => prev.filter((item) => item.id !== range.id))
-                }
-              >
-                <Icon name="close" size={10} />
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
-      {pending.length > 0 && (
-        <div className="mb-2 space-y-1">
-          {pending.map((item) => (
-            <div
-              key={item.localId}
-              className="flex items-center gap-2 rounded-md border border-border bg-bg-panel px-2 py-1.5"
-            >
-              {item.previewUrl ? (
-                <img
-                  src={item.previewUrl}
-                  alt=""
-                  className={cn(
-                    "h-10 w-10 shrink-0 rounded object-cover",
-                    item.spoiler && "blur-sm",
-                  )}
-                />
-              ) : null}
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[12px] text-content">{item.file.name}</p>
-                <p className="text-[10px] text-content-faint">
-                  {formatBytes(item.file.size)}
-                  {item.status === "uploading"
-                    ? ` · ${Math.round(item.progress * 100)}%`
-                    : item.status === "failed"
-                      ? ` · ${item.error ?? "failed"}`
-                      : ""}
-                </p>
-                {item.status === "uploading" && (
-                  <div className="mt-1 h-1 overflow-hidden rounded bg-bg-raised">
-                    <div
-                      className="h-full bg-brand transition-all"
-                      style={{ width: `${Math.round(item.progress * 100)}%` }}
-                    />
-                  </div>
-                )}
-              </div>
-              <button
-                type="button"
-                className={cn(
-                  "rounded p-1.5",
-                  item.spoiler
-                    ? "bg-brand/20 text-brand"
-                    : "text-content-faint hover:bg-bg-hover hover:text-content",
-                )}
-                title={t("dm.spoiler")}
-                aria-label={t("dm.spoiler")}
-                aria-pressed={item.spoiler}
-                onClick={() =>
-                  setPending((list) =>
-                    list.map((entry) =>
-                      entry.localId === item.localId
-                        ? { ...entry, spoiler: !entry.spoiler }
-                        : entry,
-                    ),
-                  )
-                }
-              >
-                <Icon name="eyeOff" size={14} />
-              </button>
-              <button
-                type="button"
-                className="rounded p-1 text-content-faint hover:bg-bg-hover"
-                onClick={() => {
-                  if (item.sessionId && item.status === "uploading") {
-                    void api.cancelMediaUpload(item.sessionId).catch(() => undefined);
-                  }
-                  if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
-                  setPending((list) => list.filter((entry) => entry.localId !== item.localId));
-                  pendingCountRef.current = Math.max(0, pendingCountRef.current - 1);
-                }}
-              >
-                <Icon name="close" size={12} />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
       {!canSendDetail && sendBlockedReason && (
-        <p className="mb-2 text-[11px] text-content-faint">
-          {sendBlockedReason === "e2ee_not_available"
-            ? "End-to-end encryption is not currently available. Orrbit will not send this message through the server-readable pipeline."
-            : sendBlockedReason}
+        <p className="mb-2 flex items-start gap-1.5 px-1 text-[12px] text-content-faint">
+          <Icon name="lock" size={13} className="mt-px shrink-0" />
+          {sendBlockedReason === "e2ee_not_available" ? t("dm.e2eeUnavailable") : sendBlockedReason}
         </p>
       )}
-      {deferredFiles.length > 0 && (
-        <div className="mb-2 space-y-1 rounded-md border border-border bg-bg-panel p-2">
-          {deferredFiles.map((file) => (
-            <div key={file.id} className="flex items-center justify-between gap-2 text-xs">
-              <span className={cn("truncate", file.missing && "text-danger")}>
-                {file.name}
-                {file.missing ? " — source file missing" : " — queued for upload"}
-              </span>
-              <button
-                type="button"
-                className="text-content-faint hover:text-danger"
-                onClick={() => {
-                  const userId = useAuthStore.getState().user?.id;
-                  const accountId = userId ? offlineAccountId(userId) : null;
-                  if (accountId) {
-                    void window.orrbit.offline.deleteFile(accountId, file.id);
-                  }
-                  setDeferredFiles((items) => {
-                    const next = items.filter((item) => item.id !== file.id);
-                    setDraft(conversationId, value, replyTarget?.id ?? null, next, quoteIds);
-                    return next;
-                  });
-                }}
-              >
-                {t("common.cancel")}
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
       <div
-        className={cn(
-          composerShellClass,
-          !canQueue && "opacity-70",
-          dragOver && "ring-2 ring-brand/40",
-        )}
+        className={cn(composerShellClass, !canQueue && "opacity-70", dragOver && "border-brand/60")}
       >
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          className="hidden"
-          onChange={(event) => {
-            const files = [...(event.target.files ?? [])];
-            event.target.value = "";
-            if (files.length) void uploadFiles(files);
-          }}
-        />
-        <button
-          type="button"
-          disabled={!canQueue}
-          onClick={() => fileInputRef.current?.click()}
-          className="rounded-md p-2 text-content-faint hover:bg-bg-hover hover:text-content"
-          aria-label={t("dm.attachFile")}
-        >
-          <Icon name="plus" size={16} />
-        </button>
-        <button
-          type="button"
-          disabled={!canQueue}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={wrapSelectionAsSpoiler}
-          className="rounded-md p-2 text-content-faint hover:bg-bg-hover hover:text-content"
-          title={t("dm.spoilerHint")}
-          aria-label={t("dm.spoiler")}
-        >
-          <Icon name="eyeOff" size={16} />
-        </button>
-        <textarea
-          ref={textareaRef}
-          rows={1}
-          value={value}
-          disabled={!canQueue}
-          placeholder={t("dm.composerPlaceholder")}
-          aria-label={t("composer.messageInput", { defaultValue: "Message" })}
-          onPaste={onPaste}
-          onChange={(event) => {
-            const next = event.target.value.slice(0, DM_LIMITS.MESSAGE_MAX_LENGTH);
-            setSpoilerRanges((prev) =>
-              prev.flatMap((range) => {
-                if (next.slice(range.start, range.end) === range.text) return [range];
-                const nearby = next.indexOf(range.text, Math.max(0, range.start - 32));
-                if (nearby !== -1) {
-                  return [{ ...range, start: nearby, end: nearby + range.text.length }];
-                }
-                const anywhere = next.indexOf(range.text);
-                if (anywhere === -1) return [];
-                return [{ ...range, start: anywhere, end: anywhere + range.text.length }];
-              }),
-            );
-            setValue(next);
-            setDraft(conversationId, next, replyTarget?.id ?? null, deferredFiles, quoteIds);
-            if (next.trim()) startTyping();
-            else stopTyping();
-          }}
-          onSelect={(event) => {
-            const el = event.target as HTMLTextAreaElement;
-            spoilerSelectionRef.current = {
-              start: el.selectionStart ?? 0,
-              end: el.selectionEnd ?? 0,
-            };
-          }}
-          onKeyUp={(event) => {
-            const el = event.target as HTMLTextAreaElement;
-            spoilerSelectionRef.current = {
-              start: el.selectionStart ?? 0,
-              end: el.selectionEnd ?? 0,
-            };
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey) {
-              event.preventDefault();
-              submit();
+        {replyTarget && (
+          <ComposerBanner
+            icon="reply"
+            title={
+              <Trans
+                i18nKey="composer.replyingTo"
+                values={{
+                  author:
+                    replyTarget.sender?.nickname ||
+                    replyTarget.sender?.displayName ||
+                    replyTarget.sender?.username ||
+                    t("dm.unknownUser"),
+                }}
+                components={{ b: <span className="font-semibold text-content" /> }}
+              />
             }
-          }}
-          className="min-h-[1.375rem] max-h-32 w-full flex-1 resize-none border-0 bg-transparent py-2 text-sm leading-5 text-content outline-none placeholder:text-content-faint"
-        />
-        <button
-          type="button"
-          disabled={
-            !canQueue ||
-            (isBlankMessageContent(value) &&
-              spoilerRanges.length === 0 &&
-              deferredFiles.length === 0 &&
-              !pending.some((item) => item.status === "ready")) ||
-            pending.some((item) => item.status === "uploading")
+            onClose={() => setReplyTarget(conversationId, null)}
+            closeLabel={t("composer.cancelReply")}
+          >
+            <p className="truncate text-[13px] text-content-faint">{replyTarget.content}</p>
+          </ComposerBanner>
+        )}
+        {quoteIds.length > 0 && (
+          <ComposerBanner
+            icon="quote"
+            title={t("dm.quotingCount", { count: quoteIds.length })}
+            onClose={() => clearQuoteTargets(conversationId)}
+          >
+            {quoteIds.map((id) => {
+              const msg = messages.find((m) => m.id === id);
+              return (
+                <p key={id} className="truncate text-[13px] text-content-faint">
+                  {msg?.content || t("message.originalUnavailable")}
+                </p>
+              );
+            })}
+          </ComposerBanner>
+        )}
+        <ComposerAttachmentTray
+          pending={pending}
+          spoilersEnabled
+          onUpdate={(localId, patch) =>
+            setPending((list) =>
+              list.map((entry) =>
+                entry.localId === localId && patch.spoiler !== undefined
+                  ? { ...entry, spoiler: patch.spoiler }
+                  : entry,
+              ),
+            )
           }
-          onClick={submit}
-          className={composerSendButtonClass}
-          aria-label={t("common.send")}
-        >
-          <Icon name="send" size={14} />
-        </button>
+          onRemove={(localId) => {
+            const item = pending.find((entry) => entry.localId === localId);
+            if (item?.sessionId && item.status === "uploading") {
+              void api.cancelMediaUpload(item.sessionId).catch(() => undefined);
+            }
+            if (item?.previewUrl) URL.revokeObjectURL(item.previewUrl);
+            setPending((list) => list.filter((entry) => entry.localId !== localId));
+            pendingCountRef.current = Math.max(0, pendingCountRef.current - 1);
+          }}
+        />
+        {deferredFiles.length > 0 && (
+          <div className="space-y-1 border-b border-border-subtle px-3.5 py-2.5">
+            {deferredFiles.map((file) => (
+              <div key={file.id} className="flex items-center gap-2 text-xs">
+                <Icon name="paperclip" size={13} className="shrink-0 text-content-faint" />
+                <span className={cn("min-w-0 flex-1 truncate", file.missing && "text-danger")}>
+                  {file.name}
+                  {file.missing
+                    ? ` — ${t("composer.sourceMissing")}`
+                    : ` — ${t("composer.queuedUpload")}`}
+                </span>
+                <button
+                  type="button"
+                  className="text-content-faint hover:text-danger"
+                  onClick={() => {
+                    const userId = useAuthStore.getState().user?.id;
+                    const accountId = userId ? offlineAccountId(userId) : null;
+                    if (accountId) {
+                      void window.orrbit.offline.deleteFile(accountId, file.id);
+                    }
+                    setDeferredFiles((items) => {
+                      const next = items.filter((item) => item.id !== file.id);
+                      setDraft(conversationId, value, replyTarget?.id ?? null, next, quoteIds);
+                      return next;
+                    });
+                  }}
+                >
+                  {t("common.cancel")}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        {spoilerRanges.length > 0 && (
+          <div className="flex flex-wrap gap-1 px-4 pt-3">
+            {spoilerRanges.map((range) => (
+              <span
+                key={range.id}
+                className="inline-flex max-w-full animate-pop-in items-center gap-1 rounded-full bg-bg-hover py-0.5 pl-2 pr-1 text-[11px] text-content-muted"
+              >
+                <Icon name="eyeOff" size={12} className="shrink-0 text-content-faint" />
+                <span className="truncate">{range.text}</span>
+                <button
+                  type="button"
+                  className="shrink-0 rounded-full p-0.5 text-content-faint hover:bg-bg-raised hover:text-content"
+                  aria-label={t("composer.remove", { defaultValue: "Remove" })}
+                  onClick={() =>
+                    setSpoilerRanges((prev) => prev.filter((item) => item.id !== range.id))
+                  }
+                >
+                  <Icon name="close" size={10} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+        <div className="px-4 pt-3">
+          <textarea
+            ref={textareaRef}
+            rows={1}
+            value={value}
+            disabled={!canQueue}
+            placeholder={t("dm.composerPlaceholder")}
+            aria-label={t("composer.messageInput", { defaultValue: "Message" })}
+            onPaste={onPaste}
+            onChange={(event) => {
+              const next = event.target.value.slice(0, DM_LIMITS.MESSAGE_MAX_LENGTH);
+              setSpoilerRanges((prev) =>
+                prev.flatMap((range) => {
+                  if (next.slice(range.start, range.end) === range.text) return [range];
+                  const nearby = next.indexOf(range.text, Math.max(0, range.start - 32));
+                  if (nearby !== -1) {
+                    return [{ ...range, start: nearby, end: nearby + range.text.length }];
+                  }
+                  const anywhere = next.indexOf(range.text);
+                  if (anywhere === -1) return [];
+                  return [{ ...range, start: anywhere, end: anywhere + range.text.length }];
+                }),
+              );
+              setValue(next);
+              setDraft(conversationId, next, replyTarget?.id ?? null, deferredFiles, quoteIds);
+              if (next.trim()) startTyping();
+              else stopTyping();
+            }}
+            onSelect={(event) => {
+              const el = event.target as HTMLTextAreaElement;
+              spoilerSelectionRef.current = {
+                start: el.selectionStart ?? 0,
+                end: el.selectionEnd ?? 0,
+              };
+            }}
+            onKeyUp={(event) => {
+              const el = event.target as HTMLTextAreaElement;
+              spoilerSelectionRef.current = {
+                start: el.selectionStart ?? 0,
+                end: el.selectionEnd ?? 0,
+              };
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                submit();
+              }
+            }}
+            className={composerInputClass}
+          />
+        </div>
+        <div className="flex min-w-0 items-center gap-0.5 px-2 pb-2 pt-1">
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            className="hidden"
+            onChange={(event) => {
+              const files = [...(event.target.files ?? [])];
+              event.target.value = "";
+              if (files.length) void uploadFiles(files);
+            }}
+          />
+          <ComposerToolButton
+            icon="paperclip"
+            label={t("dm.attachFile")}
+            disabled={!canQueue}
+            onClick={() => fileInputRef.current?.click()}
+          />
+          <EmojiPickerPopover
+            open={emojiOpen}
+            onClose={() => setEmojiOpen(false)}
+            mode="insert"
+            recentEmojis={recentEmojis}
+            onSelect={(emoji) => {
+              insertAtCaret(emoji);
+              setEmojiOpen(false);
+            }}
+          >
+            <ComposerToolButton
+              icon="smile"
+              label={t("emoji.search")}
+              active={emojiOpen}
+              disabled={!canQueue}
+              onClick={() => setEmojiOpen((open) => !open)}
+            />
+          </EmojiPickerPopover>
+          <ComposerToolButton
+            icon="eyeOff"
+            label={t("dm.spoilerHint")}
+            disabled={!canQueue}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={wrapSelectionAsSpoiler}
+          />
+          <div className="flex-1" />
+          <ComposerSendButton disabled={sendDisabled} label={t("common.send")} onClick={submit} />
+        </div>
+        {dragOver && (
+          <div
+            className="pointer-events-none absolute inset-0 z-20 flex animate-fade-in items-center justify-center rounded-2xl border-2 border-dashed border-brand/70 bg-brand/10 backdrop-blur-[2px]"
+            aria-hidden
+          >
+            <p className="animate-pop-in rounded-xl bg-bg-panel/95 px-4 py-3 text-sm font-medium text-content shadow-theme">
+              {t("composer.dropFiles", { defaultValue: "Drop files to attach" })}
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );
