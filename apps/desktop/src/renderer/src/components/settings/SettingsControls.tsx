@@ -1,10 +1,21 @@
-import { type InputHTMLAttributes, type ReactNode, useEffect, useId, useRef } from "react";
+import {
+  createContext,
+  type InputHTMLAttributes,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
 import { fieldClass, selectFieldClass } from "../../lib/fieldStyles.js";
 import { focusableElements, trapTabKey } from "../../lib/focus.js";
 import { Button } from "../ui/Button.js";
 import { Icon } from "../ui/Icons.js";
+
+/** The settings page heading; a section repeating it shows only its description. */
+export const SettingsPageTitleContext = createContext<string | null>(null);
 
 export function SettingsSection({
   title,
@@ -17,13 +28,24 @@ export function SettingsSection({
   children: ReactNode;
   action?: ReactNode;
 }) {
+  const repeatsPageTitle = useContext(SettingsPageTitleContext) === title;
   return (
     <section className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div
+        className={cn(
+          "flex flex-wrap items-start justify-between gap-3",
+          repeatsPageTitle && !description && !action && "hidden",
+        )}
+      >
         <div className="min-w-0 flex-1">
-          <h2 className="text-base font-semibold text-content">{title}</h2>
+          {!repeatsPageTitle && <h2 className="text-base font-semibold text-content">{title}</h2>}
           {description && (
-            <p className="mt-1 text-sm text-content-muted [overflow-wrap:anywhere]">
+            <p
+              className={cn(
+                "text-sm text-content-muted [overflow-wrap:anywhere]",
+                !repeatsPageTitle && "mt-1",
+              )}
+            >
               {description}
             </p>
           )}

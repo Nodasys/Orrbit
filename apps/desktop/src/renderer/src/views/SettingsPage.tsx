@@ -1,6 +1,8 @@
+import { INSTANCE_PERMISSIONS } from "@orrbit/shared";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { pushDismissHandler } from "../commands/dismiss.js";
+import { SettingsPageTitleContext } from "../components/settings/SettingsControls.js";
 import { renderSettingsSection } from "../components/settings/SettingsSectionContent.js";
 import { Avatar } from "../components/ui/Avatar.js";
 import { Icon } from "../components/ui/Icons.js";
@@ -33,16 +35,21 @@ export function SettingsPage() {
   const [query, setQuery] = useState("");
   const [updatesAllowed, setUpdatesAllowed] = useState(false);
   const [operatorAllowed, setOperatorAllowed] = useState(false);
+  const [instanceAdminAllowed, setInstanceAdminAllowed] = useState(false);
   const resolvedSection = resolveSettingsSectionId(settingsSection);
   const filteredNav = useMemo(() => {
     const items = filterSettingsNav(query);
     return items.filter((item) => {
       if (item.id === "management.updates") return updatesAllowed;
       if (item.id === "data.backups") return operatorAllowed;
+      if (item.id === "management.members") return instanceAdminAllowed;
       return true;
     });
-  }, [query, updatesAllowed, operatorAllowed]);
+  }, [query, updatesAllowed, operatorAllowed, instanceAdminAllowed]);
   const activeItem = findSettingsNavItem(resolvedSection);
+  const pageTitle = activeItem
+    ? t(activeItem.labelKey, { defaultValue: activeItem.id.split(".").pop() ?? activeItem.id })
+    : settingsSection;
 
   useEffect(() => {
     void api
@@ -55,6 +62,15 @@ export function SettingsPage() {
       .getOperationsAccess()
       .then(({ allowed }) => setOperatorAllowed(allowed))
       .catch(() => setOperatorAllowed(false));
+    void api
+      .getInstancePermissions()
+      .then(({ permissions }) =>
+        setInstanceAdminAllowed(
+          permissions.permissions.includes(INSTANCE_PERMISSIONS.VIEW_USERS) ||
+            permissions.permissions.includes(INSTANCE_PERMISSIONS.VIEW_ROLES),
+        ),
+      )
+      .catch(() => setInstanceAdminAllowed(false));
   }, []);
 
   useEffect(() => {
@@ -220,20 +236,16 @@ export function SettingsPage() {
         >
           <div className="mx-auto w-full max-w-3xl px-4 py-6 md:px-10 md:py-10">
             <div className="mb-8">
-              <h2 className="text-2xl font-semibold tracking-tight text-content">
-                {activeItem
-                  ? t(activeItem.labelKey, {
-                      defaultValue: activeItem.id.split(".").pop() ?? activeItem.id,
-                    })
-                  : settingsSection}
-              </h2>
+              <h2 className="text-2xl font-semibold tracking-tight text-content">{pageTitle}</h2>
               {error && (
                 <p className="mt-2 rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger">
                   {error}
                 </p>
               )}
             </div>
-            {renderSettingsSection(resolvedSection)}
+            <SettingsPageTitleContext.Provider value={pageTitle}>
+              {renderSettingsSection(resolvedSection)}
+            </SettingsPageTitleContext.Provider>
           </div>
         </main>
       </div>

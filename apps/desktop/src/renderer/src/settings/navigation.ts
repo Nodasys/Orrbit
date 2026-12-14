@@ -158,6 +158,12 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
 
   // APPLICATION MANAGEMENT
   {
+    id: "management.members",
+    category: "management",
+    labelKey: "settings.nav.membersRoles",
+    keywords: ["members", "roles", "permissions", "users", "admin", "instance", "disable"],
+  },
+  {
     id: "management.updates",
     category: "management",
     labelKey: "settings.nav.updates",

@@ -38,6 +38,7 @@ import {
   TermsOfServiceSection,
   ThirdPartyNoticesSection,
 } from "./sections/DataSupportSections.js";
+import { InstanceMembersRolesSection } from "./sections/InstanceMembersRolesSection.js";
 import { KeyboardShortcutsSection } from "./sections/KeyboardShortcutsSection.js";
 import { WorkspacesSection } from "./sections/WorkspaceSections.js";
 
@@ -95,6 +96,8 @@ export function renderSettingsSection(sectionId: string): ReactNode {
       return <ActivityHistorySection />;
     case "data.export":
       return <ExportDataSection />;
+    case "management.members":
+      return <InstanceMembersRolesSection />;
     case "management.diagnostics":
       return <DiagnosticsSection />;
     case "management.about":

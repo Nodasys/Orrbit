@@ -720,7 +720,13 @@
     "expireAfterFirstViewShort": "{{hours}}h after view",
     "expireAfterShort": "{{hours}}h",
     "seekVoice": "Seek voice message",
-    "messageInput": "Message"
+    "messageInput": "Message",
+    "scheduledCount_one": "{{count}} scheduled message",
+    "scheduledCount_other": "{{count}} scheduled messages",
+    "scheduledFailedCount_one": "{{count}} failed",
+    "scheduledFailedCount_other": "{{count}} failed",
+    "scheduledFailed": "Could not be sent",
+    "cancelScheduled": "Cancel scheduled message"
   },
   "message": {
     "sending": "Sending…",
@@ -2104,7 +2110,9 @@
       "deleteAllContent": "Delete all content",
       "viewAuditLog": "View audit log",
       "transferOwnership": "Transfer ownership"
-    }
+    },
+    "disableConfirm": "Disable this account? The person will be signed out and can no longer sign in.",
+    "restoreMember": "Restore"
   },
   "discovery": {
     "content": "Media",

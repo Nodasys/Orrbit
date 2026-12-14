@@ -27,6 +27,7 @@ import { useThreadStore } from "../store/thread.js";
 import { ComposerAttachmentTray } from "./composer/ComposerAttachmentTray.js";
 import { ComposerMoreItem, ComposerMoreMenu } from "./composer/ComposerMoreMenu.js";
 import { DropOverlay } from "./composer/DropOverlay.js";
+import { ScheduledMessagesBar } from "./composer/ScheduledMessagesBar.js";
 import { ScheduleMessagePopover } from "./composer/ScheduleMessagePopover.js";
 import { TemporaryMessagePicker } from "./composer/TemporaryMessagePicker.js";
 import { VoiceRecorder } from "./composer/VoiceRecorder.js";
@@ -564,6 +565,10 @@ export function MessageComposer({
             ? t("connection.offlineComposer")
             : t("connection.waitingComposer")}
         </p>
+      )}
+
+      {capabilities?.scheduledMessagesEnabled && !threadRootMessageId && (
+        <ScheduledMessagesBar channelId={channelId} />
       )}
 
       <div className={cn(composerShellClass, dragOver && "ring-2 ring-brand/40")}>

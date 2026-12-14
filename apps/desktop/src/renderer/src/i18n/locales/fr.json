@@ -720,7 +720,13 @@
     "seekVoice": "Parcourir le message vocal",
     "messageInput": "Message",
     "dropThread": "Fil dans #{{channel}}",
-    "dropChannel": "#{{channel}}"
+    "dropChannel": "#{{channel}}",
+    "scheduledCount_one": "{{count}} message programmé",
+    "scheduledCount_other": "{{count}} messages programmés",
+    "scheduledFailedCount_one": "{{count}} en échec",
+    "scheduledFailedCount_other": "{{count}} en échec",
+    "scheduledFailed": "Envoi impossible",
+    "cancelScheduled": "Annuler le message programmé"
   },
   "message": {
     "sending": "Envoi en cours…",
@@ -2969,6 +2975,8 @@
       "deleteAllContent": "Supprimer tout le contenu",
       "viewAuditLog": "Voir le journal d’audit",
       "transferOwnership": "Transférer la propriété"
-    }
+    },
+    "disableConfirm": "Désactiver ce compte ? La personne sera déconnectée et ne pourra plus se connecter.",
+    "restoreMember": "Réactiver"
   }
 }
