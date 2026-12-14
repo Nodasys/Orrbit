@@ -62,40 +62,44 @@ function ListRow({
         if (event.button === 1) void runWithNewTab(event, onSelect);
       }}
       className={cn(
-        "relative flex w-full gap-2.5 px-3 py-2 text-left outline-none transition-colors focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brand",
-        active ? "bg-selected text-selected-fg" : "hover:bg-bg-hover/70",
+        "relative mx-2 flex w-[calc(100%-1rem)] items-center gap-2.5 rounded-lg px-2 py-2 text-left outline-none transition-colors focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brand",
+        active ? "bg-bg-hover" : "hover:bg-bg-hover/60",
       )}
     >
-      {active && <span className="absolute inset-y-2 left-0 w-0.5 rounded-r bg-brand" />}
       {conversation.type === "GROUP" ? (
         <GroupCompositeAvatar
           name={title}
           iconUrl={conversation.iconUrl}
           memberPreviews={conversation.memberPreviews}
-          size={34}
+          size={36}
         />
       ) : (
         <Avatar
           name={title}
           avatarUrl={conversation.peer?.avatarUrl ?? conversation.iconUrl}
-          size={34}
+          size={36}
           status={liveStatus}
         />
       )}
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className="min-w-0 flex-1 truncate text-xs font-semibold text-content">
+          <span
+            className={cn(
+              "min-w-0 flex-1 truncate text-[13.5px] text-content",
+              conversation.unreadCount > 0 ? "font-semibold" : "font-medium",
+            )}
+          >
             {title}
           </span>
           {muted && <Icon name="bell" size={11} className="shrink-0 text-content-faint" />}
-          <time className="shrink-0 text-[9px] text-content-faint">
+          <time className="shrink-0 text-[11px] tabular-nums text-content-faint">
             {formatRelative(conversation.lastMessageAt)}
           </time>
         </div>
-        <div className="mt-1 flex items-center gap-2">
+        <div className="mt-0.5 flex items-center gap-2">
           <p
             className={cn(
-              "min-w-0 flex-1 truncate text-[11px]",
+              "min-w-0 flex-1 truncate text-xs",
               conversation.draftPreview
                 ? "italic text-brand"
                 : conversation.unreadCount > 0
@@ -106,7 +110,7 @@ function ListRow({
             {preview}
           </p>
           {conversation.unreadCount > 0 && (
-            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[9px] font-bold text-brand-fg">
+            <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-brand-fg">
               {conversation.unreadCount > 99 ? "99+" : conversation.unreadCount}
             </span>
           )}
@@ -135,14 +139,9 @@ export function DmConversationList({
   const error = useDmStore((s) => s.error);
 
   return (
-    <section className="flex h-full w-[284px] shrink-0 flex-col overflow-hidden border-r border-border bg-bg">
-      <header className="flex h-11 shrink-0 items-center justify-between border-b border-border px-3">
-        <div>
-          <h1 className="text-xs font-semibold text-content">{t("dm.title")}</h1>
-          <p className="text-[10px] text-content-faint">
-            {t("dm.inView", { count: conversations.length })}
-          </p>
-        </div>
+    <section className="flex h-full w-[300px] shrink-0 flex-col overflow-hidden border-r border-border-subtle bg-bg-raised">
+      <header className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle pl-4 pr-2">
+        <h1 className="text-[15px] font-semibold text-content">{t("dm.title")}</h1>
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -166,17 +165,18 @@ export function DmConversationList({
         </div>
       </header>
 
-      <div className="flex h-9 shrink-0 items-end gap-3 overflow-x-auto border-b border-border px-3">
+      <div className="flex shrink-0 flex-wrap items-center gap-1 px-3 py-2.5">
         {filters.map((item) => (
           <button
             key={item.value}
             type="button"
+            aria-pressed={filter === item.value}
             onClick={() => void setFilter(item.value)}
             className={cn(
-              "shrink-0 border-b-2 pb-1.5 text-[11px] font-medium transition-colors",
+              "h-6 shrink-0 rounded-full px-2.5 text-xs font-medium transition-colors",
               filter === item.value
-                ? "border-brand text-content"
-                : "border-transparent text-content-faint hover:text-content",
+                ? "bg-content text-bg"
+                : "bg-bg-hover/60 text-content-muted hover:bg-bg-hover hover:text-content",
             )}
           >
             {t(item.labelKey)}
@@ -184,14 +184,23 @@ export function DmConversationList({
         ))}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 space-y-px overflow-y-auto pb-2">
         {loading && conversations.length === 0 ? (
           <div className="flex justify-center py-8">
             <Spinner className="h-4 w-4" />
           </div>
         ) : conversations.length === 0 ? (
-          <div className="px-4 py-8 text-center">
-            <p className="text-xs text-content-faint">{error ?? t("dm.emptyList")}</p>
+          <div className="flex flex-col items-center px-6 py-10 text-center">
+            <p className="text-sm text-content-faint">{error ?? t("dm.emptyList")}</p>
+            {!error && (
+              <button
+                type="button"
+                onClick={onAddContact}
+                className="mt-3 rounded-md bg-brand px-3 py-1.5 text-xs font-semibold text-brand-fg hover:bg-brand-hover"
+              >
+                {t("home.newMessage")}
+              </button>
+            )}
           </div>
         ) : (
           conversations.map((conversation) => (

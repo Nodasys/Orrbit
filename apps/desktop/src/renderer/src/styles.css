@@ -37,6 +37,18 @@
     color-scheme: light;
   }
 
+  /* Width taken by native caption buttons drawn over the tab strip (Windows/Linux overlay). */
+  :root {
+    --caption-reserve: 0px;
+  }
+  :root[data-platform="win32"],
+  :root[data-platform="linux"] {
+    --caption-reserve: max(
+      138px,
+      calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))
+    );
+  }
+
   html,
   body,
   #root {
@@ -114,10 +126,16 @@
     height: 10px;
   }
   ::-webkit-scrollbar-thumb {
-    @apply bg-border rounded-full;
+    @apply rounded-full;
+    background-color: rgb(var(--color-border));
+    border: 3px solid transparent;
+    background-clip: padding-box;
   }
   ::-webkit-scrollbar-thumb:hover {
-    @apply bg-content-faint;
+    background-color: rgb(var(--color-content-faint));
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
   }
   ::-webkit-scrollbar-track {
     background: transparent;
@@ -213,6 +231,12 @@
 }
 
 @layer utilities {
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
   /* Region used to drag the frameless-ish window (macOS inset title bar). */
   .app-drag {
     -webkit-app-region: drag;

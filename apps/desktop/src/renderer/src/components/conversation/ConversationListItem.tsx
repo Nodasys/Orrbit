@@ -39,23 +39,28 @@ export function ConversationListItem({
         }
       }}
       className={cn(
-        "group relative w-full cursor-pointer border-b border-border-subtle px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brand",
-        active ? "bg-selected/70" : "hover:bg-bg-hover/70",
+        "group relative mx-2 mb-0.5 cursor-pointer rounded-lg px-2.5 py-2.5 text-left outline-none transition-colors focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brand",
+        active ? "bg-bg-hover" : "hover:bg-bg-hover/60",
       )}
     >
-      {active && <span className="absolute inset-y-2 left-0 w-0.5 rounded-r bg-brand" />}
+      {active && <span className="absolute inset-y-3 -left-2 w-1 rounded-r-full bg-brand" />}
       <div className="flex gap-2.5">
-        <Avatar name={owner.displayName} avatarUrl={owner.avatarUrl} size={30} />
+        <Avatar name={owner.displayName} avatarUrl={owner.avatarUrl} size={32} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="min-w-0 flex-1 truncate text-xs font-semibold text-content">
+            <span
+              className={cn(
+                "min-w-0 flex-1 truncate text-[13px] text-content",
+                conversation.unreadCount > 0 ? "font-semibold" : "font-medium",
+              )}
+            >
               {conversation.title}
             </span>
-            <time className="shrink-0 text-[9px] text-content-faint">
+            <time className="shrink-0 text-[11px] tabular-nums text-content-faint">
               {formatRelative(conversation.lastActivityAt)}
             </time>
           </div>
-          <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-content-faint">
+          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-content-faint">
             <span className="truncate">{conversation.channel?.name ?? conversation.source}</span>
             <span>·</span>
             <span className="truncate">
@@ -64,15 +69,15 @@ export function ConversationListItem({
                 t("assignment.unassigned")}
             </span>
           </div>
-          <p className="mt-1 truncate text-[11px] text-content-muted">{preview}</p>
-          <div className="mt-1.5 flex min-w-0 items-center gap-1 overflow-hidden">
+          <p className="mt-1 truncate text-xs text-content-muted">{preview}</p>
+          <div className="mt-2 flex min-w-0 items-center gap-1 overflow-hidden">
             <StatusBadge status={conversation.status} />
             <PriorityBadge priority={conversation.priority} />
-            {conversation.labels.slice(0, 2).map((label) => (
+            {conversation.labels.slice(0, 1).map((label) => (
               <LabelBadge key={label.id} label={label} />
             ))}
             {conversation.unreadCount > 0 && (
-              <span className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[9px] font-bold text-brand-fg">
+              <span className="ml-auto flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-brand-fg">
                 {conversation.unreadCount > 99 ? "99+" : conversation.unreadCount}
               </span>
             )}
@@ -82,7 +87,7 @@ export function ConversationListItem({
                 event.stopPropagation();
                 onToggleResolved();
               }}
-              className="ml-auto hidden rounded border border-border bg-bg-raised px-1.5 py-0.5 text-[9px] text-content-muted hover:border-brand hover:text-content group-hover:inline group-focus-within:inline"
+              className="ml-auto hidden rounded-md border border-border bg-bg-raised px-1.5 py-0.5 text-[10.5px] text-content-muted hover:border-brand hover:text-content group-hover:inline group-focus-within:inline"
             >
               {conversation.status === "resolved"
                 ? t("conversations.reopen")

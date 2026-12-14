@@ -28,7 +28,11 @@
     "sending": "Envoi…",
     "download": "Télécharger",
     "downloadOriginal": "Télécharger l’original",
-    "edit": "Modifier"
+    "edit": "Modifier",
+    "copyFailed": "Échec de la copie",
+    "done": "Terminé",
+    "clear": "Effacer",
+    "more": "Plus"
   },
   "auth": {
     "welcome": "Bon retour sur Orrbit",
@@ -171,7 +175,8 @@
     "away": "Absent",
     "invisible": "Invisible",
     "settings": "Paramètres",
-    "logout": "Se déconnecter"
+    "logout": "Se déconnecter",
+    "open": "Menu du compte"
   },
   "presence": {
     "online": "En ligne",
@@ -184,7 +189,8 @@
   "members": {
     "title": "Membres",
     "count": "{{count}} membres",
-    "empty": "Aucun membre trouvé"
+    "empty": "Aucun membre trouvé",
+    "emailHidden": "E-mail masqué"
   },
   "layout": {
     "showConversations": "Afficher les conversations",
@@ -591,7 +597,14 @@
       "allowContactRequests": "Autoriser les demandes de contact",
       "sendReadReceipts": "Envoyer les accusés de lecture (réciproques)",
       "sendTyping": "Envoyer les indicateurs de saisie",
-      "showSharedWorkspaces": "Afficher les workspaces partagés"
+      "showSharedWorkspaces": "Afficher les workspaces partagés",
+      "whoCanSeeBiography": "Qui peut voir ma biographie",
+      "whoCanSeeLinks": "Qui peut voir mes liens"
+    },
+    "call": {
+      "join": "Rejoindre l’appel",
+      "startVoice": "Démarrer un appel vocal",
+      "startVideo": "Démarrer un appel vidéo"
     }
   },
   "conversations": {
@@ -699,7 +712,15 @@
     "openTemporary": "Ouvrir",
     "noScheduled": "Aucun message planifié",
     "attachmentsOnly": "Pièces jointes",
-    "sendNow": "Envoyer maintenant"
+    "sendNow": "Envoyer maintenant",
+    "moreOptions": "Plus d’options",
+    "viewOnceShort": "Vue unique",
+    "expireAfterFirstViewShort": "{{hours}} h après lecture",
+    "expireAfterShort": "{{hours}} h",
+    "seekVoice": "Parcourir le message vocal",
+    "messageInput": "Message",
+    "dropThread": "Fil dans #{{channel}}",
+    "dropChannel": "#{{channel}}"
   },
   "message": {
     "sending": "Envoi en cours…",
@@ -753,7 +774,14 @@
     "noFavorites": "Aucun message enregistré",
     "spoiler": "Spoiler",
     "spoilerHint": "Sélectionnez du texte, puis masquez-le jusqu'à un clic",
-    "unknownUser": "Utilisateur inconnu"
+    "unknownUser": "Utilisateur inconnu",
+    "hideSpoiler": "Masquer le spoiler",
+    "revealSpoiler": "Afficher le spoiler",
+    "reactionCount": "{{count}} ont réagi avec {{emoji}}",
+    "reactionOne": "{{name}} a réagi avec {{emoji}}",
+    "reactionTwo": "{{a}} et {{b}} ont réagi avec {{emoji}}",
+    "reactionMany": "{{a}}, {{b}} et {{count}} autres ont réagi avec {{emoji}}",
+    "reactWith": "Réagir avec {{emoji}}"
   },
   "emoji": {
     "search": "Rechercher des emojis",
@@ -769,7 +797,9 @@
       "objects": "Objets",
       "symbols": "Symboles",
       "flags": "Drapeaux"
-    }
+    },
+    "categoriesLabel": "Catégories d’emojis",
+    "more": "Plus d’emojis"
   },
   "notifications": {
     "title": "Notifications",
@@ -908,7 +938,9 @@
       "member": "Membres",
       "link": "Liens",
       "file": "Fichiers"
-    }
+    },
+    "short": "Rechercher",
+    "hint": "Recherchez des messages, des canaux et des conversations dans cet espace de travail."
   },
   "gif": {
     "search": "Rechercher des GIF",
@@ -1092,7 +1124,9 @@
   },
   "channels": {
     "public": "public",
-    "private": "privé"
+    "private": "privé",
+    "privateBadge": "Privé",
+    "privateHint": "Accès réservé aux membres. Cela ne signifie pas un chiffrement de bout en bout."
   },
   "status": {
     "open": "Ouverte",
@@ -1418,7 +1452,8 @@
       "termsOfService": "Conditions d’utilisation",
       "openSourceLicenses": "Licences open source",
       "thirdPartyNotices": "Mentions tierces",
-      "legalInformation": "Informations légales"
+      "legalInformation": "Informations légales",
+      "windowsBackground": "Fenêtre et arrière-plan"
     },
     "security": {
       "changePassword": "Changer le mot de passe",
@@ -1511,7 +1546,22 @@
       "resetMachineHint": "Rétablit l’apparence et les préférences appareil par défaut.",
       "resetMachineConfirm": "Cela réinitialise toutes les préférences locales stockées sur cet appareil.",
       "reset": "Réinitialiser"
-    }
+    },
+    "comingLater": "Bientôt",
+    "logoutConfirm": "Supprimer de cet appareil les brouillons hors ligne chiffrés, les messages en attente et le cache de ce compte ?\n\nOK les supprime. Annuler vous déconnecte en les conservant.",
+    "dataSaver": {
+      "title": "Économiseur de données",
+      "mode": "Mode",
+      "off": "Désactivé",
+      "automatic": "Automatique",
+      "always": "Toujours activé",
+      "confirmLarge": "Confirmer les téléchargements volumineux",
+      "documentPreviews": "Afficher l’aperçu des documents",
+      "preload": "Précharger les médias",
+      "autoplayVideos": "Lecture automatique des vidéos"
+    },
+    "activityDescription": "Événements récents liés à la sécurité et au compte.",
+    "activityEmpty": "Aucune activité enregistrée pour le moment."
   },
   "media": {
     "open": "Ouvrir",
@@ -1544,7 +1594,18 @@
     "videoLoading": "Chargement de la vidéo…",
     "videoProcessing": "Traitement de la vidéo…",
     "videoError": "Impossible de lire cette vidéo.",
-    "videoUnsupported": "Ce format vidéo n’est pas pris en charge."
+    "videoUnsupported": "Ce format vidéo n’est pas pris en charge.",
+    "confirmLargeDownload": "Télécharger {{name}} ({{size}}) ?",
+    "preview": "Aperçu",
+    "noExcerpt": "Aucun texte d’aperçu",
+    "excerptFailed": "Aperçu indisponible",
+    "searchReady": "Indexé",
+    "indexing": "Indexation…",
+    "previewUnsupported": "Téléchargement uniquement",
+    "indexFailed": "Échec de l’indexation",
+    "selectAttachment": "Sélectionner la pièce jointe",
+    "unknownDate": "Date inconnue",
+    "todayAt": "Aujourd’hui · {{time}}"
   },
   "updates": {
     "title": "Mises à jour",
@@ -1876,7 +1937,8 @@
       "instance": "Instance : {{value}}",
       "storage": "Stockage : {{value}}",
       "network": "Réseau : {{value}}",
-      "backups": "Sauvegardes : {{value}}"
+      "backups": "Sauvegardes : {{value}}",
+      "account": "Compte : {{value}}"
     },
     "applying": {
       "heading": "Configuration d’Orrbit",
@@ -2842,6 +2904,71 @@
     },
     "errors": {
       "generic": "Une erreur est survenue. Réessayez."
+    }
+  },
+  "rail": {
+    "label": "Navigation",
+    "createWorkspace": "Créer un espace de travail"
+  },
+  "instancePermissions": {
+    "sectionDescription": "Gérez qui peut accéder à cette instance Orrbit et ce que chacun peut faire.",
+    "noAccess": "Vous n’avez pas l’autorisation de gérer les membres ou les rôles de l’instance.",
+    "tabs": {
+      "members": "Membres",
+      "roles": "Rôles"
+    },
+    "searchMembers": "Rechercher des membres",
+    "searchPlaceholder": "Rechercher par nom d’utilisateur, nom affiché ou e-mail",
+    "noMembers": "Aucun membre trouvé.",
+    "ownerBadge": "Propriétaire",
+    "noRole": "Aucun rôle attribué",
+    "disabled": "Désactivé",
+    "disableMember": "Désactiver",
+    "selectRole": "Sélectionnez un rôle pour modifier ses autorisations.",
+    "ownerRoleLocked": "Le rôle Propriétaire accorde toutes les autorisations et ne peut pas être modifié.",
+    "groups": {
+      "general": "Général",
+      "members": "Membres",
+      "roles": "Rôles",
+      "infrastructure": "Infrastructure",
+      "content": "Contenu",
+      "audit": "Audit",
+      "ownership": "Propriété"
+    },
+    "items": {
+      "viewInstance": "Voir l’instance",
+      "manageInstance": "Gérer l’instance",
+      "manageGeneralSettings": "Gérer les paramètres généraux",
+      "manageAdvancedSettings": "Gérer les paramètres avancés",
+      "manageNetworkSettings": "Gérer les paramètres réseau",
+      "manageStorageSettings": "Gérer les paramètres de stockage",
+      "manageBackups": "Gérer les sauvegardes",
+      "manageUpdates": "Gérer les mises à jour",
+      "viewDiagnostics": "Voir les diagnostics",
+      "generateDiagnostics": "Générer des diagnostics",
+      "viewStatusManagement": "Voir la gestion des statuts",
+      "manageStatusIncidents": "Gérer les incidents",
+      "manageStatusMaintenance": "Gérer les maintenances",
+      "viewUsers": "Voir les membres",
+      "inviteUsers": "Inviter des membres",
+      "createUsers": "Créer des membres",
+      "manageUsers": "Gérer les membres",
+      "disableUsers": "Désactiver des membres",
+      "deleteUsers": "Supprimer des membres",
+      "manageUserRoles": "Gérer les rôles des membres",
+      "viewRoles": "Voir les rôles",
+      "createRoles": "Créer des rôles",
+      "manageRoles": "Gérer les rôles",
+      "deleteRoles": "Supprimer des rôles",
+      "assignRoles": "Attribuer des rôles",
+      "viewContent": "Voir le contenu",
+      "createContent": "Créer du contenu",
+      "editOwnContent": "Modifier son propre contenu",
+      "editAllContent": "Modifier tout le contenu",
+      "deleteOwnContent": "Supprimer son propre contenu",
+      "deleteAllContent": "Supprimer tout le contenu",
+      "viewAuditLog": "Voir le journal d’audit",
+      "transferOwnership": "Transférer la propriété"
     }
   }
 }

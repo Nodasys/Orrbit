@@ -126,6 +126,7 @@ export interface OrrbitBridgeApi {
   desktop: {
     setState: (state: DesktopRendererState) => Promise<DesktopRendererState>;
     requestAttention: (payload: { important: boolean; muted: boolean }) => Promise<{ ok: boolean }>;
+    setTitleBarColors: (colors: { color: string; symbolColor: string }) => Promise<{ ok: boolean }>;
     setTransferProgress: (
       id: string,
       progress: {

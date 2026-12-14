@@ -52,7 +52,11 @@ export type IconName =
   | "userPlus"
   | "info"
   | "more"
-  | "trash";
+  | "trash"
+  | "pin"
+  | "star"
+  | "sidebar"
+  | "home";
 
 interface IconProps extends SVGProps<SVGSVGElement> {
   name: IconName;
@@ -306,6 +310,25 @@ const paths: Record<IconName, React.ReactNode> = {
   trash: (
     <>
       <path d="M4 7h16M9 7V5h6v2M7 7l1 14h8l1-14" />
+    </>
+  ),
+  pin: (
+    <>
+      <path d="M12 17v5" />
+      <path d="M9 3h6l-1 6 4 4v2H6v-2l4-4z" />
+    </>
+  ),
+  star: <path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" />,
+  sidebar: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16" />
+    </>
+  ),
+  home: (
+    <>
+      <path d="m3 11 9-7 9 7" />
+      <path d="M5 10v10h14V10" />
     </>
   ),
 };

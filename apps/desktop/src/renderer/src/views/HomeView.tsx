@@ -1,11 +1,8 @@
 import type { ContactDTO, DmUserSummaryDTO } from "@orrbit/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { TopBarActions } from "../components/layout/TopBarActions.js";
 import { CreateWorkspaceModal } from "../components/modals/CreateWorkspaceModal.js";
 import { JoinWorkspaceModal } from "../components/modals/JoinWorkspaceModal.js";
-import { UserStatusMenu } from "../components/presence/UserStatusMenu.js";
-import { GlobalSearchBar } from "../components/search/GlobalSearchBar.js";
 import { Avatar } from "../components/ui/Avatar.js";
 import { Button } from "../components/ui/Button.js";
 import { Icon } from "../components/ui/Icons.js";
@@ -17,7 +14,7 @@ import { useAuthStore } from "../store/auth.js";
 import { useChatStore } from "../store/chat.js";
 import { dmConversationTitle, useDmStore } from "../store/dm.js";
 import { useNotificationStore } from "../store/notifications.js";
-import { usePresenceStore } from "../store/presence.js";
+import { usePresenceStore, useSelfPresence } from "../store/presence.js";
 import { newTabClickProps } from "../store/tabs.js";
 import { useToastStore } from "../store/toast.js";
 import { useUiStore } from "../store/ui.js";
@@ -194,24 +191,13 @@ export function HomeView() {
 
   const userName = currentUser?.displayName || currentUser?.username || "User";
   const userHandle = currentUser?.username ? `@${currentUser.username}` : "";
-  const userPresence = "online";
+  const { effectiveStatus: userPresence } = useSelfPresence();
 
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-bg-panel">
-      {/* Top Navigation Header */}
-      <header className="app-no-drag flex shrink-0 items-center gap-3 border-b border-border bg-bg-panel px-4 py-2.5 shadow-sm">
-        <div className="min-w-0 flex-1">
-          <GlobalSearchBar />
-        </div>
-        <TopBarActions />
-        <div className="w-[240px] shrink-0">
-          <UserStatusMenu preferredSide="bottom" align="end" bare />
-        </div>
-      </header>
-
       {/* Main Content Area */}
       <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
-        <div className="mx-auto max-w-7xl space-y-6">
+        <div className="mx-auto max-w-6xl space-y-6">
           {workspaces.length === 0 && (
             <section
               aria-label={t("home.noWorkspaceTitle")}

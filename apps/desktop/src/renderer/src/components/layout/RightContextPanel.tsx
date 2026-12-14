@@ -25,12 +25,11 @@ export function RightContextPanel() {
   const labels = useConversationStore((state) => state.workspaceLabels);
 
   return (
-    <aside className="flex h-full w-[272px] shrink-0 flex-col border-l border-border bg-bg-raised">
-      <header className="app-drag flex h-11 shrink-0 items-center justify-between border-b border-border px-3">
-        <div>
-          <h2 className="text-xs font-semibold text-content">{t("context.title")}</h2>
-          <p className="text-[10px] text-content-faint">{t("context.conversationDetails")}</p>
-        </div>
+    <aside className="flex h-full w-[272px] shrink-0 flex-col border-l border-border-subtle bg-bg-raised">
+      <header className="flex h-12 shrink-0 items-center border-b border-border-subtle px-4">
+        <h2 className="text-[13px] font-semibold text-content">
+          {t("context.conversationDetails")}
+        </h2>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">

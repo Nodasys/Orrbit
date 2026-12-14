@@ -44,7 +44,7 @@ export function AssignmentSelect({ assignment, teams, disabled, onChange }: Assi
         }}
         className={cn(
           selectFieldClass,
-          "h-8 bg-bg-raised pl-8 pr-7 text-xs transition-colors hover:border-content-faint disabled:cursor-default disabled:opacity-70",
+          "h-8 w-full bg-bg-raised py-0 pl-8 pr-7 text-xs transition-colors hover:border-content-faint disabled:cursor-default disabled:opacity-70",
         )}
       >
         <option value="unassigned">{t("assignment.unassigned")}</option>

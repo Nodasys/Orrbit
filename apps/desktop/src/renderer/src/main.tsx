@@ -6,6 +6,9 @@ import "./styles.css";
 import { ErrorBoundary } from "./components/ErrorBoundary.js";
 import { SafeModeBanner } from "./components/SafeModeBanner.js";
 
+// Window chrome differs per OS (caption buttons drawn over the tab strip on Windows/Linux).
+document.documentElement.dataset.platform = window.orrbit.platform;
+
 const container = document.getElementById("root");
 if (!container) throw new Error("Root element not found");
 

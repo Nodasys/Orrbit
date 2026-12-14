@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AccessibilityAnnouncer } from "../components/AccessibilityAnnouncer.js";
 import { ContextMenuRoot } from "../components/context-menu/ContextMenu.js";
@@ -8,13 +8,12 @@ import { DmShell } from "../components/dm/DmShell.js";
 import { CollapsiblePanelToggle } from "../components/layout/CollapsiblePanelToggle.js";
 import { ConnectionBanner } from "../components/layout/ConnectionBanner.js";
 import { LayoutOverlays } from "../components/layout/LayoutOverlays.js";
-import { LayoutPanelControls } from "../components/layout/LayoutPanelControls.js";
+import { ShowSidebarButton } from "../components/layout/LayoutPanelControls.js";
 import { NavigationSidebar } from "../components/layout/NavigationSidebar.js";
 import { RightContextPanel } from "../components/layout/RightContextPanel.js";
-import { TopBarActions } from "../components/layout/TopBarActions.js";
 import { WorkspaceMembersPanel } from "../components/layout/WorkspaceMembersPanel.js";
 import { WorkspaceRail } from "../components/layout/WorkspaceRail.js";
-import { GlobalSearchBar } from "../components/search/GlobalSearchBar.js";
+import { WorkspaceSearchDialog } from "../components/search/WorkspaceSearch.js";
 import { ThreadPanel } from "../components/thread/ThreadPanel.js";
 import { CenteredSpinner } from "../components/ui/Spinner.js";
 import { ToastHost } from "../components/ui/ToastHost.js";
@@ -37,6 +36,10 @@ import { useSettingsStore } from "../store/settings.js";
 import { useThreadStore } from "../store/thread.js";
 import { useUiStore } from "../store/ui.js";
 import { HomeView } from "./HomeView.js";
+
+const SettingsPage = lazy(() =>
+  import("./SettingsPage.js").then((m) => ({ default: m.SettingsPage })),
+);
 
 export function AppShell() {
   const { t } = useTranslation();
@@ -123,15 +126,19 @@ export function AppShell() {
     void setConversationWorkspace(activeWorkspaceId);
   }, [activeWorkspaceId, setConversationWorkspace]);
 
+  // Follow the chat store when its channel changes (workspace load/switch). Reading the UI
+  // state imperatively matters: re-running on selection changes would undo "show inbox".
   useEffect(() => {
-    if (activeChannelId && !activeSelection && activeView === "workspace") {
+    const ui = useUiStore.getState();
+    if (activeChannelId && !ui.activeSelection && ui.activeView === "workspace") {
       selectUiChannel(activeChannelId);
     }
-  }, [activeChannelId, activeSelection, activeView, selectUiChannel]);
+  }, [activeChannelId, selectUiChannel]);
 
   const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId);
   const conversationsEnabled = activeWorkspace?.conversationsEnabled ?? true;
   const activeThreadId = useThreadStore((s) => s.activeThreadId);
+  const rightPanelOpen = useUiStore((s) => s.isRightPanelOpen);
 
   useEffect(() => {
     if (!conversationsEnabled && activeSelection?.kind === "conversation") {
@@ -156,10 +163,12 @@ export function AppShell() {
     return <CenteredSpinner label={t("home.loadingWorkspaces")} />;
   }
 
-  const showWorkspaceChrome = !homeView && workspaces.length > 0;
+  const settingsView = activeView === "settings";
+  const showWorkspaceChrome = !homeView && !dmView && !settingsView && workspaces.length > 0;
+  const channelOpen = activeSelection?.kind === "channel";
 
   return (
-    <div className="relative flex h-full min-w-[860px] w-full overflow-hidden bg-bg">
+    <div className="relative flex h-full w-full min-w-[860px] overflow-hidden bg-bg-sidebar">
       {backendTemporarilyUnavailable && (
         <div
           role="alert"
@@ -169,68 +178,60 @@ export function AppShell() {
         </div>
       )}
       <WorkspaceRail />
-      {showWorkspaceChrome && !operationsDeskCollapsed && <NavigationSidebar />}
-      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-        <ConnectionBanner />
-        {homeView || workspaces.length === 0 ? (
-          <HomeView />
-        ) : dmView ? (
-          <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-            <div className="app-no-drag flex shrink-0 items-center gap-3 border-b border-border bg-bg-panel px-3 py-2">
-              {operationsDeskCollapsed && <LayoutPanelControls />}
-              <div className="min-w-0 flex-1">
-                <GlobalSearchBar />
-              </div>
-              <TopBarActions />
-            </div>
+      {/* Everything right of the rail is one raised surface with a soft top-left corner. */}
+      <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-tl-xl border-l border-t border-border-subtle bg-bg-panel">
+        {showWorkspaceChrome && !operationsDeskCollapsed && <NavigationSidebar />}
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+          <ConnectionBanner />
+          {settingsView ? (
+            <Suspense fallback={<CenteredSpinner label={t("common.starting")} />}>
+              <SettingsPage />
+            </Suspense>
+          ) : homeView || workspaces.length === 0 ? (
+            <HomeView />
+          ) : dmView ? (
             <DmShell />
-          </div>
-        ) : (
-          <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
-            {conversationsEnabled && <ConversationList />}
-            <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-              <div className="app-no-drag flex shrink-0 items-center gap-3 border-b border-border bg-bg-panel px-3 py-2">
-                {operationsDeskCollapsed && activeSelection?.kind !== "channel" && (
-                  <LayoutPanelControls />
+          ) : (
+            <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+              {conversationsEnabled && !channelOpen && <ConversationList />}
+              <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+                {!channelOpen && (collapsed || operationsDeskCollapsed) && (
+                  <div className="absolute left-2 top-2 z-20 flex items-center gap-1 rounded-md bg-bg-panel shadow-theme">
+                    <ShowSidebarButton />
+                    {collapsed && conversationsEnabled && (
+                      <CollapsiblePanelToggle
+                        collapsed={collapsed}
+                        onToggle={() => void toggleConversationsPanel()}
+                      />
+                    )}
+                  </div>
                 )}
-                <div className="min-w-0 flex-1">
-                  <GlobalSearchBar />
-                </div>
-                <TopBarActions />
+                <ConversationView />
               </div>
-              {collapsed && conversationsEnabled && activeSelection?.kind !== "channel" && (
-                <div className="absolute left-0 top-2 z-20">
-                  <CollapsiblePanelToggle
-                    collapsed={collapsed}
-                    onToggle={() => void toggleConversationsPanel()}
-                    className="ml-2 bg-bg-panel shadow-md"
-                  />
-                </div>
-              )}
-              <ConversationView />
+              {channelOpen ? (
+                activeThreadId ? (
+                  <ThreadPanel />
+                ) : (
+                  <WorkspaceMembersPanel />
+                )
+              ) : activeSelection?.kind === "conversation" && rightPanelOpen ? (
+                <RightContextPanel />
+              ) : null}
             </div>
-            {activeSelection?.kind === "channel" ? (
-              activeThreadId ? (
-                <ThreadPanel />
-              ) : (
-                <WorkspaceMembersPanel />
-              )
-            ) : (
-              <RightContextPanel />
-            )}
-          </div>
-        )}
+          )}
+        </div>
       </div>
       {(chatError || conversationError || dmError) && (
-        <div className="pointer-events-none absolute bottom-3 left-[566px] right-3 z-40 flex justify-center">
+        <div className="pointer-events-none absolute inset-x-0 bottom-20 z-40 flex justify-center px-4">
           <div
             role="status"
-            className="max-w-xl rounded-md border border-danger/30 bg-danger-muted px-3 py-2 text-[11px] text-danger-fg shadow-theme"
+            className="max-w-xl rounded-lg border border-danger/30 bg-danger-muted px-3 py-2 text-xs text-danger-fg shadow-theme"
           >
             {chatError ?? conversationError ?? dmError}
           </div>
         </div>
       )}
+      <WorkspaceSearchDialog />
       <ContextMenuRoot />
       <IncomingCallHost />
       <VoiceControlPanel />

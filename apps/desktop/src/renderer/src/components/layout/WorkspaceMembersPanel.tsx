@@ -11,7 +11,6 @@ import { buildMemberContextMenu } from "../../lib/contextMenus.js";
 import { useChatStore } from "../../store/chat.js";
 import { useSettingsStore } from "../../store/settings.js";
 import { openContextMenu } from "../context-menu/ContextMenu.js";
-import { Icon } from "../ui/Icons.js";
 import { Spinner } from "../ui/Spinner.js";
 import { WorkspaceMemberItem } from "./WorkspaceMemberItem.js";
 
@@ -31,7 +30,6 @@ export function WorkspaceMembersPanel() {
   const loadingMembers = useChatStore((state) => state.loadingMembers);
   const membersError = useChatStore((state) => state.membersError);
   const showMemberList = useSettingsStore((state) => state.machine?.showMemberList ?? true);
-  const updateMachine = useSettingsStore((state) => state.updateMachine);
 
   const normalizedMembers = useMemo(() => members.map(normalizeMember), [members]);
 
@@ -55,23 +53,12 @@ export function WorkspaceMembersPanel() {
   if (!showMemberList) return null;
 
   return (
-    <aside className="flex h-full min-h-0 w-[272px] shrink-0 flex-col border-l border-border bg-bg-raised">
-      <header className="app-drag flex h-11 shrink-0 items-center justify-between border-b border-border px-3">
-        <div>
-          <h2 className="text-xs font-semibold text-content">{t("members.title")}</h2>
-          <p className="text-[10px] text-content-faint">
-            {t("members.count", { count: normalizedMembers.length })}
-          </p>
-        </div>
-        <button
-          type="button"
-          title={t("layout.hideMembers")}
-          aria-label={t("layout.hideMembers")}
-          onClick={() => void updateMachine({ showMemberList: false })}
-          className="app-no-drag rounded-md border border-border p-1.5 text-content-faint hover:bg-bg-hover hover:text-content"
-        >
-          <Icon name="chevron" size={13} />
-        </button>
+    <aside className="flex h-full min-h-0 w-[248px] shrink-0 flex-col border-l border-border-subtle bg-bg-raised">
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border-subtle px-4">
+        <h2 className="text-[13px] font-semibold text-content">{t("members.title")}</h2>
+        <span className="rounded-full bg-bg-hover px-1.5 text-[11px] font-medium tabular-nums text-content-faint">
+          {normalizedMembers.length}
+        </span>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-2">

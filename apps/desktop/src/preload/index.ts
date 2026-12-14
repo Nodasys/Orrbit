@@ -152,6 +152,8 @@ const api = {
       ipcRenderer.invoke(DESKTOP_INTEGRATION_CHANNELS.SET_STATE, state),
     requestAttention: (payload: { important: boolean; muted: boolean }): Promise<{ ok: boolean }> =>
       ipcRenderer.invoke(DESKTOP_INTEGRATION_CHANNELS.ATTENTION, payload),
+    setTitleBarColors: (colors: { color: string; symbolColor: string }): Promise<{ ok: boolean }> =>
+      ipcRenderer.invoke(DESKTOP_INTEGRATION_CHANNELS.TITLE_BAR, colors),
     setTransferProgress: (
       id: string,
       progress: {

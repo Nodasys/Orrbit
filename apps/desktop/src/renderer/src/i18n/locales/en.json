@@ -28,7 +28,11 @@
     "sending": "Sending…",
     "download": "Download",
     "downloadOriginal": "Download original",
-    "edit": "Edit"
+    "edit": "Edit",
+    "copyFailed": "Copy failed",
+    "done": "Done",
+    "clear": "Clear",
+    "more": "More"
   },
   "auth": {
     "welcome": "Welcome back to Orrbit",
@@ -171,7 +175,8 @@
     "away": "Away",
     "invisible": "Invisible",
     "settings": "Settings",
-    "logout": "Log out"
+    "logout": "Log out",
+    "open": "Account menu"
   },
   "presence": {
     "online": "Online",
@@ -184,7 +189,8 @@
   "members": {
     "title": "Members",
     "count": "{{count}} members",
-    "empty": "No members found"
+    "empty": "No members found",
+    "emailHidden": "Email hidden"
   },
   "layout": {
     "showConversations": "Show conversations",
@@ -591,7 +597,14 @@
       "allowContactRequests": "Allow contact requests",
       "sendReadReceipts": "Send read receipts (reciprocal)",
       "sendTyping": "Send typing indicators",
-      "showSharedWorkspaces": "Show shared workspaces"
+      "showSharedWorkspaces": "Show shared workspaces",
+      "whoCanSeeBiography": "Who can see my biography",
+      "whoCanSeeLinks": "Who can see my links"
+    },
+    "call": {
+      "join": "Join call",
+      "startVoice": "Start voice call",
+      "startVideo": "Start video call"
     }
   },
   "conversations": {
@@ -701,7 +714,13 @@
     "openTemporary": "Open",
     "noScheduled": "No scheduled messages",
     "attachmentsOnly": "Attachments",
-    "sendNow": "Send now"
+    "sendNow": "Send now",
+    "moreOptions": "More options",
+    "viewOnceShort": "View once",
+    "expireAfterFirstViewShort": "{{hours}}h after view",
+    "expireAfterShort": "{{hours}}h",
+    "seekVoice": "Seek voice message",
+    "messageInput": "Message"
   },
   "message": {
     "sending": "Sending…",
@@ -755,7 +774,14 @@
     "noFavorites": "No saved messages",
     "spoiler": "Spoiler",
     "spoilerHint": "Select text, then hide it until someone clicks",
-    "unknownUser": "Unknown user"
+    "unknownUser": "Unknown user",
+    "hideSpoiler": "Hide spoiler",
+    "revealSpoiler": "Reveal spoiler",
+    "reactionCount": "{{count}} reacted with {{emoji}}",
+    "reactionOne": "{{name}} reacted with {{emoji}}",
+    "reactionTwo": "{{a}} and {{b}} reacted with {{emoji}}",
+    "reactionMany": "{{a}}, {{b}} and {{count}} others reacted with {{emoji}}",
+    "reactWith": "React with {{emoji}}"
   },
   "emoji": {
     "search": "Search emojis",
@@ -771,7 +797,9 @@
       "objects": "Objects",
       "symbols": "Symbols",
       "flags": "Flags"
-    }
+    },
+    "categoriesLabel": "Emoji categories",
+    "more": "More emojis"
   },
   "notifications": {
     "title": "Notifications",
@@ -910,7 +938,9 @@
       "member": "Members",
       "link": "Links",
       "file": "Files"
-    }
+    },
+    "short": "Search",
+    "hint": "Search messages, channels and conversations in this workspace."
   },
   "gif": {
     "search": "Search GIFs",
@@ -1094,7 +1124,9 @@
   },
   "channels": {
     "public": "public",
-    "private": "private"
+    "private": "private",
+    "privateBadge": "Private",
+    "privateHint": "Membership is restricted. This does not mean end-to-end encryption."
   },
   "status": {
     "open": "Open",
@@ -1420,7 +1452,8 @@
       "termsOfService": "Terms of service",
       "openSourceLicenses": "Open-source licenses",
       "thirdPartyNotices": "Third-party notices",
-      "legalInformation": "Legal information"
+      "legalInformation": "Legal information",
+      "windowsBackground": "Window and background"
     },
     "security": {
       "changePassword": "Change password",
@@ -1513,7 +1546,22 @@
       "resetMachineHint": "Restore appearance and device preferences to defaults.",
       "resetMachineConfirm": "This resets all local preferences stored on this device.",
       "reset": "Reset"
-    }
+    },
+    "comingLater": "Later",
+    "logoutConfirm": "Remove this account's encrypted offline drafts, queued messages, and cache from this device?\n\nOK removes them. Cancel signs out but preserves them.",
+    "dataSaver": {
+      "title": "Data saver",
+      "mode": "Mode",
+      "off": "Off",
+      "automatic": "Automatic",
+      "always": "Always on",
+      "confirmLarge": "Confirm large downloads",
+      "documentPreviews": "Show document previews",
+      "preload": "Preload media",
+      "autoplayVideos": "Autoplay videos"
+    },
+    "activityDescription": "Recent security and account events.",
+    "activityEmpty": "No activity recorded yet."
   },
   "media": {
     "open": "Open",
@@ -2918,5 +2966,9 @@
     "errors": {
       "generic": "Something went wrong. Please try again."
     }
+  },
+  "rail": {
+    "label": "Navigation",
+    "createWorkspace": "Create a workspace"
   }
 }

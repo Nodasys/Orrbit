@@ -1,63 +1,57 @@
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
-import { useSettingsStore } from "../../store/settings.js";
 import { useUiStore } from "../../store/ui.js";
 import { Icon } from "../ui/Icons.js";
 
-interface LayoutPanelControlsProps {
-  /** Show members-list toggle (channel views). */
-  showMembersToggle?: boolean;
-  className?: string;
+/** Brings the workspace sidebar back. Renders nothing while the sidebar is visible. */
+export function ShowSidebarButton({ className }: { className?: string }) {
+  const { t } = useTranslation();
+  const collapsed = useUiStore((s) => s.operationsDeskCollapsed);
+  if (!collapsed) return null;
+  return (
+    <button
+      type="button"
+      title={t("layout.showOperationsDesk")}
+      aria-label={t("layout.showOperationsDesk")}
+      onClick={() => void useUiStore.getState().setOperationsDeskCollapsed(false)}
+      className={cn(
+        "app-no-drag shrink-0 rounded-md p-1.5 text-content-faint transition-colors hover:bg-bg-hover hover:text-content",
+        className,
+      )}
+    >
+      <Icon name="sidebar" size={16} />
+    </button>
+  );
 }
 
-/**
- * Compact layout toggles for Operations Desk + members panel.
- * Preferences live in machine settings (not ephemeral UI state).
- */
-export function LayoutPanelControls({
-  showMembersToggle = false,
+/** Icon-only header action used by channel, conversation and DM headers. */
+export function HeaderIconButton({
+  icon,
+  label,
+  pressed,
+  onClick,
   className,
-}: LayoutPanelControlsProps) {
-  const { t } = useTranslation();
-  const operationsDeskCollapsed = useUiStore((s) => s.operationsDeskCollapsed);
-  const machine = useSettingsStore((s) => s.machine);
-  const updateMachine = useSettingsStore((s) => s.updateMachine);
-  const showMemberList = machine?.showMemberList ?? true;
-
+}: {
+  icon: Parameters<typeof Icon>[0]["name"];
+  label: string;
+  pressed?: boolean;
+  onClick: () => void;
+  className?: string;
+}) {
   return (
-    <div className={cn("app-no-drag flex items-center gap-0.5", className)}>
-      <button
-        type="button"
-        title={
-          operationsDeskCollapsed ? t("layout.showOperationsDesk") : t("layout.hideOperationsDesk")
-        }
-        aria-label={
-          operationsDeskCollapsed ? t("layout.showOperationsDesk") : t("layout.hideOperationsDesk")
-        }
-        aria-pressed={!operationsDeskCollapsed}
-        onClick={() => void updateMachine({ operationsDeskCollapsed: !operationsDeskCollapsed })}
-        className={cn(
-          "rounded-md border border-border p-1.5 text-content-faint transition-colors hover:bg-bg-hover hover:text-content",
-          !operationsDeskCollapsed && "text-content",
-        )}
-      >
-        <Icon name="inbox" size={13} />
-      </button>
-      {showMembersToggle && (
-        <button
-          type="button"
-          title={showMemberList ? t("layout.hideMembers") : t("layout.showMembers")}
-          aria-label={showMemberList ? t("layout.hideMembers") : t("layout.showMembers")}
-          aria-pressed={showMemberList}
-          onClick={() => void updateMachine({ showMemberList: !showMemberList })}
-          className={cn(
-            "rounded-md border border-border p-1.5 text-content-faint transition-colors hover:bg-bg-hover hover:text-content",
-            showMemberList && "text-content",
-          )}
-        >
-          <Icon name="team" size={13} />
-        </button>
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      aria-pressed={pressed}
+      onClick={onClick}
+      className={cn(
+        "app-no-drag shrink-0 rounded-md p-1.5 transition-colors hover:bg-bg-hover",
+        pressed ? "text-content" : "text-content-faint hover:text-content",
+        className,
       )}
-    </div>
+    >
+      <Icon name={icon} size={17} />
+    </button>
   );
 }
