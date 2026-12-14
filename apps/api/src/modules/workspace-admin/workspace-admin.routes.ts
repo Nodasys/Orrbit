@@ -13,12 +13,14 @@ import {
 import type { FastifyInstance } from "fastify";
 import { requireWorkspacePermission } from "../../lib/permissions.js";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
+import { registerOutgoingWebhookRoutes } from "../integrations/webhook.routes.js";
 import { listAuditEvents } from "../settings/audit.service.js";
 import * as memberService from "./member.service.js";
 import * as roleService from "./role.service.js";
 
 export async function workspaceAdminRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", authenticate);
+  registerOutgoingWebhookRoutes(app);
 
   app.get("/workspaces/:workspaceId/members", async (request) => {
     const { workspaceId } = workspaceIdParamSchema.parse(request.params);
@@ -130,8 +132,7 @@ export async function workspaceAdminRoutes(app: FastifyInstance): Promise<void> 
           available: true,
         },
         integrations: {
-          available: false,
-          reason: "No external integration providers are configured",
+          available: true,
         },
       },
     };

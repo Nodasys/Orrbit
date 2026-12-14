@@ -54,10 +54,23 @@ export default defineConfig(({ mode }) => {
         },
       },
       server: {
+        // Windows resolves localhost to 127.0.0.1. Vite's default ::1-only bind leaves Electron on a black window.
+        // The page is still opened as localhost: the API allows that origin, not 127.0.0.1.
+        host: "127.0.0.1",
         port: 5173,
         strictPort: true,
       },
-      plugins: [react()],
+      plugins: [
+        react(),
+        {
+          name: "orrbit-dev-csp",
+          apply: "serve",
+          transformIndexHtml(html) {
+            // The dev server injects an inline React refresh script. The packaged meta policy blocks it.
+            return html.replace(/<meta\s+http-equiv="Content-Security-Policy"[\s\S]*?\/>\s*/i, "");
+          },
+        },
+      ],
     },
   };
 });

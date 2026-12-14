@@ -40,7 +40,7 @@ export type FeatureFlagId =
 const DEFAULTS: Record<FeatureFlagId, boolean> = {
   voiceCalls: false,
   videoCalls: false,
-  integrations: false,
+  integrations: true,
   connectedApps: false,
   externalNotifications: false,
   automaticUpdates: true,
@@ -148,7 +148,7 @@ export function featureReason(id: FeatureFlagId): string {
   const reasons: Record<FeatureFlagId, string> = {
     voiceCalls: "Available when voice calls are introduced.",
     videoCalls: "Available when video calling is introduced.",
-    integrations: "Available when workspace integrations ship.",
+    integrations: "Workspace webhooks are turned off.",
     connectedApps: "Available when connected apps are introduced.",
     externalNotifications: "Available when external notification channels ship.",
     automaticUpdates: "Automatic updates are managed by your instance administrator.",

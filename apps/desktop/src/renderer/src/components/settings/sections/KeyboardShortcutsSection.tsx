@@ -416,7 +416,7 @@ function CommandShortcutRow({
                 {t("commands.settings.default", { defaultValue: "Default" })}:{" "}
                 {formatChord(defaults[0] ?? null, platform) || "—"} · {command.contexts.join(", ")}
                 {command.handledByElectron
-                  ? ` · ${t("commands.settings.electronManaged", { defaultValue: "Electron" })}`
+                  ? ` · ${t("commands.settings.electronManaged", { defaultValue: "Built-in shortcut" })}`
                   : ""}
                 {unavailable && command.unavailableReasonKey
                   ? ` · ${t(command.unavailableReasonKey, { defaultValue: "Unavailable" })}`

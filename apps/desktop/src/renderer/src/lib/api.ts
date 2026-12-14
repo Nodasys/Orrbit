@@ -218,6 +218,16 @@ export interface OperationsReliabilityResult extends OperationsReliabilityRun {
   sanitizedLog: string[];
 }
 
+export interface OutgoingWebhookDTO {
+  id: string;
+  provider: "discord" | "slack" | "generic";
+  name: string;
+  urlPreview: string;
+  events: Array<"update.published" | "member.joined">;
+  enabled: boolean;
+  lastAnnouncedVersion: string | null;
+}
+
 type TokensListener = (tokens: RuntimeTokens | null) => void;
 
 /**
@@ -1442,6 +1452,50 @@ export class ApiClient {
 
   testWorkspaceGifProvider(workspaceId: string): Promise<{ ok: boolean; message: string }> {
     return this.request(`/workspaces/${workspaceId}/gif-settings/test`, { method: "POST" });
+  }
+
+  listOutgoingWebhooks(workspaceId: string): Promise<{ webhooks: OutgoingWebhookDTO[] }> {
+    return this.request(`/workspaces/${workspaceId}/outgoing-webhooks`);
+  }
+
+  createOutgoingWebhook(
+    workspaceId: string,
+    input: {
+      provider: OutgoingWebhookDTO["provider"];
+      name: string;
+      url: string;
+      events: OutgoingWebhookDTO["events"];
+      enabled?: boolean;
+    },
+  ): Promise<{ webhook: OutgoingWebhookDTO }> {
+    return this.request(`/workspaces/${workspaceId}/outgoing-webhooks`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  deleteOutgoingWebhook(workspaceId: string, webhookId: string): Promise<void> {
+    return this.request(`/workspaces/${workspaceId}/outgoing-webhooks/${webhookId}`, {
+      method: "DELETE",
+    });
+  }
+
+  testOutgoingWebhook(
+    workspaceId: string,
+    webhookId: string,
+  ): Promise<{ ok: boolean; message: string }> {
+    return this.request(`/workspaces/${workspaceId}/outgoing-webhooks/${webhookId}/test`, {
+      method: "POST",
+    });
+  }
+
+  announceOutgoingWebhook(
+    workspaceId: string,
+    webhookId: string,
+  ): Promise<{ ok: boolean; message: string }> {
+    return this.request(`/workspaces/${workspaceId}/outgoing-webhooks/${webhookId}/announce`, {
+      method: "POST",
+    });
   }
 
   removeWorkspaceGifProviderKey(

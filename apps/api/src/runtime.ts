@@ -4,6 +4,7 @@ import { buildApp } from "./app.js";
 import { env } from "./config/env.js";
 import { closeApiDataClients } from "./lib/api-lifecycle.js";
 import { bootstrapInstanceAuthorization } from "./modules/instance-admin/instance-roles.seed.js";
+import { announcePublishedUpdates } from "./modules/integrations/webhook.service.js";
 import { processLifecycleBatch } from "./modules/lifecycle/job.service.js";
 import { enqueueDailyRetention } from "./modules/lifecycle/retention.service.js";
 import { reconcileMediaQuotaUsage } from "./modules/media/quota.service.js";
@@ -93,6 +94,16 @@ async function startApiRuntimeOnce(): Promise<ApiRuntime> {
           lifecycleRun = null;
         });
     });
+
+    if (env.NODE_ENV !== "test") {
+      const announce = () => {
+        void announcePublishedUpdates().catch((error) => app?.log.error(error));
+      };
+      const startup = setTimeout(announce, 15_000);
+      startup.unref();
+      timers.push(startup);
+      every(30 * 60 * 1_000, announce);
+    }
 
     await app.listen({ host: env.API_HOST, port: env.API_PORT });
     app.log.info(`Orrbit API listening on http://${env.API_HOST}:${env.API_PORT}`);

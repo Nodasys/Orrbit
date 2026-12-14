@@ -30,12 +30,14 @@ import { Input } from "../ui/Input.js";
 import { Spinner } from "../ui/Spinner.js";
 import { AuditLogSection } from "./AuditLogSection.js";
 import { GifsSettingsSection } from "./GifsSettingsSection.js";
+import { IntegrationsSection } from "./IntegrationsSection.js";
 import { InvitationsSection } from "./InvitationsSection.js";
 
 const SECTIONS: Array<{ id: WorkspaceSettingsSection; labelKey: string }> = [
   { id: "overview", labelKey: "workspaceSettings.overview" },
   { id: "features", labelKey: "workspaceSettings.features" },
   { id: "gifs", labelKey: "gif.settings.title" },
+  { id: "integrations", labelKey: "workspaceSettings.integrations" },
   { id: "members", labelKey: "workspaceSettings.members" },
   { id: "invitations", labelKey: "workspaceSettings.invitations" },
   { id: "roles", labelKey: "workspaceSettings.rolesPermissions" },
@@ -1700,6 +1702,8 @@ function SectionContent({ section }: { section: WorkspaceSettingsSection }) {
       return <FeaturesSection />;
     case "gifs":
       return <GifsSettingsSection />;
+    case "integrations":
+      return <IntegrationsSection />;
     case "members":
       return <MembersSection />;
     case "invitations":

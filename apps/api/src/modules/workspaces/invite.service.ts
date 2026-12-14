@@ -9,6 +9,7 @@ import { decryptString, encryptString } from "../../lib/encryption.js";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { requireWorkspaceMembership, requireWorkspacePermission } from "../../lib/permissions.js";
 import { prisma } from "../../lib/prisma.js";
+import { notifyMemberJoined } from "../integrations/webhook.service.js";
 import { recordAuditEvent } from "../settings/audit.service.js";
 
 function inviteExpirationDate(expiresIn: CreateWorkspaceInviteInput["expiresIn"]): Date | null {
@@ -369,6 +370,11 @@ export async function acceptInvite(
       targetType: "workspace_invite",
       targetId: invite.id,
     });
+    const joined = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { displayName: true },
+    });
+    notifyMemberJoined(invite.workspaceId, joined?.displayName ?? "A member");
   }
   return { workspaceId: invite.workspaceId, alreadyMember };
 }

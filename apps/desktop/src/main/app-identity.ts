@@ -1,9 +1,14 @@
+import { existsSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
-import { app } from "electron";
+import { app, shell } from "electron";
 import { resolveUserDataDirectoryName } from "./user-data-path.js";
+import {
+  appUserModelId,
+  ORRBIT_APP_USER_MODEL_ID,
+  shouldRemoveDevElectronShortcut,
+} from "./windows-identity.js";
 
-/** Stable Windows App User Model ID — groups taskbar / Task Manager / toasts. */
-export const ORRBIT_APP_USER_MODEL_ID = "com.nodasys.orrbit";
+export { ORRBIT_APP_USER_MODEL_ID } from "./windows-identity.js";
 
 export const ORRBIT_PRODUCT_NAME = "Orrbit";
 
@@ -16,7 +21,8 @@ export const ORRBIT_PRODUCT_NAME = "Orrbit";
  */
 export function applyAppIdentity(): void {
   if (process.platform === "win32") {
-    app.setAppUserModelId(ORRBIT_APP_USER_MODEL_ID);
+    // Dev must not register the packaged id on electron.exe, or Windows toasts stay labeled "Electron".
+    app.setAppUserModelId(appUserModelId(app.isPackaged));
   }
 
   app.setName(ORRBIT_PRODUCT_NAME);
@@ -29,5 +35,39 @@ export function applyAppIdentity(): void {
   const nextUserData = join(app.getPath("appData"), resolveUserDataDirectoryName(app.isPackaged));
   if (app.getPath("userData") !== nextUserData) {
     app.setPath("userData", nextUserData);
+  }
+}
+
+/** Drop a dev Electron shortcut that stole the packaged toast name, and point Orrbit's shortcut at the real icon. */
+export function repairWindowsNotificationIdentity(iconPath?: string): void {
+  if (process.platform !== "win32" || !app.isPackaged) return;
+  const programs = join(app.getPath("appData"), "Microsoft", "Windows", "Start Menu", "Programs");
+  const electronLink = join(programs, "Electron.lnk");
+  try {
+    if (existsSync(electronLink)) {
+      const shortcut = shell.readShortcutLink(electronLink);
+      if (shouldRemoveDevElectronShortcut(shortcut)) unlinkSync(electronLink);
+    }
+  } catch {
+    /* leave an unrelated shortcut alone */
+  }
+  const orrbitLink = join(programs, "Orrbit.lnk");
+  if (!existsSync(orrbitLink)) return;
+  try {
+    const current = shell.readShortcutLink(orrbitLink);
+    const ico = iconPath?.toLowerCase().endsWith(".png")
+      ? iconPath.replace(/\.png$/i, ".ico")
+      : iconPath;
+    shell.writeShortcutLink(orrbitLink, {
+      target: current.target,
+      cwd: current.cwd,
+      args: current.args,
+      description: ORRBIT_PRODUCT_NAME,
+      icon: ico && existsSync(ico) ? ico : current.icon || current.target,
+      iconIndex: 0,
+      appUserModelId: ORRBIT_APP_USER_MODEL_ID,
+    });
+  } catch {
+    /* shortcut refresh is best-effort */
   }
 }

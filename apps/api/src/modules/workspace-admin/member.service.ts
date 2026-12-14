@@ -25,6 +25,7 @@ import {
   canSeePresence,
   resolveVisibleEmail,
 } from "../dm/privacy.resolver.js";
+import { notifyMemberJoined } from "../integrations/webhook.service.js";
 import { recordAuditEvent } from "../settings/audit.service.js";
 import { appendSyncEvent, dispatchSyncEvent } from "../sync/sync.service.js";
 
@@ -173,6 +174,7 @@ export async function addMember(
     targetId: member.id,
     metadata: { userId: user.id, role: member.role },
   });
+  notifyMemberJoined(workspaceId, member.user.displayName);
   return await toMemberDTO(actorId, member);
 }
 

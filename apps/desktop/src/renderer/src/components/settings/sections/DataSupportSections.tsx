@@ -20,6 +20,7 @@ import { useAuthStore } from "../../../store/auth.js";
 import { useSettingsStore } from "../../../store/settings.js";
 import { useStartupStore } from "../../../store/startup.js";
 import { useUiStore } from "../../../store/ui.js";
+import { useWorkspaceSettingsStore } from "../../../store/workspaceSettings.js";
 import { SystemStatusView } from "../../status/SystemStatusView.js";
 import { Button } from "../../ui/Button.js";
 import { OrrbitLogo } from "../../ui/OrrbitLogo.js";
@@ -784,7 +785,7 @@ export function AboutSection() {
     if (!metadata) return;
     const text = [
       `Orrbit ${metadata.version}`,
-      `Electron ${metadata.electronVersion}`,
+      t("desktopSystems.diagnostics.desktopRuntime", { version: metadata.electronVersion }),
       `Platform ${metadata.platform}`,
       `Channel ${metadata.isPackaged ? "production" : "development"}`,
       activeConnection ? `Instance ${activeConnection.instanceName ?? "Orrbit"}` : null,
@@ -846,7 +847,9 @@ export function AboutSection() {
         </SettingsRow>
         {techOpen && metadata && (
           <>
-            <SettingsRow label="Electron">{metadata.electronVersion}</SettingsRow>
+            <SettingsRow label={t("desktopSystems.diagnostics.desktopRuntimeLabel")}>
+              {metadata.electronVersion}
+            </SettingsRow>
             {activeConnection && (
               <SettingsRow label="Instance">
                 {activeConnection.instanceName ?? "Orrbit"}
@@ -1051,9 +1054,21 @@ export function ConnectionsSection() {
 }
 
 export function IntegrationsUnavailableSection() {
+  const { t } = useTranslation();
+  const openWorkspaceSettings = useWorkspaceSettingsStore((s) => s.openWorkspaceSettings);
   return (
-    <SettingsSection title="Integrations" description="Workspace integrations.">
-      <ComingLaterRow label="Integrations" reason={featureReason("integrations")} />
+    <SettingsSection
+      title={t("workspaceSettings.integrations")}
+      description={t("workspaceSettings.integrationsSettingsHint")}
+    >
+      <SettingsRow
+        label={t("workspaceSettings.integrations")}
+        description={t("workspaceSettings.integrationsDescription")}
+      >
+        <Button size="sm" onClick={() => openWorkspaceSettings("integrations")}>
+          {t("workspaceSettings.integrationsOpen")}
+        </Button>
+      </SettingsRow>
     </SettingsSection>
   );
 }

@@ -12,16 +12,9 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { ORRBIT_API_COMPATIBILITY_VERSION, parseSemVer, satisfiesMinimum } from "@orrbit/shared";
-import {
-  app,
-  BrowserWindow,
-  type IpcMain,
-  Notification,
-  nativeImage,
-  powerMonitor,
-  shell,
-} from "electron";
+import { app, BrowserWindow, type IpcMain, Notification, powerMonitor, shell } from "electron";
 import { markRecoveryExit } from "./app-recovery.js";
+import { loadWindowIcon } from "./branding-icon.js";
 import { DESKTOP_UPDATE_CHANNELS } from "./desktop-updates-channels.js";
 import {
   type DesktopReleaseConfig,
@@ -576,9 +569,11 @@ function toStatus(state: DesktopUpdateState): DesktopUpdateStatus {
 
 function notifyReady(version: string): void {
   if (!Notification.isSupported()) return;
+  const icon = loadWindowIcon();
   const notification = new Notification({
     title: "Orrbit",
     body: `An Orrbit update is ready (${version}).`,
+    ...(icon ? { icon } : {}),
   });
   notification.on("click", () => {
     const win = BrowserWindow.getAllWindows()[0];
@@ -1193,9 +1188,11 @@ export async function markDesktopUpdateHealthy(): Promise<void> {
   writeState(state);
   if (obsolete?.path !== pkg.path) safeUnlink(obsolete?.path);
   if (Notification.isSupported()) {
+    const icon = loadWindowIcon();
     new Notification({
       title: "Orrbit",
       body: `Orrbit was updated successfully (${app.getVersion()}).`,
+      ...(icon ? { icon } : {}),
     }).show();
   }
 }
@@ -1267,15 +1264,7 @@ async function maybeInstallAtStartup(): Promise<boolean> {
     return false;
   }
 
-  const progressIconCandidates = [
-    ...(process.resourcesPath
-      ? [join(process.resourcesPath, "icon.ico"), join(process.resourcesPath, "icon.png")]
-      : []),
-    join(__dirname, "../../resources/icon.ico"),
-    join(__dirname, "../../resources/icon.png"),
-  ];
-  const progressIconPath = progressIconCandidates.find((path) => existsSync(path));
-  const progressIcon = progressIconPath ? nativeImage.createFromPath(progressIconPath) : undefined;
+  const progressIcon = loadWindowIcon();
   const progress = new BrowserWindow({
     width: 420,
     height: 180,

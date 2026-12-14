@@ -807,7 +807,7 @@ export function SecuritySection() {
       >
         <SettingsRow
           label="Login credential storage"
-          description="The refresh credential is protected with Electron safeStorage for this Windows user and is not exposed through the renderer bridge. A process running as the same Windows user may still be able to request decryption. This is not E2EE."
+          description={t("security.sessions.credentialStorage")}
         >
           <span className="text-sm text-success">Protected for this Windows user</span>
         </SettingsRow>
