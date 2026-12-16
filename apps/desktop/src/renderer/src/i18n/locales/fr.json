@@ -1251,6 +1251,18 @@
       "maintenance": "Maintenance",
       "no_data": "Pas de données"
     },
+    "ipv6": {
+      "title": "Réseau du serveur",
+      "label": "Connexion IPv6",
+      "operational": "Le serveur est joignable en IPv6.",
+      "unavailable": "Le serveur ne répond pas en IPv6 pour le moment. Orrbit peut toujours se connecter en IPv4.",
+      "unknown": "Le contrôle n’a pas tourné récemment.",
+      "availability": "{{percent}} % de contrôles réussis sur 24 heures",
+      "recoveries_one": "{{count}} rétablissement automatique",
+      "recoveries_other": "{{count}} rétablissements automatiques",
+      "lastFailure": "Dernier échec : {{time}}",
+      "checked": "Contrôle chaque minute, dernier : {{time}}"
+    },
     "capabilitiesTitle": "Capacités",
     "maintenanceTitle": "Maintenance",
     "incidentsTitle": "Incidents",

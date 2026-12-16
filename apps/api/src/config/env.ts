@@ -114,6 +114,8 @@ const envSchema = z.object({
   ALERT_WEBHOOK_URL: z.string().url().optional(),
   ALERT_COOLDOWN_MINUTES: z.coerce.number().int().positive().max(1440).default(60),
   RELIABILITY_RESULTS_DIR: z.string().optional(),
+  /** Written by deploy/vps/ipv6-keepalive. Unset hides IPv6 from the System status page. */
+  IPV6_KEEPALIVE_LOG: z.string().optional(),
 
   // Media / attachments
   ATTACHMENTS_ENABLED: z

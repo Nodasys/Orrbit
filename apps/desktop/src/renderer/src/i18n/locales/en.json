@@ -1251,6 +1251,18 @@
       "maintenance": "Maintenance",
       "no_data": "No data"
     },
+    "ipv6": {
+      "title": "Server network",
+      "label": "IPv6 connection",
+      "operational": "The server can be reached over IPv6.",
+      "unavailable": "The server does not answer over IPv6 right now. Orrbit can still connect over IPv4.",
+      "unknown": "The check has not run recently.",
+      "availability": "Working in {{percent}}% of checks over 24 hours",
+      "recoveries_one": "{{count}} automatic recovery",
+      "recoveries_other": "{{count}} automatic recoveries",
+      "lastFailure": "Last failure {{time}}",
+      "checked": "Checked every minute, last on {{time}}"
+    },
     "capabilitiesTitle": "Capabilities",
     "maintenanceTitle": "Maintenance",
     "incidentsTitle": "Incidents",

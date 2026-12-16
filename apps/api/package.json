@@ -9,7 +9,7 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --import ./src/tests/test-lifecycle.ts --test src/tests/api-lifecycle.test.ts src/tests/conversation.integration.test.ts src/tests/settings.integration.test.ts src/tests/gif.unit.test.ts src/lib/client-address.test.ts src/modules/integrations/webhook-payload.test.ts src/modules/installation/installation-state.test.ts src/modules/search/search-text.test.ts src/tests/message-threads-reactions.integration.test.ts src/modules/media/processors/text-extract.test.ts",
+    "test": "node --import tsx --import ./src/tests/test-lifecycle.ts --test src/tests/api-lifecycle.test.ts src/tests/conversation.integration.test.ts src/tests/settings.integration.test.ts src/tests/gif.unit.test.ts src/lib/client-address.test.ts src/modules/status/ipv6-status.test.ts src/modules/integrations/webhook-payload.test.ts src/modules/installation/installation-state.test.ts src/modules/search/search-text.test.ts src/tests/message-threads-reactions.integration.test.ts src/modules/media/processors/text-extract.test.ts",
     "test:handles": "node --import tsx --import ../../scripts/test/report-active-resources.mjs --test src/tests/conversation.integration.test.ts",
     "test:installation": "dotenv -e ../../.env -- node --import tsx --import ./src/tests/test-lifecycle.ts --test src/tests/installation.integration.test.ts",
     "test:instance-auth": "dotenv -e ../../.env -- node --import tsx --import ./src/tests/test-lifecycle.ts --test src/tests/instance-authorization.integration.test.ts",

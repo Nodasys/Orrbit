@@ -17,11 +17,13 @@ import {
   type StatusMaintenanceDTO,
   type StatusManagementAccessDTO,
 } from "@orrbit/shared";
+import { env } from "../../config/env.js";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { hasPermission, loadInstanceAuthSubject } from "../../lib/instance-authorization.js";
 import { prisma } from "../../lib/prisma.js";
 import { emitStatusUpdated } from "../../websocket/emitter.js";
 import { getSystemHealth } from "../system/system.service.js";
+import { readIpv6Status } from "./ipv6-status.js";
 
 const PLAIN_TEXT = /[<>]/g;
 
@@ -309,6 +311,7 @@ export async function getPublicStatus(historyDays = 30): Promise<PublicStatusDTO
     historyDays: days,
     uptimePercent: computeUptimePercent(history),
     dataCoverage,
+    ipv6: await readIpv6Status(env.IPV6_KEEPALIVE_LOG),
   };
 }
 

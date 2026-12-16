@@ -59,6 +59,18 @@ export interface StatusDaySummaryDTO {
   hasMonitoringCoverage: boolean;
 }
 
+/** Result of the server's own IPv6 check, run every minute. */
+export interface StatusIpv6DTO {
+  status: "operational" | "unavailable" | "unknown";
+  checkedAt: string;
+  /** Share of successful checks over the last 24 hours. */
+  availabilityPercent: number | null;
+  /** Times the connection dropped and came back by itself over the last 24 hours. */
+  recoveries: number;
+  /** Last check without an answer, within the 7 days that are kept. */
+  lastFailureAt: string | null;
+}
+
 export interface PublicStatusDTO {
   context: StatusContextDTO;
   overallStatus: OverallStatus;
@@ -72,6 +84,8 @@ export interface PublicStatusDTO {
   /** Only set when coverage is sufficient — never fabricate. */
   uptimePercent: number | null;
   dataCoverage: "full" | "partial" | "none";
+  /** Missing on older servers, null when the server does not run the check. */
+  ipv6?: StatusIpv6DTO | null;
 }
 
 export interface StatusManagementAccessDTO {
