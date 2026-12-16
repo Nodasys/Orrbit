@@ -32,6 +32,8 @@ export async function buildApp(): Promise<FastifyInstance> {
     },
   };
   const app = Fastify({
+    // Only the direct peer, the reverse proxy in front of the API.
+    trustProxy: env.TRUST_PROXY ? (_address, hop) => hop < 1 : false,
     logger: isProd
       ? logger
       : {

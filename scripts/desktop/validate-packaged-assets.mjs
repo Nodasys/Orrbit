@@ -50,6 +50,8 @@ for (const file of textFiles) {
 }
 
 await access(join(renderer, "images/logo.png"));
+await access(join(renderer, "images/logo-mark.png"));
+await access(join(renderer, "images/logo-mark-navy.png"));
 await access(join(root, "apps/desktop/resources/icon.ico"));
 await access(join(root, "apps/desktop/resources/icon.png"));
 await access(join(root, "apps/desktop/resources/tray.png"));

@@ -126,7 +126,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
         return "authenticated";
       } catch (err) {
         signal?.throwIfAborted();
-        if (isNetworkError(err)) {
+        if (!isSessionRefused(err)) {
+          // Offline, rate limited, server restarting: the stored session is still good.
           set({ status: "authenticated" });
           return "authenticated";
         }
@@ -319,11 +320,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
   };
 });
 
-function isNetworkError(err: unknown): boolean {
-  if (err instanceof TypeError) return true;
-  if (err instanceof DOMException && ["AbortError", "TimeoutError"].includes(err.name)) return true;
-  if (err instanceof ApiError && (err.status >= 500 || err.status === 0)) return true;
-  return false;
+function isSessionRefused(err: unknown): boolean {
+  return err instanceof ApiError && (err.status === 401 || err.status === 403);
 }
 
 function toMessage(err: unknown): string {

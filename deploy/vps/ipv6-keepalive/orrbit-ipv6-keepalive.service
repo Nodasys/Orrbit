@@ -1,0 +1,20 @@
+[Unit]
+Description=Orrbit IPv6 keepalive ping
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=orrbit
+ExecStart=/usr/local/bin/orrbit-ipv6-keepalive
+TimeoutStartSec=50
+# ping opens a raw socket; NoNewPrivileges would otherwise take that right away.
+AmbientCapabilities=CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_RAW
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/orrbit/data/reliability
+# One line a minute in the journal would bury everything else.
+LogLevelMax=warning

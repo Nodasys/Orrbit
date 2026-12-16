@@ -7,6 +7,7 @@ import {
   type PublicStatusDTO,
   SOCKET_EVENTS,
   STATUS_CAPABILITY_LABEL_KEYS,
+  type StatusIpv6DTO,
 } from "@orrbit/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -129,6 +130,43 @@ function IncidentCard({ incident }: { incident: PublicStatusDTO["activeIncidents
         </ol>
       )}
     </div>
+  );
+}
+
+function Ipv6Card({ ipv6 }: { ipv6: StatusIpv6DTO }) {
+  const { t, i18n } = useTranslation();
+  const facts = [
+    ipv6.availabilityPercent === null
+      ? null
+      : t("status.ipv6.availability", {
+          percent: ipv6.availabilityPercent.toLocaleString(i18n.language),
+        }),
+    ipv6.recoveries > 0 ? t("status.ipv6.recoveries", { count: ipv6.recoveries }) : null,
+    ipv6.lastFailureAt
+      ? t("status.ipv6.lastFailure", { time: formatUpdatedAt(ipv6.lastFailureAt, i18n.language) })
+      : null,
+  ].filter(Boolean);
+
+  return (
+    <section className="flex flex-col gap-3">
+      <h3 className="text-sm font-semibold text-content">{t("status.ipv6.title")}</h3>
+      <div className="flex flex-col gap-2 rounded-lg border border-border bg-bg-panel px-4 py-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-content">{t("status.ipv6.label")}</p>
+          <p className="mt-0.5 text-xs text-content-muted">{t(`status.ipv6.${ipv6.status}`)}</p>
+          {facts.length > 0 ? (
+            <p className="mt-2 text-xs text-content-muted">{facts.join(" · ")}</p>
+          ) : null}
+          <p className="mt-1 text-xs text-content-faint">
+            {t("status.ipv6.checked", { time: formatUpdatedAt(ipv6.checkedAt, i18n.language) })}
+          </p>
+        </div>
+        <StatusBadge
+          label={t(`status.component.${ipv6.status}`)}
+          className={COMPONENT_BADGE[ipv6.status]}
+        />
+      </div>
+    </section>
   );
 }
 
@@ -372,6 +410,8 @@ export function SystemStatusView() {
               })}
             </ul>
           </section>
+
+          {data.ipv6 ? <Ipv6Card ipv6={data.ipv6} /> : null}
 
           {data.scheduledMaintenance.length > 0 && (
             <section className="flex flex-col gap-3">

@@ -1,11 +1,11 @@
 import { existsSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
-import { app, shell } from "electron";
+import { app, type BrowserWindow, shell } from "electron";
 import { resolveUserDataDirectoryName } from "./user-data-path.js";
 import {
   appUserModelId,
-  ORRBIT_APP_USER_MODEL_ID,
   shouldRemoveDevElectronShortcut,
+  toastActivatorClsid,
 } from "./windows-identity.js";
 
 export { ORRBIT_APP_USER_MODEL_ID } from "./windows-identity.js";
@@ -23,6 +23,7 @@ export function applyAppIdentity(): void {
   if (process.platform === "win32") {
     // Dev must not register the packaged id on electron.exe, or Windows toasts stay labeled "Electron".
     app.setAppUserModelId(appUserModelId(app.isPackaged));
+    app.setToastActivatorCLSID(toastActivatorClsid(app.isPackaged));
   }
 
   app.setName(ORRBIT_PRODUCT_NAME);
@@ -38,9 +39,15 @@ export function applyAppIdentity(): void {
   }
 }
 
-/** Drop a dev Electron shortcut that stole the packaged toast name, and point Orrbit's shortcut at the real icon. */
+const APP_LABEL = app.isPackaged ? ORRBIT_PRODUCT_NAME : `${ORRBIT_PRODUCT_NAME} Dev`;
+
+/**
+ * Keeps the Start Menu shortcut Windows reads the app's name and icon from. Electron writes its
+ * own at the first toast, without an icon, unless one with the same ids is already there.
+ * Development gets a separate "Orrbit Dev" so it never touches the installed app's shortcut.
+ */
 export function repairWindowsNotificationIdentity(iconPath?: string): void {
-  if (process.platform !== "win32" || !app.isPackaged) return;
+  if (process.platform !== "win32") return;
   const programs = join(app.getPath("appData"), "Microsoft", "Windows", "Start Menu", "Programs");
   const electronLink = join(programs, "Electron.lnk");
   try {
@@ -51,23 +58,54 @@ export function repairWindowsNotificationIdentity(iconPath?: string): void {
   } catch {
     /* leave an unrelated shortcut alone */
   }
-  const orrbitLink = join(programs, "Orrbit.lnk");
-  if (!existsSync(orrbitLink)) return;
+
+  const link = join(programs, `${APP_LABEL}.lnk`);
+  const exists = existsSync(link);
+  // The installer owns the packaged shortcut: if the user deleted it, leave it deleted.
+  if (!exists && app.isPackaged) return;
+  const wanted = {
+    target: process.execPath,
+    args: app.isPackaged ? "" : `"${app.getAppPath()}"`,
+    description: APP_LABEL,
+    icon: iconPath ?? process.execPath,
+    iconIndex: 0,
+    appUserModelId: appUserModelId(app.isPackaged),
+    toastActivatorClsid: toastActivatorClsid(app.isPackaged),
+  };
   try {
-    const current = shell.readShortcutLink(orrbitLink);
-    const ico = iconPath?.toLowerCase().endsWith(".png")
-      ? iconPath.replace(/\.png$/i, ".ico")
-      : iconPath;
-    shell.writeShortcutLink(orrbitLink, {
-      target: current.target,
-      cwd: current.cwd,
-      args: current.args,
-      description: ORRBIT_PRODUCT_NAME,
-      icon: ico && existsSync(ico) ? ico : current.icon || current.target,
-      iconIndex: 0,
-      appUserModelId: ORRBIT_APP_USER_MODEL_ID,
-    });
+    if (exists) {
+      const current = shell.readShortcutLink(link);
+      const sameTarget = current.target.toLowerCase() === wanted.target.toLowerCase();
+      // An unpacked build run from another folder must not take over the installed app's shortcut.
+      if (!sameTarget && existsSync(current.target)) return;
+      if (
+        sameTarget &&
+        current.appUserModelId === wanted.appUserModelId &&
+        current.toastActivatorClsid?.toUpperCase() === wanted.toastActivatorClsid &&
+        current.icon?.toLowerCase() === wanted.icon.toLowerCase()
+      ) {
+        return;
+      }
+    }
+    shell.writeShortcutLink(link, exists ? "update" : "create", wanted);
   } catch {
     /* shortcut refresh is best-effort */
   }
+}
+
+/**
+ * Tells the taskbar which icon to draw for this window, so it never has to guess from a shortcut
+ * or from the executable (the Electron logo in development).
+ */
+export function applyTaskbarIdentity(win: BrowserWindow, iconPath: string | undefined): void {
+  if (process.platform !== "win32" || !iconPath || win.isDestroyed()) return;
+  win.setAppDetails({
+    appId: appUserModelId(app.isPackaged),
+    appIconPath: iconPath,
+    appIconIndex: 0,
+    relaunchCommand: app.isPackaged
+      ? `"${process.execPath}"`
+      : `"${process.execPath}" "${app.getAppPath()}"`,
+    relaunchDisplayName: APP_LABEL,
+  });
 }

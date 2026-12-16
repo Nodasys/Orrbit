@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, test } from "node:test";
 import { JSDOM } from "jsdom";
-import { computeBackoffDelayMs } from "./connection-backoff.js";
+import { computeBackoffDelayMs, rateLimitDelayMs } from "./connection-backoff.js";
 import { canSendMessages } from "./connection-send-policy.js";
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", {
@@ -21,6 +21,11 @@ Object.defineProperty(globalThis, "fetch", {
   value: async () => ({ ok: true, status: 200 }),
   configurable: true,
   writable: true,
+});
+
+Object.defineProperty(dom.window, "orrbit", {
+  value: { diagnostics: { logStartup: async () => undefined } },
+  configurable: true,
 });
 
 const { connectionManager, shouldIgnoreApiFailureForConnection } = await import(
@@ -339,5 +344,78 @@ describe("connection manager regressions", () => {
     );
     assert.equal(connectionManager.getState().phase, "connected");
     restoreSocket();
+  });
+
+  test("a failed synchronization keeps the connection and is retried", async () => {
+    const restoreSocket = stubSocketConnected(true);
+    const manager = connectionManager as unknown as {
+      started: boolean;
+      activeRecoveryAttemptId: number;
+      syncRetryTimer: number | null;
+      synchronize: (attemptId: number, round: number) => Promise<void>;
+      cancelBackgroundTimers: () => void;
+    };
+    manager.started = true;
+    patchSnapshot({ phase: "connected", apiReachable: true, sessionValid: true });
+    const unregister = connectionManager.registerRecoveryHook(async () => {
+      throw new Error("message sync failed");
+    });
+    await manager.synchronize(manager.activeRecoveryAttemptId, 0);
+    assert.equal(connectionManager.getState().phase, "connected");
+    assert.equal(connectionManager.getState().syncInFlight, false);
+    assert.notEqual(manager.syncRetryTimer, null);
+    unregister();
+    await manager.synchronize(manager.activeRecoveryAttemptId, 1);
+    assert.equal(connectionManager.getState().lastError, null);
+    manager.cancelBackgroundTimers();
+    restoreSocket();
+  });
+
+  test("one slow health answer does not block sending while the socket is up", async () => {
+    const restoreSocket = stubSocketConnected(true);
+    const manager = connectionManager as unknown as {
+      started: boolean;
+      probeTimer: number | null;
+      checkApiHealth: () => Promise<boolean>;
+      probeHealth: (trigger: string) => Promise<void>;
+      cancelBackgroundTimers: () => void;
+    };
+    manager.started = true;
+    manager.cancelBackgroundTimers();
+    patchSnapshot({ phase: "connected", apiReachable: true, sessionValid: true });
+    const original = manager.checkApiHealth;
+    manager.checkApiHealth = async () => false;
+    await manager.probeHealth("focus");
+    assert.equal(connectionManager.getState().apiReachable, true);
+    assert.notEqual(manager.probeTimer, null);
+    await manager.probeHealth("focus");
+    assert.equal(connectionManager.getState().apiReachable, false);
+    manager.checkApiHealth = async () => true;
+    await manager.probeHealth("re-probe");
+    assert.equal(connectionManager.getState().apiReachable, true);
+    manager.checkApiHealth = original;
+    manager.cancelBackgroundTimers();
+    restoreSocket();
+  });
+
+  test("a refused handshake fails at once instead of waiting for the timeout", async () => {
+    const restoreSocket = stubSocketConnected(false);
+    const waiting = (
+      connectionManager as unknown as {
+        waitForSocketConnected: (attemptId: number) => Promise<void>;
+      }
+    ).waitForSocketConnected(1);
+    const { errorListeners } = socketManager as unknown as {
+      errorListeners: Set<(message: string) => void>;
+    };
+    for (const listener of [...errorListeners]) listener("Too many attempts");
+    await assert.rejects(waiting, /Too many attempts/);
+    restoreSocket();
+  });
+
+  test("a rate limit answer sets the wait before the next attempt", () => {
+    assert.equal(rateLimitDelayMs("Too many attempts. Try again in 42 seconds."), 42_500);
+    assert.equal(rateLimitDelayMs("websocket error"), null);
+    assert.equal(rateLimitDelayMs(null), null);
   });
 });

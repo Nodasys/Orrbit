@@ -9,6 +9,7 @@ import {
 } from "./app-activity.js";
 import {
   applyAppIdentity,
+  applyTaskbarIdentity,
   ORRBIT_PRODUCT_NAME,
   repairWindowsNotificationIdentity,
 } from "./app-identity.js";
@@ -17,7 +18,7 @@ import {
   prepareAppRecovery,
   registerRecoveryHandlers,
 } from "./app-recovery.js";
-import { loadWindowIcon, resolveTrayIconPath, resolveWindowIconPath } from "./branding-icon.js";
+import { loadWindowIcon, resolveShellIconPath, resolveTrayIconPath } from "./branding-icon.js";
 import { applyInstanceCsp, installRendererCsp } from "./csp-session.js";
 import {
   consumePendingDeepLink,
@@ -249,6 +250,16 @@ app.whenReady().then(async () => {
     applyInstanceCsp(null);
   }
   const machineSettings = await readMachineSettings();
+
+  // Before the first window, which may be the update progress one.
+  const shellIconPath = resolveShellIconPath();
+  repairWindowsNotificationIdentity(shellIconPath);
+  const icon = loadWindowIcon();
+  app.on("browser-window-created", (_event, window) => {
+    applyWindowIcon(window, icon);
+    applyTaskbarIdentity(window, shellIconPath);
+  });
+
   registerDesktopUpdateLifecycle();
   await prepareDesktopUpdatesBeforeWindow();
 
@@ -262,12 +273,7 @@ app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
   }
 
-  repairWindowsNotificationIdentity(resolveWindowIconPath());
-  const icon = loadWindowIcon();
   if (icon) {
-    app.on("browser-window-created", (_event, window) => {
-      applyWindowIcon(window, icon);
-    });
     if (process.platform === "darwin") {
       app.dock?.setIcon(icon);
     }

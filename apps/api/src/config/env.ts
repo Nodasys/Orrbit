@@ -14,6 +14,15 @@ const envSchema = z.object({
   API_HOST: z.string().default("0.0.0.0"),
   API_PORT: z.coerce.number().int().positive().default(4000),
   CORS_ORIGIN: z.string().default("http://localhost:5173"),
+  /**
+   * Set to true only when every request comes through a reverse proxy that sets X-Forwarded-For.
+   * Otherwise a client could pick its own address and walk around the rate limits.
+   */
+  TRUST_PROXY: z
+    .string()
+    .optional()
+    .default("false")
+    .transform((value) => value === "true" || value === "1"),
 
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
   REDIS_URL: z.string().min(1, "REDIS_URL is required"),
@@ -105,6 +114,8 @@ const envSchema = z.object({
   ALERT_WEBHOOK_URL: z.string().url().optional(),
   ALERT_COOLDOWN_MINUTES: z.coerce.number().int().positive().max(1440).default(60),
   RELIABILITY_RESULTS_DIR: z.string().optional(),
+  /** Written by deploy/vps/ipv6-keepalive. Unset hides IPv6 from the System status page. */
+  IPV6_KEEPALIVE_LOG: z.string().optional(),
 
   // Media / attachments
   ATTACHMENTS_ENABLED: z
