@@ -17,7 +17,11 @@ const sharp = require("sharp");
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 /** One authoritative branding source for renderer + packaging. */
 const logoPath = join(root, "apps/desktop/public/images/logo.png");
+/** The planet without its tile, also shown on its own by the renderer. */
+const markPath = join(root, "apps/desktop/public/images/logo-mark.png");
 const outDir = join(root, "apps/desktop/resources");
+/** Up to this size the planet is drawn larger in its tile, or the ring becomes a blur. */
+const SMALL_ICON_MAX = 32;
 const sizes = [16, 24, 32, 48, 64, 128, 256, 512];
 /** Sizes Windows asks for at 100–300 % display scaling. A missing one gets scaled and blurry. */
 const icoSizes = [16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 128, 256];
@@ -94,6 +98,22 @@ async function resizePng(source, size) {
     .toBuffer();
 }
 
+/** The logo's own tile, empty, with the planet drawn from edge to edge. */
+async function buildSmallMaster(master) {
+  const size = 1024;
+  const tile = await sharp(master).ensureAlpha().raw().toBuffer();
+  // Any point near the top edge shows the plain background colour.
+  const colour = tile.subarray((20 * size + size / 2) * 4, (20 * size + size / 2) * 4 + 3);
+  for (let at = 0; at < tile.length; at += 4) colour.copy(tile, at);
+  const mark = await sharp(markPath)
+    .resize({ width: Math.round(size * 0.92) })
+    .toBuffer();
+  return sharp(tile, { raw: { width: size, height: size, channels: 4 } })
+    .composite([{ input: mark, gravity: "centre" }])
+    .png()
+    .toBuffer();
+}
+
 async function main() {
   await mkdir(outDir, { recursive: true });
   await mkdir(join(outDir, "icons"), { recursive: true });
@@ -122,10 +142,12 @@ async function main() {
   }
 
   const master = await readFile(logoPath);
+  const smallMaster = await buildSmallMaster(master);
+  const masterFor = (size) => (size <= SMALL_ICON_MAX ? smallMaster : master);
   const icoEntries = [];
 
   for (const size of sizes) {
-    const png = await resizePng(master, size);
+    const png = await resizePng(masterFor(size), size);
     await writeFile(join(outDir, "icons", `${size}x${size}.png`), png);
     if (size === 512) {
       await writeFile(join(outDir, "icon.png"), png);
@@ -137,7 +159,7 @@ async function main() {
   }
 
   for (const size of icoSizes) {
-    const png = await resizePng(master, size);
+    const png = await resizePng(masterFor(size), size);
     icoEntries.push({ size, png: size >= 256 ? png : await bitmapEntry(png, size) });
   }
 

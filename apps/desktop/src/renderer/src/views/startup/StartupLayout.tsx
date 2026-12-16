@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { OrrbitLogo } from "../../components/ui/OrrbitLogo.js";
+import { OrrbitMark } from "../../components/ui/OrrbitLogo.js";
 
 interface StartupLayoutProps {
   title: string;
@@ -14,7 +14,7 @@ export function StartupLayout({ title, description, instanceLabel, children }: S
       <div className="absolute inset-x-0 top-0 h-10 app-drag" />
       <div className="w-full max-w-md px-6">
         <div className="mb-8 flex flex-col items-center gap-3 text-center">
-          <OrrbitLogo size={52} className="rounded-xl" />
+          <OrrbitMark width={88} />
           {instanceLabel && (
             <p className="text-xs uppercase tracking-wide text-content-muted">{instanceLabel}</p>
           )}

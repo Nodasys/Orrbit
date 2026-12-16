@@ -26,6 +26,10 @@ uses a relative URL and `electron-vite` builds with `base: "./"`, so the logo
 resolves beside the packaged `index.html` instead of against the root of a
 `file://` URL.
 
+`logo-mark.png` (white) and `logo-mark-navy.png` hold the planet without its
+tile for dark and light themes. The icon generator draws the white one larger
+in the tile for icons up to 32 px.
+
 Every desktop build runs `scripts/desktop/generate-icons.mjs` before bundling.
 The generator validates the canonical square/alpha channel, writes PNG sizes
 (`16`–`512`), `icon.png`, `tray.png` (32×32), and a multi-resolution ICO, and

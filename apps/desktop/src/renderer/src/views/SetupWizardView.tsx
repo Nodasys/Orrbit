@@ -7,7 +7,7 @@ import { PasswordStrengthField } from "../components/settings/PasswordStrengthFi
 import { UsernameField } from "../components/settings/UsernameField.js";
 import { Button } from "../components/ui/Button.js";
 import { Input } from "../components/ui/Input.js";
-import { OrrbitLogo } from "../components/ui/OrrbitLogo.js";
+import { OrrbitMark } from "../components/ui/OrrbitLogo.js";
 import { CenteredSpinner, Spinner } from "../components/ui/Spinner.js";
 import i18n from "../i18n/index.js";
 import { ApiError, api } from "../lib/api.js";
@@ -278,7 +278,7 @@ export function SetupWizardView({ onComplete }: SetupWizardViewProps) {
       <div className="app-no-drag min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="mx-auto flex w-full max-w-xl flex-col px-6 py-6 sm:py-10">
           <header className="mb-6 shrink-0 flex flex-col items-center text-center sm:mb-8">
-            <OrrbitLogo size={56} className="rounded-2xl" />
+            <OrrbitMark width={96} />
             {currentStep === "welcome" ? (
               <>
                 <h1 className="mt-4 text-2xl font-semibold text-content">

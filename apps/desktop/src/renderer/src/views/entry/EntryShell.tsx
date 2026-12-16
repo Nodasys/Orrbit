@@ -1,6 +1,6 @@
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { OrrbitLogo } from "../../components/ui/OrrbitLogo.js";
+import { OrrbitMark } from "../../components/ui/OrrbitLogo.js";
 
 interface EntryShellProps {
   title: string;
@@ -34,7 +34,7 @@ export function EntryShell({
         <div className="pointer-events-none absolute -left-32 top-1/4 size-96 rounded-full border border-accent/30" />
         <div className="pointer-events-none absolute -left-12 top-1/3 size-64 rounded-full border border-accent/20" />
         <div className="relative flex items-center gap-3">
-          <OrrbitLogo size={44} className="rounded-xl" />
+          <OrrbitMark width={60} />
           <span className="text-xl font-semibold text-content">Orrbit</span>
         </div>
         <div className="relative max-w-md">
@@ -54,7 +54,7 @@ export function EntryShell({
       <section className="flex min-h-full items-start justify-center px-5 py-14 sm:px-8">
         <div className="w-full max-w-md">
           <div className="mb-8 lg:hidden">
-            <OrrbitLogo size={44} className="rounded-xl" />
+            <OrrbitMark width={72} />
           </div>
           {instanceName && (
             <div className="mb-5 inline-flex max-w-full items-center gap-2 rounded-full border border-border bg-bg-raised px-3 py-1.5 text-xs text-content-muted">
