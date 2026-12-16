@@ -7,15 +7,14 @@ import { decryptMessageContent } from "../../lib/message-crypto.js";
 import { requireWorkspaceMembership } from "../../lib/permissions.js";
 import { prisma } from "../../lib/prisma.js";
 import { getAccessibleChannelIds, getMemberDisplayNames } from "../messages/mention.service.js";
+import { excerpt, foldForSearch } from "./search-text.js";
 
-function excerpt(text: string, query: string, max = 140): string {
-  const lower = text.toLowerCase();
-  const needle = query.toLowerCase();
-  const index = lower.indexOf(needle);
-  if (index === -1) return text.slice(0, max);
-  const start = Math.max(0, index - 40);
-  return `${start > 0 ? "…" : ""}${text.slice(start, start + max)}${text.length > start + max ? "…" : ""}`;
-}
+/**
+ * Channel messages are encrypted at rest, so the database cannot match their text: recent
+ * history is decrypted in batches and matched here, up to a bounded number of messages.
+ */
+const MESSAGE_SCAN_BATCH = 400;
+const MESSAGE_SCAN_MAX = 4000;
 
 export async function searchWorkspace(
   userId: string,
@@ -180,50 +179,84 @@ export async function searchWorkspace(
   }
 
   if (hits.length < limit && (type === "all" || type === "messages") && !query.hasLink) {
-    const messages = await prisma.message.findMany({
-      where: {
-        deletedAt: null,
-        channelId: { in: [...accessibleChannelIds] },
-        ...(query.channelId ? { channelId: query.channelId } : {}),
-        ...(query.authorId ? { authorId: query.authorId } : {}),
-        ...(query.before ? { createdAt: { lt: new Date(query.before) } } : {}),
-        ...(query.after ? { createdAt: { gt: new Date(query.after) } } : {}),
-        encryptedContent: { contains: q, mode: "insensitive" },
-      },
-      take: limit - hits.length,
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        channelId: true,
-        encryptedContent: true,
-        contentIv: true,
-        contentAuthTag: true,
-        encryptionKeyVersion: true,
-        createdAt: true,
-        author: { select: { id: true, displayName: true } },
-        channel: { select: { name: true } },
-      },
-    });
-    pushHits(
-      messages.map((message) => {
-        const content = decryptMessageContent(message);
-        return {
-          id: message.id,
-          type: "message",
-          title:
-            memberDisplayNames.get(message.author.id) ?? message.author.displayName ?? "Message",
-          subtitle: `#${message.channel.name}`,
-          excerpt: excerpt(content, q),
-          channelId: message.channelId,
-          channelName: message.channel.name,
-          conversationId: null,
-          messageId: message.id,
-          url: null,
-          authorName: message.author.displayName,
-          createdAt: message.createdAt.toISOString(),
-        };
-      }),
-    );
+    const needle = foldForSearch(q);
+    let cursor: { createdAt: Date; id: string } | null = null;
+    let scanned = 0;
+    while (hits.length < limit && scanned < MESSAGE_SCAN_MAX) {
+      const batch: Array<{
+        id: string;
+        channelId: string;
+        encryptedContent: string;
+        contentIv: string;
+        contentAuthTag: string;
+        encryptionKeyVersion: number;
+        createdAt: Date;
+        author: { id: string; displayName: string | null };
+        channel: { name: string };
+      }> = await prisma.message.findMany({
+        where: {
+          deletedAt: null,
+          channelId: { in: [...accessibleChannelIds] },
+          ...(query.channelId ? { channelId: query.channelId } : {}),
+          ...(query.authorId ? { authorId: query.authorId } : {}),
+          ...(query.before ? { createdAt: { lt: new Date(query.before) } } : {}),
+          ...(query.after ? { createdAt: { gt: new Date(query.after) } } : {}),
+          ...(cursor
+            ? {
+                OR: [
+                  { createdAt: { lt: cursor.createdAt } },
+                  { createdAt: cursor.createdAt, id: { lt: cursor.id } },
+                ],
+              }
+            : {}),
+        },
+        take: MESSAGE_SCAN_BATCH,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        select: {
+          id: true,
+          channelId: true,
+          encryptedContent: true,
+          contentIv: true,
+          contentAuthTag: true,
+          encryptionKeyVersion: true,
+          createdAt: true,
+          author: { select: { id: true, displayName: true } },
+          channel: { select: { name: true } },
+        },
+      });
+      if (batch.length === 0) break;
+      scanned += batch.length;
+      for (const message of batch) {
+        if (hits.length >= limit) break;
+        let content: string;
+        try {
+          content = decryptMessageContent(message);
+        } catch {
+          continue;
+        }
+        if (!foldForSearch(content).includes(needle)) continue;
+        pushHits([
+          {
+            id: message.id,
+            type: "message",
+            title:
+              memberDisplayNames.get(message.author.id) ?? message.author.displayName ?? "Message",
+            subtitle: `#${message.channel.name}`,
+            excerpt: excerpt(content, q),
+            channelId: message.channelId,
+            channelName: message.channel.name,
+            conversationId: null,
+            messageId: message.id,
+            url: null,
+            authorName: message.author.displayName,
+            createdAt: message.createdAt.toISOString(),
+          },
+        ]);
+      }
+      const last = batch.at(-1)!;
+      cursor = { createdAt: last.createdAt, id: last.id };
+      if (batch.length < MESSAGE_SCAN_BATCH) break;
+    }
   }
 
   return {

@@ -4,6 +4,7 @@ import { copyToClipboard } from "../lib/clipboard.js";
 import { socketManager } from "../lib/socket.js";
 import { SETTINGS_NAV } from "../settings/navigation.js";
 import { useChatStore } from "../store/chat.js";
+import { useDmStore } from "../store/dm.js";
 import { buildReplyTarget, useMessageUiStore } from "../store/messageUi.js";
 import { useSettingsStore } from "../store/settings.js";
 import { useTabsStore } from "../store/tabs.js";
@@ -12,8 +13,22 @@ import { dispatchComposerCommand } from "./composer-bridge.js";
 import { chord } from "./keys.js";
 import { useNavigationHistoryStore } from "./navigation-history.js";
 import { useCommandPaletteStore } from "./palette-store.js";
-import { registerCommands } from "./registry.js";
+import { registerCommands, unregisterCommand } from "./registry.js";
 import type { CommandDefinition, PlatformBindings } from "./types.js";
+
+function openChannelPanel(panel: "pinned" | "favorites"): void {
+  const ui = useUiStore.getState();
+  if (ui.activeView === "dm" && ui.activeSelection?.kind === "dm" && ui.activeSelection.id) {
+    const dm = useDmStore.getState();
+    if (panel === "pinned") dm.setPinnedPanelOpen(true);
+    else dm.setFavoritesPanelOpen(true);
+    return;
+  }
+  if (ui.activeSelection?.kind !== "channel") return;
+  const chat = useChatStore.getState();
+  if (panel === "pinned") chat.setPinnedPanelOpen(true);
+  else chat.setFavoritesPanelOpen(true);
+}
 
 function mod(
   code: string,
@@ -369,7 +384,15 @@ const definitions: CommandDefinition[] = [
     paletteVisible: true,
     keywords: ["find", "search"],
     allowInInput: true,
-    execute: () => useCommandPaletteStore.getState().openPalette(""),
+    execute: () => {
+      // Inside a workspace, search its messages; elsewhere fall back to the palette.
+      const ui = useUiStore.getState();
+      if (ui.activeView === "workspace" && useChatStore.getState().activeWorkspaceId) {
+        ui.setWorkspaceSearchOpen(true);
+        return;
+      }
+      useCommandPaletteStore.getState().openPalette("");
+    },
   },
   {
     id: "conversation.search",
@@ -416,7 +439,7 @@ const definitions: CommandDefinition[] = [
     paletteVisible: true,
     keywords: ["inbox"],
     execute: () => {
-      useUiStore.getState().setListOpen(true);
+      useUiStore.getState().showInbox();
       useUiStore.getState().setFilterPanelOpen(false);
     },
   },
@@ -917,10 +940,7 @@ const definitions: CommandDefinition[] = [
     contexts: ["global"],
     customizable: true,
     paletteVisible: true,
-    execute: () => {
-      const ui = useUiStore.getState();
-      ui.setListOpen(!ui.isListOpen);
-    },
+    execute: () => void useUiStore.getState().toggleOperationsDesk(),
   },
   {
     id: "view.toggleMemberList",
@@ -981,7 +1001,7 @@ const definitions: CommandDefinition[] = [
     contexts: ["global"],
     customizable: true,
     paletteVisible: true,
-    execute: () => useUiStore.getState().setRightPanelView("details"),
+    execute: () => openChannelPanel("pinned"),
   },
   {
     id: "view.openFavorites",
@@ -991,9 +1011,7 @@ const definitions: CommandDefinition[] = [
     contexts: ["global"],
     customizable: true,
     paletteVisible: true,
-    execute: () => undefined,
-    isAvailable: () => false,
-    unavailableReasonKey: "commands.unavailable.notImplemented",
+    execute: () => openChannelPanel("favorites"),
   },
   {
     id: "view.openNotificationCenter",
@@ -1202,6 +1220,9 @@ let registered = false;
 
 export function ensureAppCommandsRegistered(): void {
   if (registered) return;
+  // A hot reload re-evaluates this module while the registry keeps the previous
+  // definitions; replace them instead of failing on duplicate ids.
+  if (import.meta.hot) for (const definition of definitions) unregisterCommand(definition.id);
   registerCommands(definitions);
   registered = true;
 }

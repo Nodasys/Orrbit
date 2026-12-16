@@ -36,4 +36,10 @@ assert.ok(!search.some((item) => item.id === "application.updates"));
 const themeSearch = filterSettingsNav("theme");
 assert.ok(themeSearch.some((item) => item.id === "application.appearance"));
 
+const translated = filterSettingsNav("thème", (key) =>
+  key === "settings.nav.appearance" ? "Apparence et thème" : key,
+);
+assert.ok(translated.some((item) => item.id === "application.appearance"));
+assert.ok(filterSettingsNav("THEME").some((item) => item.id === "application.appearance"));
+
 console.log(`settings navigation ok (${SETTINGS_NAV.length} items)`);

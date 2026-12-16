@@ -187,7 +187,7 @@ export function MessageItem({
         if (moveMessageFocus(event.currentTarget, event.key)) event.preventDefault();
       }}
       className={cn(
-        "group relative flex gap-3 px-3 hover:bg-bg-raised/60",
+        "group relative mx-2 flex gap-3 rounded-lg px-3 transition-colors duration-100 hover:bg-bg-raised/70",
         groupStart ? "mt-4 pt-0.5 first:mt-0" : "mt-1 py-0.5",
         highlighted && "bg-brand/10 ring-1 ring-brand/30",
         selected && "bg-brand/15",
@@ -218,7 +218,7 @@ export function MessageItem({
             <Avatar name={authorName} avatarUrl={message.author.avatarUrl} size={36} />
           </ProfileTrigger>
         ) : (
-          <span className="hidden pt-1 text-[10px] leading-5 text-content-faint group-hover:block">
+          <span className="block pt-1 text-[10px] leading-5 text-content-faint opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
             {formatTime(message.createdAt)}
           </span>
         )}

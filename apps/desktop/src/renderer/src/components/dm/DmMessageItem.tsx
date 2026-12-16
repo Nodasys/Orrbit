@@ -4,8 +4,8 @@ import { useTranslation } from "react-i18next";
 import { copyToClipboard } from "../../lib/clipboard.js";
 import { cn } from "../../lib/cn.js";
 import { openModal } from "../../lib/contextMenus.js";
-import { moveMessageFocus } from "../../lib/focus.js";
 import { localizeDmSystemMessage } from "../../lib/dm-group-helpers.js";
+import { moveMessageFocus } from "../../lib/focus.js";
 import { useAuthStore } from "../../store/auth.js";
 import type { ContextMenuEntry } from "../../store/contextMenu.js";
 import { useDmStore } from "../../store/dm.js";
@@ -192,7 +192,7 @@ export function DmMessageItem({
         if (moveMessageFocus(event.currentTarget, event.key)) event.preventDefault();
       }}
       className={cn(
-        "group relative flex gap-3 px-3 hover:bg-bg-raised/60",
+        "group relative mx-2 flex gap-3 rounded-lg px-3 transition-colors duration-100 hover:bg-bg-raised/70",
         compact ? "mt-1 py-0.5" : "mt-4 pt-0.5 first:mt-0",
         highlighted && "rounded-md bg-brand/10",
         selected && "rounded-md bg-brand/15",
@@ -217,7 +217,7 @@ export function DmMessageItem({
         {compact ? (
           <time
             dateTime={message.createdAt}
-            className="hidden pt-1 text-[10px] leading-5 text-content-faint group-hover:block group-focus-within:block"
+            className="block pt-1 text-[10px] leading-5 text-content-faint opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
           >
             {new Date(message.createdAt).toLocaleTimeString(undefined, {
               hour: "2-digit",

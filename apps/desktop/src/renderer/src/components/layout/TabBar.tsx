@@ -13,7 +13,9 @@ import { useChatStore } from "../../store/chat.js";
 import { useConversationStore } from "../../store/conversations.js";
 import { useDmStore } from "../../store/dm.js";
 import { type AppTab, tabDragShift, tabDragTarget, useTabsStore } from "../../store/tabs.js";
+import { NotificationBell } from "../notifications/NotificationCenter.js";
 import { Icon, type IconName } from "../ui/Icons.js";
+import { DesktopUpdateIndicator } from "../updates/DesktopUpdateHost.js";
 
 const titleCache = new Map<string, string>();
 const macTrafficLights = typeof navigator !== "undefined" && /mac/i.test(navigator.platform);
@@ -208,12 +210,17 @@ export function TabBar() {
     <div
       role="tablist"
       aria-label={t("tabs.list")}
+      // The strip doubles as the window title bar; native caption buttons overlay its right edge.
+      style={{ paddingRight: "calc(var(--caption-reserve) + 0.25rem)" }}
       className={cn(
-        "app-drag flex h-9 shrink-0 items-end gap-1 border-b border-border bg-bg-sidebar px-1.5 pt-1",
+        "app-drag flex h-9 shrink-0 items-center gap-1 border-b border-border-subtle bg-bg-sidebar pl-2",
         macTrafficLights && "pl-[76px]",
       )}
     >
-      <div ref={rowRef} className="flex min-w-0 flex-1 items-end gap-1 overflow-x-auto">
+      <div
+        ref={rowRef}
+        className="scrollbar-none flex min-w-0 items-center gap-0.5 overflow-x-auto overflow-y-hidden"
+      >
         {tabs.map((tab, index) => {
           const active = tab.id === activeId;
           const workspaceName =
@@ -313,16 +320,20 @@ export function TabBar() {
                 focusTab(next.id);
               }}
               className={cn(
-                "orrbit-tab app-no-drag group relative flex h-8 min-w-[7.5rem] max-w-[220px] flex-1 cursor-grab items-center gap-1 rounded-t-md border border-b-0 px-2 outline-none focus-visible:ring-2 focus-visible:ring-brand/60",
+                "orrbit-tab app-no-drag group relative flex h-7 w-[11.5rem] min-w-[6rem] shrink cursor-default items-center gap-1.5 rounded-md pl-2.5 pr-1 outline-none focus-visible:ring-2 focus-visible:ring-brand/60",
                 dragId === tab.id && "orrbit-tab-lift cursor-grabbing",
                 closingId === tab.id && "orrbit-tab-closing",
                 active
-                  ? "-mb-px border-border bg-bg text-content"
-                  : "border-transparent text-content-muted hover:bg-bg-hover hover:text-content",
+                  ? "bg-bg-hover text-content"
+                  : "text-content-muted hover:bg-bg-hover/60 hover:text-content",
               )}
             >
-              <Icon name={tabIcon(tab)} size={13} className="shrink-0 text-content-faint" />
-              <span className="min-w-0 flex-1 truncate text-xs">{title}</span>
+              <Icon
+                name={tabIcon(tab)}
+                size={13}
+                className={cn("shrink-0", active ? "text-brand" : "text-content-faint")}
+              />
+              <span className="min-w-0 flex-1 truncate text-xs font-medium">{title}</span>
               <button
                 type="button"
                 aria-label={t("tabs.close", { title })}
@@ -347,10 +358,15 @@ export function TabBar() {
         aria-label={t("tabs.new")}
         title={t("tabs.new")}
         onClick={() => useTabsStore.getState().openTab()}
-        className="app-no-drag mb-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-content-muted hover:bg-bg-hover hover:text-content"
+        className="app-no-drag flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-content-faint hover:bg-bg-hover hover:text-content"
       >
         <Icon name="plus" size={14} />
       </button>
+      <div className="min-w-4 flex-1 self-stretch" />
+      <div className="app-no-drag flex shrink-0 items-center gap-0.5">
+        <DesktopUpdateIndicator />
+        <NotificationBell />
+      </div>
     </div>
   );
 }

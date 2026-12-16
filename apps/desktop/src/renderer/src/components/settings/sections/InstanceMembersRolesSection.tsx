@@ -148,11 +148,22 @@ export function InstanceMembersRolesSection() {
 
   const disableMember = async (memberId: string) => {
     if (!canDisableUsers) return;
+    if (!window.confirm(t("instancePermissions.disableConfirm"))) return;
     try {
       await api.disableInstanceMember(memberId);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not disable member.");
+    }
+  };
+
+  const restoreMember = async (memberId: string) => {
+    if (!canDisableUsers) return;
+    try {
+      await api.restoreInstanceMember(memberId);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not restore member.");
     }
   };
 
@@ -281,36 +292,36 @@ export function InstanceMembersRolesSection() {
             filteredMembers.map((member) => (
               <div
                 key={member.id}
-                className="flex flex-col gap-3 border-b border-border px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 border-b border-border-subtle px-4 py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 items-center gap-3">
                   <Avatar
                     name={member.displayName ?? member.username}
                     avatarUrl={member.avatarUrl}
-                    size={32}
+                    size={36}
                   />
-                  <div>
-                    <p className="text-sm font-medium text-content">
-                      {member.displayName ?? member.username}
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-2 truncate text-sm font-medium text-content">
+                      <span className="truncate">{member.displayName ?? member.username}</span>
                       {member.isInstanceOwner && (
-                        <span className="ml-2 rounded bg-brand/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-brand">
+                        <span className="shrink-0 rounded-full bg-brand/15 px-2 py-0.5 text-[10.5px] font-medium text-brand">
                           {t("instancePermissions.ownerBadge", { defaultValue: "Owner" })}
                         </span>
                       )}
+                      {member.disabledAt && (
+                        <span className="shrink-0 rounded-full bg-danger/15 px-2 py-0.5 text-[10.5px] font-medium text-danger">
+                          {t("instancePermissions.disabled", { defaultValue: "Disabled" })}
+                        </span>
+                      )}
                     </p>
-                    <p className="text-xs text-content-muted">@{member.username}</p>
-                    <p className="text-xs text-content-muted">
+                    <p className="truncate text-xs text-content-faint">
+                      @{member.username} ·{" "}
                       {member.highestRole?.name ??
                         t("instancePermissions.noRole", { defaultValue: "No role assigned" })}
                     </p>
                   </div>
                 </div>
-                <div className="flex flex-col items-start gap-2 sm:items-end">
-                  {member.disabledAt && (
-                    <span className="text-xs text-danger">
-                      {t("instancePermissions.disabled", { defaultValue: "Disabled" })}
-                    </span>
-                  )}
+                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                   {member.accountState === "pending_approval" && canManageUsers && (
                     <Button size="sm" onClick={() => void approveMember(member.id)}>
                       {t("entry.registrationPolicy.approveAccount", {
@@ -319,7 +330,7 @@ export function InstanceMembersRolesSection() {
                     </Button>
                   )}
                   {canAssignRoles && !member.isInstanceOwner && member.id !== currentUser?.id && (
-                    <div className="flex max-w-xs flex-wrap gap-1">
+                    <div className="flex flex-wrap gap-1">
                       {roles
                         .filter((role) => role.builtInKey !== BUILTIN_INSTANCE_ROLE_KEYS.OWNER)
                         .map((role) => {
@@ -329,10 +340,11 @@ export function InstanceMembersRolesSection() {
                               key={role.id}
                               type="button"
                               onClick={() => void toggleMemberRole(member, role.id)}
-                              className={`rounded border px-2 py-0.5 text-xs ${
+                              aria-pressed={active}
+                              className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors ${
                                 active
-                                  ? "border-brand bg-brand/10 text-brand"
-                                  : "border-border text-content-muted hover:border-brand/40"
+                                  ? "border-brand/40 bg-brand/15 text-brand"
+                                  : "border-border-subtle text-content-faint hover:bg-bg-hover hover:text-content"
                               }`}
                             >
                               {role.name}
@@ -341,17 +353,26 @@ export function InstanceMembersRolesSection() {
                         })}
                     </div>
                   )}
+                  {canDisableUsers && member.disabledAt && member.id !== currentUser?.id && (
+                    <button
+                      type="button"
+                      onClick={() => void restoreMember(member.id)}
+                      className="ml-1 rounded-md px-2 py-1 text-xs font-medium text-brand transition-colors hover:bg-brand/10"
+                    >
+                      {t("instancePermissions.restoreMember")}
+                    </button>
+                  )}
                   {canDisableUsers &&
                     !member.isInstanceOwner &&
                     !member.disabledAt &&
                     member.id !== currentUser?.id && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
+                      <button
+                        type="button"
                         onClick={() => void disableMember(member.id)}
+                        className="ml-1 rounded-md px-2 py-1 text-xs font-medium text-content-faint transition-colors hover:bg-danger/10 hover:text-danger"
                       >
                         {t("instancePermissions.disableMember", { defaultValue: "Disable" })}
-                      </Button>
+                      </button>
                     )}
                 </div>
               </div>

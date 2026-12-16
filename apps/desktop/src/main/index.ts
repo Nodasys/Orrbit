@@ -138,6 +138,10 @@ function applyWindowIcon(win: BrowserWindow, icon: Electron.NativeImage | undefi
 
 let mainWindow: BrowserWindow | null = null;
 
+/** Must match the renderer tab strip height (h-9). */
+const TITLE_BAR_HEIGHT = 36;
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
 function createWindow(icon: Electron.NativeImage | undefined): BrowserWindow {
   const win = new BrowserWindow({
     width: 1280,
@@ -149,7 +153,14 @@ function createWindow(icon: Electron.NativeImage | undefined): BrowserWindow {
     title: ORRBIT_PRODUCT_NAME,
     ...(icon && !icon.isEmpty() ? { icon } : {}),
     autoHideMenuBar: true,
-    titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
+    // The tab strip is the title bar: macOS keeps its inset traffic lights, Windows/Linux draw
+    // native caption buttons over the strip's right edge (the renderer reserves that space).
+    titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "hidden",
+    ...(process.platform === "darwin"
+      ? {}
+      : {
+          titleBarOverlay: { color: "#0f1218", symbolColor: "#9aa4b2", height: TITLE_BAR_HEIGHT },
+        }),
     webPreferences: {
       preload: join(__dirname, "../preload/index.cjs"),
       contextIsolation: true,
@@ -288,6 +299,16 @@ app.whenReady().then(async () => {
   ipcMain.handle(DESKTOP_INTEGRATION_CHANNELS.SET_STATE, (_event, value: unknown) =>
     desktopIntegration?.updateState(value),
   );
+  ipcMain.handle(DESKTOP_INTEGRATION_CHANNELS.TITLE_BAR, (_event, value: unknown) => {
+    const colors = value as { color?: unknown; symbolColor?: unknown } | null;
+    const color = typeof colors?.color === "string" ? colors.color : "";
+    const symbolColor = typeof colors?.symbolColor === "string" ? colors.symbolColor : "";
+    if (!HEX_COLOR.test(color) || !HEX_COLOR.test(symbolColor)) throw new Error("Invalid colors");
+    if (process.platform === "darwin" || !mainWindow || mainWindow.isDestroyed())
+      return { ok: false };
+    mainWindow.setTitleBarOverlay({ color, symbolColor, height: TITLE_BAR_HEIGHT });
+    return { ok: true };
+  });
   ipcMain.handle(DESKTOP_INTEGRATION_CHANNELS.ATTENTION, (_event, value: unknown) => {
     desktopIntegration?.requestAttention(value);
     return { ok: true };

@@ -1,5 +1,5 @@
 import { formatAuditEvent, humanizeAction } from "@orrbit/shared";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AppMetadata } from "../../../../../preload/bridge-types.js";
 import {
@@ -44,7 +44,7 @@ export function DataStorageSection() {
   return (
     <SettingsSection
       title={t("settings.nav.dataStorage", { defaultValue: "Data and storage" })}
-      description="Local download preferences. Data saver lives under Messages and media."
+      description={t("settings.text.localDownloadPreferencesDataSaverLives")}
       action={<SaveFeedback state={saveState} />}
     >
       <SectionNavLink
@@ -59,20 +59,20 @@ export function DataStorageSection() {
         {t("desktopSystems.status.unavailable")}
       </SettingsRow>
       <SectionNavLink
-        label="Data saver"
-        description="Canonical control is in Messages and media."
+        label={t("settings.text.dataSaver")}
+        description={t("settings.text.canonicalControlIsInMessagesAnd")}
         onClick={() => setSettingsSection("application.textMedia")}
       />
       <SectionNavLink
         label={t("settings.nav.backups", { defaultValue: "Backups" })}
-        description="Instance backups are managed during setup and updates."
+        description={t("settings.text.instanceBackupsAreManagedDuringSetup")}
         onClick={() => setSettingsSection("data.backups")}
       />
       {/* Keep unused storage.dataSaver from being a second source of truth */}
       {storage.dataSaver ? (
         <ToggleRow
-          label="Legacy storage data-saver flag"
-          description="Deprecated. Turn off; use Messages and media → Data saver."
+          label={t("settings.text.legacyStorageDataSaverFlag")}
+          description={t("settings.text.deprecatedTurnOffUseMessagesAnd")}
           checked={storage.dataSaver}
           onChange={(dataSaver) => void updatePreferenceSection("storage", { dataSaver })}
         />
@@ -92,7 +92,9 @@ export function BackupsSection() {
   const [busy, setBusy] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const load = async () => {
+  // Stable identity: the effect below depends on it, and a fresh function every render made the
+  // dashboard refetch in an endless loop.
+  const load = useCallback(async () => {
     const [nextOverview, nextBackups, nextReliability] = await Promise.all([
       api.getOperationsOverview(),
       api.listOperationsBackups(),
@@ -101,7 +103,7 @@ export function BackupsSection() {
     setOverview(nextOverview);
     setBackups(nextBackups.backups);
     setReliabilityRuns(nextReliability.runs);
-  };
+  }, []);
 
   useEffect(() => {
     void load().catch((error) =>
@@ -133,7 +135,7 @@ export function BackupsSection() {
   return (
     <SettingsSection
       title={t("settings.nav.backups", { defaultValue: "Backups" })}
-      description="Infrastructure operator dashboard. Workspace roles do not grant access."
+      description={t("settings.text.infrastructureOperatorDashboardWorkspaceRolesDo")}
       action={
         <Button size="sm" variant="subtle" onClick={() => void load()} disabled={Boolean(busy)}>
           Refresh
@@ -145,7 +147,10 @@ export function BackupsSection() {
           {feedback}
         </p>
       )}
-      <SettingsRow label="Overall system" description={`Backend ${overview?.version ?? "—"}`}>
+      <SettingsRow
+        label={t("settings.text.overallSystem")}
+        description={`Backend ${overview?.version ?? "—"}`}
+      >
         <span className="text-sm text-content">
           {overview && overview.database.ok && overview.storage.ok
             ? "Operational"
@@ -165,31 +170,31 @@ export function BackupsSection() {
         {state(overview?.redis.ok)}
       </SettingsRow>
       <SettingsRow
-        label="Storage"
+        label={t("settings.text.storage")}
         description={`${bytes(overview?.storage.freeBytes)} free of ${bytes(overview?.storage.totalBytes)}`}
       >
         {state(overview?.storage.ok)}
       </SettingsRow>
       <SettingsRow
-        label="Server resources"
+        label={t("settings.text.serverResources")}
         description={`${overview?.resources?.cpuCount ?? "—"} CPU · load ${overview?.resources?.loadAverage[0]?.toFixed(2) ?? "—"} · ${bytes(overview?.resources?.memoryFreeBytes)} memory free`}
       >
         {bytes(overview?.resources?.processMemoryBytes)} API RSS
       </SettingsRow>
       <SettingsRow
-        label="WebSockets and jobs"
+        label={t("settings.text.websocketsAndJobs")}
         description={`${overview?.websocket.activeConnections ?? 0} connections · ${overview?.jobs.queued ?? 0} queued · ${overview?.jobs.failed ?? 0} failed`}
       >
         {overview?.jobs.failed ? "Attention" : "Healthy"}
       </SettingsRow>
       <SettingsRow
-        label="Recovery objectives"
+        label={t("settings.text.recoveryObjectives")}
         description={`Configured: RPO ${overview?.backup.configuredRpoHours ?? "—"} h, RTO ${overview?.backup.configuredRtoMinutes ?? "—"} min. Measured restore: ${overview?.backup.measuredRestoreMinutes ?? "not tested"} min.`}
       >
         {overview?.backup.offHostConfigured ? "Off-host configured" : "Off-host required"}
       </SettingsRow>
       <SettingsRow
-        label="Latest valid backup"
+        label={t("settings.text.latestValidBackup")}
         description={
           latest
             ? `${new Date(latest.createdAt).toLocaleString()} · ${bytes(latest.archiveSizeBytes)} · ${latest.kind}`
@@ -199,7 +204,7 @@ export function BackupsSection() {
         {latest?.lastRestoreTest?.result === "passed" ? "Restore-tested" : "Verification required"}
       </SettingsRow>
       <SettingsRow
-        label="Current migration"
+        label={t("settings.text.currentMigration")}
         description={
           overview?.migration
             ? `${overview.migration.name} · ${new Date(overview.migration.appliedAt).toLocaleString()}`
@@ -209,16 +214,18 @@ export function BackupsSection() {
         {overview?.synchronization.unpublished ?? 0} sync events pending
       </SettingsRow>
       <div className="border-b border-border px-4 py-4">
-        <p className="mb-3 text-sm font-medium text-content">Operator reauthentication</p>
+        <p className="mb-3 text-sm font-medium text-content">
+          {t("settings.text.operatorReauthentication")}
+        </p>
         <div className="grid gap-2 sm:grid-cols-2">
           <input
             type="password"
             autoComplete="current-password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            placeholder="Password"
+            placeholder={t("settings.text.password")}
             className="h-10 rounded-md border border-border bg-bg px-3 text-sm text-content"
-            aria-label="Operator password"
+            aria-label={t("settings.text.operatorPassword")}
           />
           <input
             inputMode="numeric"
@@ -227,7 +234,7 @@ export function BackupsSection() {
             onChange={(event) => setCode(event.target.value)}
             placeholder="2FA code (when enabled)"
             className="h-10 rounded-md border border-border bg-bg px-3 text-sm text-content"
-            aria-label="Two-factor code"
+            aria-label={t("settings.text.twoFactorCode")}
           />
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -241,7 +248,7 @@ export function BackupsSection() {
               )
             }
           >
-            Create protected backup
+            {t("settings.text.createProtectedBackup")}
           </Button>
           <Button
             size="sm"
@@ -255,7 +262,7 @@ export function BackupsSection() {
               )
             }
           >
-            Verify latest
+            {t("settings.text.verifyLatest")}
           </Button>
           <Button
             size="sm"
@@ -269,7 +276,7 @@ export function BackupsSection() {
               )
             }
           >
-            Isolated restore test
+            {t("settings.text.isolatedRestoreTest")}
           </Button>
           <Button
             size="sm"
@@ -294,7 +301,7 @@ export function BackupsSection() {
         </div>
       </div>
       <div className="border-b border-border px-4 py-4">
-        <p className="mb-2 text-sm font-medium text-content">Current alerts</p>
+        <p className="mb-2 text-sm font-medium text-content">{t("settings.text.currentAlerts")}</p>
         {overview?.alerts.filter((alert) => alert.status === "active").length ? (
           overview.alerts
             .filter((alert) => alert.status === "active")
@@ -307,11 +314,13 @@ export function BackupsSection() {
               </div>
             ))
         ) : (
-          <p className="text-xs text-content-muted">No active alerts.</p>
+          <p className="text-xs text-content-muted">{t("settings.text.noActiveAlerts")}</p>
         )}
       </div>
       <div className="border-b border-border px-4 py-4">
-        <p className="mb-2 text-sm font-medium text-content">Reliability and release validation</p>
+        <p className="mb-2 text-sm font-medium text-content">
+          {t("settings.text.reliabilityAndReleaseValidation")}
+        </p>
         {reliabilityRuns.length ? (
           <div className="space-y-2">
             {reliabilityRuns.slice(0, 5).map((run) => {
@@ -357,7 +366,7 @@ export function BackupsSection() {
                             )
                         }
                       >
-                        Sanitized log
+                        {t("settings.text.sanitizedLog")}
                       </Button>
                     )}
                   </div>
@@ -367,7 +376,7 @@ export function BackupsSection() {
           </div>
         ) : (
           <p className="text-xs text-content-muted">
-            No persisted reliability run is available in this environment.
+            {t("settings.text.noPersistedReliabilityRunIsAvailable")}
           </p>
         )}
         {selectedLog && (
@@ -387,13 +396,13 @@ export function BackupsSection() {
         )}
       </div>
       <SettingsRow
-        label="Production restore"
-        description="Run the host restore command while application writers are stopped. The previous database and storage are retained as recovery copies."
+        label={t("settings.text.productionRestore")}
+        description={t("settings.text.runTheHostRestoreCommandWhile")}
       >
         CLI only
       </SettingsRow>
       <SettingsRow
-        label="Recent deployments"
+        label={t("settings.text.recentDeployments")}
         description={
           overview?.deployments
             .slice(0, 3)
@@ -404,13 +413,13 @@ export function BackupsSection() {
         {overview?.deployments.length ?? 0}
       </SettingsRow>
       <SettingsRow
-        label="Active incidents and sanitized errors"
+        label={t("settings.text.activeIncidentsAndSanitizedErrors")}
         description={`${overview?.incidents?.map((incident) => incident.title).join(" · ") || "No active incidents"} · ${overview?.recentErrors?.length ?? 0} recent server errors`}
       >
-        Aggregate only
+        {t("settings.text.aggregateOnly")}
       </SettingsRow>
       <SettingsRow
-        label="Backup history"
+        label={t("settings.text.backupHistory")}
         description={
           backups
             .slice(0, 5)
@@ -421,8 +430,8 @@ export function BackupsSection() {
         {backups.length}
       </SettingsRow>
       <SettingsRow
-        label="Private data"
-        description="Metrics and alerts contain aggregate operational data only; message contents and raw secrets are excluded."
+        label={t("settings.text.privateData")}
+        description={t("settings.text.metricsAndAlertsContainAggregateOperational")}
       >
         Sanitized
       </SettingsRow>
@@ -533,12 +542,12 @@ export function ExportDataSection() {
   }, [exportJobs, refreshExports]);
 
   const sections = [
-    { value: "account", label: "Account" },
-    { value: "profile", label: "Profile" },
-    { value: "messages", label: "Messages" },
-    { value: "files", label: "Files" },
-    { value: "workspaces", label: "Workspaces" },
-    { value: "loginHistory", label: "Login history" },
+    { value: "account", label: t("settings.text.account") },
+    { value: "profile", label: t("settings.text.profile") },
+    { value: "messages", label: t("settings.text.messages") },
+    { value: "files", label: t("settings.text.files") },
+    { value: "workspaces", label: t("settings.text.workspaces") },
+    { value: "loginHistory", label: t("settings.text.loginHistory") },
   ] as const;
 
   const localExportAvailable = capabilities?.available.localJsonExport ?? true;
@@ -546,7 +555,7 @@ export function ExportDataSection() {
   return (
     <SettingsSection
       title={t("settings.nav.exportData", { defaultValue: "Export data" })}
-      description="Download a copy of your Orrbit data."
+      description={t("settings.text.downloadACopyOfYourOrrbit")}
       action={<SaveFeedback state={saveState} />}
     >
       {!localExportAvailable && (
@@ -557,7 +566,7 @@ export function ExportDataSection() {
       )}
       <div className="border-b border-border px-4 py-3">
         <p className="mb-2 text-xs font-medium uppercase tracking-wide text-content-faint">
-          Sections to include
+          {t("settings.text.sectionsToInclude")}
         </p>
         <div className="flex flex-wrap gap-2">
           {sections.map((section) => (
@@ -593,7 +602,7 @@ export function ExportDataSection() {
             })
           }
         >
-          Request export
+          {t("settings.text.requestExport")}
         </Button>
         <Button
           size="sm"
@@ -626,11 +635,11 @@ export function ExportDataSection() {
             URL.revokeObjectURL(url);
           }}
         >
-          Export local drafts and queue
+          {t("settings.text.exportLocalDraftsAndQueue")}
         </Button>
       </div>
       {exportJobs.length === 0 ? (
-        <p className="px-4 py-4 text-sm text-content-muted">No export jobs yet.</p>
+        <p className="px-4 py-4 text-sm text-content-muted">{t("settings.text.noExportJobsYet")}</p>
       ) : (
         exportJobs.map((job) => (
           <SettingsRow
@@ -649,7 +658,10 @@ export function ExportDataSection() {
         ))
       )}
       {!isFeatureEnabled("advancedExport") && (
-        <ComingLaterRow label="Advanced export formats" reason={featureReason("advancedExport")} />
+        <ComingLaterRow
+          label={t("settings.text.advancedExportFormats")}
+          reason={featureReason("advancedExport")}
+        />
       )}
     </SettingsSection>
   );
@@ -662,9 +674,12 @@ export function HelpCenterSection() {
   return (
     <SettingsSection
       title={t("settings.nav.helpCenter", { defaultValue: "Help center" })}
-      description="Documentation and support resources."
+      description={t("settings.text.documentationAndSupportResources")}
     >
-      <SettingsRow label="Documentation" description="Guides and repository.">
+      <SettingsRow
+        label={t("settings.text.documentation")}
+        description={t("settings.text.guidesAndRepository")}
+      >
         <a
           href="https://github.com/nodasys/orrbit"
           className="text-sm text-brand hover:underline"
@@ -692,9 +707,16 @@ export function HelpCenterSection() {
 export { KeyboardShortcutsSection } from "./KeyboardShortcutsSection.js";
 
 export function FeatureRequestsSection() {
+  const { t } = useTranslation();
   return (
-    <SettingsSection title="Feature requests" description="Suggest improvements.">
-      <ComingLaterRow label="Submit a request" reason={featureReason("featureRequests")} />
+    <SettingsSection
+      title={t("settings.text.featureRequests")}
+      description={t("settings.text.suggestImprovements")}
+    >
+      <ComingLaterRow
+        label={t("settings.text.submitARequest")}
+        reason={featureReason("featureRequests")}
+      />
     </SettingsSection>
   );
 }
@@ -713,7 +735,7 @@ export function ReportProblemSection() {
   return (
     <SettingsSection
       title={t("settings.nav.reportProblem", { defaultValue: "Report a problem" })}
-      description="Copy a report to share with support. Ticket submission is not available yet."
+      description={t("settings.text.copyAReportToShareWith")}
     >
       <div className="flex flex-col gap-3 px-4 py-4">
         <label className="flex flex-col gap-1.5">
@@ -744,16 +766,18 @@ export function ReportProblemSection() {
             }}
             disabled={!details.trim()}
           >
-            Copy report
+            {t("settings.text.copyReport")}
           </Button>
           {sent && (
-            <span className="text-xs text-content-muted">Report copied to the clipboard.</span>
+            <span className="text-xs text-content-muted">
+              {t("settings.text.reportCopiedToTheClipboard")}
+            </span>
           )}
         </div>
       </div>
       <SectionNavLink
         label={t("settings.nav.diagnostics", { defaultValue: "Diagnostics" })}
-        description="Attach connection and version details from Diagnostics."
+        description={t("settings.text.attachConnectionAndVersionDetailsFrom")}
         onClick={() => setSettingsSection("management.diagnostics")}
       />
     </SettingsSection>
@@ -837,10 +861,10 @@ export function AboutSection() {
       </section>
 
       <SettingsSection
-        title="Technical information"
-        description="Safe details for support — no secrets."
+        title={t("settings.text.technicalInformation")}
+        description={t("settings.text.safeDetailsForSupportNoSecrets")}
       >
-        <SettingsRow label="Details">
+        <SettingsRow label={t("settings.text.details")}>
           <Button size="sm" variant="ghost" onClick={() => setTechOpen((open) => !open)}>
             {techOpen ? "Hide" : "Show"}
           </Button>
@@ -851,11 +875,11 @@ export function AboutSection() {
               {metadata.electronVersion}
             </SettingsRow>
             {activeConnection && (
-              <SettingsRow label="Instance">
+              <SettingsRow label={t("settings.text.instance")}>
                 {activeConnection.instanceName ?? "Orrbit"}
               </SettingsRow>
             )}
-            <SettingsRow label="Copy technical information">
+            <SettingsRow label={t("settings.text.copyTechnicalInformation")}>
               <Button
                 size="sm"
                 variant="subtle"
@@ -898,6 +922,7 @@ function LegalPageShell({
 }
 
 export function PrivacyPolicySection() {
+  const { t } = useTranslation();
   const activeConnection = useStartupStore((s) => s.activeConnection);
   const mode = detectHostingMode({
     isLocal: activeConnection?.isLocal,
@@ -906,8 +931,8 @@ export function PrivacyPolicySection() {
 
   return (
     <LegalPageShell
-      title="Privacy policy"
-      description="How responsibilities are shared for personal and instance data."
+      title={t("settings.text.privacyPolicy")}
+      description={t("settings.text.howResponsibilitiesAreSharedForPersonal")}
     >
       <p>
         <strong className="text-content">Orrbit software publisher</strong> provides the
@@ -936,10 +961,11 @@ export function PrivacyPolicySection() {
 }
 
 export function TermsOfServiceSection() {
+  const { t } = useTranslation();
   return (
     <LegalPageShell
-      title="Terms of service"
-      description="Software use, hosted service, and instance rules."
+      title={t("settings.text.termsOfService")}
+      description={t("settings.text.softwareUseHostedServiceAndInstance")}
     >
       <p>
         Use of the Orrbit software is governed by the software license and any publisher terms once
@@ -960,6 +986,7 @@ export function TermsOfServiceSection() {
 }
 
 export function OpenSourceLicensesSection() {
+  const { t } = useTranslation();
   const deps = useMemo(
     () => [
       { name: "Electron", license: "MIT" },
@@ -974,8 +1001,8 @@ export function OpenSourceLicensesSection() {
 
   return (
     <LegalPageShell
-      title="Open-source licenses"
-      description="Selected bundled dependencies. Full lockfile attribution ships with releases."
+      title={t("settings.text.openSourceLicenses")}
+      description={t("settings.text.selectedBundledDependenciesFullLockfileAttribution")}
     >
       <ul className="space-y-2">
         {deps.map((dep) => (
@@ -996,8 +1023,12 @@ export function OpenSourceLicensesSection() {
 }
 
 export function ThirdPartyNoticesSection() {
+  const { t } = useTranslation();
   return (
-    <LegalPageShell title="Third-party notices" description="Bundled assets, fonts, and services.">
+    <LegalPageShell
+      title={t("settings.text.thirdPartyNotices")}
+      description={t("settings.text.bundledAssetsFontsAndServices")}
+    >
       <p>UI fonts and icon assets are used under their respective licenses.</p>
       <p>Emoji data may include third-party emoji datasets where bundled.</p>
       <p className="text-xs text-content-faint">
@@ -1008,6 +1039,7 @@ export function ThirdPartyNoticesSection() {
 }
 
 export function LegalInformationSection() {
+  const { t } = useTranslation();
   const activeConnection = useStartupStore((s) => s.activeConnection);
   const mode = detectHostingMode({
     isLocal: activeConnection?.isLocal,
@@ -1016,8 +1048,8 @@ export function LegalInformationSection() {
 
   return (
     <LegalPageShell
-      title="Legal information"
-      description="Publisher placeholders and hosting responsibility."
+      title={t("settings.text.legalInformation")}
+      description={t("settings.text.publisherPlaceholdersAndHostingResponsibility")}
     >
       <p>
         <strong className="text-content">Publisher:</strong> {PUBLISHER_PLACEHOLDERS.name}
@@ -1046,9 +1078,16 @@ export function LegalInformationSection() {
 }
 
 export function ConnectionsSection() {
+  const { t } = useTranslation();
   return (
-    <SettingsSection title="Connections" description="Third-party apps linked to your account.">
-      <ComingLaterRow label="Connected apps" reason={featureReason("connectedApps")} />
+    <SettingsSection
+      title={t("settings.text.connections")}
+      description={t("settings.text.thirdPartyAppsLinkedToYour")}
+    >
+      <ComingLaterRow
+        label={t("settings.text.connectedApps")}
+        reason={featureReason("connectedApps")}
+      />
     </SettingsSection>
   );
 }

@@ -15,8 +15,8 @@ interface UiState {
   settingsSection: SettingsSectionId;
   settingsMobilePane: "nav" | "content";
   activeSelection: ActiveSelection | null;
-  isListOpen: boolean;
   isFilterPanelOpen: boolean;
+  workspaceSearchOpen: boolean;
   isRightPanelOpen: boolean;
   rightPanelView: RightPanelView;
   operationsDeskCollapsed: boolean;
@@ -36,7 +36,9 @@ interface UiState {
   selectConversation: (id: string) => void;
   selectDm: (id?: string | null) => void;
   clearSelection: () => void;
-  setListOpen: (open: boolean) => void;
+  /** Leave any open channel and show the workspace conversation inbox. */
+  showInbox: () => void;
+  setWorkspaceSearchOpen: (open: boolean) => void;
   setFilterPanelOpen: (open: boolean) => void;
   setRightPanelOpen: (open: boolean) => void;
   setRightPanelView: (view: RightPanelView) => void;
@@ -58,9 +60,9 @@ const initialState = {
   settingsSection: "account.myAccount",
   settingsMobilePane: "nav" as "nav" | "content",
   activeSelection: null as ActiveSelection | null,
-  isListOpen: true,
+  workspaceSearchOpen: false,
   isFilterPanelOpen: false,
-  isRightPanelOpen: false,
+  isRightPanelOpen: true,
   rightPanelView: "details" as RightPanelView,
   operationsDeskCollapsed: false,
   conversationsPanelCollapsed: false,
@@ -141,8 +143,17 @@ export const useUiStore = create<UiState>((set, get) => ({
     set({ activeSelection: null });
   },
 
-  setListOpen(isListOpen) {
-    set({ isListOpen });
+  showInbox() {
+    const selection = get().activeSelection;
+    set({
+      activeView: "workspace",
+      activeSelection: selection?.kind === "conversation" ? selection : null,
+      conversationsPanelCollapsed: false,
+    });
+  },
+
+  setWorkspaceSearchOpen(workspaceSearchOpen) {
+    set({ workspaceSearchOpen });
   },
 
   setFilterPanelOpen(isFilterPanelOpen) {

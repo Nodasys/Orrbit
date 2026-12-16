@@ -1,5 +1,5 @@
 import type { CompactProfileDTO, ProfileAvailableAction } from "@orrbit/shared";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../../lib/api.js";
 import { copyToClipboard } from "../../lib/clipboard.js";
@@ -14,6 +14,37 @@ import { profileDisplayName, profileHasMessaging } from "./profile-display.js";
 
 function hasAction(profile: CompactProfileDTO, action: ProfileAvailableAction): boolean {
   return profile.availableActions.includes(action);
+}
+
+export function ProfileBadges({ profile }: { profile: CompactProfileDTO }) {
+  const { t } = useTranslation();
+  if (profile.badges.length === 0 && profile.roles.length === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-1">
+      {profile.badges.map((badge) => (
+        <span
+          key={badge.id}
+          className="rounded-full bg-brand/15 px-2 py-0.5 text-[11px] font-medium text-brand"
+        >
+          {t(badge.labelKey, { defaultValue: badge.id })}
+        </span>
+      ))}
+      {profile.roles.map((role) => (
+        <span
+          key={role.id}
+          title={role.description ?? undefined}
+          className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-bg-raised px-2 py-0.5 text-[11px] font-medium capitalize text-content-muted"
+        >
+          <span
+            aria-hidden
+            className="h-2 w-2 rounded-full bg-content-faint"
+            style={role.color ? { backgroundColor: role.color } : undefined}
+          />
+          {role.name}
+        </span>
+      ))}
+    </div>
+  );
 }
 
 function ToolbarButton({
@@ -37,15 +68,42 @@ function ToolbarButton({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition-colors",
+        "flex h-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg text-[13px] font-semibold transition-colors",
         "disabled:cursor-not-allowed disabled:opacity-50",
+        "focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/60",
         primary
-          ? "bg-brand text-white hover:bg-brand/90"
-          : "bg-bg-raised text-content hover:bg-bg-hover",
+          ? "min-w-0 flex-1 bg-brand px-3 text-white hover:bg-brand/90"
+          : "w-9 border border-border-subtle bg-bg-raised text-content-muted hover:bg-bg-hover hover:text-content",
       )}
     >
-      <Icon name={icon} size={15} />
-      <span className="hidden min-[360px]:inline">{label}</span>
+      <Icon name={icon} size={16} />
+      {primary && <span className="truncate">{label}</span>}
+    </button>
+  );
+}
+
+function SecondaryButton({
+  children,
+  onClick,
+  accent,
+}: {
+  children: ReactNode;
+  onClick: () => void;
+  accent?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex h-8 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-medium transition-colors",
+        "focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/60",
+        accent
+          ? "bg-brand/15 text-brand hover:bg-brand/25"
+          : "border border-border-subtle text-content-muted hover:bg-bg-hover hover:text-content",
+      )}
+    >
+      {children}
     </button>
   );
 }
@@ -86,13 +144,70 @@ export function ProfilePrimaryActions({
     }
   };
 
+  const secondary: ReactNode[] = [];
+  if (hasAction(profile, "ADD_CONTACT")) {
+    secondary.push(
+      <SecondaryButton
+        key="add"
+        onClick={() =>
+          void run(async () => {
+            await api.sendDmContactRequest(profile.id);
+          })
+        }
+      >
+        <Icon name="userPlus" size={14} />
+        {t("profile.addContact")}
+      </SecondaryButton>,
+    );
+  }
+  if (hasAction(profile, "ACCEPT_CONTACT")) {
+    secondary.push(
+      <SecondaryButton
+        key="accept"
+        accent
+        onClick={() =>
+          void run(async () => {
+            const list = await api.listDmContacts();
+            const incoming = list.incoming.find((c) => c.user.id === profile.id);
+            if (incoming) await api.acceptDmContact(incoming.id);
+          })
+        }
+      >
+        <Icon name="check" size={14} />
+        {t("profile.acceptContact")}
+      </SecondaryButton>,
+    );
+  }
+  if (hasAction(profile, "UNBLOCK")) {
+    secondary.push(
+      <SecondaryButton
+        key="unblock"
+        onClick={() =>
+          void run(async () => {
+            await api.unblockDmUser(profile.id);
+          })
+        }
+      >
+        {t("profile.unblock")}
+      </SecondaryButton>,
+    );
+  }
+  if (compact && hasAction(profile, "VIEW_FULL_PROFILE")) {
+    secondary.push(
+      <SecondaryButton key="full" onClick={() => openFull(profile.id)}>
+        <Icon name="user" size={14} />
+        {t("profile.viewFull")}
+      </SecondaryButton>,
+    );
+  }
+
   return (
-    <div className="space-y-2">
+    <div className="space-y-1.5">
       {hasAction(profile, "EDIT_PROFILE") && (
         <Button
           variant="primary"
           size="sm"
-          className="w-full justify-center"
+          className="h-9 w-full justify-center"
           onClick={() => {
             closeProfile();
             useUiStore.getState().openSettings("account.profile");
@@ -135,62 +250,7 @@ export function ProfilePrimaryActions({
         </div>
       )}
 
-      <div className={cn("flex flex-wrap gap-1.5", compact ? "items-center" : "")}>
-        {hasAction(profile, "ADD_CONTACT") && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-8 text-xs"
-            onClick={() =>
-              void run(async () => {
-                await api.sendDmContactRequest(profile.id);
-              })
-            }
-          >
-            {t("profile.addContact")}
-          </Button>
-        )}
-        {hasAction(profile, "ACCEPT_CONTACT") && (
-          <Button
-            variant="primary"
-            size="sm"
-            className="h-8 text-xs"
-            onClick={() =>
-              void run(async () => {
-                const list = await api.listDmContacts();
-                const incoming = list.incoming.find((c) => c.user.id === profile.id);
-                if (incoming) await api.acceptDmContact(incoming.id);
-              })
-            }
-          >
-            {t("profile.acceptContact")}
-          </Button>
-        )}
-        {hasAction(profile, "UNBLOCK") && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-8 text-xs"
-            onClick={() =>
-              void run(async () => {
-                await api.unblockDmUser(profile.id);
-              })
-            }
-          >
-            {t("profile.unblock")}
-          </Button>
-        )}
-        {hasAction(profile, "VIEW_FULL_PROFILE") && compact && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-8 text-xs"
-            onClick={() => openFull(profile.id)}
-          >
-            {t("profile.viewFull")}
-          </Button>
-        )}
-      </div>
+      {secondary.length > 0 && <div className="flex gap-1.5">{secondary}</div>}
 
       {profile.messagingUnavailableReason && !canMessage && !profile.isSelf && (
         <p className="px-0.5 text-[11px] text-content-faint">
@@ -328,107 +388,133 @@ export function ProfileMoreMenu({ profile }: { profile: CompactProfileDTO }) {
 
   if (items.length === 0 && !nickOpen && !noteOpen) return null;
 
+  const dangerStart = items.findIndex((item) => item.danger);
+
   return (
     <div className="relative shrink-0">
-      <Button
-        variant="ghost"
-        size="sm"
-        className="h-8 justify-start px-2 text-xs"
+      <button
+        type="button"
+        className={cn(
+          "flex h-8 w-8 items-center justify-center rounded-lg border border-border-subtle bg-bg-panel text-content-muted transition-colors",
+          "hover:bg-bg-hover hover:text-content focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/60",
+          open && "bg-bg-hover text-content",
+        )}
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-haspopup="menu"
+        aria-label={t("profile.more")}
+        title={t("profile.more")}
       >
-        {t("profile.more")}
-        {copied && <span className="ml-2 text-[10px] text-success">{t("common.copied")}</span>}
-      </Button>
+        <Icon name="more" size={16} />
+      </button>
+      {copied && (
+        <span className="pointer-events-none absolute right-0 top-full z-50 mt-1 whitespace-nowrap rounded-md bg-bg-raised px-2 py-1 text-[11px] font-medium text-success shadow-lg">
+          {t("common.copied")}
+        </span>
+      )}
       {open && items.length > 0 && (
         <div
-          className="absolute right-0 top-full z-50 mt-1 w-max min-w-[14rem] rounded-md border border-border bg-bg-panel py-1 shadow-lg"
+          className="absolute right-0 top-full z-50 mt-1 w-max min-w-[13rem] rounded-xl border border-border-subtle bg-bg-panel p-1 shadow-[0_12px_32px_rgba(0,0,0,0.35)]"
           role="menu"
         >
-          {items.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="menuitem"
-              className={cn(
-                "block w-full whitespace-nowrap px-3 py-1.5 text-left text-xs hover:bg-bg-hover",
-                item.danger ? "text-danger" : "text-content",
+          {items.map((item, index) => (
+            <div key={item.id}>
+              {index === dangerStart && index > 0 && (
+                <div aria-hidden className="mx-1 my-1 h-px bg-border-subtle" />
               )}
-              onClick={() => {
-                setOpen(false);
-                item.onClick();
-              }}
-            >
-              {item.label}
-            </button>
+              <button
+                type="button"
+                role="menuitem"
+                className={cn(
+                  "block w-full whitespace-nowrap rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors",
+                  item.danger ? "text-danger hover:bg-danger/10" : "text-content hover:bg-bg-hover",
+                )}
+                onClick={() => {
+                  setOpen(false);
+                  item.onClick();
+                }}
+              >
+                {item.label}
+              </button>
+            </div>
           ))}
         </div>
       )}
 
       {nickOpen && (
-        <div className="mt-2 rounded-md border border-border bg-bg-raised p-2">
-          <label className="text-[10px] uppercase text-content-faint">
-            {t("profile.personalNickname")}
-          </label>
+        <InlineEditor
+          label={t("profile.personalNickname")}
+          onCancel={() => setNickOpen(false)}
+          onSave={async () => {
+            if (nickname.trim()) await api.setUserNickname(profile.id, nickname.trim());
+            else await api.clearUserNickname(profile.id);
+            setNickOpen(false);
+            await refresh();
+          }}
+        >
           <input
             value={nickname}
             onChange={(e) => setNickname(e.target.value)}
-            className="mt-1 w-full rounded border border-border bg-bg px-2 py-1 text-xs text-content"
+            className={EDITOR_FIELD}
             maxLength={64}
+            autoFocus
           />
-          <div className="mt-2 flex gap-1">
-            <Button
-              size="sm"
-              onClick={() =>
-                void (async () => {
-                  if (nickname.trim()) await api.setUserNickname(profile.id, nickname.trim());
-                  else await api.clearUserNickname(profile.id);
-                  setNickOpen(false);
-                  await refresh();
-                })()
-              }
-            >
-              {t("common.save")}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setNickOpen(false)}>
-              {t("common.cancel")}
-            </Button>
-          </div>
-        </div>
+        </InlineEditor>
       )}
 
       {noteOpen && (
-        <div className="mt-2 rounded-md border border-border bg-bg-raised p-2">
-          <label className="text-[10px] uppercase text-content-faint">
-            {t("profile.privateNote")}
-          </label>
+        <InlineEditor
+          label={t("profile.privateNote")}
+          onCancel={() => setNoteOpen(false)}
+          onSave={async () => {
+            if (note.trim()) await api.setUserPrivateNote(profile.id, note.trim());
+            setNoteOpen(false);
+            await refresh();
+          }}
+        >
           <textarea
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            className="mt-1 w-full rounded border border-border bg-bg px-2 py-1 text-xs text-content"
+            className={cn(EDITOR_FIELD, "resize-none")}
             rows={3}
             maxLength={1000}
+            autoFocus
           />
-          <div className="mt-2 flex gap-1">
-            <Button
-              size="sm"
-              onClick={() =>
-                void (async () => {
-                  if (note.trim()) await api.setUserPrivateNote(profile.id, note.trim());
-                  setNoteOpen(false);
-                  await refresh();
-                })()
-              }
-            >
-              {t("common.save")}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setNoteOpen(false)}>
-              {t("common.cancel")}
-            </Button>
-          </div>
-        </div>
+        </InlineEditor>
       )}
+    </div>
+  );
+}
+
+const EDITOR_FIELD =
+  "mt-1.5 w-full rounded-lg border border-border-subtle bg-bg px-2.5 py-1.5 text-[13px] text-content focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand";
+
+function InlineEditor({
+  label,
+  children,
+  onSave,
+  onCancel,
+}: {
+  label: string;
+  children: ReactNode;
+  onSave: () => Promise<void>;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="absolute right-0 top-full z-50 mt-1 w-72 rounded-xl border border-border-subtle bg-bg-panel p-3 shadow-[0_12px_32px_rgba(0,0,0,0.35)]">
+      <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-content-faint">
+        {label}
+      </span>
+      {children}
+      <div className="mt-2.5 flex justify-end gap-1.5">
+        <Button size="sm" variant="ghost" onClick={onCancel}>
+          {t("common.cancel")}
+        </Button>
+        <Button size="sm" onClick={() => void onSave()}>
+          {t("common.save")}
+        </Button>
+      </div>
     </div>
   );
 }

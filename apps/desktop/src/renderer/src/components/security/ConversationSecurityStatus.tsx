@@ -3,6 +3,7 @@ import {
   conversationSecurityStatus,
   SECURITY_LABELS,
 } from "@orrbit/shared";
+import { Icon } from "../ui/Icons.js";
 
 export function ConversationSecurityStatus({
   mode,
@@ -25,14 +26,15 @@ export function ConversationSecurityStatus({
     );
   }
   return (
-    <details className="app-no-drag relative text-[10px] text-content-faint">
+    <details className="app-no-drag relative text-[11px] text-content-faint">
       <summary
-        className="cursor-pointer list-none rounded px-1.5 py-0.5 hover:bg-bg-hover"
+        className="inline-flex cursor-pointer list-none items-center gap-1 rounded-full border border-border-subtle px-2 py-0.5 transition-colors hover:border-border hover:text-content-muted"
         aria-label={`${status.label}. Show security explanation`}
       >
+        <Icon name="lock" size={11} />
         {compact && mode === "SERVER_ENCRYPTED" ? "Server-readable" : status.label}
       </summary>
-      <div className="absolute right-0 z-40 mt-1 w-72 rounded-md border border-border bg-bg-raised p-3 text-left shadow-lg">
+      <div className="absolute right-0 z-40 mt-1.5 w-72 animate-pop-in rounded-xl border border-border bg-bg-panel p-3 text-left shadow-theme">
         <p className="font-medium text-content">{status.label}</p>
         <p className="mt-1 leading-4 text-content-muted">{status.detail}</p>
         {mode === "SERVER_ENCRYPTED" && (

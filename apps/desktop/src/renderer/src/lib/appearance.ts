@@ -86,6 +86,26 @@ function applyTokens(tokens: ThemeTokens): void {
   root.dataset.scheme = tokens.scheme;
   root.classList.toggle("dark", tokens.scheme === "dark");
   root.dataset.theme = tokens.scheme;
+  syncTitleBar(tokens);
+}
+
+function rgbToHex(triplet: string): string {
+  return `#${triplet
+    .split(" ")
+    .map((part) => Number(part).toString(16).padStart(2, "0"))
+    .join("")}`;
+}
+
+let lastTitleBar = "";
+
+/** Native caption buttons sit on the tab strip: paint them with the strip's colors. */
+function syncTitleBar(tokens: ThemeTokens): void {
+  const colors = { color: rgbToHex(tokens.bgSidebar), symbolColor: rgbToHex(tokens.contentMuted) };
+  const key = `${colors.color}${colors.symbolColor}`;
+  if (key === lastTitleBar) return;
+  lastTitleBar = key;
+  // Optional: an older preload (main not restarted) has no title bar bridge.
+  void window.orrbit?.desktop?.setTitleBarColors?.(colors).catch(() => undefined);
 }
 
 function withAccent(tokens: ThemeTokens, accentHex: string): ThemeTokens {

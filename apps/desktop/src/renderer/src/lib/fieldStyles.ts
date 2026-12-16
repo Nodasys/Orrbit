@@ -24,20 +24,27 @@ export const selectFieldClass = cn(
 
 export const fieldErrorClass = "border-danger focus:ring-danger";
 
+/** Card that holds the composer: context banners, the input, then a toolbar row. */
 export const composerShellClass = cn(
-  "orrbit-composer-shell flex min-h-[2.75rem] items-center gap-2 rounded-lg border border-border bg-bg-raised px-3.5",
-  "transition-[border-color] focus-within:border-brand",
+  "orrbit-composer-shell relative flex flex-col rounded-2xl border border-border bg-bg-raised",
+  "shadow-[0_12px_32px_-20px_rgb(var(--color-shadow)/0.9)]",
+  "transition-[border-color,box-shadow] duration-200 ease-out",
+  "focus-within:border-brand/45 focus-within:shadow-[0_0_0_3px_rgb(var(--color-brand)/0.12),0_12px_32px_-20px_rgb(var(--color-shadow)/0.9)]",
 );
 
+/** Grows with its content up to a cap, then scrolls. */
 export const composerInputClass = cn(
-  "orrbit-composer-input min-h-[1.375rem] w-full flex-1 resize-none appearance-none border-0 bg-transparent py-2",
-  "text-sm leading-5 text-content placeholder:text-content-faint",
+  "orrbit-composer-input block max-h-[40vh] min-h-[1.5rem] w-full resize-none appearance-none border-0 bg-transparent",
+  "[field-sizing:content] overflow-y-auto",
+  "text-[14.5px] leading-6 text-content placeholder:text-content-faint",
   "shadow-none outline-none ring-0",
   "focus:border-0 focus:outline-none focus:ring-0 focus-visible:outline-none",
 );
 
 export const composerSendButtonClass = cn(
-  "composer-send-btn shrink-0 self-center rounded-md bg-brand px-3 py-1.5 text-sm font-medium leading-none text-brand-fg",
-  "transition-colors hover:bg-brand-hover disabled:opacity-40",
+  "composer-send-btn inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-xl text-sm font-medium",
+  "transition-[background-color,color,transform,box-shadow] duration-200 ease-out active:scale-95",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg-raised",
+  "enabled:bg-brand enabled:text-brand-fg enabled:shadow-[0_4px_14px_-4px_rgb(var(--color-brand)/0.6)] enabled:hover:bg-brand-hover",
+  "disabled:bg-bg-hover disabled:text-content-faint",
 );

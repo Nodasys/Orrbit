@@ -1,10 +1,10 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DeepLinkPayload } from "../../preload/bridge-types.js";
 import { CommandHost } from "./commands/CommandHost.js";
 import { ErrorBoundary } from "./components/ErrorBoundary.js";
 import { TabBar } from "./components/layout/TabBar.js";
-import { CenteredSpinner, Spinner } from "./components/ui/Spinner.js";
+import { Spinner } from "./components/ui/Spinner.js";
 import { DesktopUpdateHost } from "./components/updates/DesktopUpdateHost.js";
 import { useDesktopIntegration } from "./hooks/useDesktopIntegration.js";
 import { flushPendingActivation, handleActivation } from "./lib/activation-router.js";
@@ -12,6 +12,8 @@ import { connectionManager } from "./lib/connection-manager.js";
 import { hydrateFeatureFlags, subscribeFeatureFlags } from "./lib/feature-flags.js";
 import { offlineAccountId } from "./lib/offline-account.js";
 import { outbox } from "./lib/outbox.js";
+import type { StartupStage } from "./lib/startup-control.js";
+import type { StartupRoute } from "./lib/startup-routing.js";
 import { syncManager } from "./lib/sync-manager.js";
 import { startAppActivityBridge } from "./store/app-activity.js";
 import { useAuthStore } from "./store/auth.js";
@@ -37,10 +39,6 @@ import { UnconfiguredInstanceView } from "./views/startup/UnconfiguredInstanceVi
 import { WaitingForInstanceView } from "./views/startup/WaitingForInstanceView.js";
 import { WelcomeView } from "./views/startup/WelcomeView.js";
 
-const SettingsPage = lazy(() =>
-  import("./views/SettingsPage.js").then((m) => ({ default: m.SettingsPage })),
-);
-
 export function App() {
   useDesktopIntegration();
   const status = useAuthStore((s) => s.status);
@@ -51,7 +49,6 @@ export function App() {
   const hydrateMachine = useSettingsStore((s) => s.hydrateMachine);
   const hydrateAccount = useSettingsStore((s) => s.hydrateAccount);
   const resetAccount = useSettingsStore((s) => s.resetAccount);
-  const { t } = useTranslation();
   const { route, stage, initialize, completeSetup } = useStartupStore();
   const activeView = useUiStore((s) => s.activeView);
   const activeSelection = useUiStore((s) => s.activeSelection);
@@ -153,7 +150,40 @@ export function App() {
     }
   }, [status, resetChat, resetConversations, resetUi, resetAccount]);
 
-  if (!bootstrapped || route === "loading") {
+  if (bootstrapped && route === "app" && status === "authenticated") {
+    return <AuthenticatedApp />;
+  }
+
+  return (
+    <>
+      {/* The window has no native title bar: keep it draggable before the tab strip exists. */}
+      <div aria-hidden className="app-drag fixed inset-x-0 top-0 z-[200] h-9" />
+      <UnauthenticatedRoute
+        ready={bootstrapped && route !== "loading"}
+        route={route}
+        stage={stage}
+        showStartupDetail={showStartupDetail}
+        completeSetup={completeSetup}
+      />
+    </>
+  );
+}
+
+function UnauthenticatedRoute({
+  ready,
+  route,
+  stage,
+  showStartupDetail,
+  completeSetup,
+}: {
+  ready: boolean;
+  route: StartupRoute;
+  stage: StartupStage;
+  showStartupDetail: boolean;
+  completeSetup: () => Promise<void>;
+}) {
+  const { t } = useTranslation();
+  if (!ready) {
     return (
       <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-bg text-content-muted">
         <Spinner />
@@ -165,10 +195,6 @@ export function App() {
         )}
       </div>
     );
-  }
-
-  if (route === "app" && status === "authenticated") {
-    return <AuthenticatedApp />;
   }
 
   if (route === "setup") {
@@ -204,7 +230,6 @@ export function App() {
 }
 
 function AuthenticatedApp() {
-  const activeView = useUiStore((s) => s.activeView);
   const activeTabId = useTabsStore((s) => s.activeId);
   const compatibility = useStartupStore((s) => s.bootstrap?.compatibility ?? null);
   const { t } = useTranslation();
@@ -242,13 +267,7 @@ function AuthenticatedApp() {
             aria-labelledby={`orrbit-tab-${activeTabId}`}
             className="min-h-0 min-w-0 flex-1"
           >
-            {activeView === "settings" ? (
-              <Suspense fallback={<CenteredSpinner label={t("common.starting")} />}>
-                <SettingsPage />
-              </Suspense>
-            ) : (
-              <AppShell />
-            )}
+            <AppShell />
           </div>
         </div>
       </DesktopUpdateHost>

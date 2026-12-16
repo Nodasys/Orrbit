@@ -20,6 +20,8 @@ export interface UserStatusMenuProps {
   className?: string;
   /** Hide the border-t chrome used in the sidebar footer. */
   bare?: boolean;
+  /** "avatar" renders only the avatar (app rail); name and status move into the menu. */
+  variant?: "full" | "avatar";
 }
 
 export function UserStatusMenu({
@@ -27,6 +29,7 @@ export function UserStatusMenu({
   align = "start",
   className,
   bare = false,
+  variant = "full",
 }: UserStatusMenuProps) {
   const { t } = useTranslation();
   const user = useAuthStore((s) => s.user);
@@ -62,41 +65,65 @@ export function UserStatusMenu({
   const statusLabel =
     manualStatus === "invisible" ? t("presence.invisible") : t(presenceLabelKey(displayStatus));
 
+  const avatarOnly = variant === "avatar";
+
   return (
     <div
       className={className ?? (bare ? "" : "relative border-t border-border bg-bg-panel px-2 py-2")}
     >
-      <button
-        ref={triggerRef}
-        type="button"
-        onClick={() => setMenuOpen(!menuOpen)}
-        onContextMenu={(event) => openContextMenu(event, buildPersonalContextMenu())}
-        className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-bg-hover"
-        aria-haspopup="menu"
-        aria-expanded={menuOpen}
-        aria-label={t("userMenu.open", { defaultValue: "Account menu" })}
-      >
-        <Avatar
-          name={displayName}
-          avatarUrl={user.avatarUrl}
-          size={32}
-          status={loading ? undefined : displayStatus}
-        />
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium text-content">{displayName}</div>
-          <div className="flex items-center gap-1.5 truncate text-xs text-content-faint">
-            {!loading && (
-              <PresenceDot
-                status={displayStatus}
-                size={7}
-                borderClassName="border-bg-panel"
-                title={statusLabel}
-              />
-            )}
-            <span>{loading ? "…" : statusLabel}</span>
+      {avatarOnly ? (
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={() => setMenuOpen(!menuOpen)}
+          onContextMenu={(event) => openContextMenu(event, buildPersonalContextMenu())}
+          className="app-no-drag flex h-10 w-10 items-center justify-center rounded-full outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-brand/60"
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          aria-label={t("userMenu.open", { defaultValue: "Account menu" })}
+          title={`${displayName} · ${statusLabel}`}
+        >
+          <Avatar
+            name={displayName}
+            avatarUrl={user.avatarUrl}
+            size={34}
+            status={loading ? undefined : displayStatus}
+            className="[&_span]:border-bg-sidebar"
+          />
+        </button>
+      ) : (
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={() => setMenuOpen(!menuOpen)}
+          onContextMenu={(event) => openContextMenu(event, buildPersonalContextMenu())}
+          className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-bg-hover"
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          aria-label={t("userMenu.open", { defaultValue: "Account menu" })}
+        >
+          <Avatar
+            name={displayName}
+            avatarUrl={user.avatarUrl}
+            size={32}
+            status={loading ? undefined : displayStatus}
+          />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-medium text-content">{displayName}</div>
+            <div className="flex items-center gap-1.5 truncate text-xs text-content-faint">
+              {!loading && (
+                <PresenceDot
+                  status={displayStatus}
+                  size={7}
+                  borderClassName="border-bg-panel"
+                  title={statusLabel}
+                />
+              )}
+              <span>{loading ? "…" : statusLabel}</span>
+            </div>
           </div>
-        </div>
-      </button>
+        </button>
+      )}
 
       <AnchoredPopover
         open={menuOpen}
@@ -107,6 +134,15 @@ export function UserStatusMenu({
         className="min-w-[220px] p-1"
         aria-label={t("userMenu.open", { defaultValue: "Account menu" })}
       >
+        {avatarOnly && (
+          <div className="mb-1 flex items-center gap-2.5 border-b border-border px-2 pb-2.5 pt-1.5">
+            <Avatar name={displayName} avatarUrl={user.avatarUrl} size={36} />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-content">{displayName}</p>
+              <p className="truncate text-xs text-content-faint">@{user.username}</p>
+            </div>
+          </div>
+        )}
         <button
           type="button"
           onClick={() => setStatusMenuOpen((open) => !open)}

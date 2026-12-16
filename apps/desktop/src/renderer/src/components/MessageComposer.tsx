@@ -7,14 +7,14 @@ import type {
 } from "@orrbit/shared";
 import { isBlankMessageContent, LIMITS } from "@orrbit/shared";
 import { useEffect, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import type { OfflineAttachmentPlaceholder } from "../../../preload/bridge-types.js";
 import { useComposerAttachments } from "../hooks/useComposerAttachments.js";
 import { api } from "../lib/api.js";
 import { filesFromClipboard, shouldHandlePasteAsFiles } from "../lib/clipboard-files.js";
 import { cn } from "../lib/cn.js";
 import { canSendMessages } from "../lib/connection-send-policy.js";
-import { composerSendButtonClass, composerShellClass } from "../lib/fieldStyles.js";
+import { composerShellClass } from "../lib/fieldStyles.js";
 import { filesFromDataTransfer, isFileDrag } from "../lib/file-drag.js";
 import { offlineAccountId } from "../lib/offline-account.js";
 import { outbox } from "../lib/outbox.js";
@@ -25,10 +25,22 @@ import { useConnectionStore } from "../store/connection.js";
 import { useMessageUiStore } from "../store/messageUi.js";
 import { useThreadStore } from "../store/thread.js";
 import { ComposerAttachmentTray } from "./composer/ComposerAttachmentTray.js";
-import { ComposerMoreItem, ComposerMoreMenu } from "./composer/ComposerMoreMenu.js";
+import {
+  ComposerBanner,
+  ComposerCharCount,
+  ComposerChip,
+  ComposerSendButton,
+  ComposerToolButton,
+} from "./composer/ComposerChrome.js";
+import {
+  ComposerMenuHeader,
+  ComposerMoreItem,
+  ComposerMoreMenu,
+} from "./composer/ComposerMoreMenu.js";
 import { DropOverlay } from "./composer/DropOverlay.js";
-import { ScheduleMessagePopover } from "./composer/ScheduleMessagePopover.js";
-import { TemporaryMessagePicker } from "./composer/TemporaryMessagePicker.js";
+import { ScheduledMessagesBar } from "./composer/ScheduledMessagesBar.js";
+import { formatScheduledAt, ScheduleMessagePanel } from "./composer/ScheduleMessagePanel.js";
+import { TemporaryMessagePanel, temporaryLabel } from "./composer/TemporaryMessagePanel.js";
 import { VoiceRecorder } from "./composer/VoiceRecorder.js";
 import { EmojiPickerPopover } from "./messages/EmojiPicker.js";
 import { GifPicker } from "./messages/GifMessage.js";
@@ -37,6 +49,8 @@ import { Icon } from "./ui/Icons.js";
 
 const EMPTY_QUOTE_IDS: string[] = [];
 const EMPTY_MESSAGES: MessageDTO[] = [];
+
+type MoreView = "root" | "schedule" | "temporary";
 
 export function MessageComposer({
   channelId,
@@ -81,6 +95,8 @@ export function MessageComposer({
   const [gifOpen, setGifOpen] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [moreView, setMoreView] = useState<MoreView>("root");
   const [recentEmojis, setRecentEmojis] = useState<string[]>([]);
   const [gifSettings, setGifSettings] = useState<WorkspaceGifSettingsDTO | null>(null);
   const [scheduleFor, setScheduleFor] = useState<string | null>(null);
@@ -315,6 +331,8 @@ export function MessageComposer({
       return;
     if (composerBlocked || attachments.hasUploading) return;
     if (attachments.hasFailed) return;
+    // Over the limit: the counter turns red instead of silently cutting the message.
+    if (trimmed.length > LIMITS.MESSAGE_MAX_LENGTH) return;
 
     if (scheduleFor && capabilities?.scheduledMessagesEnabled) {
       if (!canSend || deferredFiles.length > 0) return;
@@ -401,9 +419,23 @@ export function MessageComposer({
     void sendGifMessage(channelId, gif, threadRootMessageId ?? null);
   };
 
+  const sendDisabled =
+    composerBlocked ||
+    (isBlankMessageContent(value) &&
+      attachments.readyAttachments.length === 0 &&
+      deferredFiles.length === 0) ||
+    value.length > LIMITS.MESSAGE_MAX_LENGTH ||
+    attachments.hasUploading ||
+    attachments.hasFailed;
+  const scheduleLabel = t("composer.scheduleSend", { defaultValue: "Schedule" });
+  const openMore = (view: MoreView) => {
+    setMoreView(view);
+    setMoreOpen(true);
+  };
+
   return (
     <div
-      className={cn("relative", compact ? "" : "px-4 pb-4 pt-2")}
+      className={cn("relative", compact ? "" : "px-4 pb-4 pt-1")}
       onDragEnter={(event) => {
         if (
           composerBlocked ||
@@ -458,252 +490,309 @@ export function MessageComposer({
         void handleFiles(pasted.files);
       }}
     >
-      <DropOverlay
-        active={dragOver}
-        targetLabel={
-          threadRootMessageId
-            ? t("composer.dropThread", { defaultValue: `Thread in #${channelName}` })
-            : t("composer.dropChannel", { defaultValue: `#${channelName}` })
-        }
-      />
-      {activeReply && (
-        <div className="mb-2 flex items-start justify-between gap-2 rounded-md border border-border bg-bg-panel px-3 py-2">
-          <div className="min-w-0">
-            <p className="text-[11px] text-content-faint">
-              {t("message.replyingTo", { author: activeReply.authorName })}
-            </p>
-            <p className="truncate text-sm text-content-muted">
-              {activeReply.deleted ? t("message.originalUnavailable") : activeReply.excerpt}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setReplyTarget(null)}
-            className="shrink-0 rounded-md p-1 text-content-faint hover:bg-bg-hover hover:text-content"
-          >
-            <Icon name="close" size={14} />
-          </button>
-        </div>
-      )}
-      {!threadRootMessageId && quoteIds.length > 0 && (
-        <div className="mb-2 flex items-start justify-between gap-2 rounded-md border border-border bg-bg-panel px-3 py-2">
-          <div className="min-w-0 flex-1 space-y-1">
-            <p className="text-[11px] text-content-faint">
-              {t("message.quotingCount", { count: quoteIds.length })}
-            </p>
-            {quoteIds.map((id) => {
-              const quoted = messages.find((item) => item.id === id);
-              return (
-                <p key={id} className="truncate text-sm text-content-muted">
-                  {quoted?.content || t("message.originalUnavailable")}
-                </p>
-              );
-            })}
-          </div>
-          <button
-            type="button"
-            onClick={() => clearQuoteTargets(channelId)}
-            className="shrink-0 rounded-md p-1 text-content-faint hover:bg-bg-hover hover:text-content"
-          >
-            <Icon name="close" size={14} />
-          </button>
-        </div>
-      )}
-
-      <ComposerAttachmentTray
-        pending={attachments.pending}
-        onRemove={attachments.remove}
-        onRetry={attachments.retry}
-        onReorder={attachments.reorder}
-        onUpdate={attachments.updateItem}
-        spoilersEnabled={capabilities?.spoilersEnabled !== false}
-        originalEnabled={capabilities?.originalFileUploadsEnabled !== false}
-      />
-      {deferredFiles.length > 0 && (
-        <div className="mb-2 space-y-1 rounded-md border border-border bg-bg-panel p-2">
-          {deferredFiles.map((file) => (
-            <div key={file.id} className="flex items-center justify-between gap-2 text-xs">
-              <span className={cn("truncate", file.missing && "text-danger")}>
-                {file.name}
-                {file.missing ? " — source file missing" : " — queued for upload"}
-              </span>
-              <button
-                type="button"
-                className="text-content-faint hover:text-danger"
-                onClick={() => {
-                  if (accountId) {
-                    void window.orrbit.offline.deleteFile(accountId, file.id);
-                  }
-                  setDeferredFiles((items) => items.filter((item) => item.id !== file.id));
-                }}
-              >
-                {t("common.cancel")}
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {voiceOpen && capabilities?.voiceMessagesEnabled && (
-        <div className="mb-2">
-          <VoiceRecorder
-            maxDurationSeconds={capabilities.voiceMaxDurationSeconds}
-            disabled={composerBlocked}
-            onRecorded={(file) => {
-              void attachments.uploadFiles([file], { isVoiceMessage: true });
-              setVoiceOpen(false);
-            }}
-            onCancel={() => setVoiceOpen(false)}
-          />
-        </div>
-      )}
-
       {showWaitingHint && (
-        <p className="mb-2 text-xs text-content-faint">
+        <p className="mb-2 flex animate-fade-in items-center gap-1.5 px-1 text-xs text-content-faint">
+          <Icon name="wifiOff" size={13} />
           {connectionPhase === "offline"
             ? t("connection.offlineComposer")
             : t("connection.waitingComposer")}
         </p>
       )}
 
-      <div className={cn(composerShellClass, dragOver && "ring-2 ring-brand/40")}>
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          className="hidden"
-          onChange={(event) => {
-            const files = [...(event.target.files ?? [])];
-            event.target.value = "";
-            if (files.length) void handleFiles(files);
-          }}
+      {capabilities?.scheduledMessagesEnabled && !threadRootMessageId && (
+        <ScheduledMessagesBar channelId={channelId} />
+      )}
+
+      <div className={cn(composerShellClass, dragOver && "border-brand/60")}>
+        <DropOverlay
+          active={dragOver}
+          targetLabel={
+            threadRootMessageId
+              ? t("composer.dropThread", { defaultValue: `Thread in #${channelName}` })
+              : t("composer.dropChannel", { defaultValue: `#${channelName}` })
+          }
         />
-        <button
-          type="button"
-          disabled={composerBlocked}
-          onClick={() => fileInputRef.current?.click()}
-          className="app-no-drag shrink-0 rounded-md p-2 text-content-faint hover:bg-bg-hover hover:text-content disabled:opacity-40"
-          aria-label={t("dm.attachFile")}
-        >
-          <Icon name="plus" size={16} />
-        </button>
-        <EmojiPickerPopover
-          open={emojiOpen}
-          onClose={() => setEmojiOpen(false)}
-          mode="insert"
-          recentEmojis={recentEmojis}
-          onSelect={(emoji) => {
-            composerRef.current?.insertAtCaret(emoji);
-            setEmojiOpen(false);
-          }}
-        >
-          <button
-            type="button"
-            disabled={composerBlocked}
-            onClick={() => setEmojiOpen((open) => !open)}
-            className="app-no-drag shrink-0 rounded-md p-2 text-content-faint hover:bg-bg-hover hover:text-content disabled:opacity-40"
-            aria-label={t("emoji.search")}
-            title={t("emoji.search")}
+        {activeReply && (
+          <ComposerBanner
+            icon="reply"
+            title={
+              <Trans
+                i18nKey="composer.replyingTo"
+                values={{ author: activeReply.authorName }}
+                components={{ b: <span className="font-semibold text-content" /> }}
+              />
+            }
+            onClose={() => setReplyTarget(null)}
+            closeLabel={t("composer.cancelReply")}
           >
-            <Icon name="smile" size={16} />
-          </button>
-        </EmojiPickerPopover>
-        <ComposerMoreMenu
-          disabled={composerBlocked}
-          activeCount={(scheduleFor ? 1 : 0) + (temporary ? 1 : 0) + (voiceOpen ? 1 : 0)}
-        >
-          {capabilities?.voiceMessagesEnabled && (
-            <ComposerMoreItem
-              icon={<Icon name="volume" size={14} />}
-              label={t("composer.recordVoice", { defaultValue: "Voice message" })}
-              active={voiceOpen}
-              onClick={() => setVoiceOpen((v) => !v)}
-            />
-          )}
-          <ComposerMoreItem
-            icon={<span className="text-[10px] font-bold">GIF</span>}
-            label={t("gif.search", { defaultValue: "GIF" })}
-            disabled={!gifsEnabled}
-            onClick={() => setGifOpen(true)}
-          />
-          <div onMouseDown={(event) => event.preventDefault()}>
-            <ComposerMoreItem
-              icon={<Icon name="eyeOff" size={14} />}
-              label={t("message.spoiler", { defaultValue: "Spoiler" })}
-              onClick={() => composerRef.current?.wrapSelectionAsSpoiler()}
+            <p className="truncate text-[13px] text-content-faint">
+              {activeReply.deleted ? t("message.originalUnavailable") : activeReply.excerpt}
+            </p>
+          </ComposerBanner>
+        )}
+        {!threadRootMessageId && quoteIds.length > 0 && (
+          <ComposerBanner
+            icon="quote"
+            title={t("message.quotingCount", { count: quoteIds.length })}
+            onClose={() => clearQuoteTargets(channelId)}
+          >
+            {quoteIds.map((id) => {
+              const quoted = messages.find((item) => item.id === id);
+              return (
+                <p key={id} className="truncate text-[13px] text-content-faint">
+                  {quoted?.content || t("message.originalUnavailable")}
+                </p>
+              );
+            })}
+          </ComposerBanner>
+        )}
+
+        <ComposerAttachmentTray
+          pending={attachments.pending}
+          onRemove={attachments.remove}
+          onRetry={attachments.retry}
+          onReorder={attachments.reorder}
+          onUpdate={attachments.updateItem}
+          spoilersEnabled={capabilities?.spoilersEnabled !== false}
+          originalEnabled={capabilities?.originalFileUploadsEnabled !== false}
+        />
+        {deferredFiles.length > 0 && (
+          <div className="space-y-1 border-b border-border-subtle px-3.5 py-2.5">
+            {deferredFiles.map((file) => (
+              <div key={file.id} className="flex items-center gap-2 text-xs">
+                <Icon name="paperclip" size={13} className="shrink-0 text-content-faint" />
+                <span className={cn("min-w-0 flex-1 truncate", file.missing && "text-danger")}>
+                  {file.name}
+                  {file.missing
+                    ? ` — ${t("composer.sourceMissing")}`
+                    : ` — ${t("composer.queuedUpload")}`}
+                </span>
+                <button
+                  type="button"
+                  className="text-content-faint hover:text-danger"
+                  onClick={() => {
+                    if (accountId) {
+                      void window.orrbit.offline.deleteFile(accountId, file.id);
+                    }
+                    setDeferredFiles((items) => items.filter((item) => item.id !== file.id));
+                  }}
+                >
+                  {t("common.cancel")}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {voiceOpen && capabilities?.voiceMessagesEnabled && (
+          <div className="border-b border-border-subtle p-2.5">
+            <VoiceRecorder
+              maxDurationSeconds={capabilities.voiceMaxDurationSeconds}
+              disabled={composerBlocked}
+              onRecorded={(file) => {
+                void attachments.uploadFiles([file], { isVoiceMessage: true });
+                setVoiceOpen(false);
+              }}
+              onCancel={() => setVoiceOpen(false)}
             />
           </div>
-          {capabilities?.scheduledMessagesEnabled && (
-            <div className="border-t border-border px-1 pt-1">
-              <p className="px-1 pb-1 text-[10px] font-medium uppercase tracking-wide text-content-faint">
-                {t("composer.schedule", { defaultValue: "Schedule" })}
-              </p>
-              <ScheduleMessagePopover
-                value={scheduleFor}
-                maxDaysAhead={capabilities.scheduledMaxDaysAhead}
-                onChange={(iso, tz) => {
-                  setScheduleFor(iso);
-                  setScheduleTz(tz);
-                }}
-                onClear={() => setScheduleFor(null)}
-              />
-            </div>
+        )}
+
+        <div className="px-4 pt-3">
+          <MentionComposer
+            key={`${channelId}:${threadRootMessageId ?? "main"}`}
+            ref={composerRef}
+            value={value}
+            onChange={(next) => {
+              setValue(next);
+              if (next) startTyping();
+              else stopTyping();
+            }}
+            onSubmit={submit}
+            placeholder={
+              threadRootMessageId
+                ? t("message.threadReplyPlaceholder")
+                : t("composer.messagePlaceholder", { channel: channelName })
+            }
+            members={members}
+            channels={channels}
+            disabled={composerBlocked}
+          />
+        </div>
+
+        <div className="flex min-w-0 items-center gap-0.5 px-2 pb-2 pt-1">
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            className="hidden"
+            onChange={(event) => {
+              const files = [...(event.target.files ?? [])];
+              event.target.value = "";
+              if (files.length) void handleFiles(files);
+            }}
+          />
+          <ComposerToolButton
+            icon="paperclip"
+            label={t("dm.attachFile")}
+            disabled={composerBlocked}
+            onClick={() => fileInputRef.current?.click()}
+          />
+          <EmojiPickerPopover
+            open={emojiOpen}
+            onClose={() => setEmojiOpen(false)}
+            mode="insert"
+            recentEmojis={recentEmojis}
+            onSelect={(emoji) => {
+              composerRef.current?.insertAtCaret(emoji);
+              setEmojiOpen(false);
+            }}
+          >
+            <ComposerToolButton
+              icon="smile"
+              label={t("emoji.search")}
+              active={emojiOpen}
+              disabled={composerBlocked}
+              onClick={() => setEmojiOpen((open) => !open)}
+            />
+          </EmojiPickerPopover>
+          {gifsEnabled && (
+            <ComposerToolButton
+              label={t("gif.search", { defaultValue: "GIF" })}
+              active={gifOpen}
+              disabled={composerBlocked}
+              onClick={() => setGifOpen(true)}
+            >
+              <span className="rounded-[5px] border-[1.5px] border-current px-[3px] text-[9px] font-extrabold leading-[13px]">
+                GIF
+              </span>
+            </ComposerToolButton>
           )}
-          {capabilities?.temporaryMessagesEnabled && (
-            <div className="border-t border-border px-1 pt-1">
-              <p className="px-1 pb-1 text-[10px] font-medium uppercase tracking-wide text-content-faint">
-                {t("composer.temporary", { defaultValue: "Temporary" })}
-              </p>
-              <TemporaryMessagePicker
-                value={temporary}
-                allowedKinds={capabilities?.temporaryAllowedKinds ?? []}
-                enabled
-                onChange={setTemporary}
-              />
-            </div>
+          {capabilities?.voiceMessagesEnabled && (
+            <ComposerToolButton
+              icon="mic"
+              label={t("composer.recordVoice", { defaultValue: "Voice message" })}
+              active={voiceOpen}
+              disabled={composerBlocked}
+              onClick={() => setVoiceOpen((open) => !open)}
+            />
           )}
-        </ComposerMoreMenu>
-        <MentionComposer
-          key={`${channelId}:${threadRootMessageId ?? "main"}`}
-          ref={composerRef}
-          value={value}
-          onChange={(next) => {
-            setValue(next);
-            if (next) startTyping();
-            else stopTyping();
-          }}
-          onSubmit={submit}
-          placeholder={
-            threadRootMessageId
-              ? t("message.threadReplyPlaceholder")
-              : t("composer.messagePlaceholder", { channel: channelName })
-          }
-          members={members}
-          channels={channels}
-          disabled={composerBlocked}
-        />
-        <button
-          type="button"
-          onClick={() => composerRef.current?.submit()}
-          disabled={
-            composerBlocked ||
-            (isBlankMessageContent(value) &&
-              attachments.readyAttachments.length === 0 &&
-              deferredFiles.length === 0) ||
-            attachments.hasUploading ||
-            attachments.hasFailed
-          }
-          className={composerSendButtonClass}
-          aria-label={
-            scheduleFor
-              ? t("composer.scheduleSend", { defaultValue: "Schedule" })
-              : t("composer.send")
-          }
-        >
-          {scheduleFor
-            ? t("composer.scheduleSend", { defaultValue: "Schedule" })
-            : t("composer.send")}
-        </button>
+          <ComposerMoreMenu
+            open={moreOpen}
+            onOpenChange={(open) => {
+              setMoreOpen(open);
+              if (!open) setMoreView("root");
+            }}
+            view={moreView}
+            disabled={composerBlocked}
+            activeCount={(scheduleFor ? 1 : 0) + (temporary ? 1 : 0)}
+          >
+            {moreView === "schedule" && capabilities?.scheduledMessagesEnabled ? (
+              <>
+                <ComposerMenuHeader
+                  title={t("composer.schedule", { defaultValue: "Schedule" })}
+                  onBack={() => setMoreView("root")}
+                />
+                <ScheduleMessagePanel
+                  value={scheduleFor}
+                  maxDaysAhead={capabilities.scheduledMaxDaysAhead}
+                  onChange={(iso, tz, close) => {
+                    setScheduleFor(iso);
+                    setScheduleTz(tz);
+                    if (close) setMoreOpen(false);
+                  }}
+                  onClear={() => {
+                    setScheduleFor(null);
+                    setMoreOpen(false);
+                  }}
+                />
+              </>
+            ) : moreView === "temporary" && capabilities?.temporaryMessagesEnabled ? (
+              <>
+                <ComposerMenuHeader
+                  title={t("composer.temporary", { defaultValue: "Temporary" })}
+                  onBack={() => setMoreView("root")}
+                />
+                <TemporaryMessagePanel
+                  value={temporary}
+                  allowedKinds={capabilities.temporaryAllowedKinds ?? []}
+                  onChange={(next) => {
+                    setTemporary(next);
+                    setMoreOpen(false);
+                  }}
+                />
+              </>
+            ) : (
+              <>
+                <div onMouseDown={(event) => event.preventDefault()}>
+                  <ComposerMoreItem
+                    icon={<Icon name="eyeOff" size={15} />}
+                    label={t("message.spoiler", { defaultValue: "Spoiler" })}
+                    hint={t("composer.spoilerHint")}
+                    onClick={() => {
+                      composerRef.current?.wrapSelectionAsSpoiler();
+                      setMoreOpen(false);
+                    }}
+                  />
+                </div>
+                {capabilities?.scheduledMessagesEnabled && (
+                  <ComposerMoreItem
+                    icon={<Icon name="clock" size={15} />}
+                    label={t("composer.scheduleMessage")}
+                    hint={
+                      scheduleFor ? formatScheduledAt(scheduleFor) : t("composer.scheduleHintShort")
+                    }
+                    active={Boolean(scheduleFor)}
+                    submenu
+                    onClick={() => setMoreView("schedule")}
+                  />
+                )}
+                {capabilities?.temporaryMessagesEnabled &&
+                  (capabilities.temporaryAllowedKinds?.length ?? 0) > 0 && (
+                    <ComposerMoreItem
+                      icon={<Icon name="timer" size={15} />}
+                      label={t("composer.temporaryMessage")}
+                      hint={
+                        temporary ? temporaryLabel(temporary, t) : t("composer.temporaryHintShort")
+                      }
+                      active={Boolean(temporary)}
+                      submenu
+                      onClick={() => setMoreView("temporary")}
+                    />
+                  )}
+              </>
+            )}
+          </ComposerMoreMenu>
+
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden pl-1.5">
+            {scheduleFor && (
+              <ComposerChip
+                icon="clock"
+                label={formatScheduledAt(scheduleFor)}
+                onClick={() => openMore("schedule")}
+                onRemove={() => setScheduleFor(null)}
+                removeLabel={t("composer.clearSchedule", { defaultValue: "Send now instead" })}
+              />
+            )}
+            {temporary && (
+              <ComposerChip
+                icon="timer"
+                label={temporaryLabel(temporary, t)}
+                onClick={() => openMore("temporary")}
+                onRemove={() => setTemporary(null)}
+                removeLabel={t("composer.temporaryOff", { defaultValue: "Not temporary" })}
+              />
+            )}
+          </div>
+
+          <ComposerCharCount length={value.length} max={LIMITS.MESSAGE_MAX_LENGTH} />
+          <ComposerSendButton
+            disabled={sendDisabled}
+            scheduled={Boolean(scheduleFor)}
+            label={scheduleFor ? scheduleLabel : t("composer.send")}
+            onClick={() => composerRef.current?.submit()}
+          />
+        </div>
       </div>
       {activeWorkspaceId && gifOpen ? (
         <GifPicker

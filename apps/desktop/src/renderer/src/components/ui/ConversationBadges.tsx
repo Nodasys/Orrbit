@@ -8,33 +8,33 @@ import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
 
 const colorClasses: Record<WorkflowColorKey, string> = {
-  slate: "border-slate-500/30 bg-slate-500/10 text-slate-300",
-  blue: "border-blue-500/30 bg-blue-500/10 text-blue-300",
-  cyan: "border-cyan-500/30 bg-cyan-500/10 text-cyan-300",
-  green: "border-green-500/30 bg-green-500/10 text-green-300",
-  amber: "border-amber-500/30 bg-amber-500/10 text-amber-300",
-  orange: "border-orange-500/30 bg-orange-500/10 text-orange-300",
-  red: "border-red-500/30 bg-red-500/10 text-red-300",
-  purple: "border-purple-500/30 bg-purple-500/10 text-purple-300",
-  pink: "border-pink-500/30 bg-pink-500/10 text-pink-300",
+  slate: "bg-slate-500/15 text-slate-700 dark:text-slate-300",
+  blue: "bg-blue-500/15 text-blue-700 dark:text-blue-300",
+  cyan: "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300",
+  green: "bg-green-500/15 text-green-700 dark:text-green-300",
+  amber: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+  orange: "bg-orange-500/15 text-orange-700 dark:text-orange-300",
+  red: "bg-red-500/15 text-red-700 dark:text-red-300",
+  purple: "bg-purple-500/15 text-purple-700 dark:text-purple-300",
+  pink: "bg-pink-500/15 text-pink-700 dark:text-pink-300",
 };
 
 const priorityClasses: Record<ConversationPriority, string> = {
-  low: "border-slate-500/30 bg-slate-500/10 text-slate-300",
-  normal: "border-blue-500/30 bg-blue-500/10 text-blue-300",
-  high: "border-amber-500/30 bg-amber-500/10 text-amber-300",
-  urgent: "border-red-500/30 bg-red-500/10 text-red-300",
+  low: "bg-slate-500/15 text-slate-700 dark:text-slate-300",
+  normal: "bg-blue-500/15 text-blue-700 dark:text-blue-300",
+  high: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+  urgent: "bg-red-500/15 text-red-700 dark:text-red-300",
 };
 
 const statusClasses: Record<ConversationStatus, string> = {
-  open: "border-blue-500/30 bg-blue-500/10 text-blue-300",
-  pending: "border-amber-500/30 bg-amber-500/10 text-amber-300",
-  resolved: "border-green-500/30 bg-green-500/10 text-green-300",
-  archived: "border-slate-500/30 bg-slate-500/10 text-slate-400",
+  open: "bg-blue-500/15 text-blue-700 dark:text-blue-300",
+  pending: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+  resolved: "bg-green-500/15 text-green-700 dark:text-green-300",
+  archived: "bg-slate-500/15 text-slate-700 dark:text-slate-400",
 };
 
 const badgeBase =
-  "inline-flex h-5 items-center rounded border px-1.5 text-[10px] font-semibold capitalize leading-none tracking-wide";
+  "inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[10.5px] font-medium capitalize leading-none";
 
 export function LabelBadge({ label, className }: { label: LabelDTO; className?: string }) {
   return (

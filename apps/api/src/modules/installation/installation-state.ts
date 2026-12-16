@@ -58,7 +58,8 @@ export const STATE_FLOW: InstallationState[] = [
 ];
 
 export function stateIndex(state: InstallationState): number {
-  return STATE_FLOW.indexOf(state);
+  // A failed apply sits at the review position: it is past every wizard step, not before them.
+  return STATE_FLOW.indexOf(state === "failed" ? "review" : state);
 }
 
 export function previousWizardState(state: InstallationState): InstallationState | null {

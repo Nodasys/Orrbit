@@ -158,6 +158,12 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
 
   // APPLICATION MANAGEMENT
   {
+    id: "management.members",
+    category: "management",
+    labelKey: "settings.nav.membersRoles",
+    keywords: ["members", "roles", "permissions", "users", "admin", "instance", "disable"],
+  },
+  {
     id: "management.updates",
     category: "management",
     labelKey: "settings.nav.updates",
@@ -283,14 +289,28 @@ export function isNavItemInteractive(item: SettingsNavItem): boolean {
   return isFeatureEnabled(item.featureFlag);
 }
 
-export function filterSettingsNav(query: string): SettingsNavItem[] {
+function foldSearchText(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+}
+
+/**
+ * Filter the nav by id, keyword and — when a translator is given — the label the user actually
+ * reads, so searching "thème" or "confidentialité" works in French too.
+ */
+export function filterSettingsNav(
+  query: string,
+  translate?: (labelKey: string) => string,
+): SettingsNavItem[] {
   const visible = SETTINGS_NAV.filter(isNavItemVisible);
-  const normalized = query.trim().toLowerCase();
+  const normalized = foldSearchText(query.trim());
   if (!normalized) return visible;
   return visible.filter((item) => {
-    const label = item.labelKey.toLowerCase();
+    const label = foldSearchText(translate ? translate(item.labelKey) : item.labelKey);
     return (
-      item.id.includes(normalized) ||
+      item.id.toLowerCase().includes(normalized) ||
       label.includes(normalized) ||
       item.keywords.some((keyword) => keyword.includes(normalized) || normalized.includes(keyword))
     );

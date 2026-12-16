@@ -178,3 +178,10 @@ export function openContextMenu(event: React.MouseEvent, items: ContextMenuEntry
   previousFocus = document.activeElement as HTMLElement | null;
   useContextMenuStore.getState().open(event.clientX, event.clientY, items);
 }
+
+/** Open a menu as a dropdown under its trigger (click, keyboard) instead of at the pointer. */
+export function openDropdownMenu(trigger: HTMLElement, items: ContextMenuEntry[]): void {
+  previousFocus = trigger;
+  const rect = trigger.getBoundingClientRect();
+  useContextMenuStore.getState().open(rect.left, rect.bottom + 4, items);
+}

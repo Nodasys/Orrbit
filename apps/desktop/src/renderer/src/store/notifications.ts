@@ -7,8 +7,8 @@ import {
 import { create } from "zustand";
 import type { DeepLinkCommand } from "../../../preload/bridge-types.js";
 import { api } from "../lib/api.js";
-import type { NotificationFilterId } from "../lib/notification-ui.js";
 import { nativeNotificationText } from "../lib/notification-presentation.js";
+import type { NotificationFilterId } from "../lib/notification-ui.js";
 import { socketManager } from "../lib/socket.js";
 import { getUserFacingErrorMessage } from "../lib/user-facing-error.js";
 import { getResourcePolicy } from "./app-activity.js";
@@ -394,13 +394,23 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
         await useChatStore.getState().selectChannel(notification.channelId);
       }
       if (notification.messageId) {
-        useMessageUiStore.getState().setHighlightMessageId(notification.messageId);
+        const messageId = notification.messageId;
+        useMessageUiStore.getState().setHighlightMessageId(messageId);
+        if (notification.channelId) {
+          // Loads the history around an older message instead of failing to find it.
+          await useChatStore.getState().jumpToMessage(notification.channelId, messageId);
+        } else {
+          window.setTimeout(() => {
+            document
+              .querySelector(`[data-message-id="${messageId}"]`)
+              ?.scrollIntoView({ behavior: "smooth", block: "center" });
+          }, 120);
+        }
         window.setTimeout(() => {
-          document
-            .querySelector(`[data-message-id="${notification.messageId}"]`)
-            ?.scrollIntoView({ behavior: "smooth", block: "center" });
-          window.setTimeout(() => useMessageUiStore.getState().setHighlightMessageId(null), 1800);
-        }, 120);
+          if (useMessageUiStore.getState().highlightMessageId === messageId) {
+            useMessageUiStore.getState().setHighlightMessageId(null);
+          }
+        }, 2200);
       }
       if (!notification.readAt) {
         await get().markRead([notification.id]);

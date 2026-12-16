@@ -11,6 +11,7 @@ import { PresenceDot, presenceLabelKey } from "../presence/PresenceDot.js";
 import { ProfileTrigger } from "../profile/ProfileTrigger.js";
 import { ConversationSecurityStatus } from "../security/ConversationSecurityStatus.js";
 import { Avatar } from "../ui/Avatar.js";
+import { HeaderIconButton } from "../layout/LayoutPanelControls.js";
 import { Icon } from "../ui/Icons.js";
 import { Spinner } from "../ui/Spinner.js";
 import { VoiceRoomContent } from "../voice/VoiceChannelView.js";
@@ -145,7 +146,7 @@ export function DmConversationView() {
         onDragLeave={onDragLeave}
         onDrop={onDrop}
       >
-        <header className="flex h-11 shrink-0 items-center gap-2.5 border-b border-border px-4">
+        <header className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border-subtle px-4">
           {isGroup ? (
             <button
               type="button"
@@ -157,7 +158,7 @@ export function DmConversationView() {
                 name={title}
                 iconUrl={activeDetail?.iconUrl}
                 memberPreviews={activeDetail?.memberPreviews}
-                size={28}
+                size={32}
               />
             </button>
           ) : (
@@ -169,7 +170,7 @@ export function DmConversationView() {
               <Avatar
                 name={title}
                 avatarUrl={activeDetail?.peer?.avatarUrl ?? activeDetail?.iconUrl}
-                size={28}
+                size={32}
                 status={peerStatus ?? undefined}
               />
             </ProfileTrigger>
@@ -181,7 +182,7 @@ export function DmConversationView() {
                 onClick={openGroupDetails}
                 className="block max-w-full text-left"
               >
-                <h2 className="truncate text-xs font-semibold text-content hover:underline">
+                <h2 className="truncate text-sm font-semibold text-content hover:underline">
                   {title}
                 </h2>
               </button>
@@ -191,13 +192,13 @@ export function DmConversationView() {
                 aria-label={t("profile.openUser", { name: title, defaultValue: "View {{name}}" })}
                 className="block max-w-full"
               >
-                <h2 className="truncate text-xs font-semibold text-content hover:underline">
+                <h2 className="truncate text-sm font-semibold text-content hover:underline">
                   {title}
                 </h2>
               </ProfileTrigger>
             )}
             {subtitle && (
-              <p className="flex items-center gap-1.5 truncate text-[10px] text-content-faint">
+              <p className="flex items-center gap-1.5 truncate text-[11px] text-content-faint">
                 {activeDetail?.type === "DIRECT" && (
                   <PresenceDot
                     status={peerStatus ?? "offline"}
@@ -212,68 +213,57 @@ export function DmConversationView() {
           {activeDetail?.securityMode && (
             <ConversationSecurityStatus mode={activeDetail.securityMode} compact />
           )}
-          {activeCall?.conversationId === activeConversationId && activeCall.status !== "ENDED" ? (
-            <button
-              type="button"
-              title="Join active call"
-              aria-label="Join active call"
-              onClick={() => void joinCall(activeCall, title)}
-              className="rounded-md bg-brand/15 p-1.5 text-brand hover:bg-brand/25"
-            >
-              <Icon name="phone" size={15} />
-            </button>
-          ) : (
-            <>
+          <div className="flex shrink-0 items-center gap-0.5">
+            {activeCall?.conversationId === activeConversationId &&
+            activeCall.status !== "ENDED" ? (
               <button
                 type="button"
-                title="Start voice call"
-                aria-label="Start voice call"
-                onClick={() => void startCall(activeConversationId, "VOICE", title)}
-                className="rounded-md p-1.5 text-content-faint hover:bg-bg-hover hover:text-content"
+                title={t("dm.call.join")}
+                aria-label={t("dm.call.join")}
+                onClick={() => void joinCall(activeCall, title)}
+                className="flex items-center gap-1.5 rounded-md bg-success/15 px-2 py-1.5 text-xs font-semibold text-success hover:bg-success/25"
               >
                 <Icon name="phone" size={15} />
+                {t("dm.call.join")}
               </button>
-              <button
-                type="button"
-                title="Start video call"
-                aria-label="Start video call"
-                onClick={() => void startCall(activeConversationId, "VIDEO", title)}
-                className="rounded-md p-1.5 text-content-faint hover:bg-bg-hover hover:text-content"
-              >
-                <Icon name="video" size={15} />
-              </button>
-            </>
-          )}
-          {isGroup && (
-            <button
-              type="button"
-              className="rounded-md px-2 py-1 text-[11px] text-content-faint hover:bg-bg-hover hover:text-content"
-              onClick={openGroupDetails}
-            >
-              {t("dm.group.details.membersButton")}
-            </button>
-          )}
-          <button
-            type="button"
-            className="rounded-md px-2 py-1 text-[11px] text-content-faint hover:bg-bg-hover hover:text-content"
-            onClick={() => setPinnedPanelOpen(true)}
-          >
-            {t("dm.pins")}
-          </button>
-          <button
-            type="button"
-            className="rounded-md px-2 py-1 text-[11px] text-content-faint hover:bg-bg-hover hover:text-content"
-            onClick={() => setFavoritesPanelOpen(true)}
-          >
-            {t("dm.favorites")}
-          </button>
-          <button
-            type="button"
-            className="rounded-md px-2 py-1 text-[11px] text-content-faint hover:bg-bg-hover hover:text-content"
-            onClick={() => setContentPanelOpen(true)}
-          >
-            {t("discovery.content", { defaultValue: "Media" })}
-          </button>
+            ) : (
+              <>
+                <HeaderIconButton
+                  icon="phone"
+                  label={t("dm.call.startVoice")}
+                  onClick={() => void startCall(activeConversationId, "VOICE", title)}
+                />
+                <HeaderIconButton
+                  icon="video"
+                  label={t("dm.call.startVideo")}
+                  onClick={() => void startCall(activeConversationId, "VIDEO", title)}
+                />
+              </>
+            )}
+            <span aria-hidden className="mx-1 h-5 w-px bg-border" />
+            {isGroup && (
+              <HeaderIconButton
+                icon="team"
+                label={t("dm.group.details.membersButton")}
+                onClick={openGroupDetails}
+              />
+            )}
+            <HeaderIconButton
+              icon="pin"
+              label={t("dm.pins")}
+              onClick={() => setPinnedPanelOpen(true)}
+            />
+            <HeaderIconButton
+              icon="star"
+              label={t("dm.favorites")}
+              onClick={() => setFavoritesPanelOpen(true)}
+            />
+            <HeaderIconButton
+              icon="folder"
+              label={t("discovery.content", { defaultValue: "Media" })}
+              onClick={() => setContentPanelOpen(true)}
+            />
+          </div>
         </header>
         {voiceSession.scope === "dm" && voiceSession.callId === activeCall?.id ? (
           <VoiceRoomContent title={title} />

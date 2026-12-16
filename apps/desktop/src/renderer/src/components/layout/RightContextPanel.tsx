@@ -2,11 +2,13 @@ import type { ConversationPriority, ConversationStatus } from "@orrbit/shared";
 import { useTranslation } from "react-i18next";
 import { useChatStore } from "../../store/chat.js";
 import { useConversationStore } from "../../store/conversations.js";
+import { usePanelWidth } from "../../store/panelWidths.js";
 import { useUiStore } from "../../store/ui.js";
 import { AssignmentSelect } from "../ui/AssignmentSelect.js";
 import { Avatar } from "../ui/Avatar.js";
 import { LabelBadge, PriorityBadge, StatusBadge } from "../ui/ConversationBadges.js";
 import { Icon } from "../ui/Icons.js";
+import { PanelResizeHandle } from "./PanelResizeHandle.js";
 
 export function RightContextPanel() {
   const { t } = useTranslation();
@@ -24,13 +26,18 @@ export function RightContextPanel() {
   const updateConversation = useConversationStore((state) => state.updateConversation);
   const labels = useConversationStore((state) => state.workspaceLabels);
 
+  const width = usePanelWidth("context");
+
   return (
-    <aside className="flex h-full w-[272px] shrink-0 flex-col border-l border-border bg-bg-raised">
-      <header className="app-drag flex h-11 shrink-0 items-center justify-between border-b border-border px-3">
-        <div>
-          <h2 className="text-xs font-semibold text-content">{t("context.title")}</h2>
-          <p className="text-[10px] text-content-faint">{t("context.conversationDetails")}</p>
-        </div>
+    <aside
+      style={{ width }}
+      className="relative flex h-full shrink-0 flex-col border-l border-border-subtle bg-bg-raised"
+    >
+      <PanelResizeHandle panel="context" edge="left" />
+      <header className="flex h-12 shrink-0 items-center border-b border-border-subtle px-4">
+        <h2 className="text-[13px] font-semibold text-content">
+          {t("context.conversationDetails")}
+        </h2>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -244,9 +251,7 @@ export function RightContextPanel() {
 function ContextSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="border-b border-border p-3">
-      <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.13em] text-content-faint">
-        {title}
-      </h3>
+      <h3 className="mb-2 text-[12px] font-semibold text-content-faint">{title}</h3>
       {children}
     </section>
   );

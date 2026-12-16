@@ -2,80 +2,66 @@ import type { ChannelDTO } from "@orrbit/shared";
 import { useTranslation } from "react-i18next";
 import { useChatStore } from "../store/chat.js";
 import { useSettingsStore } from "../store/settings.js";
-import { useUiStore } from "../store/ui.js";
-import { CollapsiblePanelToggle } from "./layout/CollapsiblePanelToggle.js";
-import { LayoutPanelControls } from "./layout/LayoutPanelControls.js";
+import { HeaderIconButton, ShowSidebarButton } from "./layout/LayoutPanelControls.js";
 import { ConversationSecurityStatus } from "./security/ConversationSecurityStatus.js";
 import { ChannelIcon } from "./ui/ChannelIcon.js";
-import { Icon } from "./ui/Icons.js";
 
 export function ChatHeader({ channel }: { channel: ChannelDTO }) {
   const { t } = useTranslation();
-  const collapsed = useUiStore((state) => state.conversationsPanelCollapsed);
-  const toggleConversationsPanel = useUiStore((state) => state.toggleConversationsPanel);
   const setPinnedPanelOpen = useChatStore((s) => s.setPinnedPanelOpen);
   const setFavoritesPanelOpen = useChatStore((s) => s.setFavoritesPanelOpen);
   const showMemberList = useSettingsStore((s) => s.machine?.showMemberList ?? true);
   const updateMachine = useSettingsStore((s) => s.updateMachine);
 
   return (
-    <div className="app-drag flex h-11 shrink-0 items-center gap-3 border-b border-border px-3">
-      {collapsed && (
-        <CollapsiblePanelToggle
-          collapsed={collapsed}
-          onToggle={() => void toggleConversationsPanel()}
-          className="app-no-drag shrink-0"
-        />
-      )}
+    <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border-subtle px-3">
+      <ShowSidebarButton />
       <ChannelIcon
         kind={channel.kind}
         type={channel.type}
-        size={14}
-        className="shrink-0 text-brand"
+        size={18}
+        className="shrink-0 text-content-faint"
       />
-      <h2 className="shrink-0 text-xs font-semibold text-content">{channel.name}</h2>
+      <h2 className="shrink-0 text-[15px] font-semibold text-content">{channel.name}</h2>
       {channel.type === "private" && (
         <span
-          className="text-[10px] text-content-faint"
-          title="Membership is restricted. This does not mean end-to-end encryption."
+          className="shrink-0 rounded bg-bg-hover px-1.5 py-0.5 text-[10px] font-medium text-content-faint"
+          title={t("channels.privateHint")}
         >
-          Private channel
+          {t("channels.privateBadge")}
         </span>
       )}
-      {channel.topic && (
+      {channel.topic ? (
         <>
-          <span className="shrink-0 text-content-faint">·</span>
-          <p className="min-w-0 flex-1 truncate text-[11px] text-content-muted">{channel.topic}</p>
+          <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border" />
+          <p
+            className="min-w-0 flex-1 truncate text-[13px] text-content-muted"
+            title={channel.topic}
+          >
+            {channel.topic}
+          </p>
         </>
+      ) : (
+        <div className="flex-1" />
       )}
-      <div className="app-no-drag ml-auto flex shrink-0 items-center gap-1">
+      <div className="flex shrink-0 items-center gap-0.5">
         <ConversationSecurityStatus mode="SERVER_ENCRYPTED" compact />
-        <LayoutPanelControls showMembersToggle />
-        <button
-          type="button"
-          title={t("message.pins")}
+        <HeaderIconButton
+          icon="pin"
+          label={t("message.pins")}
           onClick={() => setPinnedPanelOpen(true)}
-          className="rounded-md border border-border px-2 py-1 text-[11px] text-content-muted hover:bg-bg-hover hover:text-content"
-        >
-          {t("message.pins")}
-        </button>
-        <button
-          type="button"
-          title={t("message.favorites")}
+        />
+        <HeaderIconButton
+          icon="star"
+          label={t("message.favorites")}
           onClick={() => setFavoritesPanelOpen(true)}
-          className="rounded-md border border-border px-2 py-1 text-[11px] text-content-muted hover:bg-bg-hover hover:text-content"
-        >
-          {t("message.favorites")}
-        </button>
-        <button
-          type="button"
-          title={showMemberList ? t("layout.hideMembers") : t("layout.showMembers")}
-          aria-label={showMemberList ? t("layout.hideMembers") : t("layout.showMembers")}
+        />
+        <HeaderIconButton
+          icon="team"
+          label={showMemberList ? t("layout.hideMembers") : t("layout.showMembers")}
+          pressed={showMemberList}
           onClick={() => void updateMachine({ showMemberList: !showMemberList })}
-          className="rounded-md border border-border p-1.5 text-content-faint hover:bg-bg-hover hover:text-content xl:hidden"
-        >
-          <Icon name="menu" size={14} />
-        </button>
+        />
       </div>
     </div>
   );

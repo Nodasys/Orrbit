@@ -30,11 +30,11 @@ export function ChatArea() {
 
   if (!channel) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 bg-bg-panel text-content-muted">
-        <div className="flex h-10 w-10 items-center justify-center rounded-md border border-border bg-bg-raised text-brand">
-          <Icon name="hash" size={18} />
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-bg-panel text-content-muted">
+        <div className="flex h-12 w-12 animate-pop-in items-center justify-center rounded-2xl bg-brand/10 text-brand">
+          <Icon name="hash" size={22} />
         </div>
-        <p className="text-sm">Select a channel to start collaborating.</p>
+        <p className="text-sm">{t("chat.selectChannel")}</p>
       </div>
     );
   }

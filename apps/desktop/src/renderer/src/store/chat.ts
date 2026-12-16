@@ -14,7 +14,7 @@ import {
   type WorkspaceMemberDTO,
 } from "@orrbit/shared";
 import { create } from "zustand";
-import { api } from "../lib/api.js";
+import { ApiError, api } from "../lib/api.js";
 import { offlineAccountId } from "../lib/offline-account.js";
 import { type OutboxEvent, outbox } from "../lib/outbox.js";
 import { socketManager } from "../lib/socket.js";
@@ -34,6 +34,8 @@ interface ChatState {
   activeChannelId: string | null;
   messagesByChannel: Record<string, MessageDTO[]>;
   hasMoreByChannel: Record<string, boolean>;
+  /** Channels showing a page of history around a jumped-to message rather than the latest one. */
+  historyWindowByChannel: Record<string, boolean>;
   presence: Record<string, DisplayPresenceStatus>;
   workspaceMembers: WorkspaceMemberDTO[];
   myWorkspaceMember: WorkspaceMemberDTO | null;
@@ -126,6 +128,8 @@ interface ChatState {
   setPinnedPanelOpen: (open: boolean) => void;
   setFavoritesPanelOpen: (open: boolean) => void;
   jumpToMessage: (channelId: string, messageId: string) => Promise<void>;
+  /** Back to the newest messages, reloading them when a jump left a page of history. */
+  jumpToLatest: (channelId: string) => Promise<void>;
   createChannel: (input: CreateChannelInput) => Promise<ChannelDTO | null>;
   createWorkspace: (name: string) => Promise<WorkspaceDTO | null>;
   reset: () => void;
@@ -138,6 +142,7 @@ const initialState = {
   activeChannelId: null as string | null,
   messagesByChannel: {} as Record<string, MessageDTO[]>,
   hasMoreByChannel: {} as Record<string, boolean>,
+  historyWindowByChannel: {} as Record<string, boolean>,
   presence: {} as Record<string, DisplayPresenceStatus>,
   workspaceMembers: [] as WorkspaceMemberDTO[],
   myWorkspaceMember: null as WorkspaceMemberDTO | null,
@@ -656,7 +661,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
       set((state) => {
         if (state.requestGenerationsByChannel[channelId] !== nextGen) return state;
 
-        const existing = state.messagesByChannel[channelId] ?? [];
+        // A page of history left by a jump would leave a gap before the latest page: drop it.
+        const existing = state.historyWindowByChannel[channelId]
+          ? []
+          : (state.messagesByChannel[channelId] ?? []);
         const mergedMessages = mergeChannelMessages(
           existing,
           page.messages.map(normalizeMessageForStore),
@@ -670,6 +678,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
             [channelId]: mergedMessages,
           },
           hasMoreByChannel: { ...state.hasMoreByChannel, [channelId]: page.hasMore },
+          historyWindowByChannel: { ...state.historyWindowByChannel, [channelId]: false },
         };
       });
 
@@ -1500,9 +1509,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
             [channelId]: page.messages.map(normalizeMessageForStore),
           },
           hasMoreByChannel: { ...state.hasMoreByChannel, [channelId]: page.hasMore },
+          historyWindowByChannel: { ...state.historyWindowByChannel, [channelId]: true },
         }));
       } catch (err) {
-        set({ error: toMessage(err) });
+        // Deleted messages and thread replies are not in the channel timeline: stay put quietly.
+        if (!(err instanceof ApiError && err.status === 404)) set({ error: toMessage(err) });
         return;
       }
     }
@@ -1511,6 +1522,23 @@ export const useChatStore = create<ChatState>((set, get) => ({
         .querySelector(`[data-message-id="${messageId}"]`)
         ?.scrollIntoView({ block: "center", behavior: "smooth" });
     });
+  },
+
+  async jumpToLatest(channelId) {
+    if (!get().historyWindowByChannel[channelId]) return;
+    try {
+      const page = await api.listMessages(channelId, { limit: LIMITS.MESSAGE_PAGE_SIZE });
+      set((state) => ({
+        messagesByChannel: {
+          ...state.messagesByChannel,
+          [channelId]: page.messages.map(normalizeMessageForStore),
+        },
+        hasMoreByChannel: { ...state.hasMoreByChannel, [channelId]: page.hasMore },
+        historyWindowByChannel: { ...state.historyWindowByChannel, [channelId]: false },
+      }));
+    } catch (err) {
+      set({ error: toMessage(err) });
+    }
   },
 
   async createChannel(input) {

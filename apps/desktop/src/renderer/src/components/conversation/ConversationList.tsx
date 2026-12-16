@@ -3,9 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
 import { useConversationStore } from "../../store/conversations.js";
+import { usePanelWidth } from "../../store/panelWidths.js";
 import { useSettingsStore } from "../../store/settings.js";
 import { useUiStore } from "../../store/ui.js";
 import { CollapsiblePanelToggle } from "../layout/CollapsiblePanelToggle.js";
+import { PanelResizeHandle } from "../layout/PanelResizeHandle.js";
 import { Icon } from "../ui/Icons.js";
 import { Spinner } from "../ui/Spinner.js";
 import {
@@ -14,17 +16,19 @@ import {
 } from "./ConversationFilterPanel.js";
 import { ConversationListItem } from "./ConversationListItem.js";
 
-const tabs: Array<{ value: ConversationFilter; labelKey: string }> = [
-  { value: "mine", labelKey: "conversations.tabMine" },
-  { value: "unassigned", labelKey: "conversations.tabUnassigned" },
-  { value: "all", labelKey: "conversations.tabAll" },
-];
+const FILTER_TITLES: Partial<Record<ConversationFilter, string>> = {
+  mine: "navigation.myInbox",
+  all: "navigation.allConversations",
+  mentions: "navigation.mentions",
+  participating: "navigation.participating",
+  unattended: "navigation.unattended",
+  unassigned: "navigation.unassigned",
+};
 
 export function ConversationList() {
   const { t } = useTranslation();
   const conversations = useConversationStore((state) => state.conversations);
   const filters = useConversationStore((state) => state.filters);
-  const setFilters = useConversationStore((state) => state.setFilters);
   const selectConversation = useConversationStore((state) => state.selectConversation);
   const setStatus = useConversationStore((state) => state.setStatus);
   const loadingList = useConversationStore((state) => state.loadingList);
@@ -44,6 +48,10 @@ export function ConversationList() {
   const [filterOpen, setFilterOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement>(null);
   const activeFilterCount = countActiveConversationFilters(filters);
+  const folderName = filters.folderId
+    ? conversations.find((item) => item.folder?.id === filters.folderId)?.folder?.name
+    : undefined;
+  const viewTitle = folderName ?? t(FILTER_TITLES[filters.filter] ?? "conversations.title");
   const hasAdvancedFilters = activeFilterCount > 0;
 
   useEffect(() => {
@@ -53,6 +61,8 @@ export function ConversationList() {
     return () => clearTimeout(timer);
   }, [query, search, setSearch]);
 
+  const width = usePanelWidth("conversations");
+
   const chooseConversation = async (conversationId: string) => {
     selectUiConversation(conversationId);
     await selectConversation(conversationId);
@@ -60,38 +70,37 @@ export function ConversationList() {
 
   return (
     <section
+      style={collapsed ? undefined : { width }}
       className={cn(
-        "flex h-full shrink-0 flex-col overflow-hidden border-r border-border bg-bg transition-[width] duration-200 ease-in-out",
-        collapsed ? "w-0 border-r-0" : "w-[284px]",
+        "relative flex h-full shrink-0 flex-col border-r border-border-subtle bg-bg-panel transition-[width] duration-200 ease-in-out",
+        collapsed ? "w-0 overflow-hidden border-r-0" : "overflow-visible",
         reducedMotion && "transition-none",
       )}
       aria-hidden={collapsed}
     >
-      <header className="flex h-11 shrink-0 items-center justify-between border-b border-border px-3">
-        <div>
-          <h1 className="text-xs font-semibold text-content">{t("conversations.title")}</h1>
-          <p className="text-[10px] text-content-faint">
-            {t("conversations.inView", { count: conversations.length })}
-          </p>
+      {!collapsed && <PanelResizeHandle panel="conversations" edge="right" />}
+      <header className="flex h-12 shrink-0 items-center gap-1 border-b border-border-subtle pl-4 pr-2">
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-[15px] font-semibold text-content">{viewTitle}</h1>
         </div>
-        <div className="relative flex items-center gap-1">
-          <CollapsiblePanelToggle
-            collapsed={collapsed}
-            onToggle={() => void toggleConversationsPanel()}
-          />
+        <span className="mr-1 rounded-full bg-bg-hover px-1.5 text-[11px] font-medium tabular-nums text-content-faint">
+          {conversations.length}
+        </span>
+        <div className="relative flex items-center">
           <button
             ref={filterButtonRef}
             type="button"
             title={t("conversations.filters")}
+            aria-label={t("conversations.filters")}
             onClick={() => setFilterOpen((open) => !open)}
             className={cn(
-              "relative rounded-md border border-border p-1.5 text-content-faint hover:bg-bg-hover hover:text-content",
-              filterOpen && "border-brand text-content",
+              "relative rounded-md p-1.5 text-content-faint hover:bg-bg-hover hover:text-content",
+              (filterOpen || activeFilterCount > 0) && "text-brand",
             )}
           >
-            <Icon name="filter" size={13} />
+            <Icon name="filter" size={16} />
             {activeFilterCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-brand px-0.5 text-[9px] font-semibold text-brand-fg">
+              <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-brand px-0.5 text-[9px] font-semibold text-brand-fg">
                 {activeFilterCount}
               </span>
             )}
@@ -101,15 +110,19 @@ export function ConversationList() {
             onClose={() => setFilterOpen(false)}
             anchorRef={filterButtonRef}
           />
+          <CollapsiblePanelToggle
+            collapsed={collapsed}
+            onToggle={() => void toggleConversationsPanel()}
+          />
         </div>
       </header>
 
-      <div className="border-b border-border p-2">
+      <div className="px-3 py-2.5">
         <label className="relative block">
           <span className="sr-only">{t("conversations.searchLabel")}</span>
           <Icon
             name="search"
-            size={13}
+            size={14}
             className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-content-faint"
           />
           <input
@@ -117,26 +130,9 @@ export function ConversationList() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t("conversations.searchPlaceholder")}
-            className="h-8 w-full rounded-md border border-border bg-bg-raised pl-8 pr-2 text-[11px] text-content outline-none placeholder:text-content-faint focus:border-brand"
+            className="h-8 w-full rounded-md border border-border-subtle bg-bg pl-8 pr-2 text-[13px] text-content outline-none placeholder:text-content-faint focus:border-brand"
           />
         </label>
-      </div>
-
-      <div className="flex h-9 shrink-0 items-end gap-3 border-b border-border px-3">
-        {tabs.map((tab) => (
-          <button
-            key={tab.value}
-            onClick={() => void setFilters({ filter: tab.value, folderId: undefined })}
-            className={cn(
-              "h-9 border-b-2 px-0.5 text-[11px] font-medium transition-colors",
-              filters.filter === tab.value && !filters.folderId
-                ? "border-brand text-content"
-                : "border-transparent text-content-faint hover:text-content-muted",
-            )}
-          >
-            {t(tab.labelKey)}
-          </button>
-        ))}
       </div>
 
       {error && conversations.length === 0 ? (
@@ -163,7 +159,7 @@ export function ConversationList() {
           </p>
         </div>
       ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto pb-2">
           {loadingList && <div className="h-0.5 animate-pulse bg-brand" />}
           {conversations.map((conversation) => (
             <ConversationListItem

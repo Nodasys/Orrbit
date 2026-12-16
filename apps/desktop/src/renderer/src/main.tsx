@@ -6,6 +6,20 @@ import "./styles.css";
 import { ErrorBoundary } from "./components/ErrorBoundary.js";
 import { SafeModeBanner } from "./components/SafeModeBanner.js";
 
+// Window chrome differs per OS (caption buttons drawn over the tab strip on Windows/Linux).
+document.documentElement.dataset.platform = window.orrbit.platform;
+
+// Only reserve room for caption buttons when the OS really draws them over the tab strip; when it
+// falls back to a native title bar the reserve would leave an empty gap at the strip's right edge.
+const captionOverlay = (
+  navigator as Navigator & { windowControlsOverlay?: EventTarget & { visible: boolean } }
+).windowControlsOverlay;
+const syncCaptionOverlay = () => {
+  document.documentElement.dataset.captionOverlay = captionOverlay?.visible ? "true" : "false";
+};
+syncCaptionOverlay();
+captionOverlay?.addEventListener("geometrychange", syncCaptionOverlay);
+
 const container = document.getElementById("root");
 if (!container) throw new Error("Root element not found");
 

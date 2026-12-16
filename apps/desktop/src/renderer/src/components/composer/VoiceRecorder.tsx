@@ -194,7 +194,7 @@ export function VoiceRecorder({
   return (
     <div
       className={cn(
-        "flex items-center gap-2 rounded-[22px] border border-border bg-bg-panel px-2.5 py-2",
+        "flex animate-slide-down items-center gap-2 rounded-xl border border-border bg-bg-panel px-2.5 py-2",
         recording && "border-danger/40",
       )}
     >
@@ -206,7 +206,7 @@ export function VoiceRecorder({
           className="inline-flex h-9 items-center gap-2 rounded-full bg-brand px-3 text-[12px] font-medium text-brand-fg hover:bg-brand-hover disabled:opacity-50"
           aria-label={t("composer.recordVoice", { defaultValue: "Record voice message" })}
         >
-          <Icon name="volume" size={14} />
+          <Icon name="mic" size={14} />
           {t("composer.record", { defaultValue: "Record" })}
         </button>
       )}

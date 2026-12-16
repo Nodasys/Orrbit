@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../store/auth.js";
 import type { TypingUser } from "../store/chat.js";
 import { useChatStore } from "../store/chat.js";
@@ -7,28 +8,32 @@ import { useChatStore } from "../store/chat.js";
 const EMPTY_TYPING: TypingUser[] = [];
 
 export function TypingIndicator({ channelId }: { channelId: string }) {
+  const { t } = useTranslation();
   const typing = useChatStore((s) => s.typingByChannel[channelId] ?? EMPTY_TYPING);
   const currentUserId = useAuthStore((s) => s.user?.id);
 
-  const others = typing.filter((u) => u.userId !== currentUserId);
-  if (others.length === 0) return <div className="h-5" />;
+  const names = typing.filter((u) => u.userId !== currentUserId).map((u) => u.displayName);
+  // The row keeps its height so the message list does not jump when someone starts typing.
+  if (names.length === 0) return <div className="h-6 shrink-0" />;
 
-  const names = others.map((u) => u.displayName);
   const label =
     names.length === 1
-      ? `${names[0]} is typing`
+      ? t("dm.group.typing.one", { name: names[0] })
       : names.length === 2
-        ? `${names[0]} and ${names[1]} are typing`
-        : "Several people are typing";
+        ? t("dm.group.typing.two", { name1: names[0], name2: names[1] })
+        : t("composer.severalTyping");
 
   return (
-    <div className="flex h-5 items-center gap-1 px-4 text-xs text-content-faint">
-      <span className="flex gap-0.5">
-        <span className="h-1 w-1 animate-bounce rounded-full bg-content-faint [animation-delay:-0.2s]" />
-        <span className="h-1 w-1 animate-bounce rounded-full bg-content-faint [animation-delay:-0.1s]" />
-        <span className="h-1 w-1 animate-bounce rounded-full bg-content-faint" />
+    <div
+      className="flex h-6 shrink-0 animate-fade-in items-center gap-2 px-5 text-xs text-content-muted"
+      aria-live="polite"
+    >
+      <span className="flex items-center gap-[3px] rounded-full bg-bg-raised px-2 py-1.5">
+        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-content-faint [animation-delay:-0.3s]" />
+        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-content-faint [animation-delay:-0.15s]" />
+        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-content-faint" />
       </span>
-      {label}…
+      <span className="truncate">{label}</span>
     </div>
   );
 }

@@ -7,8 +7,9 @@ import { useUserProfileStore } from "../../store/userProfile.js";
 import { PresenceDot, presenceLabelKey } from "../presence/PresenceDot.js";
 import { Avatar } from "../ui/Avatar.js";
 import { Button } from "../ui/Button.js";
+import { Icon } from "../ui/Icons.js";
 import { Spinner } from "../ui/Spinner.js";
-import { ProfileMoreMenu, ProfilePrimaryActions } from "./ProfileActions.js";
+import { ProfileBadges, ProfileMoreMenu, ProfilePrimaryActions } from "./ProfileActions.js";
 import { ProfileBanner } from "./ProfileBanner.js";
 import { profileAboutLines, profileDisplayName } from "./profile-display.js";
 
@@ -52,7 +53,7 @@ export function FullProfileModal() {
         aria-modal="true"
         aria-label={t("profile.fullTitle")}
         tabIndex={-1}
-        className="w-full max-w-lg overflow-visible rounded-2xl border border-border bg-bg-panel shadow-2xl outline-none"
+        className="w-full max-w-lg overflow-visible rounded-2xl border border-border-subtle bg-bg-panel shadow-[0_24px_64px_rgba(0,0,0,0.45)] outline-none"
       >
         {loading && !full ? (
           <div className="flex justify-center p-12">
@@ -98,84 +99,63 @@ function FullProfileBody({
   return (
     <>
       <div className="relative overflow-hidden rounded-t-2xl">
-        <ProfileBanner banner={full.banner} heightClass="h-36" />
-        <Button
-          size="sm"
-          variant="ghost"
-          className="absolute right-3 top-3 bg-bg-panel/70 backdrop-blur-sm"
+        <ProfileBanner banner={full.banner} heightClass="h-32" />
+        <button
+          type="button"
           onClick={onClose}
+          aria-label={t("common.close")}
+          title={t("common.close")}
+          className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/35 text-white/90 backdrop-blur-sm transition-colors hover:bg-black/55 hover:text-white"
         >
-          {t("common.close")}
-        </Button>
+          <Icon name="close" size={16} />
+        </button>
       </div>
 
-      <div className="relative px-5 pb-6">
-        <div className="-mt-12 mb-3">
+      <div className="relative px-6 pb-6">
+        <div className="-mt-12 flex items-end justify-between">
           <Avatar
             name={profileDisplayName(full)}
             avatarUrl={full.avatarUrl}
-            size={88}
+            size={96}
             status={(full.presence as DisplayPresenceStatus) ?? undefined}
-            className="ring-[5px] ring-bg-panel"
+            className="ring-[6px] ring-bg-panel"
           />
+          {!full.isSelf && <ProfileMoreMenu profile={full} />}
         </div>
 
-        <h2 className="text-xl font-semibold leading-tight text-content">
+        <h2 className="mt-3 text-xl font-semibold leading-tight text-content">
           {profileDisplayName(full)}
         </h2>
+        <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-content-muted">
+          {full.username && <span className="truncate">@{full.username}</span>}
+          {full.presence && (
+            <span className="inline-flex items-center gap-1.5">
+              <PresenceDot status={full.presence as DisplayPresenceStatus} size={8} />
+              {t(presenceLabelKey(full.presence as DisplayPresenceStatus))}
+            </span>
+          )}
+        </p>
         {full.personalNickname && (
-          <p className="mt-0.5 text-sm text-content-muted">
+          <p className="mt-0.5 text-xs text-content-faint">
             {full.workspaceDisplayName || full.displayName}
           </p>
         )}
-        {full.username && <p className="text-sm text-content-faint">@{full.username}</p>}
-
-        {full.presence && (
-          <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-bg-raised px-2.5 py-1 text-xs text-content-muted">
-            <PresenceDot status={full.presence as DisplayPresenceStatus} size={8} />
-            {t(presenceLabelKey(full.presence as DisplayPresenceStatus))}
-          </div>
-        )}
 
         {full.customStatus && (
-          <p className="mt-2 rounded-lg bg-bg-raised px-3 py-2 text-sm text-content-muted">
+          <p className="mt-3 rounded-xl rounded-tl-sm bg-bg-raised px-3 py-2 text-sm text-content">
             {full.customStatus.emoji ? `${full.customStatus.emoji} ` : ""}
             {full.customStatus.text}
           </p>
         )}
 
         {(full.badges.length > 0 || full.roles.length > 0) && (
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {full.badges.map((badge) => (
-              <span
-                key={badge.id}
-                className="rounded-md bg-brand/15 px-2 py-0.5 text-[11px] font-medium text-brand"
-              >
-                {t(badge.labelKey, { defaultValue: badge.id })}
-              </span>
-            ))}
-            {full.roles.map((role) => (
-              <span
-                key={role.id}
-                className="rounded-md px-2 py-0.5 text-[11px] font-medium capitalize"
-                style={{
-                  backgroundColor: role.color ? `${role.color}22` : undefined,
-                  color: role.color ?? undefined,
-                }}
-              >
-                {role.name}
-              </span>
-            ))}
+          <div className="mt-3">
+            <ProfileBadges profile={full} />
           </div>
         )}
 
-        <div className="mt-4 space-y-2">
+        <div className="mt-4">
           <ProfilePrimaryActions profile={full} />
-          {!full.isSelf && (
-            <div className="flex justify-end">
-              <ProfileMoreMenu profile={full} />
-            </div>
-          )}
         </div>
 
         {(full.biography || aboutMeta.length > 0) && (

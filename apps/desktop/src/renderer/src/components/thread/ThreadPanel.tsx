@@ -2,7 +2,9 @@ import type { MessageDTO } from "@orrbit/shared";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../../store/auth.js";
 import { useChatStore } from "../../store/chat.js";
+import { usePanelWidth } from "../../store/panelWidths.js";
 import { useThreadStore } from "../../store/thread.js";
+import { PanelResizeHandle } from "../layout/PanelResizeHandle.js";
 import { MessageComposer } from "../MessageComposer.js";
 import { MessageItem } from "../MessageItem.js";
 import { Icon } from "../ui/Icons.js";
@@ -28,11 +30,17 @@ export function ThreadPanel() {
   );
   const currentUserId = useAuthStore((s) => s.user?.id ?? null);
 
+  const width = usePanelWidth("thread");
+
   if (!activeThreadId) return null;
 
   return (
-    <aside className="flex h-full min-h-0 w-[320px] shrink-0 flex-col border-l border-border bg-bg-raised">
-      <div className="flex h-11 shrink-0 items-center justify-between border-b border-border px-3">
+    <aside
+      style={{ width }}
+      className="relative flex h-full min-h-0 shrink-0 flex-col border-l border-border-subtle bg-bg-raised"
+    >
+      <PanelResizeHandle panel="thread" edge="left" />
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle px-3">
         <div className="min-w-0">
           <p className="truncate text-xs font-semibold text-content">{t("message.thread")}</p>
           {channel && <p className="truncate text-[11px] text-content-faint">#{channel.name}</p>}

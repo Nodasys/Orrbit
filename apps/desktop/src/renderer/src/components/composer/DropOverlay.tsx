@@ -8,12 +8,12 @@ export function DropOverlay({ active, targetLabel }: { active: boolean; targetLa
   return (
     <div
       className={cn(
-        "pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-lg",
-        "border-2 border-dashed border-brand bg-brand/10 backdrop-blur-[1px]",
+        "pointer-events-none absolute inset-0 z-20 flex animate-fade-in items-center justify-center rounded-2xl",
+        "border-2 border-dashed border-brand/70 bg-brand/10 backdrop-blur-[2px]",
       )}
       aria-hidden
     >
-      <div className="rounded-md bg-bg-panel/95 px-4 py-3 text-center shadow-sm">
+      <div className="animate-pop-in rounded-xl bg-bg-panel/95 px-4 py-3 text-center shadow-theme">
         <p className="text-sm font-medium text-content">
           {t("composer.dropFiles", { defaultValue: "Drop files to attach" })}
         </p>

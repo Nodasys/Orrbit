@@ -14,18 +14,28 @@ export function ChannelIcon({ kind, type, size = 16, className }: ChannelIconPro
 
   if (kind === "VOICE") {
     return (
-      <span className={cn("inline-flex items-center shrink-0 gap-0.5", className)} aria-hidden="true">
+      <span
+        className={cn("inline-flex items-center shrink-0 gap-0.5", className)}
+        aria-hidden="true"
+      >
         <Icon name="volume" size={size} />
-        {isPrivate && <Icon name="lock" size={Math.max(10, size - 4)} className="text-content-faint" />}
+        {isPrivate && (
+          <Icon name="lock" size={Math.max(10, size - 4)} className="text-content-faint" />
+        )}
       </span>
     );
   }
 
   if (kind === "STAGE") {
     return (
-      <span className={cn("inline-flex items-center shrink-0 gap-0.5", className)} aria-hidden="true">
+      <span
+        className={cn("inline-flex items-center shrink-0 gap-0.5", className)}
+        aria-hidden="true"
+      >
         <Icon name="activity" size={size} />
-        {isPrivate && <Icon name="lock" size={Math.max(10, size - 4)} className="text-content-faint" />}
+        {isPrivate && (
+          <Icon name="lock" size={Math.max(10, size - 4)} className="text-content-faint" />
+        )}
       </span>
     );
   }

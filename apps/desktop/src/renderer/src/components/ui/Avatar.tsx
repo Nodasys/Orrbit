@@ -19,14 +19,14 @@ const statusColor: Record<DisplayPresenceStatus, string> = {
 export function Avatar({ name, avatarUrl, size = 36, status, className }: AvatarProps) {
   return (
     <div
-      className={cn("orrbit-avatar relative shrink-0", className)}
+      className={cn("orrbit-avatar relative shrink-0 rounded-full", className)}
       style={{ width: size, height: size }}
     >
       {avatarUrl ? (
-        <img src={avatarUrl} alt={name} className="h-full w-full rounded-md object-cover" />
+        <img src={avatarUrl} alt={name} className="h-full w-full rounded-full object-cover" />
       ) : (
         <div
-          className="flex h-full w-full items-center justify-center rounded-md font-semibold text-white"
+          className="flex h-full w-full items-center justify-center rounded-full font-semibold text-white"
           style={{ backgroundColor: colorFromString(name), fontSize: size * 0.4 }}
         >
           {initials(name)}

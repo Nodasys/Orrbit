@@ -1,6 +1,10 @@
 import type { ReactNode } from "react";
 import { cn } from "../../lib/cn.js";
-import { profileAnchorFromEvent, useUserProfileStore } from "../../store/userProfile.js";
+import {
+  profileAnchorFromElement,
+  profileAnchorFromEvent,
+  useUserProfileStore,
+} from "../../store/userProfile.js";
 
 interface ProfileTriggerProps {
   userId: string | null | undefined;
@@ -22,10 +26,7 @@ export function ProfileTrigger({
     return <span className={className}>{children}</span>;
   }
 
-  const open = (target: HTMLElement) => {
-    const rect = target.getBoundingClientRect();
-    openProfile(userId, { x: rect.left, y: rect.bottom + 4 });
-  };
+  const open = (target: HTMLElement) => openProfile(userId, profileAnchorFromElement(target));
 
   return (
     <button

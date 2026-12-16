@@ -3,4 +3,5 @@ export const DESKTOP_INTEGRATION_CHANNELS = {
   ACTION: "desktop-integration:action",
   ATTENTION: "desktop-integration:attention",
   PROGRESS: "desktop-integration:progress",
+  TITLE_BAR: "desktop-integration:title-bar",
 } as const;

@@ -7,6 +7,7 @@ import {
   type ThemeId,
   type ThemeTokens,
 } from "../../lib/themes.js";
+import { Icon } from "../ui/Icons.js";
 
 const SYSTEM_OPTION = {
   id: "system" as const,
@@ -19,7 +20,7 @@ function PreviewMini({ tokens, label }: { tokens: ThemeTokens; label: string }) 
   const rgb = (v: string, a = 1) => `rgb(${v} / ${a})`;
   return (
     <div
-      className="overflow-hidden rounded-md border"
+      className="overflow-hidden rounded-lg border"
       style={{
         borderColor: rgb(tokens.border),
         background: rgb(tokens.bg),
@@ -27,7 +28,7 @@ function PreviewMini({ tokens, label }: { tokens: ThemeTokens; label: string }) 
       }}
       aria-hidden
     >
-      <div className="flex h-[72px]">
+      <div className="flex h-[64px]">
         <div
           className="flex w-7 flex-col gap-1 border-r p-1"
           style={{
@@ -122,16 +123,16 @@ export function ThemePicker({
   ];
 
   return (
-    <div className="border-b border-border px-4 py-3">
-      <p className="mb-2 text-sm font-medium text-content">
+    <div className="border-b border-border-subtle px-[18px] py-4">
+      <p className="text-[14px] font-medium text-content">
         {t("settings.theme", { defaultValue: "Theme" })}
       </p>
-      <p className="mb-3 text-xs text-content-muted">
+      <p className="mb-3 mt-0.5 text-[12.5px] text-content-faint">
         {t("settings.appearance.themeHint", {
           defaultValue: "Applies instantly on this device. System follows your OS appearance.",
         })}
       </p>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-2.5">
         {options.map((theme) => {
           const tokens = getThemeTokens(theme.id, prefersDark);
           const selected = value === theme.id;
@@ -141,11 +142,11 @@ export function ThemePicker({
               type="button"
               onClick={() => onChange(theme.id)}
               className={cn(
-                "rounded-lg border p-2 text-left transition-colors",
+                "group rounded-xl border p-1.5 text-left transition-[border-color,background-color,transform] duration-150 hover:-translate-y-0.5",
                 "focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/60",
                 selected
-                  ? "border-brand bg-selected/80 ring-1 ring-brand/40"
-                  : "border-border bg-bg-raised hover:border-border hover:bg-bg-hover",
+                  ? "border-brand bg-brand/[0.08] ring-1 ring-brand/40"
+                  : "border-border-subtle bg-bg hover:border-border",
               )}
               aria-pressed={selected}
             >
@@ -153,20 +154,26 @@ export function ThemePicker({
                 tokens={tokens}
                 label={t(theme.labelKey, { defaultValue: theme.label })}
               />
-              <div className="mt-2 flex items-center justify-between gap-2">
+              <div className="mt-1.5 flex items-center justify-between gap-2 px-1 pb-0.5">
                 <span
                   className={cn(
-                    "text-xs font-medium",
-                    selected ? "text-selected-fg" : "text-content",
+                    "truncate text-[12.5px] font-medium",
+                    selected ? "text-content" : "text-content-muted group-hover:text-content",
                   )}
                 >
                   {t(theme.labelKey, { defaultValue: theme.label })}
                 </span>
-                <span
-                  className="h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{ background: `rgb(${tokens.brand})` }}
-                  aria-hidden
-                />
+                {selected ? (
+                  <span className="flex h-4 w-4 shrink-0 animate-pop-in items-center justify-center rounded-full bg-brand text-brand-fg">
+                    <Icon name="check" size={10} strokeWidth={3} />
+                  </span>
+                ) : (
+                  <span
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ background: `rgb(${tokens.brand})` }}
+                    aria-hidden
+                  />
+                )}
               </div>
             </button>
           );
