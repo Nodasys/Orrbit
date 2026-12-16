@@ -1,0 +1,9 @@
+[Unit]
+Description=Run the Orrbit IPv6 keepalive every minute
+
+[Timer]
+OnCalendar=*:0/1
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
