@@ -41,10 +41,12 @@ export function resolveDesktopUpdatePresentation(
   if (Number.isFinite(snoozeUntil) && snoozeUntil > now) return null;
 
   const version = resolveDesktopUpdateTargetVersion(status, eventVersion);
-  if (status.downloadPhase === "failed" || status.lifecycle === "failed") {
+  // A failed check (offline for a moment) is not a failed update.
+  if (status.downloadPhase === "failed") {
     return { kind: "failed", version, percent: null };
   }
-  if (status.readyToInstall || status.downloadPhase === "ready") {
+  // Only readyToInstall knows the running version: "ready" outlives the update it was about.
+  if (status.readyToInstall) {
     return { kind: "ready", version, percent: 100 };
   }
   if (status.downloadPhase === "downloading" || status.downloadPhase === "verifying") {

@@ -7,8 +7,10 @@ import { describe, test } from "node:test";
 import {
   canAutoDownload,
   DEFAULT_DESKTOP_UPDATE_PREFERENCES,
+  installerArguments,
   isSnoozed,
   isUnsafeToRestart,
+  reconcileUpdateState,
   shouldSkipAutoCheck,
   wouldDowngrade,
 } from "./desktop-updates-policy.js";
@@ -125,4 +127,83 @@ describe("desktop update verification", () => {
     });
     assert.equal(bad.ok, false);
   });
+});
+
+describe("state left by the previous run", () => {
+  const leftover = (patch: Record<string, unknown> = {}) => ({
+    latestVersion: "0.4.0" as string | null,
+    pendingPackage: { version: "0.4.0", path: "orrbit-0.4.0.exe" } as {
+      version: string;
+      path: string;
+    } | null,
+    rollbackPackage: null,
+    pendingInstallMode: null as "ask" | "on_restart" | null,
+    awaitingHealthVersion: null as string | null,
+    downloadPhase: "ready",
+    lifecycle: "waiting_install",
+    lastError: null as string | null,
+    lastInstallFailed: false,
+    ...patch,
+  });
+  const running = (currentVersion: string, fileExists = true) => ({
+    currentVersion,
+    isNewer: isNewerVersion,
+    fileExists: () => fileExists,
+  });
+
+  test("an installed update is no longer ready, even when installed by hand", () => {
+    const state = leftover();
+    assert.equal(reconcileUpdateState(state, running("0.4.0")), false);
+    assert.equal(state.pendingPackage, null);
+    assert.equal(state.downloadPhase, "idle");
+    assert.equal(state.lifecycle, "idle");
+  });
+
+  test("right after an update the package is kept for the health check but not offered", () => {
+    const state = leftover({ awaitingHealthVersion: "0.4.0", lifecycle: "installing" });
+    assert.equal(reconcileUpdateState(state, running("0.4.0")), false);
+    assert.notEqual(state.pendingPackage, null);
+    assert.equal(state.downloadPhase, "idle");
+    assert.equal(state.lifecycle, "validating");
+  });
+
+  test("an installer that did not finish is reported and stays available", () => {
+    const state = leftover({ awaitingHealthVersion: "0.4.0", lifecycle: "installing" });
+    assert.equal(reconcileUpdateState(state, running("0.3.2")), true);
+    assert.equal(state.awaitingHealthVersion, null);
+    assert.equal(state.lastInstallFailed, true);
+    assert.equal(state.downloadPhase, "ready");
+    assert.ok(state.lastError);
+  });
+
+  test("an interrupted download or a missing file goes back to available", () => {
+    const interrupted = leftover({ pendingPackage: null, downloadPhase: "downloading" });
+    reconcileUpdateState(interrupted, running("0.3.2"));
+    assert.equal(interrupted.downloadPhase, "idle");
+    assert.equal(interrupted.lifecycle, "available");
+    const missing = leftover({ pendingInstallMode: "on_restart" });
+    reconcileUpdateState(missing, running("0.3.2", false));
+    assert.equal(missing.pendingPackage, null);
+    assert.equal(missing.pendingInstallMode, null);
+  });
+
+  test("a failed rollback does not stay in progress forever", () => {
+    const rollbackPackage = { version: "0.3.2", path: "orrbit-0.3.2.exe" };
+    const done = leftover({ pendingPackage: null, rollbackPackage, lifecycle: "rolling_back" });
+    reconcileUpdateState(done, running("0.3.2"));
+    assert.equal(done.lifecycle, "rolling_back");
+    const failed = leftover({ pendingPackage: null, rollbackPackage, lifecycle: "rolling_back" });
+    reconcileUpdateState(failed, running("0.4.0"));
+    assert.equal(failed.lifecycle, "idle");
+  });
+});
+
+test("updates install silently and reopen the app, with the wizard as fallback", () => {
+  assert.deepEqual(installerArguments({ relaunch: true, silent: true }), [
+    "--updated",
+    "/S",
+    "--force-run",
+  ]);
+  assert.deepEqual(installerArguments({ relaunch: false, silent: true }), ["--updated", "/S"]);
+  assert.deepEqual(installerArguments({ relaunch: true, silent: false }), ["--updated"]);
 });

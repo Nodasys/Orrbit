@@ -3,6 +3,7 @@ import {
   createWriteStream,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   renameSync,
   statfsSync,
@@ -29,10 +30,14 @@ import {
   DEFAULT_DESKTOP_UPDATE_PREFERENCES,
   type DesktopInstallBehavior,
   type DesktopUpdatePreferences,
+  DOWNLOAD_RETRY_DELAYS_MS,
+  DOWNLOAD_STALL_MS,
   defaultAutoDownloadForChannel,
   IDLE_INSTALL_SECONDS,
+  installerArguments,
   isSnoozed,
   isUnsafeToRestart,
+  reconcileUpdateState,
   shouldSkipAutoCheck,
   UPDATE_READY_SNOOZE_MS,
   wouldDowngrade,
@@ -60,6 +65,7 @@ export type DesktopUpdateHistoryAction =
   | "install_started"
   | "install_scheduled"
   | "install_opened"
+  | "install_failed"
   | "rollback_started"
   | "validated"
   | "relaunched"
@@ -159,6 +165,7 @@ interface DesktopUpdateState {
   lastKnownGoodPackage: PendingPackage | null;
   rollbackPackage: PendingPackage | null;
   awaitingHealthVersion: string | null;
+  lastInstallFailed: boolean;
   dataCompatibilityVersion: 1;
   lifecycle: DesktopUpdateLifecycle;
 }
@@ -207,6 +214,12 @@ let idleWatchTimer: ReturnType<typeof setInterval> | null = null;
 let downloadAbort: AbortController | null = null;
 let checkInFlight: Promise<DesktopUpdateStatus> | null = null;
 let downloadInFlight: Promise<DesktopUpdateStatus> | null = null;
+let installInFlight: Promise<boolean> | null = null;
+/**
+ * The one in-memory state. A check, a download and a preference change can overlap; with a copy
+ * each, the last one to write silently undid the others.
+ */
+let stateCache: DesktopUpdateState | null = null;
 let desktopProgressReporter:
   | ((
       progress: {
@@ -272,6 +285,7 @@ function defaultState(): DesktopUpdateState {
     lastKnownGoodPackage: null,
     rollbackPackage: null,
     awaitingHealthVersion: null,
+    lastInstallFailed: false,
     dataCompatibilityVersion: 1,
     lifecycle: "idle",
   };
@@ -298,6 +312,11 @@ function sanitizePreferences(
 }
 
 function readState(): DesktopUpdateState {
+  stateCache ??= loadState();
+  return stateCache;
+}
+
+function loadState(): DesktopUpdateState {
   const path = statePath();
   if (!existsSync(path)) return defaultState();
   try {
@@ -316,6 +335,7 @@ function readState(): DesktopUpdateState {
       rollbackPackage: sanitizePackage(parsed.rollbackPackage),
       awaitingHealthVersion:
         typeof parsed.awaitingHealthVersion === "string" ? parsed.awaitingHealthVersion : null,
+      lastInstallFailed: parsed.lastInstallFailed === true,
       dataCompatibilityVersion: 1,
       lifecycle:
         typeof parsed.lifecycle === "string" &&
@@ -503,7 +523,7 @@ function toStatus(state: DesktopUpdateState): DesktopUpdateStatus {
     state.latestVersion && isNewerVersion(state.latestVersion, currentVersion),
   );
   const readyToInstall = Boolean(
-    state.pendingPackage?.verified && state.pendingPackage.version !== currentVersion,
+    state.pendingPackage?.verified && isNewerVersion(state.pendingPackage.version, currentVersion),
   );
   let unavailableReason: DesktopUpdateStatus["unavailableReason"] = null;
   let canInstall = false;
@@ -567,14 +587,22 @@ function toStatus(state: DesktopUpdateState): DesktopUpdateStatus {
   };
 }
 
-function notifyReady(version: string): void {
-  if (!Notification.isSupported()) return;
+function updateNotification(english: string, french: string): Notification | null {
+  if (!Notification.isSupported()) return null;
   const icon = loadWindowIcon();
-  const notification = new Notification({
+  return new Notification({
     title: "Orrbit",
-    body: `An Orrbit update is ready (${version}).`,
+    body: app.getLocale().toLowerCase().startsWith("fr") ? french : english,
     ...(icon ? { icon } : {}),
   });
+}
+
+function notifyReady(version: string): void {
+  const notification = updateNotification(
+    `An Orrbit update is ready (${version}).`,
+    `Une mise à jour d’Orrbit est prête (${version}).`,
+  );
+  if (!notification) return;
   notification.on("click", () => {
     const win = BrowserWindow.getAllWindows()[0];
     if (win && !win.isDestroyed()) {
@@ -594,6 +622,8 @@ function checkForDesktopUpdate(options?: {
   manual?: boolean;
   silent?: boolean;
 }): Promise<DesktopUpdateStatus> {
+  // A running download already answers the question; checking now would reset its progress.
+  if (downloadInFlight) return Promise.resolve(toStatus(readState()));
   if (!checkInFlight) {
     checkInFlight = runDesktopUpdateCheck(options).finally(() => {
       checkInFlight = null;
@@ -609,14 +639,25 @@ async function runDesktopUpdateCheck(options?: {
   const manual = options?.manual ?? false;
   const silent = options?.silent ?? false;
   const state = readState();
+  const { channel } = state;
   const currentVersion = app.getVersion();
-  const feedUrl = feedUrlForChannel(state.channel);
+  const feedUrl = feedUrlForChannel(channel);
 
-  state.downloadPhase = "checking";
-  state.lifecycle = "checking";
-  state.lastError = null;
-  writeState(state);
-  emitStatus(state);
+  const restingPhase = () => {
+    const ready =
+      state.pendingPackage && isNewerVersion(state.pendingPackage.version, currentVersion);
+    const available = state.latestVersion && isNewerVersion(state.latestVersion, currentVersion);
+    state.downloadPhase = ready ? "ready" : "idle";
+    state.lifecycle = ready ? "waiting_install" : available ? "available" : "idle";
+  };
+
+  // Background checks stay invisible; only a manual one shows progress and errors.
+  if (!silent) {
+    state.downloadPhase = "checking";
+    state.lifecycle = "checking";
+    state.lastError = null;
+    emitStatus(state);
+  }
 
   if (!feedUrl) {
     state.lastCheckedAt = new Date().toISOString();
@@ -654,6 +695,8 @@ async function runDesktopUpdateCheck(options?: {
       );
     }
     const manifestText = await response.text();
+    // The user switched channel while this was loading: the answer is for the old one.
+    if (state.channel !== channel) return toStatus(state);
     if (manifestText.length > 1_000_000) throw new Error("Update manifest is too large");
     const parsedManifest = JSON.parse(manifestText) as unknown;
     if (!parsedManifest || typeof parsedManifest !== "object" || Array.isArray(parsedManifest)) {
@@ -723,8 +766,7 @@ async function runDesktopUpdateCheck(options?: {
     ) {
       // Never auto-apply or promote an older feed version.
       state.lastCheckedAt = new Date().toISOString();
-      state.downloadPhase = "idle";
-      state.lifecycle = "idle";
+      restingPhase();
       pushHistory(state, {
         action: "checked",
         channel: state.channel,
@@ -738,6 +780,8 @@ async function runDesktopUpdateCheck(options?: {
     }
 
     state.lastCheckedAt = new Date().toISOString();
+    // "Later" was about the version offered at the time, not about the next one.
+    if (state.latestVersion !== latest) state.snoozeUntil = null;
     state.latestVersion = latest;
     state.releaseNotes =
       (typeof manifest.releaseNotes === "string" && manifest.releaseNotes) ||
@@ -763,16 +807,24 @@ async function runDesktopUpdateCheck(options?: {
         : 512 * 1024 * 1024;
 
     const available = isNewerVersion(latest, currentVersion);
-    state.downloadPhase = "idle";
-    state.lifecycle = available ? "available" : "idle";
-    pushHistory(state, {
-      action: "checked",
-      channel: state.channel,
-      previousVersion: currentVersion,
-      targetVersion: latest,
-      status: available ? "available" : "up_to_date",
-      detail: silent ? "auto" : manual ? "manual" : null,
-    });
+    if (state.pendingPackage && isNewerVersion(latest, state.pendingPackage.version)) {
+      // Superseded: offering it would show the new version and install the old one.
+      safeUnlink(state.pendingPackage.path);
+      state.pendingPackage = null;
+      state.pendingInstallMode = null;
+    }
+    restingPhase();
+    // Hourly "nothing new" entries would push the real events out of the history.
+    if (available || !silent) {
+      pushHistory(state, {
+        action: "checked",
+        channel: state.channel,
+        previousVersion: currentVersion,
+        targetVersion: latest,
+        status: available ? "available" : "up_to_date",
+        detail: silent ? "auto" : manual ? "manual" : null,
+      });
+    }
     writeState(state);
 
     const status = emitStatus(state);
@@ -798,8 +850,13 @@ async function runDesktopUpdateCheck(options?: {
     }
     return status;
   } catch (error) {
-    state.downloadPhase = "idle";
-    state.lifecycle = "failed";
+    if (state.channel !== channel) return toStatus(state);
+    restingPhase();
+    if (silent) {
+      // Being offline for a moment is not an update failure. The next check retries.
+      writeState(state);
+      return emitStatus(state);
+    }
     state.lastError = error instanceof Error ? error.message : "check_failed";
     pushHistory(state, {
       action: "checked",
@@ -811,8 +868,7 @@ async function runDesktopUpdateCheck(options?: {
     });
     writeState(state);
     emitStatus(state);
-    if (!silent) throw error;
-    return toStatus(state);
+    throw error;
   }
 }
 
@@ -854,7 +910,11 @@ async function runDesktopUpdateDownload(options?: {
     return emitStatus(state);
   }
 
-  downloadAbort = new AbortController();
+  // Fixed for the whole download: a channel switch meanwhile clears these fields.
+  const { channel, downloadUrl, latestVersion, expectedSha256 } = state;
+  const { expectedPackageSize, expectedSignature } = state;
+  const abort = new AbortController();
+  downloadAbort = abort;
 
   safeUnlink(state.pendingPackage?.path);
   state.pendingPackage = null;
@@ -862,39 +922,36 @@ async function runDesktopUpdateDownload(options?: {
   state.downloadPhase = "downloading";
   state.lifecycle = "downloading";
   state.downloadBytes = 0;
-  state.downloadTotalBytes = null;
+  state.downloadTotalBytes = expectedPackageSize;
   state.lastError = null;
   writeState(state);
   emitStatus(state);
 
   const targetPath = join(
     packagesDir(),
-    `orrbit-${state.latestVersion}-${Date.now()}${process.platform === "win32" ? ".exe" : ".bin"}`,
+    `orrbit-${latestVersion}-${Date.now()}${process.platform === "win32" ? ".exe" : ".bin"}`,
   );
 
   try {
-    const response = await fetch(state.downloadUrl, { signal: downloadAbort.signal });
-    if (!response.ok || !response.body) {
-      throw new Error(`Download HTTP ${response.status}`);
-    }
-    const totalHeader = response.headers.get("content-length");
-    const total = totalHeader ? Number(totalHeader) : null;
-    state.downloadTotalBytes = Number.isFinite(total) ? total : null;
-    writeState(state);
-
-    const nodeStream = Readable.fromWeb(response.body as never);
     let received = 0;
-    nodeStream.on("data", (chunk: Buffer) => {
-      received += chunk.length;
-      state.downloadBytes = received;
-      if (received % (256 * 1024) < chunk.length) {
-        writeState(state);
-        emitStatus(state);
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        received = await fetchPackage(downloadUrl, targetPath, abort.signal, (bytes, total) => {
+          state.downloadBytes = bytes;
+          state.downloadTotalBytes = total ?? expectedPackageSize;
+          emitStatus(state);
+        });
+        if (expectedPackageSize && received !== expectedPackageSize) {
+          throw new Error("Downloaded package size does not match the manifest");
+        }
+        break;
+      } catch (error) {
+        const delay = DOWNLOAD_RETRY_DELAYS_MS[attempt];
+        if (abort.signal.aborted || delay === undefined) throw error;
+        safeUnlink(targetPath);
+        await new Promise((resolveDelay) => setTimeout(resolveDelay, delay));
+        if (abort.signal.aborted) throw error;
       }
-    });
-    await pipeline(nodeStream, createWriteStream(targetPath));
-    if (state.expectedPackageSize && received !== state.expectedPackageSize) {
-      throw new Error("Downloaded package size does not match the manifest");
     }
 
     state.downloadPhase = "verifying";
@@ -905,12 +962,13 @@ async function runDesktopUpdateDownload(options?: {
 
     const verified = await verifyUpdatePackage({
       filePath: targetPath,
-      expectedSha256: state.expectedSha256,
-      expectedSizeBytes: state.expectedPackageSize,
-      signatureBase64: state.expectedSignature,
+      expectedSha256,
+      expectedSizeBytes: expectedPackageSize,
+      signatureBase64: expectedSignature,
       publicKeyPem: publicKeyPem(),
-      ...verificationPolicy(state.channel),
+      ...verificationPolicy(channel),
     });
+    abort.signal.throwIfAborted();
 
     if (!verified.ok) {
       safeUnlink(targetPath);
@@ -931,14 +989,14 @@ async function runDesktopUpdateDownload(options?: {
     }
 
     state.pendingPackage = {
-      channel: state.channel,
-      version: state.latestVersion,
+      channel,
+      version: latestVersion,
       path: targetPath,
-      sha256: state.expectedSha256,
-      packageSizeBytes: state.expectedPackageSize ?? received,
-      signature: state.expectedSignature,
+      sha256: expectedSha256,
+      packageSizeBytes: expectedPackageSize ?? received,
+      signature: expectedSignature,
       verified: true,
-      downloadUrl: state.downloadUrl,
+      downloadUrl,
     };
     state.downloadPhase = "ready";
     state.lifecycle = "waiting_install";
@@ -961,16 +1019,14 @@ async function runDesktopUpdateDownload(options?: {
     emitStatus(state);
 
     if (!isSnoozed(state.snoozeUntil)) {
-      notifyReady(state.latestVersion);
+      notifyReady(latestVersion);
     }
     return toStatus(state);
   } catch (error) {
-    if ((error as Error)?.name === "AbortError") {
+    if (abort.signal.aborted) {
+      // Cancelled by a channel switch, which already reset the state for the new channel.
       safeUnlink(targetPath);
-      state.downloadPhase = "idle";
-      state.lifecycle = "available";
-      writeState(state);
-      return emitStatus(state);
+      return toStatus(state);
     }
     safeUnlink(targetPath);
     state.downloadPhase = "failed";
@@ -989,7 +1045,44 @@ async function runDesktopUpdateDownload(options?: {
     if (!silent) throw error;
     return toStatus(state);
   } finally {
-    downloadAbort = null;
+    if (downloadAbort === abort) downloadAbort = null;
+  }
+}
+
+/** Streams one attempt to disk. Rejects when nothing arrives for DOWNLOAD_STALL_MS. */
+async function fetchPackage(
+  url: string,
+  targetPath: string,
+  signal: AbortSignal,
+  onProgress: (received: number, total: number | null) => void,
+): Promise<number> {
+  const stall = new AbortController();
+  let watchdog = setTimeout(() => stall.abort(), DOWNLOAD_STALL_MS);
+  const combined = AbortSignal.any([signal, stall.signal]);
+  try {
+    const response = await fetch(url, { signal: combined });
+    if (!response.ok || !response.body) throw new Error(`Download HTTP ${response.status}`);
+    const length = Number(response.headers.get("content-length"));
+    const total = Number.isFinite(length) && length > 0 ? length : null;
+    let received = 0;
+    let lastReport = 0;
+    const body = Readable.fromWeb(response.body as never);
+    body.on("data", (chunk: Buffer) => {
+      received += chunk.length;
+      clearTimeout(watchdog);
+      watchdog = setTimeout(() => stall.abort(), DOWNLOAD_STALL_MS);
+      if (Date.now() - lastReport < 200) return;
+      lastReport = Date.now();
+      onProgress(received, total);
+    });
+    await pipeline(body, createWriteStream(targetPath), { signal: combined });
+    onProgress(received, total);
+    return received;
+  } catch (error) {
+    if (stall.signal.aborted && !signal.aborted) throw new Error("The download stopped responding");
+    throw error;
+  } finally {
+    clearTimeout(watchdog);
   }
 }
 
@@ -1028,24 +1121,36 @@ function snoozeReadyReminder(): DesktopUpdateStatus {
   return emitStatus(state);
 }
 
-async function runInstaller(packagePath: string): Promise<void> {
+async function runInstaller(packagePath: string, args: string[]): Promise<void> {
   if (process.platform === "win32") {
     await new Promise<void>((resolve, reject) => {
-      const child = spawn(packagePath, [], {
+      const child = spawn(packagePath, args, {
         detached: true,
         stdio: "ignore",
         windowsHide: false,
       });
-      child.on("error", reject);
-      child.unref();
-      resolve();
+      child.once("error", reject);
+      child.once("spawn", () => {
+        child.unref();
+        resolve();
+      });
     });
     return;
   }
   await shell.openPath(packagePath);
 }
 
-async function applyPendingInstall(reason: "restart" | "close" | "now" | "idle"): Promise<boolean> {
+type InstallReason = "restart" | "close" | "now" | "idle";
+
+/** One installer at a time, however many times the button is pressed. */
+function applyPendingInstall(reason: InstallReason): Promise<boolean> {
+  installInFlight ??= runPendingInstall(reason).finally(() => {
+    installInFlight = null;
+  });
+  return installInFlight;
+}
+
+async function runPendingInstall(reason: InstallReason): Promise<boolean> {
   const state = readState();
   const pkg = state.pendingPackage;
   if (!pkg?.verified || !existsSync(pkg.path)) return false;
@@ -1127,17 +1232,27 @@ async function applyPendingInstall(reason: "restart" | "close" | "now" | "idle")
   state.pendingInstallMode = null;
   writeState(state);
 
+  const silent = !state.lastInstallFailed;
+  const relaunch = reason !== "close";
   try {
-    await runInstaller(pkg.path);
+    await runInstaller(pkg.path, installerArguments({ relaunch, silent }));
   } catch (error) {
     state.lastError = error instanceof Error ? error.message : "install_failed";
     state.pendingInstallMode = "ask";
     state.lifecycle = "waiting_install";
+    state.awaitingHealthVersion = null;
     writeState(state);
+    emitStatus(state);
     applyingOnQuit = false;
     return false;
   }
 
+  if (silent && relaunch) {
+    updateNotification(
+      "Installing the update. Orrbit will reopen by itself in a moment.",
+      "Installation de la mise à jour. Orrbit se rouvrira tout seul dans un instant.",
+    )?.show();
+  }
   markRecoveryExit("update");
   app.quit();
   return true;
@@ -1152,49 +1267,50 @@ export async function markDesktopUpdateHealthy(): Promise<void> {
     state.lifecycle = "updated";
     state.lastError = null;
     writeState(state);
+    emitStatus(state);
     return;
   }
-  const pkg = state.pendingPackage;
-  if (state.awaitingHealthVersion !== app.getVersion() || pkg?.version !== app.getVersion()) return;
-  const verified = await verifyUpdatePackage({
-    filePath: pkg.path,
-    expectedSha256: pkg.sha256,
-    expectedSizeBytes: pkg.packageSizeBytes,
-    signatureBase64: pkg.signature,
-    publicKeyPem: publicKeyPem(),
-    ...verificationPolicy(pkg.channel),
-  });
-  if (!verified.ok) {
-    state.lastError = `installed_package_${verified.reason}`;
-    writeState(state);
-    return;
-  }
+  if (state.awaitingHealthVersion !== app.getVersion()) return;
+  const pkg = state.pendingPackage?.version === app.getVersion() ? state.pendingPackage : null;
+  // The new version is running, so the update succeeded whatever happened to the package file.
+  // The file only decides whether a rollback to this version will be possible later.
+  const verified = pkg
+    ? await verifyUpdatePackage({
+        filePath: pkg.path,
+        expectedSha256: pkg.sha256,
+        expectedSizeBytes: pkg.packageSizeBytes,
+        signatureBase64: pkg.signature,
+        publicKeyPem: publicKeyPem(),
+        ...verificationPolicy(pkg.channel),
+      })
+    : null;
   const obsolete = state.lastKnownGoodPackage;
-  state.lastKnownGoodPackage = pkg;
+  state.lastKnownGoodPackage = pkg && verified?.ok ? pkg : null;
   state.pendingPackage = null;
   state.rollbackPackage = null;
   state.awaitingHealthVersion = null;
   state.downloadPhase = "idle";
   state.lifecycle = "updated";
   state.lastError = null;
+  state.lastInstallFailed = false;
+  state.snoozeUntil = null;
   pushHistory(state, {
     action: "validated",
-    channel: pkg.channel,
+    channel: pkg?.channel ?? state.channel,
     previousVersion: app.getVersion(),
     targetVersion: app.getVersion(),
     status: "completed",
     detail: "startup_health_passed",
   });
   writeState(state);
-  if (obsolete?.path !== pkg.path) safeUnlink(obsolete?.path);
-  if (Notification.isSupported()) {
-    const icon = loadWindowIcon();
-    new Notification({
-      title: "Orrbit",
-      body: `Orrbit was updated successfully (${app.getVersion()}).`,
-      ...(icon ? { icon } : {}),
-    }).show();
-  }
+  // The window read "update ready" before this ran; tell it the update is done.
+  emitStatus(state);
+  if (obsolete?.path !== state.lastKnownGoodPackage?.path) safeUnlink(obsolete?.path);
+  if (pkg && !state.lastKnownGoodPackage) safeUnlink(pkg.path);
+  updateNotification(
+    `Orrbit was updated successfully (${app.getVersion()}).`,
+    `Orrbit a bien été mis à jour (${app.getVersion()}).`,
+  )?.show();
 }
 
 async function rollbackDesktopUpdate(): Promise<DesktopUpdateStatus> {
@@ -1230,16 +1346,21 @@ async function rollbackDesktopUpdate(): Promise<DesktopUpdateStatus> {
   state.lifecycle = "rolling_back";
   writeState(state);
   markRecoveryExit("update");
-  await runInstaller(pkg.path);
+  await runInstaller(
+    pkg.path,
+    installerArguments({ relaunch: true, silent: !state.lastInstallFailed }),
+  );
   app.quit();
   return toStatus(state);
 }
 
-function relaunchDesktopApp(): { ok: boolean } {
+async function relaunchDesktopApp(): Promise<{ ok: boolean }> {
   const state = readState();
-  if (state.pendingPackage?.verified) {
-    state.pendingInstallMode = "on_restart";
-    writeState(state);
+  if (toStatus(state).readyToInstall) {
+    // Install right away. Restarting first only to start the installer opened Orrbit twice.
+    const started = await applyPendingInstall("restart");
+    if (!started) throw new Error(state.lastError ?? "The update could not be started");
+    return { ok: true };
   }
   pushHistory(state, {
     action: "relaunched",
@@ -1314,6 +1435,8 @@ export function startDesktopUpdateScheduler(): void {
     void checkForDesktopUpdate({ silent: true }).catch(() => undefined);
   };
 
+  // The interval does not advance while the computer sleeps.
+  powerMonitor.on("resume", () => setTimeout(runSilentCheck, AUTO_CHECK_STARTUP_DELAY_MS));
   setTimeout(runSilentCheck, AUTO_CHECK_STARTUP_DELAY_MS);
   autoCheckTimer = setInterval(runSilentCheck, AUTO_CHECK_INTERVAL_MS);
 
@@ -1342,7 +1465,43 @@ export function registerDesktopUpdateLifecycle(): void {
   });
 }
 
+function reconcileStateAtStartup(): void {
+  const state = readState();
+  const attempted = state.awaitingHealthVersion;
+  const installFailed = reconcileUpdateState(state, {
+    currentVersion: app.getVersion(),
+    isNewer: isNewerVersion,
+    fileExists: existsSync,
+  });
+  if (installFailed) {
+    pushHistory(state, {
+      action: "install_failed",
+      channel: state.channel,
+      previousVersion: app.getVersion(),
+      targetVersion: attempted,
+      status: "failed",
+      detail: null,
+    });
+  }
+  writeState(state);
+
+  const kept = new Set(
+    [state.pendingPackage, state.lastKnownGoodPackage, state.rollbackPackage].map((item) =>
+      item ? resolve(item.path) : null,
+    ),
+  );
+  for (const name of readdirSync(packagesDir())) {
+    const path = resolve(packagesDir(), name);
+    if (/^orrbit-.+\.(exe|bin)$/.test(name) && !kept.has(path)) safeUnlink(path);
+  }
+}
+
 export async function prepareDesktopUpdatesBeforeWindow(): Promise<void> {
+  try {
+    reconcileStateAtStartup();
+  } catch {
+    // Update bookkeeping must never keep the app from opening.
+  }
   await maybeInstallAtStartup();
 }
 
@@ -1395,6 +1554,8 @@ export function registerDesktopUpdateHandlers(
       }
       writeState(state);
       emitStatus(state);
+      // Work for the old channel has to end first, or it would be returned as the new answer.
+      await Promise.allSettled([checkInFlight, downloadInFlight]);
       return checkForDesktopUpdate({ manual: true, silent: false });
     }),
   );
@@ -1425,7 +1586,9 @@ export function registerDesktopUpdateHandlers(
         if (isUnsafeToRestart(runtimeContext)) {
           throw new Error("Orrbit is busy. Try again when you are not actively working.");
         }
-        await applyPendingInstall("now");
+        if (!(await applyPendingInstall("now"))) {
+          throw new Error(readState().lastError ?? "The update could not be started");
+        }
         return toStatus(readState());
       }
       throw new Error("No verified desktop update is available to install");

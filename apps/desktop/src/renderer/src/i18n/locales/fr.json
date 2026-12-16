@@ -2027,13 +2027,16 @@
         "download_failed": "Échec du téléchargement",
         "install_started": "Installation démarrée",
         "install_scheduled": "Installation planifiée",
+        "install_failed": "L’installation ne s’est pas terminée",
+        "validated": "Mise à jour confirmée",
+        "rollback_started": "Retour à la version précédente",
         "install_opened": "Installateur ouvert",
         "relaunched": "Application redémarrée",
         "snoozed": "Rappel reporté"
       },
       "confirm": {
         "title": "Installer la mise à jour de l’application ?",
-        "description": "Installer Orrbit {{target}} (actuellement {{current}}). Orrbit va quitter pour lancer l’installateur."
+        "description": "Installer Orrbit {{target}} (actuellement {{current}}). Orrbit se ferme, se met à jour et se rouvre tout seul."
       },
       "errors": {
         "loadFailed": "Impossible de charger les paramètres de mise à jour de l’application.",

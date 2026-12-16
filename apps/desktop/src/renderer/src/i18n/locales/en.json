@@ -2027,13 +2027,16 @@
         "download_failed": "Download failed",
         "install_started": "Install started",
         "install_scheduled": "Install scheduled",
+        "install_failed": "Installation did not finish",
+        "validated": "Update confirmed working",
+        "rollback_started": "Rolled back to the previous version",
         "install_opened": "Installer opened",
         "relaunched": "Application restarted",
         "snoozed": "Reminder snoozed"
       },
       "confirm": {
         "title": "Install application update?",
-        "description": "Install Orrbit {{target}} (currently {{current}}). Orrbit will quit so the installer can run."
+        "description": "Install Orrbit {{target}} (currently {{current}}). Orrbit closes, updates and reopens by itself."
       },
       "errors": {
         "loadFailed": "Could not load application update settings.",

@@ -107,3 +107,22 @@ test("desktop update entrance motion is disabled by the global reduced-motion ru
   assert.match(styles, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(styles, /\.desktop-update-indicator-enter/);
 });
+
+test("an update that is already installed is not announced again", () => {
+  const installed = {
+    currentVersion: "0.1.2",
+    updateAvailable: false,
+    readyToInstall: false,
+  } as const;
+  assert.equal(
+    resolveDesktopUpdatePresentation(
+      status({ ...installed, downloadPhase: "ready", lifecycle: "validating" }),
+      "0.1.2",
+    ),
+    null,
+  );
+  assert.equal(
+    resolveDesktopUpdatePresentation(status({ ...installed, lifecycle: "failed" })),
+    null,
+  );
+});
