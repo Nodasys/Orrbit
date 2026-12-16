@@ -80,6 +80,8 @@ interface StartupState {
 }
 
 const LOCAL_WAIT_ATTEMPTS = 12;
+const REMOTE_ATTEMPTS = 3;
+const PROBE_TIMEOUT_MS = 7_000;
 const STARTUP_DEADLINE_MS = 45_000;
 const IPC_TIMEOUT_MS = 5_000;
 const startupCoordinator = new StartupCoordinator((event: StartupOperationEvent) => {
@@ -252,13 +254,14 @@ export const useStartupStore = create<StartupState>((set, get) => {
     const local = isLocalInstanceAddress(active.baseUrl);
     // Only wait for a local instance to boot when the user explicitly chose
     // it; a migrated or legacy entry gets one probe and a real error screen.
-    const attempts = local && active.origin === "user" ? LOCAL_WAIT_ATTEMPTS : 1;
+    // A remote one gets a few: the network is often not up yet right after boot.
+    const attempts = !local ? REMOTE_ATTEMPTS : active.origin === "user" ? LOCAL_WAIT_ATTEMPTS : 1;
     const deadline = Date.now() + STARTUP_DEADLINE_MS;
     let lastFailure: Extract<InstanceProbeResult, { ok: false }> | null = null;
 
     for (let index = 0; index < attempts; index += 1) {
       if (index > 0) {
-        set({ phase: "waiting_for_instance", route: "waiting" });
+        if (local) set({ phase: "waiting_for_instance", route: "waiting" });
         const delay = Math.min(1_000 * 2 ** (index - 1), 5_000, deadline - Date.now());
         if (delay <= 0) throw new StartupTimeoutError("checking_instance", STARTUP_DEADLINE_MS);
         await abortableDelay(delay, attempt.signal);
@@ -269,6 +272,7 @@ export const useStartupStore = create<StartupState>((set, get) => {
         throw new StartupTimeoutError("checking_instance", STARTUP_DEADLINE_MS);
       }
       transitionStartup("checking_instance");
+      const probeTimeoutMs = Math.min(PROBE_TIMEOUT_MS, remaining);
       try {
         const probe = await attempt.operation(
           {
@@ -277,14 +281,12 @@ export const useStartupStore = create<StartupState>((set, get) => {
             transport: "http",
             destinationHostname,
             endpointCategory: "instance_bootstrap",
-            timeoutMs: Math.min(10_000, remaining),
+            // Longer than the probe's own limit, which reports a timeout the loop can retry.
+            // Equal limits raced, and losing that race ended on the error screen.
+            timeoutMs: probeTimeoutMs + 1_000,
           },
           async (signal) => {
-            const result = await probeInstance(
-              active.apiBaseUrl,
-              Math.min(10_000, remaining),
-              signal,
-            );
+            const result = await probeInstance(active.apiBaseUrl, probeTimeoutMs, signal);
             if (!result.ok) throw new InstanceProbeFailure(result);
             return result;
           },
@@ -363,7 +365,7 @@ export const useStartupStore = create<StartupState>((set, get) => {
           return;
         }
       }
-      if (!local) break;
+      if (!local && ["incompatible", "not_orrbit"].includes(lastFailure.code)) break;
     }
 
     const phase = lastFailure ? mapProbeFailure(lastFailure) : "unreachable";

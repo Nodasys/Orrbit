@@ -1,7 +1,7 @@
 import { redactSensitive } from "@orrbit/shared";
-import { api } from "./api.js";
+import { ApiError, api } from "./api.js";
 import { config } from "./config.js";
-import { computeBackoffDelayMs } from "./connection-backoff.js";
+import { computeBackoffDelayMs, rateLimitDelayMs } from "./connection-backoff.js";
 import { socketManager } from "./socket.js";
 
 export type ConnectionPhase =
@@ -43,6 +43,10 @@ const OPTIONAL_HOOK_TIMEOUT_MS = 8_000;
 /** Require several hard API failures before demoting a healthy connection. */
 const API_FAILURE_THRESHOLD = 3;
 const API_FAILURE_WINDOW_MS = 8_000;
+/** The server drops a silent socket after ~45 s. Past this much sleep, assume it is gone. */
+const SUSPEND_SOCKET_LIFETIME_MS = 30_000;
+const SYNC_RETRY_DELAYS_MS = [3_000, 10_000, 30_000];
+const REPROBE_DELAYS_MS = [2_000, 5_000, 10_000, 30_000];
 const PROBE_TRIGGERS = new Set(["focus", "visibility", "system-resume"]);
 
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
@@ -91,6 +95,9 @@ export class ConnectionManager {
   private listeners = new Set<SnapshotListener>();
   private recoveryHooks = new Set<RecoveryHook>();
   private retryTimer: number | null = null;
+  private syncRetryTimer: number | null = null;
+  private probeTimer: number | null = null;
+  private failedProbes = 0;
   private started = false;
   private recoveryPromise: Promise<boolean> | null = null;
   private activeRecoveryAttemptId = 0;
@@ -143,9 +150,21 @@ export class ConnectionManager {
       logEvent("window focus");
       void this.recover("focus");
     };
-    const onResume = () => {
-      logEvent("system resume");
-      void this.recover("system-resume");
+    const onResume = (event: Event) => {
+      const suspendedMs = (event as CustomEvent<{ suspendedMs?: number }>).detail?.suspendedMs ?? 0;
+      logEvent("system resume", { suspendedMs });
+      if (suspendedMs < SUSPEND_SOCKET_LIFETIME_MS) {
+        void this.recover("system-resume");
+        return;
+      }
+      // The socket still looks connected but the server closed it during the sleep. Waiting for
+      // the ping timeout would lose whatever is sent in the meantime.
+      this.activeRecoveryAttemptId += 1;
+      this.recoveryPromise = null;
+      this.cancelRetryTimer();
+      socketManager.disconnect(false);
+      this.patch({ retryCount: 0, socketConnected: false });
+      void this.recover("system-resume", true);
     };
 
     window.addEventListener("online", onOnline);
@@ -194,6 +213,7 @@ export class ConnectionManager {
     this.started = false;
     this.activeRecoveryAttemptId += 1;
     this.cancelRetryTimer();
+    this.cancelBackgroundTimers();
     for (const cleanup of this.cleanupFns) cleanup();
     this.cleanupFns = [];
     this.recoveryPromise = null;
@@ -220,6 +240,7 @@ export class ConnectionManager {
 
   handleLoggedOut(): void {
     this.cancelRetryTimer();
+    this.cancelBackgroundTimers();
     socketManager.disconnect();
     this.patch({
       phase: "disconnected",
@@ -269,13 +290,13 @@ export class ConnectionManager {
       return;
     }
 
-    if (this.snapshot.apiReachable) {
-      this.patch({ apiReachable: false });
-    }
     // Do not demote while transport is healthy — probe instead.
     if (socketManager.connectionState === "connected" && this.snapshot.sessionValid) {
       void this.probeHealth("api-network-failure");
       return;
+    }
+    if (this.snapshot.apiReachable) {
+      this.patch({ apiReachable: false });
     }
     if (this.snapshot.phase === "connected" || this.snapshot.phase === "degraded") {
       this.patch({ phase: "disconnected" });
@@ -339,6 +360,7 @@ export class ConnectionManager {
     const healthy = await this.checkApiHealth();
     if (!this.started) return;
     if (healthy) {
+      this.failedProbes = 0;
       this.recentApiFailures = [];
       this.patch({ apiReachable: true });
       if (
@@ -350,13 +372,24 @@ export class ConnectionManager {
       }
       return;
     }
-    this.patch({ apiReachable: false });
     if (socketManager.connectionState !== "connected") {
+      this.patch({ apiReachable: false });
       if (this.snapshot.phase === "connected" || this.snapshot.phase === "degraded") {
         this.patch({ phase: "disconnected" });
       }
       this.scheduleRetry(`probe-failed:${trigger}`);
+      return;
     }
+    // The socket is up, so one slow answer proves nothing. `apiReachable: false` blocks sending,
+    // so it needs a second failure, and probing goes on until it can be lifted again.
+    this.failedProbes += 1;
+    if (this.failedProbes > 1) this.patch({ apiReachable: false });
+    if (this.probeTimer) return;
+    const delay = REPROBE_DELAYS_MS[Math.min(this.failedProbes, REPROBE_DELAYS_MS.length) - 1];
+    this.probeTimer = window.setTimeout(() => {
+      this.probeTimer = null;
+      void this.probeHealth("re-probe");
+    }, delay);
   }
 
   private async runRecovery(attemptId: number, trigger: string): Promise<boolean> {
@@ -410,26 +443,13 @@ export class ConnectionManager {
         nextRetryMs: null,
       });
 
-      await this.diagnosticOperation(
-        attemptId,
-        "synchronizing_messages",
-        "socket_io",
-        "connectionManager.runRecoveryHooks",
-        "realtime_recovery",
-        () => withTimeout(this.runRecoveryHooks(attemptId), SYNC_TIMEOUT_MS, "Synchronization"),
-      );
+      await this.synchronize(attemptId, 0);
       if (attemptId !== this.activeRecoveryAttemptId) return false;
-
-      this.patch({
-        phase: "connected",
-        socketConnected: true,
-        apiReachable: true,
-        retryCount: 0,
-        syncInFlight: false,
-        lastSyncAt: new Date().toISOString(),
-        lastError: null,
-        nextRetryMs: null,
-      });
+      // The socket can drop while syncing; only that makes this attempt a failure.
+      if (socketManager.connectionState !== "connected") {
+        throw new Error("Connection lost during synchronization");
+      }
+      this.patch({ retryCount: 0 });
       this.recentApiFailures = [];
       logEvent("recovery complete", { attemptId });
       return true;
@@ -450,6 +470,50 @@ export class ConnectionManager {
       });
       return false;
     }
+  }
+
+  /**
+   * Catches up after a (re)connection. A failure here is retried on its own: tearing down a
+   * working connection for it made the app reconnect in a loop, without ever catching up.
+   */
+  private async synchronize(attemptId: number, round: number): Promise<void> {
+    if (attemptId !== this.activeRecoveryAttemptId) return;
+    this.patch({ syncInFlight: true });
+    let lastError: string | null = null;
+    try {
+      await this.diagnosticOperation(
+        attemptId,
+        "synchronizing_messages",
+        "socket_io",
+        "connectionManager.runRecoveryHooks",
+        "realtime_recovery",
+        () => withTimeout(this.runRecoveryHooks(attemptId), SYNC_TIMEOUT_MS, "Synchronization"),
+      );
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : "Synchronization failed";
+    }
+    if (attemptId !== this.activeRecoveryAttemptId) return;
+    if (lastError === null) {
+      this.patch({ syncInFlight: false, lastError: null, lastSyncAt: new Date().toISOString() });
+      return;
+    }
+    logEvent("synchronization failed", { attemptId, round, lastError });
+    this.patch({ syncInFlight: false, lastError });
+    const delay = SYNC_RETRY_DELAYS_MS[round];
+    if (delay === undefined || socketManager.connectionState !== "connected") return;
+    if (this.syncRetryTimer) window.clearTimeout(this.syncRetryTimer);
+    this.syncRetryTimer = window.setTimeout(() => {
+      this.syncRetryTimer = null;
+      void this.synchronize(attemptId, round + 1);
+    }, delay);
+  }
+
+  private cancelBackgroundTimers(): void {
+    if (this.syncRetryTimer) window.clearTimeout(this.syncRetryTimer);
+    if (this.probeTimer) window.clearTimeout(this.probeTimer);
+    this.syncRetryTimer = null;
+    this.probeTimer = null;
+    this.failedProbes = 0;
   }
 
   private async handleTransportConnected(): Promise<void> {
@@ -484,10 +548,13 @@ export class ConnectionManager {
     try {
       await withTimeout(api.me(), API_HEALTH_TIMEOUT_MS, "Session validation");
       return api.getAccessToken();
-    } catch {
-      const refreshed = await api.refreshSession();
-      if (!refreshed) return null;
-      return api.getAccessToken();
+    } catch (error) {
+      // Only a 401 says something about the session, and `api` has already tried to renew it.
+      // Renewing on a timeout risks losing the new token, and the old one is then refused.
+      if (!(error instanceof ApiError)) throw error;
+      if (error.status !== 401) return api.getAccessToken();
+      if (api.getAccessToken() === null) return null;
+      return (await api.refreshSession()) ? api.getAccessToken() : null;
     }
   }
 
@@ -495,22 +562,32 @@ export class ConnectionManager {
     if (socketManager.connectionState === "connected") return Promise.resolve();
 
     return new Promise((resolve, reject) => {
-      const timer = window.setTimeout(() => {
-        unsubscribe();
-        reject(new Error("Real-time connection timed out"));
-      }, SOCKET_CONNECT_TIMEOUT_MS);
-
-      const unsubscribe = socketManager.onTransportConnected(() => {
-        if (attemptId !== this.activeRecoveryAttemptId) {
-          window.clearTimeout(timer);
-          unsubscribe();
-          reject(new Error("Stale connection attempt"));
-          return;
-        }
+      const cleanups: Array<() => void> = [];
+      const settle = (error?: Error) => {
         window.clearTimeout(timer);
-        unsubscribe();
-        resolve();
-      });
+        for (const cleanup of cleanups) cleanup();
+        if (error) reject(error);
+        else resolve();
+      };
+      const timer = window.setTimeout(
+        () => settle(new Error("Real-time connection timed out")),
+        SOCKET_CONNECT_TIMEOUT_MS,
+      );
+      // A refused handshake is final: the socket does not retry by itself, so waiting for the
+      // timeout only delayed the next attempt by 15 seconds.
+      cleanups.push(
+        socketManager.onTransportError((message) => settle(new Error(message))),
+        socketManager.onTransportDisconnected((reason) =>
+          settle(new Error(`Real-time connection closed: ${reason}`)),
+        ),
+        socketManager.onTransportConnected(() =>
+          settle(
+            attemptId === this.activeRecoveryAttemptId
+              ? undefined
+              : new Error("Stale connection attempt"),
+          ),
+        ),
+      );
     });
   }
 
@@ -584,7 +661,8 @@ export class ConnectionManager {
     if (this.recoveryPromise) return;
 
     const nextRetryCount = this.snapshot.retryCount + 1;
-    const delay = computeBackoffDelayMs(nextRetryCount);
+    const delay =
+      rateLimitDelayMs(this.snapshot.lastError) ?? computeBackoffDelayMs(nextRetryCount);
     logEvent("retry scheduled", { reason, delay, nextRetryCount });
     // Stay in degraded/disconnected while waiting — do not flash "reconnecting" during backoff.
     const waitingPhase =

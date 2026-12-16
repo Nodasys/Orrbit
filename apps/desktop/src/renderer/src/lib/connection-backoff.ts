@@ -6,3 +6,10 @@ export function computeBackoffDelayMs(attempt: number, random: () => number = Ma
   const jitter = Math.floor(random() * 400);
   return base + jitter;
 }
+
+/** Honours "Try again in N seconds": retrying sooner only extends the server's lockout. */
+export function rateLimitDelayMs(message: string | null): number | null {
+  const seconds = Number(/try again in (\d+) seconds?/i.exec(message ?? "")?.[1]);
+  if (!Number.isFinite(seconds) || seconds <= 0) return null;
+  return Math.min(seconds, 600) * 1_000 + 500;
+}

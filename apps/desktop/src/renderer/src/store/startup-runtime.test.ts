@@ -107,9 +107,12 @@ test("a remote instance with stale isLocal metadata never enters the 42-second r
     throw new TypeError("network unavailable");
   };
 
+  const startedAt = Date.now();
   await useStartupStore.getState().initialize();
 
-  assert.equal(probes, 1);
+  // A few quick attempts, because the network is often not up yet right after boot.
+  assert.equal(probes, 3);
+  assert.ok(Date.now() - startedAt < 10_000);
   assert.equal(useStartupStore.getState().route, "unreachable");
   assert.equal(useStartupStore.getState().failedStage, "checking_instance");
   assert.equal(

@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   activePublicHostname,
   activePublicPort,
+  choosePinnedAddress,
   hostResolverRule,
   rendererDevUrl,
 } from "./network-address.js";
@@ -42,5 +43,34 @@ describe("public instance pin", () => {
     );
     assert.equal(hostResolverRule("evil.com, MAP other.com", "169.58.98.11"), null);
     assert.equal(hostResolverRule("chat.example.com", "not-an-ip"), null);
+  });
+});
+
+describe("address choice", () => {
+  const host = "chat.example.com";
+  const known = { hostname: host, address: "203.0.113.7" };
+
+  it("uses the address that answers, else the one that worked last time", () => {
+    const up = { resolved: "203.0.113.9", connected: true };
+    assert.equal(choosePinnedAddress(host, up, known), "203.0.113.9");
+    const noNetwork = { resolved: null, connected: false };
+    assert.equal(choosePinnedAddress(host, noNetwork, known), "203.0.113.7");
+    assert.equal(choosePinnedAddress(host, noNetwork, null), null);
+  });
+
+  it("does not stick to an old address once the server has moved", () => {
+    const moved = { resolved: "203.0.113.9", connected: false };
+    assert.equal(choosePinnedAddress(host, moved, known), null);
+    const slow = { resolved: "203.0.113.7", connected: false };
+    assert.equal(choosePinnedAddress(host, slow, known), "203.0.113.7");
+  });
+
+  it("ignores an address kept for another server or damaged on disk", () => {
+    const noNetwork = { resolved: null, connected: false };
+    assert.equal(choosePinnedAddress("other.example.com", noNetwork, known), null);
+    assert.equal(
+      choosePinnedAddress(host, noNetwork, { hostname: host, address: "x, MAP * 1.2.3.4" }),
+      null,
+    );
   });
 });

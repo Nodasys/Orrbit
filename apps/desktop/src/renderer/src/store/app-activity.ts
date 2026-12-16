@@ -37,6 +37,8 @@ interface AppActivityStore {
   setPolicy: (policy: ResourcePolicy) => void;
 }
 
+let suspendedAt: number | null = null;
+
 export const useAppActivityStore = create<AppActivityStore>((set, get) => ({
   state: "active",
   policy: DEFAULT_POLICY,
@@ -49,11 +51,14 @@ export const useAppActivityStore = create<AppActivityStore>((set, get) => ({
       pauseAllMediaPlayback();
     }
     if (next === "system-suspended") {
+      suspendedAt = Date.now();
       window.dispatchEvent(new Event("orrbit:flush-drafts"));
     }
     // After OS suspend, ask the connection manager to re-sync if needed.
     if (prev === "system-suspended" && next !== "system-suspended") {
-      window.dispatchEvent(new Event("orrbit:system-resume"));
+      const suspendedMs = suspendedAt === null ? 0 : Date.now() - suspendedAt;
+      suspendedAt = null;
+      window.dispatchEvent(new CustomEvent("orrbit:system-resume", { detail: { suspendedMs } }));
     }
   },
   setPolicy: (policy) => {
