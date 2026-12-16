@@ -5,7 +5,11 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { resolveUserDataDirectoryName } from "./user-data-path.js";
-import { appUserModelId, shouldRemoveDevElectronShortcut } from "./windows-identity.js";
+import {
+  appUserModelId,
+  shouldRemoveDevElectronShortcut,
+  toastActivatorClsid,
+} from "./windows-identity.js";
 
 const desktopRoot = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -49,10 +53,36 @@ describe("app identity packaging", () => {
     );
     assert.equal(
       shouldRemoveDevElectronShortcut({
+        target: "C:\\dev\\node_modules\\electron\\dist\\electron.exe",
+        appUserModelId: "com.example.other",
+      }),
+      false,
+    );
+    assert.equal(
+      shouldRemoveDevElectronShortcut({
         target: "C:\\Users\\me\\AppData\\Local\\Programs\\Orrbit\\Orrbit.exe",
         appUserModelId: "com.nodasys.orrbit",
       }),
       false,
     );
+  });
+
+  it("keeps one toast id per build so Electron leaves the shortcut icon alone", () => {
+    assert.match(toastActivatorClsid(true), /^\{[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}\}$/);
+    assert.notEqual(toastActivatorClsid(true), toastActivatorClsid(false));
+  });
+
+  it("ships an icon every Windows code path can read, at each display scaling", () => {
+    const ico = readFileSync(join(desktopRoot, "resources/icon.ico"));
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+    const sizes: number[] = [];
+    for (let index = 0; index < ico.readUInt16LE(4); index += 1) {
+      const entry = 6 + index * 16;
+      const size = ico.readUInt8(entry) || 256;
+      const offset = ico.readUInt32LE(entry + 12);
+      sizes.push(size);
+      assert.equal(ico.subarray(offset, offset + 4).equals(png), size === 256, `${size}px`);
+    }
+    for (const size of [16, 20, 24, 32, 40, 48, 64, 256]) assert.ok(sizes.includes(size));
   });
 });

@@ -2,7 +2,7 @@
  * Generate Orrbit desktop icon assets from the canonical logo at
  * apps/desktop/public/images/logo.png.
  *
- * Writes PNG sizes + tray.png + a multi-resolution .ico (PNG-compressed) for Windows.
+ * Writes PNG sizes + tray.png + a multi-resolution .ico for Windows.
  *
  * Usage: node scripts/desktop/generate-icons.mjs
  */
@@ -19,9 +19,42 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const logoPath = join(root, "apps/desktop/public/images/logo.png");
 const outDir = join(root, "apps/desktop/resources");
 const sizes = [16, 24, 32, 48, 64, 128, 256, 512];
+/** Sizes Windows asks for at 100–300 % display scaling. A missing one gets scaled and blurry. */
+const icoSizes = [16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 128, 256];
 
-/** Build a Windows .ico that embeds PNG payloads (supported since Vista). */
-function buildPngIco(pngFiles) {
+/** Uncompressed 32-bit entry: pixels bottom-up as BGRA, then a 1-bit transparency mask. */
+async function bitmapEntry(png, size) {
+  const rgba = await sharp(png).ensureAlpha().raw().toBuffer();
+  const maskStride = Math.ceil(size / 32) * 4;
+  const header = Buffer.alloc(40);
+  header.writeUInt32LE(40, 0);
+  header.writeInt32LE(size, 4);
+  header.writeInt32LE(size * 2, 8); // colour and mask, stacked
+  header.writeUInt16LE(1, 12);
+  header.writeUInt16LE(32, 14);
+  header.writeUInt32LE(size * size * 4 + maskStride * size, 20);
+  const pixels = Buffer.alloc(size * size * 4);
+  const mask = Buffer.alloc(maskStride * size);
+  for (let y = 0; y < size; y += 1) {
+    const row = size - 1 - y;
+    for (let x = 0; x < size; x += 1) {
+      const from = (y * size + x) * 4;
+      const to = (row * size + x) * 4;
+      pixels[to] = rgba[from + 2];
+      pixels[to + 1] = rgba[from + 1];
+      pixels[to + 2] = rgba[from];
+      pixels[to + 3] = rgba[from + 3];
+      if (rgba[from + 3] === 0) mask[row * maskStride + (x >> 3)] |= 0x80 >> (x & 7);
+    }
+  }
+  return Buffer.concat([header, pixels, mask]);
+}
+
+/**
+ * Build a Windows .ico. Only the 256 px entry is a PNG: several Windows and Electron code paths
+ * cannot read smaller PNG entries and fall back to a blank icon.
+ */
+function buildIco(pngFiles) {
   const count = pngFiles.length;
   const headerSize = 6 + count * 16;
   let offset = headerSize;
@@ -89,7 +122,7 @@ async function main() {
   }
 
   const master = await readFile(logoPath);
-  const pngEntries = [];
+  const icoEntries = [];
 
   for (const size of sizes) {
     const png = await resizePng(master, size);
@@ -101,16 +134,19 @@ async function main() {
       // Dedicated tray asset — same logo, small transparent square.
       await writeFile(join(outDir, "tray.png"), png);
     }
-    // ICO commonly includes up to 256; keep 16–256 for taskbar sharpness.
-    if (size <= 256) pngEntries.push({ size, png });
   }
 
-  const ico = buildPngIco(pngEntries);
+  for (const size of icoSizes) {
+    const png = await resizePng(master, size);
+    icoEntries.push({ size, png: size >= 256 ? png : await bitmapEntry(png, size) });
+  }
+
+  const ico = buildIco(icoEntries);
   if (
     ico.readUInt16LE(2) !== 1 ||
-    ico.readUInt16LE(4) !== pngEntries.length ||
-    !pngEntries.some(({ size }) => size === 16) ||
-    !pngEntries.some(({ size }) => size === 256)
+    ico.readUInt16LE(4) !== icoEntries.length ||
+    !icoEntries.some(({ size }) => size === 16) ||
+    !icoEntries.some(({ size }) => size === 256)
   ) {
     throw new Error("Generated Orrbit ICO is missing required Windows sizes");
   }
