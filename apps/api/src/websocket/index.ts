@@ -25,7 +25,8 @@ import {
 import type { DefaultEventsMap } from "socket.io";
 import { Server as IOServer, type Socket } from "socket.io";
 import { z } from "zod";
-import { corsOrigins, isProd } from "../config/env.js";
+import { corsOrigins, env, isProd } from "../config/env.js";
+import { clientAddress } from "../lib/client-address.js";
 import { gauge, increment } from "../lib/metrics.js";
 import {
   requireChannelAccess,
@@ -95,7 +96,14 @@ export function initSocketServer(httpServer: HttpServer): IOServer {
     increment("orrbit_websocket_connection_attempts_total");
     try {
       await enforceDualRateLimit(
-        rateLimitKey("websocket-connect", socket.handshake.address),
+        rateLimitKey(
+          "websocket-connect",
+          clientAddress(
+            socket.handshake.address,
+            socket.handshake.headers["x-forwarded-for"],
+            env.TRUST_PROXY,
+          ),
+        ),
         { limit: 20, windowSeconds: 60 },
         { limit: 100, windowSeconds: 3_600 },
         "WEBSOCKET_CONNECTION_RATE_LIMITED",
