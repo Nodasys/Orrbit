@@ -18,6 +18,8 @@ export const dmPrivacySettingsSchema = z.object({
   whoCanSeeJoinedAt: z.enum(DM_PRIVACY_AUDIENCES).default("shared_workspace"),
   whoCanSeeBiography: z.enum(DM_PRIVACY_AUDIENCES).default("shared_workspace"),
   whoCanSeeLinks: z.enum(DM_PRIVACY_AUDIENCES).default("shared_workspace"),
+  /** On top of being allowed to message you. Contacts may add you unless this is "nobody". */
+  whoCanAddToGroups: z.enum(DM_PRIVACY_AUDIENCES).default("everyone"),
   sendReadReceipts: z.boolean().default(true),
   sendTypingIndicators: z.boolean().default(true),
   showSharedWorkspaces: z.boolean().default(true),

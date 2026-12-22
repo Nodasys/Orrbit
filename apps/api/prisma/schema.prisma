@@ -354,6 +354,8 @@ model User {
   instanceRoleAssignments    InstanceRoleAssignment[]
   notifications              Notification[]              @relation("NotificationRecipient")
   notificationActors         Notification[]              @relation("NotificationActor")
+  feedback                   Feedback[]                  @relation("FeedbackAuthor")
+  feedbackVotes              FeedbackVote[]              @relation("FeedbackVoter")
   channelReadStates          ChannelReadState[]
   notificationMutes          NotificationMute[]
 
@@ -2959,4 +2961,48 @@ model StatusDailySummary {
   hasMonitoringCoverage Boolean          @default(false)
   createdAt             DateTime         @default(now())
   updatedAt             DateTime         @updatedAt
+}
+
+enum FeedbackKind {
+  problem
+  idea
+}
+
+enum FeedbackStatus {
+  new
+  planned
+  in_progress
+  done
+  declined
+}
+
+/// Problem reports (read by instance administrators) and ideas (public, with votes).
+model Feedback {
+  id          String         @id @default(uuid()) @db.Uuid
+  kind        FeedbackKind
+  status      FeedbackStatus @default(new)
+  title       String
+  details     String
+  authorId    String?        @db.Uuid
+  author      User?          @relation("FeedbackAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  diagnostics Json?
+  adminNote   String?
+  voteCount   Int            @default(0)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  votes       FeedbackVote[]
+
+  @@index([kind, status, voteCount])
+  @@index([authorId, createdAt])
+}
+
+model FeedbackVote {
+  feedbackId String   @db.Uuid
+  feedback   Feedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  userId     String   @db.Uuid
+  user       User     @relation("FeedbackVoter", fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@id([feedbackId, userId])
+  @@index([userId])
 }

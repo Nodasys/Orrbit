@@ -24,20 +24,22 @@ import {
   AboutSection,
   ActivityHistorySection,
   BackupsSection,
-  ConnectionsSection,
   DataStorageSection,
   ExportDataSection,
-  FeatureRequestsSection,
   HelpCenterSection,
   IntegrationsUnavailableSection,
   LegalInformationSection,
   OpenSourceLicensesSection,
   PrivacyPolicySection,
-  ReportProblemSection,
   SystemStatusSection,
   TermsOfServiceSection,
   ThirdPartyNoticesSection,
 } from "./sections/DataSupportSections.js";
+import {
+  FeatureRequestsSection,
+  FeedbackInboxSection,
+  ReportProblemSection,
+} from "./sections/FeedbackSections.js";
 import { InstanceMembersRolesSection } from "./sections/InstanceMembersRolesSection.js";
 import { KeyboardShortcutsSection } from "./sections/KeyboardShortcutsSection.js";
 import { WorkspacesSection } from "./sections/WorkspaceSections.js";
@@ -60,8 +62,6 @@ export function renderSettingsSection(sectionId: string): ReactNode {
       return <SecuritySection />;
     case "account.privacy":
       return <PrivacySection />;
-    case "account.connections":
-      return <ConnectionsSection />;
     case "application.appearance":
       return <AppearanceSection />;
     case "application.accessibility":
@@ -98,6 +98,8 @@ export function renderSettingsSection(sectionId: string): ReactNode {
       return <ExportDataSection />;
     case "management.members":
       return <InstanceMembersRolesSection />;
+    case "management.feedback":
+      return <FeedbackInboxSection />;
     case "management.diagnostics":
       return <DiagnosticsSection />;
     case "management.about":

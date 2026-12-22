@@ -1,4 +1,9 @@
-import { type DmMessageDTO, type ForwardDmMessagesInput, redactSpoilers } from "@orrbit/shared";
+import {
+  type DmMessageDTO,
+  type ForwardDmMessagesInput,
+  previewText,
+  redactSpoilers,
+} from "@orrbit/shared";
 import { env } from "../../config/env.js";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { decryptMessageContent, toEncryptedMessageFields } from "../../lib/message-crypto.js";
@@ -194,7 +199,7 @@ export async function forwardDmMessages(
         (dto.attachments.length > 0
           ? `Forwarded ${dto.attachments.length} attachment(s)`
           : "Forwarded a message");
-      await notifyDmRecipients(destId, created.id, userId, redactSpoilers(notifyText));
+      await notifyDmRecipients(destId, created.id, userId, previewText(notifyText));
       createdDtos.push(dto);
     }
   }

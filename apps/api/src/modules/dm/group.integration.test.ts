@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
+import { directParticipantKey } from "@orrbit/shared";
 import { ForbiddenError } from "../../lib/errors.js";
 import { prisma } from "../../lib/prisma.js";
 import { assertDestructiveTestDatabase } from "../../tests/destructive-test-database.js";
@@ -16,7 +17,7 @@ import { listDmMessages } from "./message.service.js";
 
 assertDestructiveTestDatabase();
 
-async function makeUser(label: string, suffix: string) {
+async function makeUser(label: string, suffix: string, privacy: Record<string, unknown> = {}) {
   return prisma.user.create({
     data: {
       email: `group-${label}-${suffix}@example.invalid`,
@@ -31,6 +32,7 @@ async function makeUser(label: string, suffix: string) {
               whoCanMessageRequest: "everyone",
               whoCanSendContactRequest: "everyone",
               whoCanFindByUsername: "everyone",
+              ...privacy,
             },
           },
         },
@@ -122,5 +124,49 @@ test("group create rejects empty member list and self-only groups", async () => 
     await assert.rejects(() => createGroupConversation(owner.id, { memberIds: [owner.id] }));
   } finally {
     await prisma.user.deleteMany({ where: { id: owner.id } });
+  }
+});
+
+test("people choose who may add them to groups", async () => {
+  const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
+  const [owner, open, closed, contactsOnly, friend] = await Promise.all([
+    makeUser("gpowner", suffix),
+    makeUser("gpopen", suffix),
+    makeUser("gpclosed", suffix, { whoCanAddToGroups: "nobody" }),
+    makeUser("gpcontacts", suffix, { whoCanAddToGroups: "contacts" }),
+    makeUser("gpfriend", suffix, { whoCanAddToGroups: "contacts" }),
+  ]);
+  const users = [owner, open, closed, contactsOnly, friend];
+
+  try {
+    await prisma.contactRelationship.create({
+      data: {
+        pairKey: directParticipantKey(owner.id, friend.id),
+        ownerId: owner.id,
+        peerId: friend.id,
+        status: "accepted",
+        acceptedAt: new Date(),
+      },
+    });
+
+    const isForbidden = (error: unknown) => error instanceof ForbiddenError;
+    await assert.rejects(
+      () => createGroupConversation(owner.id, { memberIds: [open.id, closed.id] }),
+      isForbidden,
+    );
+    await assert.rejects(
+      () => createGroupConversation(owner.id, { memberIds: [contactsOnly.id] }),
+      isForbidden,
+    );
+
+    const group = await createGroupConversation(owner.id, { memberIds: [open.id, friend.id] });
+    assert.equal(group.memberCount, 3);
+    await assert.rejects(() => addGroupMember(owner.id, group.id, closed.id), isForbidden);
+  } finally {
+    const ids = users.map((user) => user.id);
+    await prisma.dmConversation.deleteMany({
+      where: { members: { some: { userId: { in: ids } } } },
+    });
+    await prisma.user.deleteMany({ where: { id: { in: ids } } });
   }
 });

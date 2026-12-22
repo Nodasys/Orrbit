@@ -1,4 +1,4 @@
-import { type ForwardChannelMessagesInput, type MessageDTO, redactSpoilers } from "@orrbit/shared";
+import { type ForwardChannelMessagesInput, type MessageDTO, previewText } from "@orrbit/shared";
 import { env } from "../../config/env.js";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { decryptMessageContent, toEncryptedMessageFields } from "../../lib/message-crypto.js";
@@ -120,7 +120,7 @@ export async function forwardChannelMessages(
             channelId: destChannelId,
             messageId: created.id,
             content:
-              redactSpoilers(plain) ||
+              previewText(plain) ||
               (dto.attachments.length > 0
                 ? `Forwarded ${dto.attachments.length} attachment(s)`
                 : "Forwarded a message"),

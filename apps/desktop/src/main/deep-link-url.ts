@@ -20,7 +20,7 @@ export type DeepLinkCommand =
   | { type: "open-dm"; conversationId: string; messageId?: string }
   | { type: "open-user"; userId: string }
   | { type: "join-invite"; inviteCode: string; instanceBaseUrl?: string }
-  | { type: "open-settings"; section?: "notifications" }
+  | { type: "open-settings"; section?: "notifications" | "ideas" | "reports" }
   | { type: "open-unread" };
 
 export type DeepLinkPayload =
@@ -82,8 +82,12 @@ export function parseOrrbitDeepLink(value: string): DeepLinkPayload | null {
     if (host === "unread" && segments.length === 0) return { type: "open-unread" };
     if (host === "settings") {
       if (segments.length === 0) return { type: "open-settings" };
-      if (segments.length === 1 && segments[0] === "notifications") {
-        return { type: "open-settings", section: "notifications" };
+      const section = segments[0];
+      if (
+        segments.length === 1 &&
+        (section === "notifications" || section === "ideas" || section === "reports")
+      ) {
+        return { type: "open-settings", section };
       }
       return null;
     }
@@ -185,7 +189,10 @@ export function validateDeepLinkCommand(value: unknown): asserts value is DeepLi
     case "open-settings":
       if (
         !["type", "section,type"].includes(keys) ||
-        (item.section !== undefined && item.section !== "notifications")
+        (item.section !== undefined &&
+          item.section !== "notifications" &&
+          item.section !== "ideas" &&
+          item.section !== "reports")
       )
         break;
       return;

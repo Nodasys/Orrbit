@@ -628,7 +628,9 @@
       "sendTyping": "Envoyer les indicateurs de saisie",
       "showSharedWorkspaces": "Afficher les workspaces partagés",
       "whoCanSeeBiography": "Qui peut voir ma biographie",
-      "whoCanSeeLinks": "Qui peut voir mes liens"
+      "whoCanSeeLinks": "Qui peut voir mes liens",
+      "whoCanAddToGroups": "Qui peut m’ajouter à des groupes",
+      "whoCanAddToGroupsHint": "Uniquement parmi les personnes autorisées à vous écrire. Vos contacts peuvent toujours vous ajouter, sauf si vous choisissez Personne."
     },
     "call": {
       "join": "Rejoindre l’appel",
@@ -893,7 +895,8 @@
       "contactAccepted": "Contact accepté",
       "system": "Système",
       "membership": "Adhésion",
-      "activity": "Activité"
+      "activity": "Activité",
+      "feedback": "Suivi de votre retour"
     },
     "types": {
       "PERSONAL_MENTION": "Mention",
@@ -914,7 +917,8 @@
       "THREAD_CREATED": "Fil créé",
       "CHANNEL_ACCESS_GRANTED": "Accès au canal",
       "DM_CONTACT_REQUEST": "Demande de contact",
-      "DM_CONTACT_ACCEPTED": "Demande de contact acceptée"
+      "DM_CONTACT_ACCEPTED": "Demande de contact acceptée",
+      "FEEDBACK_UPDATED": "Retour mis à jour"
     }
   },
   "connection": {
@@ -1149,13 +1153,11 @@
     "actionEmail": "E-mail",
     "actionCall": "Appeler",
     "actionProfile": "Profil",
-    "actionUnavailable": "L’action {{label}} n’est pas encore disponible",
     "assignment": "Assignation",
     "workflow": "Workflow",
     "status": "Statut",
     "priority": "Priorité",
     "dueDate": "Échéance",
-    "slaUnavailable": "Le suivi SLA n’est pas encore disponible.",
     "labels": "Étiquettes",
     "noLabels": "Aucune étiquette",
     "addLabel": "Ajouter une étiquette…",
@@ -1171,7 +1173,13 @@
     "participantsSection": "Participants",
     "visibility": "Visibilité",
     "noTopic": "Aucun sujet n’a été ajouté à ce canal.",
-    "emptySelection": "Sélectionnez un élément pour afficher son contexte."
+    "emptySelection": "Sélectionnez un élément pour afficher son contexte.",
+    "copyEmail": "Copier l’adresse e-mail",
+    "emailCopied": "Adresse e-mail copiée",
+    "callPerson": "Appeler {{name}}",
+    "openProfile": "Ouvrir le profil",
+    "overdueSince": "En retard depuis le {{when}}",
+    "dueOn": "À traiter avant le {{when}}"
   },
   "channels": {
     "public": "public",
@@ -1485,7 +1493,6 @@
       "profile": "Profil",
       "security": "Sécurité",
       "privacy": "Confidentialité",
-      "connections": "Connexions",
       "appearance": "Apparence",
       "accessibility": "Accessibilité",
       "language": "Langue et région",
@@ -1516,7 +1523,8 @@
       "openSourceLicenses": "Licences open source",
       "thirdPartyNotices": "Mentions tierces",
       "legalInformation": "Informations légales",
-      "windowsBackground": "Fenêtre et arrière-plan"
+      "windowsBackground": "Fenêtre et arrière-plan",
+      "feedbackInbox": "Retours des utilisateurs"
     },
     "security": {
       "changePassword": "Changer le mot de passe",
@@ -1656,14 +1664,6 @@
       "futureEncryptionDevicesInternalFoundation": "Futurs appareils de chiffrement — base interne",
       "deviceDirectory": "Annuaire des appareils",
       "theVersionIncreasesWhenAFuture": "La version augmente quand un futur enregistrement de destinataire change. Les appareils INCOMPLETS ne peuvent pas recevoir de contenu chiffré.",
-      "showActivityStatus": "Afficher le statut d’activité",
-      "activityStatusVisibilityIsNotEnforced": "La visibilité du statut d’activité n’est pas encore appliquée par le serveur.",
-      "profileVisibility": "Visibilité du profil",
-      "whoCanAddMeToGroups": "Qui peut m’ajouter à des groupes",
-      "groupInvitationPolicyIsNotEnforced": "La règle d’invitation aux groupes n’est pas encore appliquée.",
-      "personalizedRecommendations": "Recommandations personnalisées",
-      "recommendationsAreNotImplemented": "Les recommandations ne sont pas encore disponibles.",
-      "usageAnalytics": "Statistiques d’utilisation",
       "compact": "Compact",
       "default": "Par défaut",
       "wide": "Large",
@@ -1674,10 +1674,8 @@
       "protanopia": "Protanopie",
       "deuteranopia": "Deutéranopie",
       "tritanopia": "Tritanopie",
-      "captions": "Sous-titres",
-      "captionsRequireMediaPlaybackSupportThat": "Les sous-titres nécessitent une lecture multimédia qui n’est pas encore prête.",
       "autoplayMedia": "Lecture automatique des médias",
-      "useMessagesAndMediaDataSaver": "Réglez la lecture dans Messages et médias → Économiseur de données.",
+      "useMessagesAndMediaDataSaver": "Les GIF et les vidéos se règlent dans Messages et médias.",
       "chooseHowAndWhenOrrbitAlerts": "Choisissez comment et quand Orrbit vous alerte. Le volume se règle dans Sons.",
       "desktopNotifications": "Notifications sur le bureau",
       "notificationSounds": "Sons des notifications",
@@ -1721,13 +1719,9 @@
       "deviceLevelSoundMuteAndVolume": "Sourdine et volume de cet appareil. Les règles d’alerte sont dans Notifications.",
       "masterSound": "Son général",
       "whenOffDesktopNotificationsPlaySilently": "Désactivé, les notifications s’affichent sans son sur cet appareil.",
-      "messageMentionSoundSplit": "Sons distincts messages / mentions",
-      "perEventDeviceTonesAreNot": "Les sons par type d’événement ne sont pas encore disponibles ; utilisez Notifications pour les règles d’alerte.",
       "notificationVolume": "Volume des notifications",
-      "soundPreset": "Jeu de sons",
       "soft": "Doux",
       "urgent": "Urgent",
-      "testSound": "Tester le son",
       "canonicalDeliveryPreferences": "Préférences d’envoi des alertes.",
       "devices": "Appareils",
       "signedInDevicesAreManagedUnder": "Les appareils connectés se gèrent dans Sécurité.",
@@ -1817,11 +1811,6 @@
       "documentationAndSupportResources": "Documentation et ressources d’aide.",
       "documentation": "Documentation",
       "guidesAndRepository": "Guides et dépôt du projet.",
-      "featureRequests": "Suggestions de fonctionnalités",
-      "suggestImprovements": "Proposez des améliorations.",
-      "submitARequest": "Envoyer une suggestion",
-      "copyAReportToShareWith": "Copiez un rapport à transmettre au support. L’envoi de tickets n’est pas encore disponible.",
-      "attachConnectionAndVersionDetailsFrom": "Joignez les détails de connexion et de version depuis Diagnostics.",
       "technicalInformation": "Informations techniques",
       "safeDetailsForSupportNoSecrets": "Détails utiles au support, sans aucune donnée secrète.",
       "details": "Détails",
@@ -1837,9 +1826,6 @@
       "bundledAssetsFontsAndServices": "Ressources, polices et services inclus.",
       "legalInformation": "Informations légales",
       "publisherPlaceholdersAndHostingResponsibility": "Éditeur et responsabilité de l’hébergement.",
-      "connections": "Connexions",
-      "thirdPartyAppsLinkedToYour": "Applications tierces liées à votre compte.",
-      "connectedApps": "Applications connectées",
       "switchWorkspacesOrOpenWorkspaceAdministration": "Changez d’espace de travail ou ouvrez l’administration de l’espace actif.",
       "leaveWorkspace": "Quitter l’espace de travail",
       "youWillLoseAccessToChannels": "Vous perdrez l’accès aux salons et conversations de cet espace de travail.",
@@ -1869,8 +1855,6 @@
       "requestExport": "Demander un export",
       "exportLocalDraftsAndQueue": "Exporter les brouillons locaux et la file d’envoi",
       "noExportJobsYet": "Aucun export pour l’instant.",
-      "copyReport": "Copier le rapport",
-      "reportCopiedToTheClipboard": "Rapport copié dans le presse-papiers.",
       "youAreNotInAnyWorkspace": "Vous ne faites partie d’aucun espace de travail."
     },
     "notificationGroups": {
@@ -1878,6 +1862,19 @@
       "eventsHint": "Choisissez l’activité qui mérite une alerte.",
       "display": "Apparence des alertes",
       "displayHint": "Aperçus, badges et durée d’affichage des bannières."
+    },
+    "sounds": {
+      "messages": "Son des messages",
+      "messagesHint": "Nouveaux messages, réponses et autres notifications.",
+      "mentions": "Son des mentions",
+      "mentionsHint": "Quand quelqu’un vous mentionne, mentionne votre rôle, @here ou @everyone.",
+      "tone": "Son",
+      "presets": {
+        "default": "Carillon",
+        "soft": "Doux",
+        "bright": "Clair",
+        "urgent": "Insistant"
+      }
     }
   },
   "media": {
@@ -2452,9 +2449,7 @@
       "navHint": "View and customize keyboard shortcuts."
     },
     "unavailable": {
-      "notSupported": "Not supported in the current editor.",
-      "notImplemented": "Not available yet.",
-      "callFeature": "Available when calls ship."
+      "callFeature": "Rejoignez d’abord un appel."
     },
     "app": {
       "openCommandPalette": {
@@ -2723,9 +2718,6 @@
       },
       "hangUp": {
         "label": "Hang up"
-      },
-      "pushToTalk": {
-        "label": "Push to talk"
       }
     },
     "developer": {
@@ -3303,5 +3295,78 @@
     "newMessages_one": "{{count}} nouveau message",
     "newMessages_other": "{{count}} nouveaux messages",
     "jumpToLatest": "Revenir aux derniers messages"
+  },
+  "feedback": {
+    "status": {
+      "new": "Nouveau",
+      "planned": "Prévu",
+      "in_progress": "En cours",
+      "done": "Terminé",
+      "declined": "Refusé"
+    },
+    "showMore": "Afficher plus",
+    "showLess": "Afficher moins",
+    "adminReply": "Réponse de l’équipe",
+    "you": "Vous",
+    "deletedUser": "Compte supprimé",
+    "delete": "Supprimer",
+    "deleteTitle": "Supprimer ce retour ?",
+    "confirmDelete": "« {{title}} » sera supprimé pour tout le monde, avec ses votes.",
+    "report": {
+      "description": "Quelque chose ne marche pas ou vous gêne ? Prévenez les personnes qui gèrent cette instance Orrbit. Vous pourrez suivre votre signalement juste en dessous.",
+      "titleLabel": "Que s’est-il passé ?",
+      "titlePlaceholder": "Ex. : les messages ne chargent plus après la mise en veille",
+      "detailsLabel": "Détails",
+      "detailsPlaceholder": "Qu’avez-vous fait, à quoi vous attendiez-vous, et que s’est-il passé à la place ?",
+      "attach": "Joindre les informations techniques",
+      "attachHint": "Version de l’app, système et état de la connexion. Aucun message, fichier ni mot de passe.",
+      "showDetails": "Voir ce qui est joint",
+      "hideDetails": "Masquer le détail",
+      "whoReads": "Seuls les administrateurs de l’instance peuvent le lire.",
+      "send": "Envoyer le signalement",
+      "sent": "Signalement envoyé. Merci !",
+      "mine": "Vos signalements",
+      "diagnosticsHint": "Vérifiez vous-même la connexion et l’état de l’app."
+    },
+    "ideas": {
+      "description": "Proposez des améliorations et votez pour celles qui vous tiennent à cœur. Les administrateurs voient d’abord les plus demandées.",
+      "new": "Nouvelle idée",
+      "titleLabel": "Votre idée en quelques mots",
+      "titlePlaceholder": "Ex. : programmer l’envoi d’un message",
+      "detailsLabel": "En quoi serait-ce utile ? (facultatif)",
+      "detailsPlaceholder": "Décrivez la situation où vous l’utiliseriez.",
+      "whoReads": "Tout le monde sur cette instance peut la voir et voter.",
+      "send": "Proposer l’idée",
+      "sent": "Idée proposée. Votre vote est déjà compté.",
+      "vote": "Voter pour cette idée",
+      "unvote": "Retirer votre vote",
+      "filterLabel": "Afficher",
+      "filters": {
+        "open": "En cours",
+        "done": "Réalisées",
+        "declined": "Refusées"
+      },
+      "sortLabel": "Trier",
+      "sort": {
+        "top": "Plus demandées",
+        "new": "Plus récentes"
+      },
+      "emptyOpen": "Aucune idée pour l’instant. Soyez le premier à en proposer une !",
+      "empty": "Rien ici pour l’instant."
+    },
+    "inbox": {
+      "description": "Signalements et idées envoyés depuis l’app. Changer un statut ou répondre prévient l’auteur.",
+      "kind": "Type",
+      "kinds": {
+        "all": "Tout",
+        "problem": "Problèmes",
+        "idea": "Idées"
+      },
+      "status": "Statut",
+      "allStatuses": "Tous les statuts",
+      "notePlaceholder": "Répondre à l’auteur (visible par lui, et par tous pour une idée)",
+      "reply": "Répondre",
+      "empty": "Rien en attente ici."
+    }
   }
 }

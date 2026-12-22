@@ -56,6 +56,11 @@ describe("Orrbit deep links", () => {
       type: "open-settings",
       section: "notifications",
     });
+    assert.deepEqual(parseOrrbitDeepLink("orrbit://settings/ideas"), {
+      type: "open-settings",
+      section: "ideas",
+    });
+    assert.equal(parseOrrbitDeepLink("orrbit://settings/anything-else"), null);
     assert.deepEqual(parseOrrbitDeepLink("orrbit://unread"), {
       type: "open-unread",
     });

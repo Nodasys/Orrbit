@@ -1,5 +1,5 @@
 import { parseSpoilerSegments } from "@orrbit/shared";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
 
@@ -31,34 +31,49 @@ export function SpoilerText({
 }
 
 function SpoilerSegment({ value, invert }: { value: string; invert?: boolean }) {
+  return <SpoilerReveal invert={invert}>{value || "•••"}</SpoilerReveal>;
+}
+
+/**
+ * Hidden until clicked. A span with a button role rather than a button, so a spoiler may hold
+ * mentions and links, which are buttons themselves.
+ */
+export function SpoilerReveal({ children, invert }: { children: ReactNode; invert?: boolean }) {
   const { t } = useTranslation();
   const [revealed, setRevealed] = useState(false);
+  const label = revealed
+    ? t("message.hideSpoiler", { defaultValue: "Hide spoiler" })
+    : t("message.revealSpoiler", { defaultValue: "Reveal spoiler" });
+  const toggle = () => setRevealed((open) => !open);
   return (
-    <button
-      type="button"
-      onClick={() => setRevealed((open) => !open)}
-      aria-label={
-        revealed
-          ? t("message.hideSpoiler", { defaultValue: "Hide spoiler" })
-          : t("message.revealSpoiler", { defaultValue: "Reveal spoiler" })
-      }
-      title={
-        revealed
-          ? t("message.hideSpoiler", { defaultValue: "Hide spoiler" })
-          : t("message.revealSpoiler", { defaultValue: "Reveal spoiler" })
-      }
+    <span
+      role="button"
+      tabIndex={0}
+      aria-expanded={revealed}
+      aria-label={revealed ? undefined : label}
+      title={label}
+      onClick={(event) => {
+        if (revealed && event.target !== event.currentTarget) return;
+        event.stopPropagation();
+        toggle();
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        toggle();
+      }}
       className={cn(
-        "mx-0.5 inline rounded px-1 align-baseline transition select-none",
+        "mx-0.5 inline cursor-pointer rounded px-1 align-baseline transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand",
         revealed
           ? invert
             ? "bg-white/20 text-white"
             : "bg-bg-hover text-content"
           : invert
-            ? "bg-white/35 text-transparent hover:bg-white/45"
-            : "bg-content/85 text-transparent hover:bg-content/75",
+            ? "select-none bg-white/35 text-transparent hover:bg-white/45"
+            : "select-none bg-content/85 text-transparent hover:bg-content/75",
       )}
     >
-      <span className={cn(!revealed && "opacity-0")}>{value || "•••"}</span>
-    </button>
+      <span className={cn(!revealed && "pointer-events-none opacity-0")}>{children}</span>
+    </span>
   );
 }

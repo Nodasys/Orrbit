@@ -628,7 +628,9 @@
       "sendTyping": "Send typing indicators",
       "showSharedWorkspaces": "Show shared workspaces",
       "whoCanSeeBiography": "Who can see my biography",
-      "whoCanSeeLinks": "Who can see my links"
+      "whoCanSeeLinks": "Who can see my links",
+      "whoCanAddToGroups": "Who can add me to groups",
+      "whoCanAddToGroupsHint": "Only among people allowed to message you. Contacts can always add you, unless you choose No one."
     },
     "call": {
       "join": "Join call",
@@ -893,7 +895,8 @@
       "contactAccepted": "Contact accepted",
       "system": "System",
       "membership": "Membership",
-      "activity": "Activity"
+      "activity": "Activity",
+      "feedback": "Feedback update"
     },
     "types": {
       "PERSONAL_MENTION": "Mention",
@@ -914,7 +917,8 @@
       "THREAD_CREATED": "Thread created",
       "CHANNEL_ACCESS_GRANTED": "Channel access",
       "DM_CONTACT_REQUEST": "Contact request",
-      "DM_CONTACT_ACCEPTED": "Contact request accepted"
+      "DM_CONTACT_ACCEPTED": "Contact request accepted",
+      "FEEDBACK_UPDATED": "Feedback updated"
     }
   },
   "connection": {
@@ -1149,13 +1153,11 @@
     "actionEmail": "Email",
     "actionCall": "Call",
     "actionProfile": "Profile",
-    "actionUnavailable": "{{label}} action is not available yet",
     "assignment": "Assignment",
     "workflow": "Workflow",
     "status": "Status",
     "priority": "Priority",
     "dueDate": "Due date",
-    "slaUnavailable": "SLA tracking is not available yet.",
     "labels": "Labels",
     "noLabels": "No labels",
     "addLabel": "Add label…",
@@ -1171,7 +1173,13 @@
     "participantsSection": "Participants",
     "visibility": "Visibility",
     "noTopic": "No channel topic has been added.",
-    "emptySelection": "Select an item to inspect its context."
+    "emptySelection": "Select an item to inspect its context.",
+    "copyEmail": "Copy email address",
+    "emailCopied": "Email address copied",
+    "callPerson": "Call {{name}}",
+    "openProfile": "Open profile",
+    "overdueSince": "Overdue since {{when}}",
+    "dueOn": "Due {{when}}"
   },
   "channels": {
     "public": "public",
@@ -1485,7 +1493,6 @@
       "profile": "Profile",
       "security": "Security",
       "privacy": "Privacy",
-      "connections": "Connections",
       "appearance": "Appearance",
       "accessibility": "Accessibility",
       "language": "Language and region",
@@ -1508,7 +1515,7 @@
       "helpCenter": "Help center",
       "keyboardShortcuts": "Keyboard shortcuts",
       "reportProblem": "Report a problem",
-      "featureRequests": "Feature requests",
+      "featureRequests": "Suggestions",
       "systemStatus": "System status",
       "about": "About Orrbit",
       "privacyPolicy": "Privacy policy",
@@ -1516,7 +1523,8 @@
       "openSourceLicenses": "Open-source licenses",
       "thirdPartyNotices": "Third-party notices",
       "legalInformation": "Legal information",
-      "windowsBackground": "Window and background"
+      "windowsBackground": "Window and background",
+      "feedbackInbox": "User feedback"
     },
     "security": {
       "changePassword": "Change password",
@@ -1656,14 +1664,6 @@
       "futureEncryptionDevicesInternalFoundation": "Future encryption devices — internal foundation",
       "deviceDirectory": "Device directory",
       "theVersionIncreasesWhenAFuture": "The version increases when a future recipient record changes. INCOMPLETE devices cannot receive encrypted content.",
-      "showActivityStatus": "Show activity status",
-      "activityStatusVisibilityIsNotEnforced": "Activity status visibility is not enforced by the API yet.",
-      "profileVisibility": "Profile visibility",
-      "whoCanAddMeToGroups": "Who can add me to groups",
-      "groupInvitationPolicyIsNotEnforced": "Group invitation policy is not enforced yet.",
-      "personalizedRecommendations": "Personalized recommendations",
-      "recommendationsAreNotImplemented": "Recommendations are not implemented.",
-      "usageAnalytics": "Usage analytics",
       "compact": "Compact",
       "default": "Default",
       "wide": "Wide",
@@ -1674,10 +1674,8 @@
       "protanopia": "Protanopia",
       "deuteranopia": "Deuteranopia",
       "tritanopia": "Tritanopia",
-      "captions": "Captions",
-      "captionsRequireMediaPlaybackSupportThat": "Captions require media playback support that is not ready yet.",
       "autoplayMedia": "Autoplay media",
-      "useMessagesAndMediaDataSaver": "Use Messages and media / Data saver for playback preferences.",
+      "useMessagesAndMediaDataSaver": "GIFs and videos are set in Messages and media.",
       "chooseHowAndWhenOrrbitAlerts": "Choose how and when Orrbit alerts you. Sound volume is under Sounds.",
       "desktopNotifications": "Desktop notifications",
       "notificationSounds": "Notification sounds",
@@ -1721,13 +1719,9 @@
       "deviceLevelSoundMuteAndVolume": "Device-level sound mute and volume. Delivery rules live under Notifications.",
       "masterSound": "Master sound",
       "whenOffDesktopNotificationsPlaySilently": "When off, desktop notifications play silently on this device.",
-      "messageMentionSoundSplit": "Message / mention sound split",
-      "perEventDeviceTonesAreNot": "Per-event device tones are not wired yet; use Notifications for delivery rules.",
       "notificationVolume": "Notification volume",
-      "soundPreset": "Sound preset",
       "soft": "Soft",
       "urgent": "Urgent",
-      "testSound": "Test sound",
       "canonicalDeliveryPreferences": "Canonical delivery preferences.",
       "devices": "Devices",
       "signedInDevicesAreManagedUnder": "Signed-in devices are managed under Security.",
@@ -1817,11 +1811,6 @@
       "documentationAndSupportResources": "Documentation and support resources.",
       "documentation": "Documentation",
       "guidesAndRepository": "Guides and repository.",
-      "featureRequests": "Feature requests",
-      "suggestImprovements": "Suggest improvements.",
-      "submitARequest": "Submit a request",
-      "copyAReportToShareWith": "Copy a report to share with support. Ticket submission is not available yet.",
-      "attachConnectionAndVersionDetailsFrom": "Attach connection and version details from Diagnostics.",
       "technicalInformation": "Technical information",
       "safeDetailsForSupportNoSecrets": "Safe details for support — no secrets.",
       "details": "Details",
@@ -1837,9 +1826,6 @@
       "bundledAssetsFontsAndServices": "Bundled assets, fonts, and services.",
       "legalInformation": "Legal information",
       "publisherPlaceholdersAndHostingResponsibility": "Publisher placeholders and hosting responsibility.",
-      "connections": "Connections",
-      "thirdPartyAppsLinkedToYour": "Third-party apps linked to your account.",
-      "connectedApps": "Connected apps",
       "switchWorkspacesOrOpenWorkspaceAdministration": "Switch workspaces or open workspace administration for the active one.",
       "leaveWorkspace": "Leave workspace",
       "youWillLoseAccessToChannels": "You will lose access to channels and conversations in this workspace.",
@@ -1869,8 +1855,6 @@
       "requestExport": "Request export",
       "exportLocalDraftsAndQueue": "Export local drafts and queue",
       "noExportJobsYet": "No export jobs yet.",
-      "copyReport": "Copy report",
-      "reportCopiedToTheClipboard": "Report copied to the clipboard.",
       "youAreNotInAnyWorkspace": "You are not in any workspace."
     },
     "notificationGroups": {
@@ -1878,6 +1862,19 @@
       "eventsHint": "Pick the activity that deserves an alert.",
       "display": "How alerts look",
       "displayHint": "Previews, badges and how long banners stay on screen."
+    },
+    "sounds": {
+      "messages": "Message sound",
+      "messagesHint": "New messages, replies and other notifications.",
+      "mentions": "Mention sound",
+      "mentionsHint": "When someone mentions you, your role, @here or @everyone.",
+      "tone": "Sound",
+      "presets": {
+        "default": "Chime",
+        "soft": "Soft",
+        "bright": "Bright",
+        "urgent": "Insistent"
+      }
     }
   },
   "media": {
@@ -2515,9 +2512,7 @@
       "navHint": "View and customize keyboard shortcuts."
     },
     "unavailable": {
-      "notSupported": "Not supported in the current editor.",
-      "notImplemented": "Not available yet.",
-      "callFeature": "Available when calls ship."
+      "callFeature": "Join a call first."
     },
     "app": {
       "openCommandPalette": {
@@ -2786,9 +2781,6 @@
       },
       "hangUp": {
         "label": "Hang up"
-      },
-      "pushToTalk": {
-        "label": "Push to talk"
       }
     },
     "developer": {
@@ -3303,5 +3295,78 @@
     "newMessages_one": "{{count}} new message",
     "newMessages_other": "{{count}} new messages",
     "jumpToLatest": "Jump to latest"
+  },
+  "feedback": {
+    "status": {
+      "new": "New",
+      "planned": "Planned",
+      "in_progress": "In progress",
+      "done": "Done",
+      "declined": "Declined"
+    },
+    "showMore": "Show more",
+    "showLess": "Show less",
+    "adminReply": "Team reply",
+    "you": "You",
+    "deletedUser": "Deleted account",
+    "delete": "Delete",
+    "deleteTitle": "Delete this feedback?",
+    "confirmDelete": "“{{title}}” will be removed for everyone, with its votes.",
+    "report": {
+      "description": "Something broken or confusing? Tell the people who run this Orrbit instance. You can follow what happens to your report below.",
+      "titleLabel": "What went wrong?",
+      "titlePlaceholder": "E.g. Messages don’t load after waking the PC",
+      "detailsLabel": "Details",
+      "detailsPlaceholder": "What did you do, what did you expect, and what happened instead?",
+      "attach": "Attach technical details",
+      "attachHint": "App version, system and connection state. No messages, files or passwords.",
+      "showDetails": "See what is attached",
+      "hideDetails": "Hide details",
+      "whoReads": "Only the instance’s administrators can read it.",
+      "send": "Send report",
+      "sent": "Report sent. Thank you!",
+      "mine": "Your reports",
+      "diagnosticsHint": "Check the connection and the app’s health yourself."
+    },
+    "ideas": {
+      "description": "Propose improvements and vote for the ones you want most. Administrators see the most wanted first.",
+      "new": "New idea",
+      "titleLabel": "Your idea in a few words",
+      "titlePlaceholder": "E.g. Schedule a message for later",
+      "detailsLabel": "Why would it help? (optional)",
+      "detailsPlaceholder": "Describe the situation where you would use it.",
+      "whoReads": "Everyone on this instance can see and vote for it.",
+      "send": "Share idea",
+      "sent": "Idea shared. Your vote is already counted.",
+      "vote": "Vote for this idea",
+      "unvote": "Remove your vote",
+      "filterLabel": "Show",
+      "filters": {
+        "open": "Open",
+        "done": "Done",
+        "declined": "Declined"
+      },
+      "sortLabel": "Sort",
+      "sort": {
+        "top": "Most wanted",
+        "new": "Newest"
+      },
+      "emptyOpen": "No ideas yet. Be the first to suggest one!",
+      "empty": "Nothing here yet."
+    },
+    "inbox": {
+      "description": "Problem reports and ideas sent from the app. Changing a status or replying notifies the author.",
+      "kind": "Type",
+      "kinds": {
+        "all": "All",
+        "problem": "Problems",
+        "idea": "Ideas"
+      },
+      "status": "Status",
+      "allStatuses": "All statuses",
+      "notePlaceholder": "Reply to the author (visible to them, and to everyone for ideas)",
+      "reply": "Reply",
+      "empty": "Nothing waiting here."
+    }
   }
 }

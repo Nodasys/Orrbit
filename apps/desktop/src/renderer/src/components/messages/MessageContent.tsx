@@ -1,15 +1,18 @@
 import {
+  type MarkdownInline,
   type MessageChannelReferenceDTO,
   type MessageMentionDTO,
+  parseMarkdown,
   parseSpoilerSegments,
   wrapAsSpoiler,
 } from "@orrbit/shared";
 import { useMemo } from "react";
 import { cn } from "../../lib/cn.js";
 import { useChatStore } from "../../store/chat.js";
+import { useSettingsStore } from "../../store/settings.js";
 import { useUiStore } from "../../store/ui.js";
 import { profileAnchorFromEvent, useUserProfileStore } from "../../store/userProfile.js";
-import { SpoilerText } from "../media/SpoilerText.js";
+import { SpoilerReveal, SpoilerText } from "../media/SpoilerText.js";
 import { LinkifiedText } from "./LinkifiedText.js";
 
 interface MessageContentProps {
@@ -120,13 +123,12 @@ function renderTextWithSpoilersAndLinks(text: string, keyPrefix: string) {
   );
 }
 
-export function MessageContent({
+function RichText({
   content,
   mentions = [],
   channelReferences = [],
   currentUserId,
-  className,
-}: MessageContentProps) {
+}: Omit<MessageContentProps, "className">) {
   const selectChannel = useChatStore((state) => state.selectChannel);
   const selectUiChannel = useUiStore((state) => state.selectChannel);
   const openProfile = useUserProfileStore((state) => state.openProfile);
@@ -137,7 +139,7 @@ export function MessageContent({
   );
 
   return (
-    <span className={className}>
+    <>
       {segments.map((segment, index) => {
         if (segment.type === "text") {
           return (
@@ -186,6 +188,133 @@ export function MessageContent({
             {segment.value}
           </span>
         );
+      })}
+    </>
+  );
+}
+
+interface InlineProps extends Omit<MessageContentProps, "content" | "className"> {
+  nodes: MarkdownInline[];
+}
+
+function InlineNodes({ nodes, ...context }: InlineProps) {
+  return (
+    <>
+      {nodes.map((node, index) => {
+        const key = `${node.type}-${index}`;
+        switch (node.type) {
+          case "text":
+            return <RichText key={key} content={node.value} {...context} />;
+          case "code":
+            return (
+              <code
+                key={key}
+                className="rounded bg-bg-hover px-1 py-px font-mono text-[0.86em] text-content"
+              >
+                {node.value}
+              </code>
+            );
+          case "bold":
+            return (
+              <strong key={key} className="font-semibold text-content">
+                <InlineNodes nodes={node.children} {...context} />
+              </strong>
+            );
+          case "italic":
+            return (
+              <em key={key}>
+                <InlineNodes nodes={node.children} {...context} />
+              </em>
+            );
+          case "underline":
+            return (
+              <u key={key} className="underline-offset-2">
+                <InlineNodes nodes={node.children} {...context} />
+              </u>
+            );
+          case "strike":
+            return (
+              <s key={key}>
+                <InlineNodes nodes={node.children} {...context} />
+              </s>
+            );
+          case "spoiler":
+            return (
+              <SpoilerReveal key={key}>
+                <InlineNodes nodes={node.children} {...context} />
+              </SpoilerReveal>
+            );
+          default:
+            return null;
+        }
+      })}
+    </>
+  );
+}
+
+/**
+ * Message text with mentions, channel links, addresses, spoilers and — unless the reader turned
+ * it off — Markdown. Blocks are spans so the text can sit inside a paragraph.
+ */
+export function MessageContent({ content, className, ...context }: MessageContentProps) {
+  const markdown = useSettingsStore(
+    (state) => state.preferenceDocument.textMedia.markdownRendering !== false,
+  );
+  const blocks = useMemo(() => (markdown ? parseMarkdown(content) : null), [markdown, content]);
+
+  if (!blocks) {
+    return (
+      <span className={className}>
+        <RichText content={content} {...context} />
+      </span>
+    );
+  }
+
+  return (
+    <span className={className}>
+      {blocks.map((block, index) => {
+        const key = `${block.type}-${index}`;
+        if (block.type === "codeBlock") {
+          return (
+            <span
+              key={key}
+              className="my-1 block overflow-x-auto whitespace-pre rounded-lg border border-border-subtle bg-bg-hover/60 px-3 py-2 font-mono text-[12.5px] leading-relaxed text-content"
+            >
+              <code data-language={block.language ?? undefined}>{block.value}</code>
+            </span>
+          );
+        }
+        if (block.type === "list") {
+          return (
+            <span key={key} className="my-0.5 block">
+              {block.items.map((item, itemIndex) => (
+                <span key={`${key}-${itemIndex}`} className="flex gap-2 pl-1">
+                  <span
+                    aria-hidden
+                    className="shrink-0 select-none text-right tabular-nums text-content-faint"
+                    style={{ minWidth: block.ordered ? "1.4em" : "0.6em" }}
+                  >
+                    {block.ordered ? `${block.start + itemIndex}.` : "•"}
+                  </span>
+                  <span className="min-w-0">
+                    <InlineNodes nodes={item} {...context} />
+                  </span>
+                </span>
+              ))}
+            </span>
+          );
+        }
+        if (block.type === "quote") {
+          return (
+            <span
+              key={key}
+              className="my-0.5 block border-l-[3px] border-content-faint/40 pl-2.5 text-content-muted"
+            >
+              <InlineNodes nodes={block.children} {...context} />
+            </span>
+          );
+        }
+        return <InlineNodes key={key} nodes={block.children} {...context} />;
       })}
     </span>
   );

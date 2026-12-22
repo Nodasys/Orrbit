@@ -706,82 +706,8 @@ export function HelpCenterSection() {
 
 export { KeyboardShortcutsSection } from "./KeyboardShortcutsSection.js";
 
-export function FeatureRequestsSection() {
-  const { t } = useTranslation();
-  return (
-    <SettingsSection
-      title={t("settings.text.featureRequests")}
-      description={t("settings.text.suggestImprovements")}
-    >
-      <ComingLaterRow
-        label={t("settings.text.submitARequest")}
-        reason={featureReason("featureRequests")}
-      />
-    </SettingsSection>
-  );
-}
-
 export function SystemStatusSection() {
   return <SystemStatusView />;
-}
-
-export function ReportProblemSection() {
-  const { t } = useTranslation();
-  const setSettingsSection = useUiStore((s) => s.setSettingsSection);
-  const [subject, setSubject] = useState("");
-  const [details, setDetails] = useState("");
-  const [sent, setSent] = useState(false);
-
-  return (
-    <SettingsSection
-      title={t("settings.nav.reportProblem", { defaultValue: "Report a problem" })}
-      description={t("settings.text.copyAReportToShareWith")}
-    >
-      <div className="flex flex-col gap-3 px-4 py-4">
-        <label className="flex flex-col gap-1.5">
-          <span className="text-xs font-medium text-content-muted">Subject</span>
-          <input
-            value={subject}
-            onChange={(event) => setSubject(event.target.value)}
-            className="h-9 rounded-md border border-border bg-bg px-3 text-sm text-content focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-          />
-        </label>
-        <label className="flex flex-col gap-1.5">
-          <span className="text-xs font-medium text-content-muted">Details</span>
-          <textarea
-            rows={5}
-            value={details}
-            onChange={(event) => setDetails(event.target.value)}
-            className="rounded-md border border-border bg-bg px-3 py-2 text-sm text-content focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-          />
-        </label>
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            size="sm"
-            onClick={() => {
-              const text = `${subject.trim() || "Orrbit desktop issue"}\n\n${details.trim()}`;
-              void copyToClipboard(text).then((ok) => {
-                if (ok) setSent(true);
-              });
-            }}
-            disabled={!details.trim()}
-          >
-            {t("settings.text.copyReport")}
-          </Button>
-          {sent && (
-            <span className="text-xs text-content-muted">
-              {t("settings.text.reportCopiedToTheClipboard")}
-            </span>
-          )}
-        </div>
-      </div>
-      <SectionNavLink
-        label={t("settings.nav.diagnostics", { defaultValue: "Diagnostics" })}
-        description={t("settings.text.attachConnectionAndVersionDetailsFrom")}
-        onClick={() => setSettingsSection("management.diagnostics")}
-      />
-    </SettingsSection>
-  );
 }
 
 export function AboutSection() {
@@ -1074,21 +1000,6 @@ export function LegalInformationSection() {
         </p>
       )}
     </LegalPageShell>
-  );
-}
-
-export function ConnectionsSection() {
-  const { t } = useTranslation();
-  return (
-    <SettingsSection
-      title={t("settings.text.connections")}
-      description={t("settings.text.thirdPartyAppsLinkedToYour")}
-    >
-      <ComingLaterRow
-        label={t("settings.text.connectedApps")}
-        reason={featureReason("connectedApps")}
-      />
-    </SettingsSection>
   );
 }
 

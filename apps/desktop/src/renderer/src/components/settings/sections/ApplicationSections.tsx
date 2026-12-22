@@ -4,7 +4,8 @@ import type { GlobalShortcutStatus } from "../../../../../preload/bridge-types.j
 import { useDataSaver } from "../../../hooks/useDataSaver.js";
 import { cn } from "../../../lib/cn.js";
 import { config } from "../../../lib/config.js";
-import { playTestSound } from "../../../lib/sound.js";
+import { selectFieldClass } from "../../../lib/fieldStyles.js";
+import { isSoundPreset, playTestSound, SOUND_PRESETS } from "../../../lib/sound.js";
 import { SAFE_ACCENT_OPTIONS } from "../../../lib/themes.js";
 import { getUserFacingErrorMessage } from "../../../lib/user-facing-error.js";
 import { useAppActivityStore } from "../../../store/app-activity.js";
@@ -15,7 +16,6 @@ import { Button } from "../../ui/Button.js";
 import { Icon } from "../../ui/Icons.js";
 import { LanguageSelect } from "../LanguageSelect.js";
 import {
-  ComingLaterRow,
   ConfirmDialog,
   SaveFeedback,
   SectionNavLink,
@@ -292,13 +292,10 @@ export function AccessibilitySection() {
         description={t("desktopSystems.accessibility.shortcutDescription")}
         onClick={() => useUiStore.getState().setSettingsSection("help.shortcuts")}
       />
-      <ComingLaterRow
-        label={t("settings.text.captions")}
-        reason={t("settings.text.captionsRequireMediaPlaybackSupportThat")}
-      />
-      <ComingLaterRow
+      <SectionNavLink
         label={t("settings.text.autoplayMedia")}
-        reason={t("settings.text.useMessagesAndMediaDataSaver")}
+        description={t("settings.text.useMessagesAndMediaDataSaver")}
+        onClick={() => useUiStore.getState().setSettingsSection("application.textMedia")}
       />
     </SettingsSection>
   );
@@ -740,10 +737,6 @@ export function SoundsSection() {
         checked={machine.masterSoundEnabled}
         onChange={(masterSoundEnabled) => void updateMachine({ masterSoundEnabled })}
       />
-      <ComingLaterRow
-        label={t("settings.text.messageMentionSoundSplit")}
-        reason={t("settings.text.perEventDeviceTonesAreNot")}
-      />
       <SliderRow
         label={t("settings.text.notificationVolume")}
         value={machine.notificationVolume}
@@ -753,31 +746,94 @@ export function SoundsSection() {
         formatValue={(value) => `${Math.round(value * 100)}%`}
         onChange={(notificationVolume) => void updateMachine({ notificationVolume })}
       />
-      <SelectRow
-        label={t("settings.text.soundPreset")}
-        value={machine.soundPreset}
-        options={[
-          { value: "default", label: t("settings.text.default") },
-          { value: "soft", label: t("settings.text.soft") },
-          { value: "urgent", label: t("settings.text.urgent") },
-        ]}
-        onChange={(soundPreset) => void updateMachine({ soundPreset })}
+      <SoundChoiceRow
+        label={t("settings.sounds.messages")}
+        description={t("settings.sounds.messagesHint")}
+        enabled={machine.messageSoundEnabled}
+        preset={machine.soundPreset}
+        volume={machine.notificationVolume}
+        disabled={!machine.masterSoundEnabled}
+        onToggle={(messageSoundEnabled) => void updateMachine({ messageSoundEnabled })}
+        onPreset={(soundPreset) => void updateMachine({ soundPreset })}
       />
-      <SettingsRow label={t("settings.text.testSound")}>
-        <Button
-          size="sm"
-          variant="subtle"
-          onClick={() => playTestSound(machine.notificationVolume, machine.soundPreset)}
-        >
-          {t("settings.text.playTest")}
-        </Button>
-      </SettingsRow>
+      <SoundChoiceRow
+        label={t("settings.sounds.mentions")}
+        description={t("settings.sounds.mentionsHint")}
+        enabled={machine.mentionSoundEnabled}
+        preset={machine.mentionSoundPreset}
+        volume={machine.notificationVolume}
+        disabled={!machine.masterSoundEnabled}
+        onToggle={(mentionSoundEnabled) => void updateMachine({ mentionSoundEnabled })}
+        onPreset={(mentionSoundPreset) => void updateMachine({ mentionSoundPreset })}
+      />
       <SectionNavLink
         label={t("settings.nav.notifications", { defaultValue: "Notifications" })}
         description={t("settings.text.canonicalDeliveryPreferences")}
         onClick={() => setSettingsSection("application.notifications")}
       />
     </SettingsSection>
+  );
+}
+
+function SoundChoiceRow({
+  label,
+  description,
+  enabled,
+  preset,
+  volume,
+  disabled,
+  onToggle,
+  onPreset,
+}: {
+  label: string;
+  description: string;
+  enabled: boolean;
+  preset: string;
+  volume: number;
+  disabled: boolean;
+  onToggle: (enabled: boolean) => void;
+  onPreset: (preset: string) => void;
+}) {
+  const { t } = useTranslation();
+  const off = disabled || !enabled;
+  return (
+    <div className={cn("transition-opacity", disabled && "opacity-60")}>
+      <ToggleRow
+        label={label}
+        description={description}
+        checked={enabled}
+        disabled={disabled}
+        onChange={onToggle}
+      />
+      <SettingsRow label={t("settings.sounds.tone")}>
+        <div className="flex w-full items-center gap-2">
+          <select
+            value={isSoundPreset(preset) ? preset : "default"}
+            disabled={off}
+            onChange={(event) => onPreset(event.target.value)}
+            aria-label={`${label} — ${t("settings.sounds.tone")}`}
+            className={cn(
+              selectFieldClass,
+              "min-h-9 min-w-0 flex-1 py-1.5 text-sm leading-5 disabled:opacity-50",
+            )}
+          >
+            {SOUND_PRESETS.map((value) => (
+              <option key={value} value={value}>
+                {t(`settings.sounds.presets.${value}`)}
+              </option>
+            ))}
+          </select>
+          <Button
+            size="sm"
+            variant="subtle"
+            disabled={off}
+            onClick={() => playTestSound(volume, preset)}
+          >
+            {t("settings.text.playTest")}
+          </Button>
+        </div>
+      </SettingsRow>
+    </div>
   );
 }
 
@@ -1134,6 +1190,7 @@ export function TextMediaSection() {
   const textMedia = useSettingsStore((s) => s.preferenceDocument.textMedia);
   const updatePreferenceSection = useSettingsStore((s) => s.updatePreferenceSection);
   const saveState = useSettingsStore((s) => s.saveState);
+  const dataSaver = useDataSaver();
 
   return (
     <SettingsSection
@@ -1170,8 +1227,8 @@ export function TextMediaSection() {
       />
       <ToggleRow
         label={t("settings.text.videoAutoplay")}
-        checked={textMedia.videoAutoplay}
-        onChange={(videoAutoplay) => void updatePreferenceSection("textMedia", { videoAutoplay })}
+        checked={dataSaver.prefs.autoplayVideos}
+        onChange={(autoplayVideos) => void dataSaver.save({ ...dataSaver.prefs, autoplayVideos })}
       />
       <ToggleRow
         label={t("settings.text.imageCompression")}
@@ -1364,15 +1421,6 @@ function DataSaverSettingsBlock() {
         checked={local.preloadMedia}
         onChange={(preloadMedia) => {
           const next = { ...local, preloadMedia };
-          setLocal(next);
-          void save(next);
-        }}
-      />
-      <ToggleRow
-        label={t("settings.dataSaver.autoplayVideos", { defaultValue: "Autoplay videos" })}
-        checked={local.autoplayVideos}
-        onChange={(autoplayVideos) => {
-          const next = { ...local, autoplayVideos };
           setLocal(next);
           void save(next);
         }}

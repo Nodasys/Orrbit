@@ -120,6 +120,8 @@ function typeEnabled(type: NotificationType, prefs: NotificationPreferencesInput
     case "UPDATE_AVAILABLE":
     case "BACKUP_FAILED":
       return prefs.administrative;
+    case "FEEDBACK_UPDATED":
+      return true;
     case "INSTANCE_INVITATION":
     case "ROLE_ASSIGNED":
     case "ROLE_REMOVED":

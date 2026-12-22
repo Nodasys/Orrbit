@@ -12,7 +12,7 @@ import { useTranslation } from "react-i18next";
 import { api } from "../../../lib/api.js";
 import { copyToClipboard } from "../../../lib/clipboard.js";
 import { cn } from "../../../lib/cn.js";
-import { featureReason, isFeatureEnabled } from "../../../lib/feature-flags.js";
+import { isFeatureEnabled } from "../../../lib/feature-flags.js";
 import { useAuthStore } from "../../../store/auth.js";
 import { useSettingsStore } from "../../../store/settings.js";
 import { useUiStore } from "../../../store/ui.js";
@@ -22,7 +22,6 @@ import { Button } from "../../ui/Button.js";
 import { AvatarUploader } from "../AvatarUploader.js";
 import { PasswordStrengthField } from "../PasswordStrengthField.js";
 import {
-  ComingLaterRow,
   ConfirmDialog,
   DangerZone,
   DeviceCard,
@@ -1127,6 +1126,17 @@ export function PrivacySection() {
         }
       />
       <SelectRow
+        label={t("dm.privacy.whoCanAddToGroups")}
+        description={t("dm.privacy.whoCanAddToGroupsHint")}
+        value={privacy.whoCanAddToGroups}
+        options={dmAudienceOptions}
+        onChange={(whoCanAddToGroups) =>
+          void updatePreferenceSection("privacy", {
+            whoCanAddToGroups: whoCanAddToGroups as typeof privacy.whoCanAddToGroups,
+          })
+        }
+      />
+      <SelectRow
         label={t("dm.privacy.whoCanSeeOnline")}
         value={privacy.whoCanSeeOnlineStatus}
         options={dmAudienceOptions}
@@ -1215,26 +1225,6 @@ export function PrivacySection() {
         onChange={(showSharedWorkspaces) =>
           void updatePreferenceSection("privacy", { showSharedWorkspaces })
         }
-      />
-      <ComingLaterRow
-        label={t("settings.text.showActivityStatus")}
-        reason={t("settings.text.activityStatusVisibilityIsNotEnforced")}
-      />
-      <ComingLaterRow
-        label={t("settings.text.profileVisibility")}
-        reason={featureReason("profileDiscovery")}
-      />
-      <ComingLaterRow
-        label={t("settings.text.whoCanAddMeToGroups")}
-        reason={t("settings.text.groupInvitationPolicyIsNotEnforced")}
-      />
-      <ComingLaterRow
-        label={t("settings.text.personalizedRecommendations")}
-        reason={t("settings.text.recommendationsAreNotImplemented")}
-      />
-      <ComingLaterRow
-        label={t("settings.text.usageAnalytics")}
-        reason={featureReason("usageAnalytics")}
       />
     </SettingsSection>
   );

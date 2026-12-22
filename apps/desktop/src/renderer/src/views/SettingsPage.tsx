@@ -29,7 +29,6 @@ const SECTION_ICONS: Record<string, IconName> = {
   "account.profile": "smile",
   "account.security": "shield",
   "account.privacy": "eyeOff",
-  "account.connections": "link",
   "application.appearance": "palette",
   "application.accessibility": "accessibility",
   "application.language": "globe",
@@ -48,6 +47,7 @@ const SECTION_ICONS: Record<string, IconName> = {
   "data.export": "download",
   "management.members": "team",
   "management.updates": "refresh",
+  "management.feedback": "inbox",
   "management.diagnostics": "activity",
   "management.about": "info",
   "help.center": "help",
@@ -80,6 +80,7 @@ export function SettingsPage() {
   const [updatesAllowed, setUpdatesAllowed] = useState(false);
   const [operatorAllowed, setOperatorAllowed] = useState(false);
   const [instanceAdminAllowed, setInstanceAdminAllowed] = useState(false);
+  const [feedbackInboxAllowed, setFeedbackInboxAllowed] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [eraseLocalData, setEraseLocalData] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -93,9 +94,10 @@ export function SettingsPage() {
       if (item.id === "management.updates") return updatesAllowed;
       if (item.id === "data.backups") return operatorAllowed;
       if (item.id === "management.members") return instanceAdminAllowed;
+      if (item.id === "management.feedback") return feedbackInboxAllowed;
       return true;
     });
-  }, [query, t, updatesAllowed, operatorAllowed, instanceAdminAllowed]);
+  }, [query, t, updatesAllowed, operatorAllowed, instanceAdminAllowed, feedbackInboxAllowed]);
   const activeItem = findSettingsNavItem(resolvedSection);
   const labelOf = (item: SettingsNavItem) =>
     t(item.labelKey, { defaultValue: item.id.split(".").pop() ?? item.id });
@@ -120,6 +122,10 @@ export function SettingsPage() {
         ),
       )
       .catch(() => setInstanceAdminAllowed(false));
+    void api
+      .getFeedbackAccess()
+      .then(({ canTriage }) => setFeedbackInboxAllowed(canTriage))
+      .catch(() => setFeedbackInboxAllowed(false));
   }, []);
 
   useEffect(() => {

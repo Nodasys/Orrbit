@@ -431,3 +431,9 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
 function message(error: unknown): string {
   return getUserFacingErrorMessage(error, "voice");
 }
+
+/** True while a call is joined or rejoining, so call shortcuts have something to act on. */
+export function isInCall(): boolean {
+  const state = useVoiceStore.getState().session.state;
+  return state === "connected" || state === "reconnecting" || state === "degraded";
+}

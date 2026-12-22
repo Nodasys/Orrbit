@@ -42,6 +42,7 @@ export const NOTIFICATION_TYPES = {
   BACKUP_FAILED: "BACKUP_FAILED",
   VOICE_CALL_INCOMING: "VOICE_CALL_INCOMING",
   VOICE_CALL_MISSED: "VOICE_CALL_MISSED",
+  FEEDBACK_UPDATED: "FEEDBACK_UPDATED",
 } as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[keyof typeof NOTIFICATION_TYPES];
@@ -274,6 +275,14 @@ export const NOTIFICATION_TYPE_REGISTRY: Record<NotificationType, NotificationTy
     category: "messaging",
     priority: "high",
     countsAsImportant: true,
+    persistByDefault: true,
+    implemented: true,
+  },
+  FEEDBACK_UPDATED: {
+    type: "FEEDBACK_UPDATED",
+    category: "admin",
+    priority: "normal",
+    countsAsImportant: false,
     persistByDefault: true,
     implemented: true,
   },

@@ -8,7 +8,7 @@ import type {
   DmThreadSummaryDTO,
   DmUserSummaryDTO,
 } from "@orrbit/shared";
-import { excerptForSnapshot, redactSpoilers } from "@orrbit/shared";
+import { excerptForSnapshot, previewText } from "@orrbit/shared";
 import type { MediaAttachment } from "@prisma/client";
 import { decryptMessageContent } from "../../lib/message-crypto.js";
 import { prisma } from "../../lib/prisma.js";
@@ -64,7 +64,7 @@ export async function loadNicknames(
 }
 
 function excerpt(content: string, max = 120): string {
-  const trimmed = redactSpoilers(content).replace(/\s+/g, " ").trim();
+  const trimmed = previewText(content).replace(/\s+/g, " ").trim();
   return trimmed.length <= max ? trimmed : `${trimmed.slice(0, max)}…`;
 }
 

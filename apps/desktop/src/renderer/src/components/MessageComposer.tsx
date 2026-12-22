@@ -5,7 +5,7 @@ import type {
   TemporaryPolicyInput,
   WorkspaceGifSettingsDTO,
 } from "@orrbit/shared";
-import { isBlankMessageContent, LIMITS } from "@orrbit/shared";
+import { isBlankMessageContent, LIMITS, previewText } from "@orrbit/shared";
 import { useEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import type { OfflineAttachmentPlaceholder } from "../../../preload/bridge-types.js";
@@ -194,7 +194,7 @@ export function MessageComposer({
                     messageId: reply.id,
                     channelId: reply.channelId,
                     authorName: reply.author.displayName,
-                    excerpt: reply.content.replace(/\s+/g, " ").trim().slice(0, 120),
+                    excerpt: previewText(reply.content).replace(/\s+/g, " ").trim().slice(0, 120),
                     type: reply.type,
                     deleted: false,
                   }

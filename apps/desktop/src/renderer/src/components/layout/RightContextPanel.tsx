@@ -1,13 +1,22 @@
-import type { ConversationPriority, ConversationStatus } from "@orrbit/shared";
+import type { ConversationPriority, ConversationStatus, ConversationUserDTO } from "@orrbit/shared";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { copyToClipboard } from "../../lib/clipboard.js";
+import { cn } from "../../lib/cn.js";
+import { isFeatureEnabled } from "../../lib/feature-flags.js";
+import { useAuthStore } from "../../store/auth.js";
 import { useChatStore } from "../../store/chat.js";
 import { useConversationStore } from "../../store/conversations.js";
+import { useDmStore } from "../../store/dm.js";
 import { usePanelWidth } from "../../store/panelWidths.js";
+import { useToastStore } from "../../store/toast.js";
 import { useUiStore } from "../../store/ui.js";
+import { profileAnchorFromEvent, useUserProfileStore } from "../../store/userProfile.js";
+import { useVoiceStore } from "../../store/voice.js";
 import { AssignmentSelect } from "../ui/AssignmentSelect.js";
 import { Avatar } from "../ui/Avatar.js";
 import { LabelBadge, PriorityBadge, StatusBadge } from "../ui/ConversationBadges.js";
-import { Icon } from "../ui/Icons.js";
+import { Icon, type IconName } from "../ui/Icons.js";
 import { PanelResizeHandle } from "./PanelResizeHandle.js";
 
 export function RightContextPanel() {
@@ -85,9 +94,7 @@ export function RightContextPanel() {
                 />
               </div>
               <div className="mt-3 flex gap-1.5">
-                <PlaceholderButton labelKey="context.actionEmail" />
-                <PlaceholderButton labelKey="context.actionCall" />
-                <PlaceholderButton labelKey="context.actionProfile" />
+                <ContactActions person={conversation.createdBy} />
               </div>
             </section>
 
@@ -145,7 +152,7 @@ export function RightContextPanel() {
                   className="mt-1 h-8 w-full rounded-md border border-border bg-bg-raised px-2 text-[11px] text-content outline-none focus:border-brand"
                 />
               </label>
-              <p className="mt-2 text-[10px] text-content-faint">{t("context.slaUnavailable")}</p>
+              <DueState dueAt={conversation.dueAt} status={conversation.status} />
             </ContextSection>
 
             <ContextSection title={t("context.labels")}>
@@ -266,18 +273,105 @@ function InfoRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function PlaceholderButton({ labelKey }: { labelKey: string }) {
+function ContactActions({ person }: { person: ConversationUserDTO }) {
   const { t } = useTranslation();
-  const label = t(labelKey);
+  const selfId = useAuthStore((state) => state.user?.id);
+  const voiceOn = isFeatureEnabled("voiceCalls");
+  const [calling, setCalling] = useState(false);
+  const self = person.id === selfId;
+
+  const copyEmail = async () => {
+    await copyToClipboard(person.email);
+    useToastStore.getState().push(t("context.emailCopied"), "success");
+  };
+
+  const call = async () => {
+    setCalling(true);
+    try {
+      const conversationId = await useDmStore.getState().resolveOrCreateDirect(person.id);
+      if (conversationId) {
+        await useVoiceStore.getState().startCall(conversationId, "VOICE", person.displayName);
+      }
+    } finally {
+      setCalling(false);
+    }
+  };
+
+  return (
+    <>
+      <ContactButton
+        icon="at"
+        label={t("context.actionEmail")}
+        title={person.email ? t("context.copyEmail") : t("members.emailHidden")}
+        disabled={!person.email}
+        onClick={() => void copyEmail()}
+      />
+      <ContactButton
+        icon="phone"
+        label={t("context.actionCall")}
+        title={t("context.callPerson", { name: person.displayName })}
+        disabled={self || !voiceOn || calling}
+        onClick={() => void call()}
+      />
+      <ContactButton
+        icon="user"
+        label={t("context.actionProfile")}
+        title={t("context.openProfile")}
+        onClick={(event) =>
+          useUserProfileStore.getState().openProfile(person.id, profileAnchorFromEvent(event))
+        }
+      />
+    </>
+  );
+}
+
+function ContactButton({
+  icon,
+  label,
+  title,
+  disabled,
+  onClick,
+}: {
+  icon: IconName;
+  label: string;
+  title: string;
+  disabled?: boolean;
+  onClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
+}) {
   return (
     <button
       type="button"
-      disabled
-      title={t("context.actionUnavailable", { label })}
-      className="flex-1 rounded-md border border-border bg-bg px-2 py-1.5 text-[10px] text-content-faint disabled:cursor-not-allowed disabled:opacity-55"
+      disabled={disabled}
+      title={title}
+      onClick={onClick}
+      className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-border bg-bg px-2 py-1.5 text-[10px] font-medium text-content-muted transition-colors hover:border-border-strong hover:bg-bg-hover hover:text-content focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/60 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-bg"
     >
+      <Icon name={icon} size={12} />
       {label}
     </button>
+  );
+}
+
+/** Overdue when the due date passed and the conversation is still being worked on. */
+function DueState({ dueAt, status }: { dueAt: string | null; status: ConversationStatus }) {
+  const { t, i18n } = useTranslation();
+  if (!dueAt || status === "resolved" || status === "archived") return null;
+  const due = new Date(dueAt);
+  const overdue = due.getTime() < Date.now();
+  const when = new Intl.DateTimeFormat(i18n.language, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(due);
+  return (
+    <p
+      className={cn(
+        "mt-2 flex items-center gap-1 text-[10px]",
+        overdue ? "font-medium text-danger-fg" : "text-content-faint",
+      )}
+    >
+      <Icon name={overdue ? "alert" : "clock"} size={11} />
+      {overdue ? t("context.overdueSince", { when }) : t("context.dueOn", { when })}
+    </p>
   );
 }
 

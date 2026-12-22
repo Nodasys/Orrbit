@@ -7,6 +7,7 @@ import {
   isE2eeProductionReady,
   type ListDmMessagesQuery,
   MEDIA_LIMITS,
+  previewText,
   redactSpoilers,
   type UpdateDmMessageInput,
 } from "@orrbit/shared";
@@ -409,7 +410,7 @@ export async function createDmMessage(
       await autoFollowThreadParticipants(parentId, [userId, root.senderId]);
       await bumpThreadMeta(parentId, dto);
       const notifyText =
-        redactSpoilers(content) ||
+        previewText(content) ||
         (dto.attachments.length > 0 ? `Sent ${dto.attachments.length} attachment(s)` : "");
       await notifyDmRecipients(conversationId, created.id, userId, notifyText, {
         threadRootId: parentId,
@@ -424,7 +425,7 @@ export async function createDmMessage(
     await bumpDmUnread(conversationId, userId, created.id);
     await markDmDelivered(created.id, conversationId, userId);
     const notifyText =
-      redactSpoilers(content) ||
+      previewText(content) ||
       (dto.attachments.length > 0 ? `Sent ${dto.attachments.length} attachment(s)` : "");
     await notifyDmRecipients(conversationId, created.id, userId, notifyText);
   }

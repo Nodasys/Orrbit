@@ -1,3 +1,5 @@
+import { stripMarkdown } from "./markdown.js";
+
 /** Spoiler markup: prefer `[spoiler]…[/spoiler]`; still parse legacy `||…||`. */
 
 const TAG_OPEN = "[spoiler]";
@@ -103,7 +105,12 @@ export function isBlankMessageContent(text: string): boolean {
 }
 
 export function excerptForSnapshot(text: string, maxLen: number): string {
-  const redacted = redactSpoilers(text).replace(/\s+/g, " ").trim();
+  const redacted = previewText(text).replace(/\s+/g, " ").trim();
   if (redacted.length <= maxLen) return redacted;
   return `${redacted.slice(0, Math.max(0, maxLen - 1))}…`;
+}
+
+/** What a preview, notification or quoted reply shows: no spoiler text and no Markdown markers. */
+export function previewText(text: string): string {
+  return stripMarkdown(redactSpoilers(text));
 }

@@ -1,5 +1,6 @@
 import {
   formatImportantBadgeCount,
+  MENTION_NOTIFICATION_TYPES,
   type NotificationDTO,
   SOCKET_EVENTS,
   type UnreadSummaryDTO,
@@ -10,6 +11,7 @@ import { api } from "../lib/api.js";
 import { nativeNotificationText } from "../lib/notification-presentation.js";
 import type { NotificationFilterId } from "../lib/notification-ui.js";
 import { socketManager } from "../lib/socket.js";
+import { playSound } from "../lib/sound.js";
 import { getUserFacingErrorMessage } from "../lib/user-facing-error.js";
 import { getResourcePolicy } from "./app-activity.js";
 import { useChatStore } from "./chat.js";
@@ -55,7 +57,17 @@ interface NotificationState {
 const pendingReadIds = new Set<string>();
 let pendingMarkAll = false;
 
+function feedbackSection(notification: NotificationDTO): "help.featureRequests" | "help.report" {
+  return notification.metadata?.feedbackKind === "idea" ? "help.featureRequests" : "help.report";
+}
+
 function commandForNotification(notification: NotificationDTO): DeepLinkCommand {
+  if (notification.type === "FEEDBACK_UPDATED") {
+    return {
+      type: "open-settings",
+      section: feedbackSection(notification) === "help.featureRequests" ? "ideas" : "reports",
+    };
+  }
   const dmConversationId =
     typeof notification.metadata?.dmConversationId === "string"
       ? notification.metadata.dmConversationId
@@ -165,6 +177,12 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
         if (notification.desktop && !shouldSuppressDesktop(notification)) {
           const machine = useSettingsStore.getState().machine;
           const masterOn = machine?.masterSoundEnabled !== false;
+          const mention = (MENTION_NOTIFICATION_TYPES as readonly string[]).includes(
+            notification.type,
+          );
+          const kindOn = mention
+            ? machine?.mentionSoundEnabled !== false
+            : machine?.messageSoundEnabled !== false;
           const { title, body } = nativeNotificationText(
             notification,
             machine?.notificationPrivacy ?? "preview",
@@ -176,8 +194,15 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
             notificationId: notification.id,
             command: commandForNotification(notification),
             conversationSecurityMode: notification.conversationSecurityMode,
-            silent: !notification.sound || !masterOn,
+            // Orrbit plays its own sound below, at its own volume.
+            silent: true,
           });
+          if (notification.sound && masterOn && kindOn) {
+            playSound(
+              (mention ? machine?.mentionSoundPreset : machine?.soundPreset) ?? "default",
+              machine?.notificationVolume ?? 0.7,
+            );
+          }
           void window.orrbit.desktop.requestAttention({
             important: notification.countsAsImportant,
             muted: false,
@@ -353,6 +378,11 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
   async openNotification(notification) {
     set({ panelOpen: false });
     try {
+      if (notification.type === "FEEDBACK_UPDATED") {
+        useUiStore.getState().openSettings(feedbackSection(notification));
+        if (!notification.readAt) await get().markRead([notification.id]);
+        return;
+      }
       const contactUserId =
         typeof notification.metadata?.fromUserId === "string"
           ? notification.metadata.fromUserId

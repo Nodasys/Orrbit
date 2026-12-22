@@ -8,6 +8,7 @@ import { conversationRoutes } from "../modules/conversations/conversation.routes
 import { dmRoutes } from "../modules/dm/dm.routes.js";
 import { e2eeRoutes } from "../modules/e2ee/e2ee.routes.js";
 import { featureFlagRoutes } from "../modules/feature-flags/feature-flag.routes.js";
+import { feedbackRoutes } from "../modules/feedback/feedback.routes.js";
 import { gifRoutes } from "../modules/gifs/gif.routes.js";
 import { installationRoutes } from "../modules/installation/installation.routes.js";
 import { instanceRoutes } from "../modules/instance/instance.routes.js";
@@ -76,6 +77,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       await api.register(voiceRoutes);
       await api.register(voiceWebhookRoutes);
       await api.register(instanceAdminRoutes);
+      await api.register(feedbackRoutes);
     },
     { prefix: "/api" },
   );

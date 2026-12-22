@@ -2,6 +2,7 @@ import { type FeatureFlagId, isFeatureEnabled } from "../lib/feature-flags.js";
 import { useMessageUiStore } from "../store/messageUi.js";
 import { useSettingsStore } from "../store/settings.js";
 import { useUiStore } from "../store/ui.js";
+import { isInCall } from "../store/voice.js";
 import { buildChordIndex, chordKey, effectiveChord } from "./bindings.js";
 import { useCommandBindingsStore } from "./bindings-store.js";
 import { isEditableTarget, resolveActiveContexts, sortContextsByPriority } from "./context.js";
@@ -30,6 +31,7 @@ function buildExecutionContext(event: KeyboardEvent): CommandExecutionContext {
       overlayOpen,
       dmView: ui.activeView === "dm",
       messageSelected: Boolean(messageUi.selectedMessageId),
+      inCall: isInCall(),
       eventTarget: event.target,
     }),
     event,

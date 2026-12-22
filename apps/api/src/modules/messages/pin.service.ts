@@ -1,5 +1,5 @@
 import type { ChannelPinnedMessageDTO } from "@orrbit/shared";
-import { redactSpoilers } from "@orrbit/shared";
+import { previewText } from "@orrbit/shared";
 import { NotFoundError } from "../../lib/errors.js";
 import { decryptMessageContent } from "../../lib/message-crypto.js";
 import { requireChannelAccess } from "../../lib/permissions.js";
@@ -17,7 +17,7 @@ function previewOf(message: {
   if (message.deletedAt) return "Message deleted";
   if (message.type === "system") return "System update";
   try {
-    return redactSpoilers(decryptMessageContent(message)).slice(0, 120);
+    return previewText(decryptMessageContent(message)).slice(0, 120);
   } catch {
     return "";
   }

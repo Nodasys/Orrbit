@@ -48,6 +48,7 @@ export function resolveActiveContexts(input: {
   overlayOpen: boolean;
   dmView: boolean;
   messageSelected: boolean;
+  inCall?: boolean;
   eventTarget: EventTarget | null;
 }): Set<CommandContextId> {
   const active = new Set<CommandContextId>(["global"]);
@@ -57,6 +58,7 @@ export function resolveActiveContexts(input: {
   if (input.modalOpen) active.add("modal");
   if (input.overlayOpen) active.add("overlay");
   if (input.messageSelected) active.add("messageSelected");
+  if (input.inCall) active.add("call");
   if (isComposerTarget(input.eventTarget)) {
     active.add("composer");
     active.add("textInput");

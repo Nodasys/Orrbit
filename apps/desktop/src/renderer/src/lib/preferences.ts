@@ -2,7 +2,6 @@ export interface PrivacyPreferences {
   allowDirectMessages: boolean;
   allowFriendRequests: boolean;
   showOnlineStatus: boolean;
-  showActivityStatus: boolean;
   readReceipts: boolean;
   typingIndicators: boolean;
   /** Who may message-request this user. */
@@ -22,11 +21,9 @@ export interface PrivacyPreferences {
   sendTypingIndicators: boolean;
   showSharedWorkspaces: boolean;
   allowContactRequests: boolean;
-  profileVisibility: "everyone" | "workspace" | "nobody";
   searchVisibility: "everyone" | "workspace" | "nobody";
-  whoCanAddToGroups: "everyone" | "workspace" | "nobody";
-  personalizedRecommendations: boolean;
-  dataCollection: boolean;
+  /** On top of being allowed to message this user; contacts may add them unless "nobody". */
+  whoCanAddToGroups: "everyone" | "shared_workspace" | "contacts" | "nobody";
   blockedUsers: string[];
   mutedUsers: string[];
 }
@@ -37,7 +34,6 @@ export interface TextMediaPreferences {
   linkPreviews: boolean;
   embeddedMedia: boolean;
   gifAutoplay: boolean;
-  videoAutoplay: boolean;
   imageCompression: boolean;
   uploadQuality: "original" | "balanced" | "compact";
   emojiDisplay: "native" | "system";
@@ -72,7 +68,6 @@ export const defaultPreferenceDocument: UserPreferenceDocument = {
     allowDirectMessages: true,
     allowFriendRequests: true,
     showOnlineStatus: true,
-    showActivityStatus: true,
     readReceipts: true,
     typingIndicators: true,
     whoCanFindByUsername: "everyone",
@@ -89,11 +84,8 @@ export const defaultPreferenceDocument: UserPreferenceDocument = {
     sendTypingIndicators: true,
     showSharedWorkspaces: true,
     allowContactRequests: true,
-    profileVisibility: "workspace",
     searchVisibility: "workspace",
-    whoCanAddToGroups: "workspace",
-    personalizedRecommendations: false,
-    dataCollection: false,
+    whoCanAddToGroups: "everyone",
     blockedUsers: [],
     mutedUsers: [],
   },
@@ -103,7 +95,6 @@ export const defaultPreferenceDocument: UserPreferenceDocument = {
     linkPreviews: true,
     embeddedMedia: true,
     gifAutoplay: false,
-    videoAutoplay: false,
     imageCompression: true,
     uploadQuality: "balanced",
     emojiDisplay: "native",
@@ -134,11 +125,17 @@ function mergeSection<T>(defaults: T, value: unknown): T {
   return { ...defaults, ...value } as T;
 }
 
+function normalizePrivacy(privacy: PrivacyPreferences): PrivacyPreferences {
+  // Older versions saved "workspace" here as a default nobody could change.
+  const groups = privacy.whoCanAddToGroups as string;
+  return groups === "workspace" ? { ...privacy, whoCanAddToGroups: "everyone" } : privacy;
+}
+
 export function normalizePreferenceDocument(
   value: Record<string, unknown> | null | undefined,
 ): UserPreferenceDocument {
   return {
-    privacy: mergeSection(defaultPreferenceDocument.privacy, value?.privacy),
+    privacy: normalizePrivacy(mergeSection(defaultPreferenceDocument.privacy, value?.privacy)),
     textMedia: mergeSection(defaultPreferenceDocument.textMedia, value?.textMedia),
     storage: mergeSection(defaultPreferenceDocument.storage, value?.storage),
     security: mergeSection(defaultPreferenceDocument.security, value?.security),

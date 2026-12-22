@@ -39,14 +39,6 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
     labelKey: "settings.nav.privacy",
     keywords: ["visibility", "dm", "read receipts", "typing"],
   },
-  {
-    id: "account.connections",
-    category: "account",
-    labelKey: "settings.nav.connections",
-    keywords: ["connected apps", "oauth", "links"],
-    featureFlag: "connectedApps",
-    showWhenDisabled: true,
-  },
 
   // APPLICATION
   {
@@ -170,6 +162,12 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
     keywords: ["update", "version", "release", "upgrade"],
   },
   {
+    id: "management.feedback",
+    category: "management",
+    labelKey: "settings.nav.feedbackInbox",
+    keywords: ["feedback", "reports", "ideas", "bugs", "inbox", "suggestions"],
+  },
+  {
     id: "management.diagnostics",
     category: "management",
     labelKey: "settings.nav.diagnostics",
@@ -205,9 +203,7 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
     id: "help.featureRequests",
     category: "help",
     labelKey: "settings.nav.featureRequests",
-    keywords: ["idea", "request", "feedback"],
-    featureFlag: "featureRequests",
-    showWhenDisabled: true,
+    keywords: ["idea", "request", "feedback", "vote", "suggestion"],
   },
   {
     id: "help.status",
@@ -267,6 +263,8 @@ export const SETTINGS_SECTION_ALIASES: Record<string, string> = {
   "support.help": "help.center",
   "support.report": "help.report",
   "support.about": "management.about",
+  // Linked accounts were never built; profile links cover what it was meant for.
+  "account.connections": "account.profile",
 };
 
 export function resolveSettingsSectionId(id: string): string {

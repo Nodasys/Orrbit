@@ -291,6 +291,7 @@ export const MentionComposer = forwardRef<MentionComposerHandle, MentionComposer
         const wraps: Partial<Record<ComposerCommandName, [string, string?]>> = {
           formatBold: ["**"],
           formatItalic: ["*"],
+          formatUnderline: ["__"],
           formatStrike: ["~~"],
           formatCode: ["`"],
           formatCodeBlock: ["```\n", "\n```"],

@@ -27,7 +27,13 @@ export async function routeDeepLinkCommand(command: DeepLinkCommand): Promise<vo
         useUiStore
           .getState()
           .openSettings(
-            command.section === "notifications" ? "application.notifications" : undefined,
+            command.section === "notifications"
+              ? "application.notifications"
+              : command.section === "ideas"
+                ? "help.featureRequests"
+                : command.section === "reports"
+                  ? "help.report"
+                  : undefined,
           );
         return;
       case "open-unread":

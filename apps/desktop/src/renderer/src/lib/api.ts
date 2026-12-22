@@ -1812,6 +1812,61 @@ export class ApiClient {
     return this.request("/updates/history");
   }
 
+  // —— Feedback: problem reports and ideas ——
+
+  createFeedback(
+    input: import("@orrbit/shared").CreateFeedbackInput,
+  ): Promise<{ feedback: import("@orrbit/shared").FeedbackDTO }> {
+    return this.request("/feedback", { method: "POST", body: JSON.stringify(input) });
+  }
+
+  listFeedbackIdeas(
+    query: import("@orrbit/shared").ListIdeasQuery,
+  ): Promise<{ items: import("@orrbit/shared").FeedbackDTO[] }> {
+    const qs = new URLSearchParams({ filter: query.filter, sort: query.sort });
+    return this.request(`/feedback/ideas?${qs}`);
+  }
+
+  listMyFeedback(): Promise<{ items: import("@orrbit/shared").FeedbackDTO[] }> {
+    return this.request("/feedback/mine");
+  }
+
+  getFeedbackAccess(): Promise<{ canTriage: boolean }> {
+    return this.request("/feedback/access");
+  }
+
+  listFeedbackInbox(
+    query: import("@orrbit/shared").FeedbackInboxQuery,
+  ): Promise<{ items: import("@orrbit/shared").FeedbackDTO[] }> {
+    const qs = new URLSearchParams();
+    if (query.kind) qs.set("kind", query.kind);
+    if (query.status) qs.set("status", query.status);
+    return this.request(`/feedback/inbox${qs.size ? `?${qs}` : ""}`);
+  }
+
+  setFeedbackVote(
+    feedbackId: string,
+    voted: boolean,
+  ): Promise<{ feedback: import("@orrbit/shared").FeedbackDTO }> {
+    return this.request(`/feedback/${encodeURIComponent(feedbackId)}/vote`, {
+      method: voted ? "PUT" : "DELETE",
+    });
+  }
+
+  updateFeedback(
+    feedbackId: string,
+    input: import("@orrbit/shared").UpdateFeedbackInput,
+  ): Promise<{ feedback: import("@orrbit/shared").FeedbackDTO }> {
+    return this.request(`/feedback/${encodeURIComponent(feedbackId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  }
+
+  deleteFeedback(feedbackId: string): Promise<void> {
+    return this.request(`/feedback/${encodeURIComponent(feedbackId)}`, { method: "DELETE" });
+  }
+
   getInstancePermissions(): Promise<{
     permissions: import("@orrbit/shared").InstancePermissionsDTO;
   }> {

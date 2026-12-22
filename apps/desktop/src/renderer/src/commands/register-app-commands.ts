@@ -9,6 +9,7 @@ import { buildReplyTarget, useMessageUiStore } from "../store/messageUi.js";
 import { useSettingsStore } from "../store/settings.js";
 import { useTabsStore } from "../store/tabs.js";
 import { useUiStore } from "../store/ui.js";
+import { isInCall, useVoiceStore } from "../store/voice.js";
 import { dispatchComposerCommand } from "./composer-bridge.js";
 import { chord } from "./keys.js";
 import { useNavigationHistoryStore } from "./navigation-history.js";
@@ -28,6 +29,20 @@ function openChannelPanel(panel: "pinned" | "favorites"): void {
   const chat = useChatStore.getState();
   if (panel === "pinned") chat.setPinnedPanelOpen(true);
   else chat.setFavoritesPanelOpen(true);
+}
+
+type CallCommandId = "toggleMic" | "toggleDeafen" | "toggleCamera" | "shareScreen" | "hangUp";
+
+function runCallCommand(id: CallCommandId): void {
+  const voice = useVoiceStore.getState();
+  const session = voice.session;
+  if (!isInCall()) return;
+  if (id === "toggleMic") void voice.setMuted(!session.selfMuted);
+  else if (id === "toggleDeafen") void voice.setDeafened(!session.selfDeafened);
+  else if (id === "toggleCamera") void voice.setCamera(!session.cameraEnabled);
+  else if (id === "hangUp") void voice.leave();
+  else if (session.screenShareEnabled) void voice.setScreenShare(false);
+  else void voice.openScreenSharePicker();
 }
 
 function mod(
@@ -644,11 +659,9 @@ const definitions: CommandDefinition[] = [
     defaultBindings: mod("KeyU"),
     contexts: ["composer"],
     customizable: true,
-    paletteVisible: false,
+    paletteVisible: true,
     allowInInput: true,
-    isAvailable: () => false,
-    unavailableReasonKey: "commands.unavailable.notSupported",
-    execute: () => undefined,
+    execute: () => dispatchComposerCommand("formatUnderline"),
   },
   {
     id: "composer.formatStrike",
@@ -873,9 +886,14 @@ const definitions: CommandDefinition[] = [
     contexts: ["messageSelected"],
     customizable: true,
     paletteVisible: true,
-    isAvailable: () => false,
-    unavailableReasonKey: "commands.unavailable.notImplemented",
-    execute: () => undefined,
+    isAvailable: () => Boolean(useMessageUiStore.getState().selectedMessageId),
+    execute: () => {
+      const { selectedMessageId } = useMessageUiStore.getState();
+      if (!selectedMessageId) return;
+      const store = useUiStore.getState().activeView === "dm" ? useDmStore : useChatStore;
+      store.getState().enterSelectionMode([selectedMessageId]);
+      store.getState().openForwardPicker([selectedMessageId]);
+    },
   },
   {
     id: "message.react",
@@ -1082,22 +1100,28 @@ const definitions: CommandDefinition[] = [
     execute: () => useUiStore.getState().openSettings("application.notifications"),
   },
 
-  // —— Call stubs ——
+  // —— Calls ——
   ...(
-    ["toggleMic", "toggleCamera", "toggleDeafen", "shareScreen", "hangUp", "pushToTalk"] as const
+    [
+      ["toggleMic", "KeyM"],
+      ["toggleDeafen", "KeyD"],
+      ["toggleCamera", "KeyV"],
+      ["shareScreen", "KeyS"],
+      ["hangUp", "KeyH"],
+    ] as const
   ).map(
-    (id): CommandDefinition => ({
+    ([id, key]): CommandDefinition => ({
       id: `call.${id}`,
       labelKey: `commands.call.${id}.label`,
       category: "call",
-      defaultBindings: none(),
+      defaultBindings: mod(key, { alt: true }),
       contexts: ["call"],
       customizable: true,
       paletteVisible: true,
       featureFlag: id === "toggleCamera" ? "videoCalls" : "voiceCalls",
       unavailableReasonKey: "commands.unavailable.callFeature",
-      isAvailable: () => false,
-      execute: () => undefined,
+      isAvailable: () => isInCall(),
+      execute: () => runCallCommand(id),
     }),
   ),
 

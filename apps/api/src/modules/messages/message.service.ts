@@ -6,7 +6,7 @@ import {
   type ListMessagesQuery,
   type MessageDTO,
   type MessagePageDTO,
-  redactSpoilers,
+  previewText,
   type UpdateMessageInput,
   WORKSPACE_PERMISSIONS,
 } from "@orrbit/shared";
@@ -754,7 +754,7 @@ export async function createMessage(
           ? input.temporary.kind === "view_once"
             ? "View-once attachment"
             : "Temporary media"
-          : redactSpoilers(content) ||
+          : previewText(content) ||
             (attachmentIds.length > 0 ? `Sent ${attachmentIds.length} attachment(s)` : ""),
         mentionedUserIds,
         replyToAuthorId,

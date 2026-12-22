@@ -1,4 +1,4 @@
-import { NOTIFICATION_TYPES, redactSpoilers } from "@orrbit/shared";
+import { NOTIFICATION_TYPES, previewText } from "@orrbit/shared";
 import { prisma } from "../../lib/prisma.js";
 import { createNotification } from "../notifications/notification.service.js";
 
@@ -23,7 +23,7 @@ export async function notifyDmRecipients(
     select: { displayName: true, username: true },
   });
   const actorName = sender?.displayName || sender?.username || "Someone";
-  const truncated = redactSpoilers(preview).slice(0, 180);
+  const truncated = previewText(preview).slice(0, 180);
   const isE2ee = conversation.securityMode === "END_TO_END_ENCRYPTED";
 
   for (const member of conversation.members) {

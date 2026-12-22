@@ -15,7 +15,7 @@ import type {
   WorkspaceDTO,
   WorkspaceRoleName,
 } from "@orrbit/shared";
-import { excerptMessageContent, redactSpoilers } from "@orrbit/shared";
+import { excerptMessageContent, previewText } from "@orrbit/shared";
 import { toMediaAttachmentDTO } from "../modules/media/media-mapper.js";
 import { decryptMessageContent } from "./message-crypto.js";
 
@@ -291,7 +291,7 @@ function buildReplyPreview(
   const content =
     message.type === "gif"
       ? (message.gifEmbed?.title ?? "GIF")
-      : excerptMessageContent(redactSpoilers(decryptMessageContent(message)));
+      : excerptMessageContent(previewText(decryptMessageContent(message)));
   return {
     id: message.id,
     author: {

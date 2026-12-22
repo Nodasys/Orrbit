@@ -15,7 +15,7 @@ import {
   emitDmGroupUpdated,
 } from "./dm-emitter.js";
 import { createSystemMessage } from "./message.service.js";
-import { canMessageDirectly } from "./privacy.resolver.js";
+import { canAddToGroup } from "./privacy.resolver.js";
 
 export async function requireOwner(userId: string, conversationId: string) {
   const member = await requireActiveDmMember(userId, conversationId);
@@ -41,8 +41,7 @@ async function userLabel(userId: string): Promise<string> {
 
 async function assertCanInvite(actorId: string, targetId: string): Promise<void> {
   await assertNotBlocked(actorId, targetId);
-  const eligibility = await canMessageDirectly(actorId, targetId);
-  if (!eligibility.allowed) {
+  if (!(await canAddToGroup(actorId, targetId))) {
     throw new ForbiddenError("This person cannot currently be added");
   }
 }

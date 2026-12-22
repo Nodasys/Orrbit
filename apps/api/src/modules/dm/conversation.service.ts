@@ -10,6 +10,7 @@ import {
 import { Prisma } from "@prisma/client";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { prisma } from "../../lib/prisma.js";
+import * as redisPresence from "../../websocket/presence.js";
 import { assertNotBlocked, getBlockState, requireActiveDmMember } from "./dm-access.js";
 import { emitDmConversationCreated, emitDmConversationUpdated } from "./dm-emitter.js";
 import {
@@ -18,8 +19,12 @@ import {
   toConversationListItem,
   toDmUserSummary,
 } from "./dm-mapper.js";
-import { canMessageDirectly, canSeePresence, listSharedWorkspaces } from "./privacy.resolver.js";
-import * as redisPresence from "../../websocket/presence.js";
+import {
+  canAddToGroup,
+  canMessageDirectly,
+  canSeePresence,
+  listSharedWorkspaces,
+} from "./privacy.resolver.js";
 
 const userSelect = {
   id: true,
@@ -148,8 +153,7 @@ export async function createGroupConversation(
 
   for (const memberId of uniqueMemberIds) {
     await assertNotBlocked(userId, memberId);
-    const eligibility = await canMessageDirectly(userId, memberId);
-    if (!eligibility.allowed) {
+    if (!(await canAddToGroup(userId, memberId))) {
       throw new ForbiddenError("This person cannot currently be added");
     }
   }

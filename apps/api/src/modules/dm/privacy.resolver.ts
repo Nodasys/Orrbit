@@ -41,6 +41,11 @@ export function parseDmPrivacy(preferences: unknown): DmPrivacySettings {
     whoCanSeeJoinedAt: privacy.whoCanSeeJoinedAt ?? "shared_workspace",
     whoCanSeeBiography: privacy.whoCanSeeBiography ?? "shared_workspace",
     whoCanSeeLinks: privacy.whoCanSeeLinks ?? "shared_workspace",
+    // Older apps saved "workspace" here as an untouchable default; nobody ever chose it.
+    whoCanAddToGroups:
+      privacy.whoCanAddToGroups === "workspace"
+        ? "everyone"
+        : (privacy.whoCanAddToGroups ?? "everyone"),
     sendReadReceipts:
       typeof privacy.sendReadReceipts === "boolean"
         ? privacy.sendReadReceipts
@@ -181,6 +186,17 @@ export async function canMessageDirectly(
 
   // Shared workspace / everyone: non-contacts create a message request.
   return { allowed: true, requiresRequest: true };
+}
+
+/** Can `actorId` put `targetId` in a group, by creating one or inviting them? */
+export async function canAddToGroup(actorId: string, targetId: string): Promise<boolean> {
+  const messaging = await canMessageDirectly(actorId, targetId);
+  if (!messaging.allowed) return false;
+  const privacy = await loadDmPrivacy(targetId);
+  if (privacy.whoCanAddToGroups === "nobody") return false;
+  if (privacy.whoCanAddToGroups === "everyone") return true;
+  if (await areContacts(actorId, targetId)) return true;
+  return audienceAllows(privacy.whoCanAddToGroups, actorId, targetId);
 }
 
 export async function canSeePresence(viewerId: string, subjectId: string): Promise<boolean> {

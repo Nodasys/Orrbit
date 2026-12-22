@@ -40,6 +40,7 @@ export function notificationIcon(type: string): IconName {
     return type === "UPDATE_AVAILABLE" ? "download" : "info";
   }
   if (type === "DIRECT_MESSAGE" || type === "DM_MESSAGE_REQUEST") return "message";
+  if (type === "FEEDBACK_UPDATED") return "lightbulb";
   return "bell";
 }
 
@@ -61,6 +62,7 @@ export function notificationKindKey(type: string): string {
   if (type === "INSTANCE_INVITATION") return "invite";
   if (type === "DM_CONTACT_REQUEST") return "contactRequest";
   if (type === "DM_CONTACT_ACCEPTED") return "contactAccepted";
+  if (type === "FEEDBACK_UPDATED") return "feedback";
   if ((SECURITY_NOTIFICATION_TYPES as readonly string[]).includes(type)) return "system";
   if ((INVITE_NOTIFICATION_TYPES as readonly string[]).includes(type)) return "membership";
   return "activity";

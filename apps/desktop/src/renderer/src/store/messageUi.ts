@@ -1,4 +1,4 @@
-import type { MessageDTO } from "@orrbit/shared";
+import { type MessageDTO, previewText } from "@orrbit/shared";
 import { create } from "zustand";
 
 interface ReplyTarget {
@@ -39,7 +39,7 @@ export function buildReplyTarget(message: MessageDTO, authorName: string): Reply
   const excerpt =
     message.type === "gif"
       ? (message.gifEmbed?.title ?? "GIF")
-      : message.content.replace(/\s+/g, " ").trim().slice(0, 120);
+      : previewText(message.content).replace(/\s+/g, " ").trim().slice(0, 120);
   return {
     messageId: message.id,
     channelId: message.channelId,
