@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { directParticipantKey } from "@orrbit/shared";
+import { env } from "../../config/env.js";
 import { prisma } from "../../lib/prisma.js";
 import { redis } from "../../lib/redis.js";
 import { assertDestructiveTestDatabase } from "../../tests/destructive-test-database.js";
@@ -104,7 +105,15 @@ test("linking a Steam account, who sees it, and taking it back", async () => {
 
   try {
     assert.equal(listProviders().find((p) => p.provider === "steam")?.available, true);
-    await assert.rejects(startLink(alice.id, "discord"), /not set up/);
+    // Whatever this machine's .env says, a service without keys must refuse to start.
+    const discordId = env.DISCORD_CLIENT_ID;
+    env.DISCORD_CLIENT_ID = undefined;
+    try {
+      assert.equal(listProviders().find((p) => p.provider === "discord")?.available, false);
+      await assert.rejects(startLink(alice.id, "discord"), /not set up/);
+    } finally {
+      env.DISCORD_CLIENT_ID = discordId;
+    }
 
     const url = await startLink(alice.id, "steam");
     assert.match(url, /^https:\/\/steamcommunity\.com\/openid\/login\?/);
