@@ -206,11 +206,27 @@ test("what someone listens to follows their privacy and presence", async () => {
       album: "Aux armes et caetera",
       durationMs: 181_000,
       positionMs: 60_000,
+      paused: false,
     };
     const first = await setListening(dj.id, track);
     assert.ok(first.startedAt);
-    const again = await setListening(dj.id, { ...track, positionMs: 62_000 });
+    assert.ok(first.positionMs !== null && Math.abs(first.positionMs - 60_000) < 500);
+    const again = await setListening(dj.id, { ...track, positionMs: 60_400 });
     assert.equal(again.startedAt, first.startedAt, "small drifts keep the same start");
+
+    const seeked = await setListening(dj.id, { ...track, positionMs: 120_000 });
+    assert.notEqual(seeked.startedAt, first.startedAt, "a jump in the track moves the bar");
+    assert.ok(seeked.positionMs !== null && Math.abs(seeked.positionMs - 120_000) < 500);
+
+    const paused = await setListening(dj.id, { ...track, positionMs: 121_000, paused: true });
+    assert.equal(paused.paused, true);
+    assert.equal(paused.positionMs, 121_000, "a paused track stays where it stopped");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal((await getListening(dj.id, dj.id))?.positionMs, 121_000);
+
+    const resumed = await setListening(dj.id, { ...track, positionMs: null });
+    assert.equal(resumed.paused, false);
+    assert.ok(resumed.positionMs !== null && Math.abs(resumed.positionMs - 121_000) < 500);
 
     assert.equal((await getListening(friend.id, dj.id))?.title, "Aux armes et caetera");
     assert.equal(await getListening(stranger.id, dj.id), null);

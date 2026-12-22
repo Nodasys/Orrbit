@@ -255,7 +255,11 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
   });
 
   socket.join(userRoom(userId));
-  const { wentOnline } = await registerSession(userId, socket.id);
+  const { wentOnline } = await registerSession(
+    userId,
+    socket.id,
+    socket.handshake.auth?.activityState === "idle" ? "idle" : "active",
+  );
   const displayStatus = await presenceService.loadPresenceOnConnect(userId);
 
   if (wentOnline) {

@@ -209,27 +209,47 @@ async function githubIdentity(query: Record<string, string | undefined>) {
   }
 }
 
-async function steamPersona(steamId: string): Promise<string | null> {
-  try {
-    if (env.STEAM_WEB_API_KEY) {
-      const url = new URL("https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/");
-      url.search = new URLSearchParams({
-        key: env.STEAM_WEB_API_KEY,
-        steamids: steamId,
-      }).toString();
-      const body = await json<{ response?: { players?: Array<{ personaname?: string }> } }>(
-        await request(url.toString()),
-      );
-      return clip(body.response?.players?.[0]?.personaname, 100);
-    }
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function steamPersonaFromApi(steamId: string, key: string): Promise<string | null> {
+  const url = new URL("https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/");
+  url.search = new URLSearchParams({ key, steamids: steamId }).toString();
+  const body = await json<{ response?: { players?: Array<{ personaname?: string }> } }>(
+    await request(url.toString()),
+  );
+  return clip(body.response?.players?.[0]?.personaname, 100);
+}
+
+async function steamPersonaFromProfile(steamId: string): Promise<string | null> {
+  // Steam often answers 429 to servers for a moment: try again once before giving up.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (attempt > 0) await wait(attempt * 1500);
     // A custom profile address redirects within steamcommunity.com.
     const response = await request(`https://steamcommunity.com/profiles/${steamId}/?xml=1`, {
       redirect: "follow",
+      headers: { Accept: "text/xml" },
     });
+    if (response.status === 429 || response.status >= 500) continue;
     if (!response.ok) return null;
     const xml = (await response.text()).slice(0, 20_000);
     const match = /<steamID><!\[CDATA\[([^\]]{1,100})\]\]><\/steamID>/.exec(xml);
     return clip(match?.[1], 100);
+  }
+  return null;
+}
+
+/** The public Steam name, or null when Steam would not say right now. */
+export async function steamPersona(steamId: string): Promise<string | null> {
+  if (env.STEAM_WEB_API_KEY) {
+    try {
+      const name = await steamPersonaFromApi(steamId, env.STEAM_WEB_API_KEY);
+      if (name) return name;
+    } catch {
+      /* fall back to the public profile */
+    }
+  }
+  try {
+    return await steamPersonaFromProfile(steamId);
   } catch {
     return null;
   }

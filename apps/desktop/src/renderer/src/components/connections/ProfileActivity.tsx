@@ -1,8 +1,8 @@
 import type { LinkedAccountDTO, ListeningDTO } from "@orrbit/shared";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
-import { formatTrackTime, listeningProgress } from "../../lib/listening.js";
+import { formatTrackTime, type LiveListening, listeningPosition } from "../../lib/listening.js";
 import { openExternalUrl } from "../../lib/openExternal.js";
 import { useListening } from "../../store/listening.js";
 import { Icon } from "../ui/Icons.js";
@@ -31,9 +31,12 @@ export function ListeningLine({
   return (
     <span
       className={cn("flex min-w-0 items-center gap-1 text-[11.5px] text-success", className)}
-      title={t("listening.onApp", { app: listening.appName, track: label })}
+      title={t(listening.paused ? "listening.pausedOnApp" : "listening.onApp", {
+        app: listening.appName,
+        track: label,
+      })}
     >
-      <Icon name="music" size={11} className="shrink-0" />
+      <Icon name={listening.paused ? "pause" : "music"} size={11} className="shrink-0" />
       <span className="truncate">{label}</span>
     </span>
   );
@@ -50,27 +53,38 @@ export function ListeningCard({
   const { t } = useTranslation();
   // Live updates win over what the profile request returned.
   const live = useListening(userId);
-  const listening = live ?? given ?? null;
-  const now = useNow(Boolean(listening?.durationMs && listening.startedAt));
+  // The profile answer counts from when it arrived, like live updates.
+  const fromProfile = useMemo<LiveListening | null>(
+    () => (given ? { ...given, receivedAt: Date.now() } : null),
+    [given],
+  );
+  const listening = live ?? fromProfile;
+  const now = useNow(Boolean(listening?.durationMs && !listening.paused));
   if (!listening || Date.parse(listening.expiresAt) <= now) return null;
-  const progress = listeningProgress(listening.startedAt, listening.durationMs, now);
+  const position = listeningPosition(listening, now);
+  const progress =
+    position !== null && listening.durationMs ? position / listening.durationMs : null;
 
   return (
     <div className="rounded-xl border border-border-subtle bg-bg-raised/60 p-3">
       <p className="text-[11px] font-semibold uppercase tracking-wide text-content-faint">
-        {t("listening.title", { app: listening.appName })}
+        {t(listening.paused ? "listening.pausedTitle" : "listening.title", {
+          app: listening.appName,
+        })}
       </p>
       <div className="mt-2 flex items-center gap-3">
         <span className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gradient-to-br from-success/30 to-brand/25 text-success">
           <Icon name="music" size={20} />
-          <span
-            className="orrbit-eq absolute bottom-1 right-1 flex items-end gap-[2px]"
-            aria-hidden
-          >
-            <span />
-            <span />
-            <span />
-          </span>
+          {!listening.paused && (
+            <span
+              className="orrbit-eq absolute bottom-1 right-1 flex items-end gap-[2px]"
+              aria-hidden
+            >
+              <span />
+              <span />
+              <span />
+            </span>
+          )}
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-content" title={listening.title}>
@@ -92,12 +106,15 @@ export function ListeningCard({
         <div className="mt-2.5">
           <div className="h-1 overflow-hidden rounded-full bg-bg-hover">
             <div
-              className="h-full rounded-full bg-success transition-[width] duration-1000 ease-linear"
+              className={cn(
+                "h-full rounded-full transition-[width] duration-1000 ease-linear",
+                listening.paused ? "bg-content-faint" : "bg-success",
+              )}
               style={{ width: `${progress * 100}%` }}
             />
           </div>
           <div className="mt-1 flex justify-between text-[10.5px] tabular-nums text-content-faint">
-            <span>{formatTrackTime(progress * listening.durationMs)}</span>
+            <span>{formatTrackTime(position ?? 0)}</span>
             <span>{formatTrackTime(listening.durationMs)}</span>
           </div>
         </div>

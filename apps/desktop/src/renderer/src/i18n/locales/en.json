@@ -3431,6 +3431,8 @@
     "playersHint": "Music apps are allowed unless you untick them. Browsers and other apps are never shared until you allow them.",
     "previewTitle": "What others see now",
     "previewNothing": "Nothing is shared right now.",
-    "previewOff": "Sharing is off: nobody sees what you listen to."
+    "previewOff": "Sharing is off: nobody sees what you listen to.",
+    "pausedTitle": "Paused on {{app}}",
+    "pausedOnApp": "Paused on {{app}}: {{track}}"
   }
 }

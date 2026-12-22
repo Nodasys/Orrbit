@@ -3431,6 +3431,8 @@
     "playersHint": "Les applis de musique sont autorisées sauf si vous les décochez. Les navigateurs et autres applis ne sont jamais partagés tant que vous ne les autorisez pas.",
     "previewTitle": "Ce que les autres voient maintenant",
     "previewNothing": "Rien n’est partagé pour le moment.",
-    "previewOff": "Le partage est désactivé : personne ne voit ce que vous écoutez."
+    "previewOff": "Le partage est désactivé : personne ne voit ce que vous écoutez.",
+    "pausedTitle": "En pause sur {{app}}",
+    "pausedOnApp": "En pause sur {{app}} : {{track}}"
   }
 }

@@ -51,18 +51,31 @@ while ($true) {
       }
       $type = 0
       if ($null -ne $i.PlaybackType) { $type = [int]$i.PlaybackType.Value }
-      [void]$list.Add([ordered]@{ app = $app; proc = [string]$proc; title = $title; artist = [string]$p.Artist; album = [string]$p.AlbumTitle; status = [int]$i.PlaybackStatus; type = $type; pos = [int64]$tl.Position.TotalMilliseconds; end = [int64]$tl.EndTime.TotalMilliseconds })
+      $status = [int]$i.PlaybackStatus
+      $end = [int64]$tl.EndTime.TotalMilliseconds
+      $pos = [int64]$tl.Position.TotalMilliseconds
+      $stamp = [int64]0
+      try { $stamp = $tl.LastUpdatedTime.UtcTicks } catch { }
+      # Players report where they were at LastUpdatedTime, which can be long ago.
+      if ($status -eq 4 -and $stamp -gt 0) {
+        $since = ([DateTime]::UtcNow.Ticks - $stamp) / 10000
+        if ($since -ge 0 -and ($end -le 0 -or $pos + $since -le $end + 2000)) { $pos = [int64]($pos + $since) }
+        if ($end -gt 0 -and $pos -gt $end) { $pos = $end }
+      }
+      [void]$list.Add([ordered]@{ app = $app; proc = [string]$proc; title = $title; artist = [string]$p.Artist; album = [string]$p.AlbumTitle; status = $status; type = $type; pos = $pos; end = $end; stamp = $stamp })
     }
   } catch { }
-  $sig = ($list | ForEach-Object { "$($_.app)|$($_.title)|$($_.artist)|$($_.album)|$($_.status)|$($_.type)|$($_.end)" }) -join "|"
+  # A seek, pause or play changes the timeline stamp: report it at once.
+  $sig = ($list | ForEach-Object { "$($_.app)|$($_.title)|$($_.artist)|$($_.album)|$($_.status)|$($_.type)|$($_.end)|$($_.stamp)" }) -join "|"
   $now = Get-Date
   if ($sig -ne $last -or ($now - $lastAt).TotalSeconds -ge 30) {
     $last = $sig
     $lastAt = $now
-    [Console]::Out.WriteLine((ConvertTo-Json -Compress -Depth 3 -InputObject @($list)))
+    $out = @($list | ForEach-Object { $o = [ordered]@{}; foreach ($k in $_.Keys) { if ($k -ne 'stamp') { $o[$k] = $_[$k] } }; $o })
+    [Console]::Out.WriteLine((ConvertTo-Json -Compress -Depth 3 -InputObject $out))
     [Console]::Out.Flush()
   }
-  Start-Sleep -Milliseconds 2500
+  Start-Sleep -Milliseconds 1000
 }
 `;
 

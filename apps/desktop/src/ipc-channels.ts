@@ -29,6 +29,8 @@ export const INSTANCE_CONNECTION_CHANNELS = {
 
 export const PRESENCE_IDLE_CHANNELS = {
   GET_SYSTEM_IDLE_TIME: "presence:get-system-idle-time",
+  GET_ACTIVITY: "presence:get-activity",
+  CHANGED: "presence:activity-changed",
 } as const;
 
 export const EXTERNAL_LINK_CHANNELS = {

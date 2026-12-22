@@ -1,84 +1,68 @@
-import type { ActivityState } from "@orrbit/shared";
-import { useEffect, useRef } from "react";
-import { allowsNonessentialPolling } from "../lib/app-activity.js";
+import { useEffect } from "react";
+import { type ActivityLevel, setActivityLevel } from "../lib/activity-level.js";
 import { socketManager } from "../lib/socket.js";
-import { useAppActivityStore } from "../store/app-activity.js";
 import { useAuthStore } from "../store/auth.js";
 
 const IDLE_THRESHOLD_SECONDS = 300;
-const POLL_INTERVAL_MS = 30_000;
-const LOCAL_ACTIVITY_THROTTLE_MS = 5_000;
+const FALLBACK_POLL_MS = 15_000;
 
+/**
+ * Tells the server whether the person is at their computer. The desktop app
+ * decides from input anywhere on the system (and locking the screen), so using
+ * another app never counts as being away.
+ */
 export function usePresenceActivity(): void {
   const status = useAuthStore((s) => s.status);
-  const activityStateRef = useRef<ActivityState>("active");
-  const lastLocalActivityRef = useRef(Date.now());
-  const lastEmitRef = useRef(0);
 
   useEffect(() => {
     if (status !== "authenticated") return;
+    const presence = window.orrbit.presence;
+    let level: ActivityLevel = "active";
+    let sent: ActivityLevel | null = null;
+    let disposed = false;
 
-    const markLocalActivity = () => {
-      lastLocalActivityRef.current = Date.now();
-    };
-
-    const emitActivity = (next: "active" | "idle") => {
-      if (activityStateRef.current === next) return;
-      activityStateRef.current = next;
-      socketManager.updateActivityState(next);
-    };
-
-    const evaluate = async () => {
+    const send = (force = false) => {
       if (socketManager.connectionState !== "connected") return;
-      // Skip idle IPC while occluded — presence socket stays up for messaging.
-      if (!allowsNonessentialPolling(useAppActivityStore.getState().state)) return;
-
-      let systemIdleSeconds = 0;
-      try {
-        systemIdleSeconds = await window.orrbit.presence.getSystemIdleTime();
-      } catch {
-        systemIdleSeconds = 0;
-      }
-
-      const localIdleSeconds = (Date.now() - lastLocalActivityRef.current) / 1000;
-      const isIdle =
-        systemIdleSeconds >= IDLE_THRESHOLD_SECONDS || localIdleSeconds >= IDLE_THRESHOLD_SECONDS;
-
-      emitActivity(isIdle ? "idle" : "active");
+      if (!force && sent === level) return;
+      sent = level;
+      socketManager.updateActivityState(level);
+    };
+    const apply = (next: ActivityLevel) => {
+      level = next;
+      setActivityLevel(next);
+      send();
     };
 
-    const onLocalActivity = () => {
-      const now = Date.now();
-      if (now - lastEmitRef.current < LOCAL_ACTIVITY_THROTTLE_MS) {
-        markLocalActivity();
-        return;
-      }
-      lastEmitRef.current = now;
-      markLocalActivity();
-      if (activityStateRef.current === "idle") {
-        emitActivity("active");
-      }
-    };
+    // The handshake already carries the level; say it once more once the server
+    // has finished setting the connection up, in case it changed meanwhile.
+    let resendTimer: number | undefined;
+    const stopConnected = socketManager.onTransportConnected(() => {
+      sent = level;
+      window.clearTimeout(resendTimer);
+      resendTimer = window.setTimeout(() => send(true), 1_500);
+    });
 
-    const events: Array<keyof WindowEventMap> = [
-      "mousemove",
-      "mousedown",
-      "keydown",
-      "wheel",
-      "focus",
-    ];
-    for (const event of events) {
-      window.addEventListener(event, onLocalActivity, { passive: true });
+    let stopWatching: () => void;
+    if (presence.subscribeActivity && presence.getActivity) {
+      stopWatching = presence.subscribeActivity(apply);
+      void presence.getActivity().then((current) => {
+        if (!disposed) apply(current);
+      });
+    } else {
+      const check = async () => {
+        const idleSeconds = await presence.getSystemIdleTime().catch(() => 0);
+        if (!disposed) apply(idleSeconds >= IDLE_THRESHOLD_SECONDS ? "idle" : "active");
+      };
+      void check();
+      const timer = window.setInterval(() => void check(), FALLBACK_POLL_MS);
+      stopWatching = () => window.clearInterval(timer);
     }
 
-    void evaluate();
-    const timer = window.setInterval(() => void evaluate(), POLL_INTERVAL_MS);
-
     return () => {
-      for (const event of events) {
-        window.removeEventListener(event, onLocalActivity);
-      }
-      window.clearInterval(timer);
+      disposed = true;
+      window.clearTimeout(resendTimer);
+      stopWatching();
+      stopConnected();
     };
   }, [status]);
 }

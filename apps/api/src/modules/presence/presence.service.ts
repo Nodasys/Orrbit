@@ -189,7 +189,8 @@ export async function markUserLastSeen(userId: string): Promise<void> {
 }
 
 export async function loadPresenceOnConnect(userId: string): Promise<DisplayPresenceStatus> {
-  await redisPresence.setActivityState(userId, "active");
+  // Every open connection counts (one may be away while another is in use).
+  await redisPresence.aggregateActivityState(userId);
   const dto = await buildPresence(userId);
   await redisPresence.setDisplayStatus(userId, dto.effectiveStatus);
   return dto.effectiveStatus;

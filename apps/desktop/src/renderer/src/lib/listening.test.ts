@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { MediaSessionSnapshot } from "../../../preload/bridge-types.js";
-import { formatTrackTime, listeningProgress, pickListening, sameTrack } from "./listening.js";
+import {
+  formatTrackTime,
+  listeningPosition,
+  listeningProgress,
+  pickListening,
+  sameTrack,
+} from "./listening.js";
 
 const spotify: MediaSessionSnapshot = {
   appId: "Chromium.LPPMVKZAQV4WJ77G76SRNMS3HA",
@@ -37,6 +43,7 @@ describe("pickListening", () => {
       album: "",
       durationMs: 181000,
       positionMs: 1000,
+      paused: false,
     });
   });
 
@@ -52,13 +59,47 @@ describe("pickListening", () => {
     );
     assert.equal(pickListening([youtube, spotify], on)?.appKey, "spotify");
   });
+
+  test("a shared track that gets paused stays, marked as paused", () => {
+    const shared = pickListening([spotify], on);
+    const paused = pickListening([{ ...spotify, status: "paused", positionMs: 4000 }], on, shared);
+    assert.equal(paused?.paused, true);
+    assert.equal(paused?.positionMs, 4000);
+    const other = { ...spotify, title: "Another one", status: "paused" as const };
+    assert.equal(pickListening([other], on, shared), null, "never a track that was not shared");
+    assert.equal(
+      pickListening(
+        [{ ...spotify, status: "paused" }],
+        { ...on, listeningShareEnabled: false },
+        shared,
+      ),
+      null,
+    );
+  });
 });
 
 test("track helpers", () => {
   const a = pickListening([spotify], on);
   assert.equal(sameTrack(a, pickListening([{ ...spotify, positionMs: 5000 }], on)), true);
   assert.equal(sameTrack(a, null), false);
-  assert.equal(listeningProgress(new Date(10_000).toISOString(), 100_000, 60_000), 0.5);
-  assert.equal(listeningProgress(null, 100_000), null);
+  const base = {
+    appKey: "spotify",
+    appName: "Spotify",
+    title: "t",
+    artist: "",
+    album: "",
+    durationMs: 100_000,
+    startedAt: new Date(0).toISOString(),
+    updatedAt: new Date(0).toISOString(),
+    expiresAt: new Date(0).toISOString(),
+    positionMs: 40_000,
+    paused: false,
+    receivedAt: 50_000,
+  };
+  // Counted from when it arrived here, whatever the startedAt clock says.
+  assert.equal(listeningProgress(base, 60_000), 0.5);
+  assert.equal(listeningPosition({ ...base, paused: true }, 90_000), 40_000);
+  assert.equal(listeningPosition(base, 500_000), 100_000, "never past the end");
+  assert.equal(listeningProgress({ ...base, durationMs: null }), null);
   assert.equal(formatTrackTime(181_000), "3:01");
 });

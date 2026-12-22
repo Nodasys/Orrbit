@@ -1,4 +1,4 @@
-import { LISTENING_LIMITS, type ListeningActivityInput } from "@orrbit/shared";
+import { LISTENING_LIMITS, type ListeningActivityInput, type ListeningDTO } from "@orrbit/shared";
 import type { MediaSessionSnapshot } from "../../../preload/bridge-types.js";
 import { identifyMediaApp, isMediaAppAllowed } from "./media-apps.js";
 
@@ -26,14 +26,7 @@ export function sessionVerdict(
   return null;
 }
 
-/** The one thing to share right now, or null. Applies every choice the person made. */
-export function pickListening(
-  sessions: MediaSessionSnapshot[],
-  choices: ListeningChoices,
-): ListeningActivityInput | null {
-  if (!choices.listeningShareEnabled) return null;
-  const session = sessions.find((candidate) => sessionVerdict(candidate, choices) === null);
-  if (!session) return null;
+function toActivity(session: MediaSessionSnapshot, paused: boolean): ListeningActivityInput {
   const app = identifyMediaApp(session.appId, session.processName);
   const clip = (value: string) => value.trim().slice(0, LISTENING_LIMITS.TEXT_MAX);
   return {
@@ -45,7 +38,31 @@ export function pickListening(
     album: session.album.trim() === session.title.trim() ? "" : clip(session.album),
     durationMs: session.durationMs,
     positionMs: session.positionMs,
+    paused,
   };
+}
+
+/**
+ * The one thing to share right now, or null. Applies every choice the person made.
+ * A track that was being shared and is now paused stays, marked as paused.
+ */
+export function pickListening(
+  sessions: MediaSessionSnapshot[],
+  choices: ListeningChoices,
+  current: ListeningActivityInput | null = null,
+): ListeningActivityInput | null {
+  if (!choices.listeningShareEnabled) return null;
+  const playing = sessions.find((candidate) => sessionVerdict(candidate, choices) === null);
+  if (playing) return toActivity(playing, false);
+  if (!current) return null;
+  for (const session of sessions) {
+    if (session.status !== "paused") continue;
+    const verdict = sessionVerdict({ ...session, status: "playing" }, choices);
+    if (verdict !== null) continue;
+    const activity = toActivity(session, true);
+    if (sameTrack(activity, current)) return activity;
+  }
+  return null;
 }
 
 export function sameTrack(a: ListeningActivityInput | null, b: ListeningActivityInput | null) {
@@ -55,16 +72,33 @@ export function sameTrack(a: ListeningActivityInput | null, b: ListeningActivity
   );
 }
 
-/** 0–1 progress for a track that started at `startedAt`, or null when unknown. */
-export function listeningProgress(
-  startedAt: string | null,
-  durationMs: number | null,
-  now = Date.now(),
-): number | null {
-  if (!startedAt || !durationMs) return null;
-  const started = Date.parse(startedAt);
-  if (!Number.isFinite(started)) return null;
-  return Math.min(1, Math.max(0, (now - started) / durationMs));
+/** What a viewer holds: the server's answer and when it arrived on this computer. */
+export type LiveListening = ListeningDTO & { receivedAt: number };
+
+/**
+ * Where the track is now, in ms, or null when unknown. Counted from when the
+ * answer arrived here, so a viewer's clock being off does not shift it.
+ */
+export function listeningPosition(listening: LiveListening, now = Date.now()): number | null {
+  const { durationMs } = listening;
+  let position: number | null = null;
+  if (typeof listening.positionMs === "number") {
+    position = listening.paused
+      ? listening.positionMs
+      : listening.positionMs + Math.max(0, now - listening.receivedAt);
+  } else if (listening.startedAt) {
+    const started = Date.parse(listening.startedAt);
+    if (Number.isFinite(started)) position = now - started;
+  }
+  if (position === null) return null;
+  return Math.max(0, durationMs ? Math.min(durationMs, position) : position);
+}
+
+/** 0–1 progress, or null when unknown. */
+export function listeningProgress(listening: LiveListening, now = Date.now()): number | null {
+  if (!listening.durationMs) return null;
+  const position = listeningPosition(listening, now);
+  return position === null ? null : position / listening.durationMs;
 }
 
 export function formatTrackTime(ms: number): string {

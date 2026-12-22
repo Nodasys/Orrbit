@@ -7,6 +7,7 @@ import {
   type UpdateProgressDTO,
 } from "@orrbit/shared";
 import { io, type Socket } from "socket.io-client";
+import { getActivityLevel } from "./activity-level.js";
 import { config } from "./config.js";
 import { DmRoomSubscriptions } from "./socket-subscriptions.js";
 
@@ -74,6 +75,8 @@ class SocketManager {
         apiContractVersion: config.apiContractVersion,
         localDataSchemaVersion: config.localDataSchemaVersion,
         capabilities: config.clientCapabilities,
+        // Lets the server start this connection as away instead of online.
+        activityState: getActivityLevel(),
       },
       transports: ["websocket"],
       autoConnect: true,

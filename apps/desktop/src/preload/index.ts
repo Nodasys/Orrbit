@@ -284,6 +284,15 @@ const api = {
   presence: {
     getSystemIdleTime: (): Promise<number> =>
       ipcRenderer.invoke(PRESENCE_IDLE_CHANNELS.GET_SYSTEM_IDLE_TIME),
+    /** "idle" after five minutes without input anywhere on the computer, or when locked. */
+    getActivity: (): Promise<"active" | "idle"> =>
+      ipcRenderer.invoke(PRESENCE_IDLE_CHANNELS.GET_ACTIVITY),
+    subscribeActivity: (listener: (level: "active" | "idle") => void): (() => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, level: "active" | "idle") =>
+        listener(level);
+      ipcRenderer.on(PRESENCE_IDLE_CHANNELS.CHANGED, handler);
+      return () => ipcRenderer.removeListener(PRESENCE_IDLE_CHANNELS.CHANGED, handler);
+    },
   },
   nowPlaying: {
     get: (): Promise<NowPlayingState> => ipcRenderer.invoke(NOW_PLAYING_CHANNELS.GET),

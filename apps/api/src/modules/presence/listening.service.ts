@@ -17,17 +17,31 @@ import { canSeeListening, listListeningViewerIds } from "../dm/privacy.resolver.
  */
 const key = (userId: string) => `orrbit:listening:${userId}`;
 
-interface Stored extends ListeningDTO {
+interface Stored extends Omit<ListeningDTO, "positionMs"> {
   trackKey: string;
+  /** Where a paused track stopped. */
+  pausedAtMs?: number | null;
 }
+
+/** Players and the network add a little jitter: only move the bar for a real jump. */
+const RESYNC_THRESHOLD_MS = 1_500;
 
 function trackKeyOf(input: ListeningActivityInput): string {
   return [input.appKey, input.title, input.artist, input.album].join("\u0000");
 }
 
-function publicView(stored: Stored): ListeningDTO {
-  const { trackKey: _trackKey, ...dto } = stored;
-  return dto;
+/** The stored activity with its position as of `now`, for whoever receives it. */
+function publicView(stored: Stored, now = Date.now()): ListeningDTO {
+  const { trackKey: _trackKey, pausedAtMs, ...dto } = stored;
+  const paused = stored.paused === true;
+  let positionMs: number | null = null;
+  if (paused && typeof pausedAtMs === "number") positionMs = pausedAtMs;
+  else if (!paused && stored.startedAt) positionMs = now - Date.parse(stored.startedAt);
+  if (positionMs !== null) {
+    positionMs = Math.max(0, Math.round(positionMs));
+    if (stored.durationMs) positionMs = Math.min(positionMs, stored.durationMs);
+  }
+  return { ...dto, paused, positionMs };
 }
 
 async function read(userId: string): Promise<Stored | null> {
@@ -64,18 +78,29 @@ export async function setListening(
   const trackKey = trackKeyOf(input);
   const sameTrack = previous?.trackKey === trackKey;
 
+  const wasPaused = sameTrack && previous?.paused === true;
+  const previousStart = sameTrack && previous?.startedAt ? Date.parse(previous.startedAt) : NaN;
+  // Where the track was a moment ago according to what we already had.
+  const previousPosition =
+    wasPaused && typeof previous?.pausedAtMs === "number"
+      ? previous.pausedAtMs
+      : Number.isFinite(previousStart)
+        ? now - previousStart
+        : null;
+  const position = input.positionMs ?? previousPosition;
+
   let startedAt: string | null = null;
-  if (input.positionMs !== null) {
-    const start = now - input.positionMs;
-    const previousStart = sameTrack && previous?.startedAt ? Date.parse(previous.startedAt) : NaN;
-    // Small drifts between players and clocks would make the bar jump: keep the first value.
-    startedAt = new Date(
-      Number.isFinite(previousStart) && Math.abs(previousStart - start) < 4_000
-        ? previousStart
-        : start,
-    ).toISOString();
-  } else if (sameTrack) {
-    startedAt = previous?.startedAt ?? null;
+  let pausedAtMs: number | null = null;
+  if (position !== null) {
+    const start = now - position;
+    // Keep the first value while it still agrees, so the bar does not jitter.
+    const keep =
+      !wasPaused &&
+      !input.paused &&
+      Number.isFinite(previousStart) &&
+      Math.abs(previousStart - start) < RESYNC_THRESHOLD_MS;
+    startedAt = new Date(keep ? previousStart : start).toISOString();
+    if (input.paused) pausedAtMs = Math.max(0, Math.round(position));
   }
 
   const stored: Stored = {
@@ -87,6 +112,8 @@ export async function setListening(
     album: input.album,
     durationMs: input.durationMs,
     startedAt,
+    paused: input.paused === true,
+    pausedAtMs,
     updatedAt: new Date(now).toISOString(),
     expiresAt: new Date(now + LISTENING_LIMITS.TTL_SECONDS * 1000).toISOString(),
   };

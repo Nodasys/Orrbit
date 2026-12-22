@@ -205,6 +205,9 @@ export interface OrrbitBridgeApi {
   };
   presence: {
     getSystemIdleTime: () => Promise<number>;
+    /** Older builds do not have these. */
+    getActivity?: () => Promise<"active" | "idle">;
+    subscribeActivity?: (listener: (level: "active" | "idle") => void) => () => void;
   };
   /** Older builds (and other systems) may not have it. */
   nowPlaying?: {

@@ -222,14 +222,12 @@ export function useSelfPresence(): {
   };
 }
 
-// Client activity + optional diagnostic heartbeat. Connectivity leases are
-// renewed server-side while the Socket.IO transport is owned by the API.
+// Optional diagnostic heartbeat. Connectivity leases are renewed server-side while
+// the Socket.IO transport is owned by the API. Whether the person is at their
+// computer is decided in one place only: hooks/usePresenceActivity.
 let heartbeatInterval: ReturnType<typeof setInterval> | null = null;
-let idleTimer: ReturnType<typeof setTimeout> | null = null;
-let isIdle = false;
 let presenceSocketBound = false;
 
-const IDLE_TIMEOUT_MS = 5 * 60 * 1000;
 /** Diagnostic only — server renews leases every 10s regardless of this timer. */
 const DIAGNOSTIC_HEARTBEAT_MS = 25_000;
 
@@ -244,41 +242,18 @@ export function startClientPresenceService(socket: {
     }
   }, DIAGNOSTIC_HEARTBEAT_MS);
 
-  const resetIdleTimer = () => {
-    if (isIdle && socket.connected) {
-      isIdle = false;
-      socket.emit(SOCKET_EVENTS.PRESENCE_ACTIVITY_UPDATE, { activityState: "active" });
-    }
-
-    if (idleTimer) clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => {
-      if (!isIdle && socket.connected) {
-        isIdle = true;
-        socket.emit(SOCKET_EVENTS.PRESENCE_ACTIVITY_UPDATE, { activityState: "idle" });
-      }
-    }, IDLE_TIMEOUT_MS);
-  };
-
   const onVisible = () => {
     if (document.visibilityState !== "visible") return;
     if (!socket.connected) return;
-    // Reassert activity on return from background — never requires Ctrl+R.
-    isIdle = false;
-    socket.emit(SOCKET_EVENTS.PRESENCE_ACTIVITY_UPDATE, { activityState: "active" });
+    // Refresh what others show on return from background — never requires Ctrl+R.
     socket.emit(SOCKET_EVENTS.PRESENCE_HEARTBEAT);
-    resetIdleTimer();
     void usePresenceStore.getState().load();
   };
 
-  const activityEvents = ["mousemove", "keydown", "mousedown", "touchstart", "scroll"];
-  activityEvents.forEach((event) => {
-    window.addEventListener(event, resetIdleTimer, { passive: true });
-  });
   document.addEventListener("visibilitychange", onVisible);
   window.addEventListener("focus", onVisible);
   window.addEventListener("orrbit:system-resume", onVisible);
 
-  resetIdleTimer();
   if (socket.connected) {
     socket.emit(SOCKET_EVENTS.PRESENCE_HEARTBEAT);
   }
@@ -286,11 +261,6 @@ export function startClientPresenceService(socket: {
   return () => {
     if (heartbeatInterval) clearInterval(heartbeatInterval);
     heartbeatInterval = null;
-    if (idleTimer) clearTimeout(idleTimer);
-    idleTimer = null;
-    activityEvents.forEach((event) => {
-      window.removeEventListener(event, resetIdleTimer);
-    });
     document.removeEventListener("visibilitychange", onVisible);
     window.removeEventListener("focus", onVisible);
     window.removeEventListener("orrbit:system-resume", onVisible);

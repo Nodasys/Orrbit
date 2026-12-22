@@ -67,7 +67,9 @@ export const listeningActivitySchema = z.object({
   artist: z.string().trim().max(LISTENING_LIMITS.TEXT_MAX).default(""),
   album: z.string().trim().max(LISTENING_LIMITS.TEXT_MAX).default(""),
   durationMs: durationField,
+  /** Where the track is right now, as the player reports it. */
   positionMs: durationField,
+  paused: z.boolean().default(false),
 });
 export type ListeningActivityInput = z.infer<typeof listeningActivitySchema>;
 
@@ -82,8 +84,14 @@ export interface ListeningDTO {
   artist: string;
   album: string;
   durationMs: number | null;
-  /** When the track started, so every viewer computes the same progress. Null if unknown. */
+  /** When the track started (server clock). Null if unknown. */
   startedAt: string | null;
+  /**
+   * Where the track was when the server sent this. Viewers add the time since they
+   * received it, so their own clock never shifts the bar. Null if unknown.
+   */
+  positionMs: number | null;
+  paused: boolean;
   updatedAt: string;
   /** Viewers drop the activity after this unless a newer update arrives. */
   expiresAt: string;

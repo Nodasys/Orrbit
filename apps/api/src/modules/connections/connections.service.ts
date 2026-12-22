@@ -13,10 +13,39 @@ import { isPrismaUniqueViolation } from "../../lib/prisma-errors.js";
 import { redis } from "../../lib/redis.js";
 import { emitToUser } from "../../websocket/emitter.js";
 import { canSeeConnections } from "../dm/privacy.resolver.js";
-import { authorizeUrl, isProviderAvailable, LinkError, resolveIdentity } from "./providers.js";
+import {
+  authorizeUrl,
+  isProviderAvailable,
+  LinkError,
+  resolveIdentity,
+  steamPersona,
+} from "./providers.js";
 
 const STATE_TTL_SECONDS = 10 * 60;
 const stateKey = (state: string) => `orrbit:link-state:${state}`;
+const NAME_RETRY_SECONDS = 15 * 60;
+const nameRetryKey = (accountId: string) => `orrbit:linked-name-retry:${accountId}`;
+
+/**
+ * Steam sometimes refuses to give the public name at link time, which leaves the
+ * numeric id shown. Ask again in the background, at most every 15 minutes.
+ */
+function retryMissingNames(rows: LinkedAccount[]): void {
+  for (const row of rows) {
+    if (row.provider !== "steam" || row.username !== row.externalId) continue;
+    void (async () => {
+      const claimed = await redis.set(nameRetryKey(row.id), "1", "EX", NAME_RETRY_SECONDS, "NX");
+      if (claimed !== "OK") return;
+      const name = await steamPersona(row.externalId);
+      if (!name || name === row.username) return;
+      const { count } = await prisma.linkedAccount.updateMany({
+        where: { id: row.id, username: row.externalId },
+        data: { username: name },
+      });
+      if (count > 0) emitToUser(row.userId, SOCKET_EVENTS.LINKED_ACCOUNTS_UPDATED, {});
+    })().catch(() => undefined);
+  }
+}
 
 export function toLinkedAccountDTO(row: LinkedAccount): LinkedAccountDTO {
   return {
@@ -42,6 +71,7 @@ export async function listMine(userId: string): Promise<LinkedAccountDTO[]> {
     where: { userId },
     orderBy: { createdAt: "asc" },
   });
+  retryMissingNames(rows);
   return rows.map(toLinkedAccountDTO);
 }
 
@@ -55,6 +85,7 @@ export async function listVisible(
     where: { userId: subjectId, visible: true },
     orderBy: { createdAt: "asc" },
   });
+  retryMissingNames(rows);
   return rows.map(toLinkedAccountDTO);
 }
 

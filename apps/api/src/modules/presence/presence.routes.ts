@@ -30,7 +30,8 @@ export async function presenceRoutes(app: FastifyInstance): Promise<void> {
     const user = requireUser(request);
     await enforceRateLimit(
       rateLimitKey("listening-set", user.id),
-      30,
+      // Pause, play and skip each send an update straight away.
+      90,
       60,
       "LISTENING_RATE_LIMITED",
     );
@@ -42,7 +43,7 @@ export async function presenceRoutes(app: FastifyInstance): Promise<void> {
     const user = requireUser(request);
     await enforceRateLimit(
       rateLimitKey("listening-set", user.id),
-      30,
+      90,
       60,
       "LISTENING_RATE_LIMITED",
     );

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { app, BrowserWindow, ipcMain, Menu, powerMonitor, shell } from "electron";
+import { app, BrowserWindow, ipcMain, Menu, shell } from "electron";
 import { DEEP_LINK_CHANNELS, GLOBAL_SHORTCUT_CHANNELS } from "../ipc-channels.js";
 import {
   disposeAppActivityHandlers,
@@ -62,7 +62,7 @@ import { registerMediaSecurity } from "./media-security.js";
 import { pinActiveInstanceToReachableIpv4, rendererDevUrl } from "./network-address.js";
 import { disposeNowPlaying, registerNowPlaying } from "./now-playing.js";
 import { registerOfflineStoreHandlers } from "./offline-store.js";
-import { PRESENCE_IDLE_CHANNELS } from "./presence-idle.js";
+import { disposePresenceIdle, registerPresenceIdle } from "./presence-idle.js";
 import { registerSessionHandlers } from "./session-store.js";
 import { isSafeExternalUrl } from "./url-safety.js";
 
@@ -295,9 +295,7 @@ app.whenReady().then(async () => {
   registerAppActivityHandlers();
   registerE2eeFoundationHandlers(ipcMain, () => mainWindow);
   ipcMain.handle(DEEP_LINK_CHANNELS.GET_PENDING, () => consumePendingDeepLink());
-  ipcMain.handle(PRESENCE_IDLE_CHANNELS.GET_SYSTEM_IDLE_TIME, () =>
-    powerMonitor.getSystemIdleTime(),
-  );
+  registerPresenceIdle(ipcMain);
   desktopIntegration = new DesktopIntegration(
     () => mainWindow ?? createWindow(icon),
     resolveTrayIconPath(),
@@ -385,6 +383,7 @@ app.on("before-quit", () => {
 app.on("will-quit", () => {
   disposeGlobalShortcut();
   disposeNowPlaying();
+  disposePresenceIdle();
   disposeAppActivityHandlers();
   setDesktopUpdateProgressReporter(null);
   desktopIntegration?.destroy();
