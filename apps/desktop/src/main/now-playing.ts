@@ -1,7 +1,8 @@
 import { type ChildProcess, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import type { BrowserWindow, IpcMain } from "electron";
+import { app, type BrowserWindow, type IpcMain } from "electron";
 import { NOW_PLAYING_CHANNELS } from "../ipc-channels.js";
 import type {
   MachineSettings,
@@ -13,10 +14,14 @@ import { onMachineSettingsChanged } from "./machine-settings.js";
 import { parseMediaSessions } from "./now-playing-core.js";
 
 /**
- * Reads what Windows shows in its media controls (title, artist, player) through a
- * small PowerShell loop. Nothing leaves this computer from here: the renderer decides,
- * with the person's choices, what to share. It only runs while sharing is switched on
- * or the settings page is open.
+ * Reads what Windows shows in its media controls (title, artist, player). Nothing
+ * leaves this computer from here: the renderer decides, with the person's choices,
+ * what to share. It only runs while sharing is switched on or the settings page is
+ * open.
+ *
+ * The work is done by orrbit-helper (Rust, native/orrbit-helper), which Windows
+ * notifies of every change. When it is missing or keeps failing, a PowerShell loop
+ * that checks every second takes over; both write the same JSON lines.
  */
 const SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
@@ -80,6 +85,8 @@ while ($true) {
 `;
 
 const RESTART_DELAYS_MS = [3_000, 10_000, 30_000, 120_000];
+/** After this many failed starts in a row, use PowerShell instead of the helper. */
+const NATIVE_FAILURES_BEFORE_FALLBACK = 2;
 
 let child: ChildProcess | null = null;
 let wanted = false;
@@ -87,6 +94,7 @@ let shareEnabled = false;
 let previewRequests = 0;
 let restartTimer: NodeJS.Timeout | null = null;
 let failures = 0;
+let nativeFailures = 0;
 let stopSettings: (() => void) | null = null;
 let getWindow: () => BrowserWindow | null = () => null;
 let state: NowPlayingState = {
@@ -111,17 +119,51 @@ function powershellPath(): string {
   );
 }
 
-function start(): void {
-  if (child || !state.supported) return;
+function nativeHelperPath(): string | null {
+  const candidates = app.isPackaged
+    ? [join(process.resourcesPath, "bin", "orrbit-helper.exe")]
+    : [
+        join(app.getAppPath(), "resources", "bin", "orrbit-helper.exe"),
+        join(
+          app.getAppPath(),
+          "..",
+          "..",
+          "native",
+          "orrbit-helper",
+          "target",
+          "release",
+          "orrbit-helper.exe",
+        ),
+      ];
+  return candidates.find((candidate) => existsSync(candidate)) ?? null;
+}
+
+function spawnWatcher(): { proc: ChildProcess; native: boolean } {
+  const helper = nativeFailures < NATIVE_FAILURES_BEFORE_FALLBACK ? nativeHelperPath() : null;
+  if (helper) {
+    // Our end of its stdin closing (even on a crash) tells it to stop.
+    const proc = spawn(helper, ["media", "--exit-with-stdin"], {
+      windowsHide: true,
+      stdio: ["pipe", "pipe", "ignore"],
+    });
+    return { proc, native: true };
+  }
   const script = SCRIPT.replace("__PARENT_PID__", String(process.pid));
   const encoded = Buffer.from(script, "utf16le").toString("base64");
+  const proc = spawn(
+    powershellPath(),
+    ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
+    { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] },
+  );
+  return { proc, native: false };
+}
+
+function start(): void {
+  if (child || !state.supported) return;
   let proc: ChildProcess;
+  let native: boolean;
   try {
-    proc = spawn(
-      powershellPath(),
-      ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
-      { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] },
-    );
+    ({ proc, native } = spawnWatcher());
   } catch (error) {
     diagnosticLog("warn", "now-playing-spawn-failed", { message: String(error) });
     publish({ supported: false, running: false, sessions: [] });
@@ -135,12 +177,17 @@ function start(): void {
     const sessions: MediaSessionSnapshot[] | null = parseMediaSessions(line);
     if (sessions) {
       failures = 0;
+      if (native) nativeFailures = 0;
       publish({ sessions });
     }
   });
 
+  // Writing never happens, but a closed pipe must not raise an unhandled error.
+  proc.stdin?.on("error", () => undefined);
   proc.once("error", (error) => {
-    diagnosticLog("warn", "now-playing-error", { message: error.message });
+    diagnosticLog("warn", "now-playing-error", { message: error.message, native });
+    // It never started (e.g. the file is blocked): no "exit" will follow.
+    if (proc.pid === undefined) proc.emit("exit", -1, null);
   });
   proc.once("exit", (code) => {
     lines.close();
@@ -153,9 +200,10 @@ function start(): void {
       return;
     }
     if (!wanted) return;
+    if (native && code !== 0) nativeFailures += 1;
     const delay = RESTART_DELAYS_MS[Math.min(failures, RESTART_DELAYS_MS.length - 1)]!;
     failures += 1;
-    diagnosticLog("warn", "now-playing-exited", { code, retryInMs: delay });
+    diagnosticLog("warn", "now-playing-exited", { code, native, retryInMs: delay });
     restartTimer = setTimeout(() => {
       restartTimer = null;
       if (wanted) start();

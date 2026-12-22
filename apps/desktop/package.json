@@ -15,8 +15,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "icons": "node ../../scripts/desktop/generate-icons.mjs",
     "pack": "npm run build && electron-builder --config electron-builder.yml --dir",
-    "pack:win": "npm run build && electron-builder --config electron-builder.yml --win dir",
-    "dist:win": "npm run build && electron-builder --config electron-builder.yml --win nsis"
+    "pack:win": "npm run build && npm run native && electron-builder --config electron-builder.yml --win dir",
+    "dist:win": "npm run build && npm run native && electron-builder --config electron-builder.yml --win nsis",
+    "native": "node ../../scripts/native/build-helper.mjs"
   },
   "dependencies": {
     "@emoji-mart/data": "^1.2.1",

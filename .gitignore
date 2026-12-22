@@ -56,3 +56,8 @@ Thumbs.db
 # Electron
 apps/desktop/release/
 docs/gif-architecture.md
+
+# Native helpers (Rust)
+native/**/target/
+apps/desktop/resources/bin/*
+!apps/desktop/resources/bin/.gitkeep

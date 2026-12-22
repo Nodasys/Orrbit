@@ -25,6 +25,11 @@ extraResources:
     to: tray.png
   - from: resources/update-config.json
     to: update-config.json
+  # Native helpers built from native/ (Rust). Empty when Rust is not installed.
+  - from: resources/bin
+    to: bin
+    filter:
+      - "*.exe"
 
 asar: true
 

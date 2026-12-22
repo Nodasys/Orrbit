@@ -561,6 +561,8 @@ export async function main(argv = process.argv.slice(2)) {
     });
 
     await runNpm(["run", "validate"]);
+    // Releases always ship the native helpers.
+    process.env.ORRBIT_REQUIRE_NATIVE = "1";
     await runNpm(["run", "dist:win", "--workspace", "@orrbit/desktop"]);
 
     const installerPath = join(
