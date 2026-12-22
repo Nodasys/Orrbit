@@ -11,6 +11,7 @@ import {
   INSTANCE_CONNECTION_CHANNELS,
   MACHINE_CHANNELS,
   MEDIA_CHANNELS,
+  NOW_PLAYING_CHANNELS,
   OFFLINE_CHANNELS,
   PRESENCE_IDLE_CHANNELS,
   RECOVERY_CHANNELS,
@@ -38,6 +39,7 @@ import type {
   GlobalShortcutStatus,
   InstanceConnectionSettings,
   MachineSettings,
+  NowPlayingState,
   OfflineAccountState,
   OfflineAttachmentPlaceholder,
   OfflineCacheRecord,
@@ -282,6 +284,18 @@ const api = {
   presence: {
     getSystemIdleTime: (): Promise<number> =>
       ipcRenderer.invoke(PRESENCE_IDLE_CHANNELS.GET_SYSTEM_IDLE_TIME),
+  },
+  nowPlaying: {
+    get: (): Promise<NowPlayingState> => ipcRenderer.invoke(NOW_PLAYING_CHANNELS.GET),
+    /** Watch while a settings page is open, even when sharing is off. */
+    setPreview: (watching: boolean): Promise<NowPlayingState> =>
+      ipcRenderer.invoke(NOW_PLAYING_CHANNELS.SET_PREVIEW, watching === true),
+    subscribe: (listener: (state: NowPlayingState) => void): (() => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, state: NowPlayingState) =>
+        listener(state);
+      ipcRenderer.on(NOW_PLAYING_CHANNELS.CHANGED, handler);
+      return () => ipcRenderer.removeListener(NOW_PLAYING_CHANNELS.CHANGED, handler);
+    },
   },
   activity: {
     get: (): Promise<AppActivityState> => ipcRenderer.invoke(APP_ACTIVITY_CHANNELS.GET),

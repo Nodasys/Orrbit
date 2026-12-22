@@ -39,6 +39,21 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
     labelKey: "settings.nav.privacy",
     keywords: ["visibility", "dm", "read receipts", "typing"],
   },
+  {
+    id: "account.connections",
+    category: "account",
+    labelKey: "settings.nav.connections",
+    keywords: [
+      "discord",
+      "github",
+      "steam",
+      "spotify",
+      "deezer",
+      "music",
+      "listening",
+      "linked accounts",
+    ],
+  },
 
   // APPLICATION
   {
@@ -263,8 +278,6 @@ export const SETTINGS_SECTION_ALIASES: Record<string, string> = {
   "support.help": "help.center",
   "support.report": "help.report",
   "support.about": "management.about",
-  // Linked accounts were never built; profile links cover what it was meant for.
-  "account.connections": "account.profile",
 };
 
 export function resolveSettingsSectionId(id: string): string {

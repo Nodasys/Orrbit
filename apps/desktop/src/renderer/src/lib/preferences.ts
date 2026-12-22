@@ -17,6 +17,8 @@ export interface PrivacyPreferences {
   whoCanSeeJoinedAt: "everyone" | "shared_workspace" | "contacts" | "nobody";
   whoCanSeeBiography: "everyone" | "shared_workspace" | "contacts" | "nobody";
   whoCanSeeLinks: "everyone" | "shared_workspace" | "contacts" | "nobody";
+  whoCanSeeConnections: "everyone" | "shared_workspace" | "contacts" | "nobody";
+  whoCanSeeListening: "everyone" | "shared_workspace" | "contacts" | "nobody";
   sendReadReceipts: boolean;
   sendTypingIndicators: boolean;
   showSharedWorkspaces: boolean;
@@ -80,6 +82,8 @@ export const defaultPreferenceDocument: UserPreferenceDocument = {
     whoCanSeeJoinedAt: "shared_workspace",
     whoCanSeeBiography: "shared_workspace",
     whoCanSeeLinks: "shared_workspace",
+    whoCanSeeConnections: "shared_workspace",
+    whoCanSeeListening: "shared_workspace",
     sendReadReceipts: true,
     sendTypingIndicators: true,
     showSharedWorkspaces: true,

@@ -52,6 +52,8 @@ export const SOCKET_EVENTS = {
   REACTION_UPDATED: "reaction:updated",
   TYPING_UPDATE: "typing:update",
   PRESENCE_UPDATED: "presence:updated",
+  LISTENING_UPDATED: "presence:listening",
+  LINKED_ACCOUNTS_UPDATED: "profile.linked_accounts_updated",
   CHANNEL_USER_JOINED: "channel:user_joined",
   CHANNEL_USER_LEFT: "channel:user_left",
   CONVERSATION_MESSAGE_NEW: "conversation:message:new",

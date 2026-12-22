@@ -1,0 +1,194 @@
+import { type ChildProcess, spawn } from "node:child_process";
+import { join } from "node:path";
+import { createInterface } from "node:readline";
+import type { BrowserWindow, IpcMain } from "electron";
+import { NOW_PLAYING_CHANNELS } from "../ipc-channels.js";
+import type {
+  MachineSettings,
+  MediaSessionSnapshot,
+  NowPlayingState,
+} from "../preload/bridge-types.js";
+import { diagnosticLog } from "./diagnostics.js";
+import { onMachineSettingsChanged } from "./machine-settings.js";
+import { parseMediaSessions } from "./now-playing-core.js";
+
+/**
+ * Reads what Windows shows in its media controls (title, artist, player) through a
+ * small PowerShell loop. Nothing leaves this computer from here: the renderer decides,
+ * with the person's choices, what to share. It only runs while sharing is switched on
+ * or the settings page is open.
+ */
+const SCRIPT = String.raw`
+$ErrorActionPreference = 'Stop'
+$parentPid = __PARENT_PID__
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+try {
+  Add-Type -AssemblyName System.Runtime.WindowsRuntime
+  $asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq ('IAsyncOperation' + [char]96 + '1') })[0]
+  function Await($op, [Type]$type) { $t = $asTaskGeneric.MakeGenericMethod($type).Invoke($null, @($op)); if (-not $t.Wait(5000)) { return $null }; $t.Result }
+  [void][Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
+  $mgr = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
+} catch { exit 3 }
+if ($null -eq $mgr) { exit 3 }
+$procCache = @{}
+$last = $null
+$lastAt = [DateTime]::MinValue
+while ($true) {
+  if (-not (Get-Process -Id $parentPid -ErrorAction SilentlyContinue)) { exit 0 }
+  $list = New-Object System.Collections.ArrayList
+  try {
+    foreach ($s in $mgr.GetSessions()) {
+      $p = Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+      if ($null -eq $p) { continue }
+      $i = $s.GetPlaybackInfo()
+      $tl = $s.GetTimelineProperties()
+      $app = [string]$s.SourceAppUserModelId
+      $title = [string]$p.Title
+      $proc = $procCache[$app]
+      if (-not $proc -and $title.Length -ge 2) {
+        $match = Get-Process | Where-Object { $_.MainWindowTitle -and $_.MainWindowTitle.Contains($title) } | Select-Object -First 1
+        if ($match) { $proc = $match.ProcessName; $procCache[$app] = $proc }
+      }
+      $type = 0
+      if ($null -ne $i.PlaybackType) { $type = [int]$i.PlaybackType.Value }
+      [void]$list.Add([ordered]@{ app = $app; proc = [string]$proc; title = $title; artist = [string]$p.Artist; album = [string]$p.AlbumTitle; status = [int]$i.PlaybackStatus; type = $type; pos = [int64]$tl.Position.TotalMilliseconds; end = [int64]$tl.EndTime.TotalMilliseconds })
+    }
+  } catch { }
+  $sig = ($list | ForEach-Object { "$($_.app)|$($_.title)|$($_.artist)|$($_.album)|$($_.status)|$($_.type)|$($_.end)" }) -join "|"
+  $now = Get-Date
+  if ($sig -ne $last -or ($now - $lastAt).TotalSeconds -ge 30) {
+    $last = $sig
+    $lastAt = $now
+    [Console]::Out.WriteLine((ConvertTo-Json -Compress -Depth 3 -InputObject @($list)))
+    [Console]::Out.Flush()
+  }
+  Start-Sleep -Milliseconds 2500
+}
+`;
+
+const RESTART_DELAYS_MS = [3_000, 10_000, 30_000, 120_000];
+
+let child: ChildProcess | null = null;
+let wanted = false;
+let shareEnabled = false;
+let previewRequests = 0;
+let restartTimer: NodeJS.Timeout | null = null;
+let failures = 0;
+let stopSettings: (() => void) | null = null;
+let getWindow: () => BrowserWindow | null = () => null;
+let state: NowPlayingState = {
+  supported: process.platform === "win32",
+  running: false,
+  sessions: [],
+};
+
+function publish(next: Partial<NowPlayingState>): void {
+  state = { ...state, ...next };
+  const win = getWindow();
+  if (win && !win.isDestroyed()) win.webContents.send(NOW_PLAYING_CHANNELS.CHANGED, state);
+}
+
+function powershellPath(): string {
+  return join(
+    process.env.SystemRoot ?? "C:\\Windows",
+    "System32",
+    "WindowsPowerShell",
+    "v1.0",
+    "powershell.exe",
+  );
+}
+
+function start(): void {
+  if (child || !state.supported) return;
+  const script = SCRIPT.replace("__PARENT_PID__", String(process.pid));
+  const encoded = Buffer.from(script, "utf16le").toString("base64");
+  let proc: ChildProcess;
+  try {
+    proc = spawn(
+      powershellPath(),
+      ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
+      { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] },
+    );
+  } catch (error) {
+    diagnosticLog("warn", "now-playing-spawn-failed", { message: String(error) });
+    publish({ supported: false, running: false, sessions: [] });
+    return;
+  }
+  child = proc;
+  publish({ running: true });
+
+  const lines = createInterface({ input: proc.stdout! });
+  lines.on("line", (line) => {
+    const sessions: MediaSessionSnapshot[] | null = parseMediaSessions(line);
+    if (sessions) {
+      failures = 0;
+      publish({ sessions });
+    }
+  });
+
+  proc.once("error", (error) => {
+    diagnosticLog("warn", "now-playing-error", { message: error.message });
+  });
+  proc.once("exit", (code) => {
+    lines.close();
+    if (child === proc) child = null;
+    publish({ running: false, sessions: [] });
+    if (code === 3) {
+      // This Windows has no media controls API: stop trying.
+      diagnosticLog("info", "now-playing-unsupported");
+      publish({ supported: false });
+      return;
+    }
+    if (!wanted) return;
+    const delay = RESTART_DELAYS_MS[Math.min(failures, RESTART_DELAYS_MS.length - 1)]!;
+    failures += 1;
+    diagnosticLog("warn", "now-playing-exited", { code, retryInMs: delay });
+    restartTimer = setTimeout(() => {
+      restartTimer = null;
+      if (wanted) start();
+    }, delay);
+  });
+}
+
+function stop(): void {
+  if (restartTimer) clearTimeout(restartTimer);
+  restartTimer = null;
+  const proc = child;
+  child = null;
+  if (proc && proc.exitCode === null) proc.kill();
+  publish({ running: false, sessions: [] });
+}
+
+function reconcile(): void {
+  wanted = state.supported && (shareEnabled || previewRequests > 0);
+  if (wanted) start();
+  else stop();
+}
+
+export function registerNowPlaying(
+  ipcMain: IpcMain,
+  settings: MachineSettings,
+  windowGetter: () => BrowserWindow | null,
+): void {
+  getWindow = windowGetter;
+  shareEnabled = settings.listeningShareEnabled;
+  ipcMain.handle(NOW_PLAYING_CHANNELS.GET, () => state);
+  ipcMain.handle(NOW_PLAYING_CHANNELS.SET_PREVIEW, (_event, value: unknown) => {
+    // The settings page watches while open so people can pick players before sharing.
+    previewRequests = Math.max(0, previewRequests + (value === true ? 1 : -1));
+    reconcile();
+    return state;
+  });
+  stopSettings = onMachineSettingsChanged((next) => {
+    shareEnabled = next.listeningShareEnabled;
+    reconcile();
+  });
+  reconcile();
+}
+
+export function disposeNowPlaying(): void {
+  stopSettings?.();
+  stopSettings = null;
+  wanted = false;
+  stop();
+}

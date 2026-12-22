@@ -1,3 +1,5 @@
+import type { LinkedAccountDTO, ListeningDTO } from "../schemas/connections.js";
+
 /** Derived profile badges — not self-assignable. Official grantable badges can extend this later. */
 
 export const PROFILE_BADGE_IDS = [
@@ -137,6 +139,10 @@ export interface CompactProfileDTO {
   accountType: "user" | "bot" | "system";
   isSelf: boolean;
   messagingUnavailableReason: string | null;
+  /** Accounts on other services the person chose to show. */
+  linkedAccounts: LinkedAccountDTO[];
+  /** What is playing on their computer, when they share it and may be seen by the viewer. */
+  listening: ListeningDTO | null;
 }
 
 export interface FullProfileDTO extends CompactProfileDTO {

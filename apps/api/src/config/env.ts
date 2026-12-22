@@ -52,6 +52,21 @@ const envSchema = z.object({
   SMTP_PASS: z.string().optional(),
 
   GIPHY_API_KEY: z.string().optional(),
+
+  // Linked accounts. Discord and GitHub appear once both values are set; their
+  // redirect URL is PUBLIC_BASE_URL + /api/connections/<provider>/callback.
+  DISCORD_CLIENT_ID: z.string().trim().optional(),
+  DISCORD_CLIENT_SECRET: z.string().trim().optional(),
+  GITHUB_CLIENT_ID: z.string().trim().optional(),
+  GITHUB_CLIENT_SECRET: z.string().trim().optional(),
+  /** Steam sign-in needs no key. Set to false to hide it. */
+  STEAM_LINKING_ENABLED: z
+    .string()
+    .optional()
+    .default("true")
+    .transform((value) => value !== "false" && value !== "0"),
+  /** Optional: shows the Steam persona name through the official API instead of the public profile. */
+  STEAM_WEB_API_KEY: z.string().trim().optional(),
   GIF_DEFAULT_PROVIDER: z.enum(["internal", "giphy", "disabled"]).default("internal"),
   UPDATER_BASE_URL: z.string().url().default("http://127.0.0.1:4001"),
   UPDATER_INTERNAL_TOKEN: z.string().default("dev_updater_internal_token_change_me"),

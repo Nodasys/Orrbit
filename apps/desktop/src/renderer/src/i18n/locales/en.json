@@ -1524,7 +1524,8 @@
       "thirdPartyNotices": "Third-party notices",
       "legalInformation": "Legal information",
       "windowsBackground": "Window and background",
-      "feedbackInbox": "User feedback"
+      "feedbackInbox": "User feedback",
+      "connections": "Connections"
     },
     "security": {
       "changePassword": "Change password",
@@ -3368,5 +3369,68 @@
       "reply": "Reply",
       "empty": "Nothing waiting here."
     }
+  },
+  "connections": {
+    "onProfile": "Accounts",
+    "openOn": "Open on {{service}}",
+    "notConfigured": "Not set up on this server yet",
+    "waiting": "Finish signing in, in your browser…",
+    "why": {
+      "discord": "Show your Discord username",
+      "github": "Show your GitHub profile",
+      "steam": "Show your Steam profile"
+    },
+    "showOnProfile": "Show on profile",
+    "link": "Link",
+    "unlink": "Unlink",
+    "unlinkTitle": "Unlink {{service}}?",
+    "unlinkDescription": "Orrbit deletes what it kept about this account straight away. You can link it again at any time.",
+    "accountsTitle": "Linked accounts",
+    "accountsDescription": "Show your accounts from other services on your profile. You prove they are yours by signing in there; Orrbit never sees your password.",
+    "whoCanSeeAccounts": "Who can see my linked accounts",
+    "data": {
+      "title": "Where your data goes",
+      "description": "Exactly what is collected, where it is kept, and for how long.",
+      "accountsTitle": "Linked accounts",
+      "accounts": "Kept on your Orrbit server ({{host}}): the account’s identifier, public name and profile link. Not kept: password, e-mail, friends, servers, games or messages. The access the service gives Orrbit is handed back right after the check. Deleted as soon as you unlink.",
+      "listeningTitle": "What you listen to",
+      "listening": "Read on this computer from Windows’ media controls; Spotify, Deezer and the others are never contacted. Only when sharing is on and the player is allowed, the title, artist, album, length and player name are sent to {{host}}. The server keeps them in memory for 5 minutes at most, never writes them down, and forgets them as soon as you stop or go offline.",
+      "controlTitle": "You decide",
+      "control": "Each part has its own switch and its own audience. Invisible mode hides what you listen to from everyone. Blocked people never see any of it."
+    }
+  },
+  "listening": {
+    "onApp": "Listening on {{app}}: {{track}}",
+    "title": "Listening on {{app}}",
+    "by": "by {{artist}}",
+    "onAlbum": "on {{album}}",
+    "noPlayers": "Nothing is playing on this computer right now. Start some music and your player will show up here.",
+    "kind": {
+      "browser": "Browser",
+      "other": "Other app"
+    },
+    "verdict": {
+      "shared": "Shared",
+      "app-blocked": "Not allowed",
+      "video": "Video ignored",
+      "not-playing": "Paused",
+      "off": "Sharing off"
+    },
+    "allow": "Allow",
+    "sectionTitle": "Listening activity",
+    "sectionDescription": "Show what you are listening to on your profile and in member lists, like Discord does. Works with Spotify, Deezer, Apple Music, YouTube Music and most players.",
+    "unsupportedTitle": "Available on Windows",
+    "unsupportedReason": "This relies on Windows’ media controls, which this system does not provide.",
+    "share": "Share what I listen to",
+    "shareHint": "Off by default. Only for this computer.",
+    "ignoreVideos": "Ignore videos",
+    "ignoreVideosHint": "Players that say they are showing a video are never shared.",
+    "whoCanSee": "Who can see what I listen to",
+    "whoCanSeeHint": "They also need to be allowed to see your online status.",
+    "playersTitle": "Players on this computer",
+    "playersHint": "Music apps are allowed unless you untick them. Browsers and other apps are never shared until you allow them.",
+    "previewTitle": "What others see now",
+    "previewNothing": "Nothing is shared right now.",
+    "previewOff": "Sharing is off: nobody sees what you listen to."
   }
 }

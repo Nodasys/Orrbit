@@ -9,6 +9,7 @@ import { prisma } from "../../lib/prisma.js";
 import { emitPresenceUpdated } from "../../websocket/emitter.js";
 import * as redisPresence from "../../websocket/presence.js";
 import { listPresenceViewerIds } from "../dm/privacy.resolver.js";
+import { hideListeningFromOthers, republishListening } from "./listening.service.js";
 
 function toPresenceDTO(input: {
   manualStatus: ManualPresenceStatus;
@@ -125,6 +126,8 @@ export async function updateUserPresence(
     revision,
   });
   await emitUserPresence(userId, dto);
+  if (manualStatus === "invisible") await hideListeningFromOthers(userId);
+  else await republishListening(userId);
   return dto;
 }
 

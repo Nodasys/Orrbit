@@ -84,6 +84,9 @@ export const DEFAULT_MACHINE_SETTINGS: MachineSettings = {
   notificationVolume: 0.7,
   soundPreset: "default",
   mentionSoundPreset: "bright",
+  listeningShareEnabled: false,
+  listeningIgnoreVideos: true,
+  listeningApps: {},
   showTray: true,
   startWithWindows: false,
   startMinimized: true,
@@ -150,6 +153,18 @@ function isAppearance(value: unknown): value is MachineSettings["appearance"] {
 function asAccent(value: unknown): string {
   const candidate = asString(value, DEFAULT_MACHINE_SETTINGS.accentColor).toLowerCase();
   return SAFE_ACCENTS.has(candidate) ? candidate : DEFAULT_MACHINE_SETTINGS.accentColor;
+}
+
+/** Player id → allowed. Keys are the ids the renderer derives, never raw window titles. */
+function asAppChoices(value: unknown): Record<string, boolean> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const choices: Record<string, boolean> = {};
+  for (const [key, allowed] of Object.entries(value).slice(0, 60)) {
+    if (/^[a-z0-9][a-z0-9-]{0,39}$/.test(key) && typeof allowed === "boolean") {
+      choices[key] = allowed;
+    }
+  }
+  return choices;
 }
 
 export function sanitizeMachineSettings(value: unknown): MachineSettings {
@@ -291,6 +306,9 @@ export function sanitizeMachineSettings(value: unknown): MachineSettings {
     ),
     soundPreset: asString(candidate.soundPreset, defaults.soundPreset),
     mentionSoundPreset: asString(candidate.mentionSoundPreset, defaults.mentionSoundPreset),
+    listeningShareEnabled: asBool(candidate.listeningShareEnabled, defaults.listeningShareEnabled),
+    listeningIgnoreVideos: asBool(candidate.listeningIgnoreVideos, defaults.listeningIgnoreVideos),
+    listeningApps: asAppChoices(candidate.listeningApps),
     showTray: asBool(candidate.showTray, defaults.showTray),
     startWithWindows: asBool(candidate.startWithWindows, defaults.startWithWindows),
     startMinimized: asBool(candidate.startMinimized, defaults.startMinimized),

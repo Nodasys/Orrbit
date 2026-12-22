@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 import { useTranslation } from "react-i18next";
 import { pushDismissHandler } from "../../commands/dismiss.js";
 import { useUserProfileStore } from "../../store/userProfile.js";
+import { LinkedAccountChips, ListeningCard } from "../connections/ProfileActivity.js";
 import { PresenceDot, presenceLabelKey } from "../presence/PresenceDot.js";
 import { Avatar } from "../ui/Avatar.js";
 import { Spinner } from "../ui/Spinner.js";
@@ -103,6 +104,7 @@ export function UserProfilePopover() {
       (compact.biographyPreview ||
         compact.badges.length > 0 ||
         compact.roles.length > 0 ||
+        compact.linkedAccounts.length > 0 ||
         memberSince ||
         showMutual),
   );
@@ -173,6 +175,10 @@ export function UserProfilePopover() {
                 </p>
               )}
 
+              <div className="mt-3 empty:hidden">
+                <ListeningCard listening={compact.listening} userId={compact.id} />
+              </div>
+
               {hasDetails && (
                 <div className="mt-3 space-y-3 rounded-xl border border-border-subtle bg-bg-raised/60 p-3">
                   {compact.biographyPreview && (
@@ -182,6 +188,11 @@ export function UserProfilePopover() {
                   )}
                   {(compact.badges.length > 0 || compact.roles.length > 0) && (
                     <ProfileBadges profile={compact} />
+                  )}
+                  {compact.linkedAccounts.length > 0 && (
+                    <InfoRow label={t("connections.onProfile")}>
+                      <LinkedAccountChips accounts={compact.linkedAccounts} />
+                    </InfoRow>
                   )}
                   {(memberSince || showMutual) && (
                     <div className="flex gap-6">

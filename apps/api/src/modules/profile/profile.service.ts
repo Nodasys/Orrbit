@@ -18,6 +18,7 @@ import {
 import { NotFoundError } from "../../lib/errors.js";
 import { prisma } from "../../lib/prisma.js";
 import * as redisPresence from "../../websocket/presence.js";
+import { listVisible as listVisibleLinkedAccounts } from "../connections/connections.service.js";
 import { getBlockState } from "../dm/dm-access.js";
 import {
   areContacts,
@@ -34,6 +35,7 @@ import {
   resolveVisibleEmail,
   shareWorkspace,
 } from "../dm/privacy.resolver.js";
+import { getListening } from "../presence/listening.service.js";
 
 function parseCustomStatus(
   text: string | null,
@@ -248,6 +250,8 @@ export async function getCompactProfile(
     mutual,
     messaging,
     contactAllowed,
+    linkedAccounts,
+    listening,
   ] = await Promise.all([
     resolveRelationship(viewerId, subjectId),
     mayResolveEmail ? resolveVisibleEmail(viewerId, subjectId, user.email) : Promise.resolve(""),
@@ -261,6 +265,8 @@ export async function getCompactProfile(
     listSharedWorkspaces(viewerId, subjectId),
     canMessageDirectly(viewerId, subjectId),
     isSelf ? Promise.resolve(false) : canSendContactRequest(viewerId, subjectId),
+    listVisibleLinkedAccounts(viewerId, subjectId),
+    getListening(viewerId, subjectId),
   ]);
 
   const isConnected = showPresence ? await redisPresence.isConnected(subjectId) : false;
@@ -341,6 +347,8 @@ export async function getCompactProfile(
     accountType: "user",
     isSelf,
     messagingUnavailableReason,
+    linkedAccounts,
+    listening,
   };
 }
 

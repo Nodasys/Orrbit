@@ -50,6 +50,7 @@ import { setDmTyping } from "../modules/dm/typing.service.js";
 import * as messageService from "../modules/messages/message.service.js";
 import * as reactionService from "../modules/messages/reaction.service.js";
 import { assertWritesAllowed } from "../modules/operations/operations.service.js";
+import { clearListening } from "../modules/presence/listening.service.js";
 import * as presenceService from "../modules/presence/presence.service.js";
 import { updateVoiceClientState } from "../modules/voice/voice-presence.service.js";
 import {
@@ -676,6 +677,7 @@ async function handleConnection(io: IOServer, socket: OrrbitSocket): Promise<voi
     const { wentOffline } = await unregisterSession(userId, socket.id);
     if (wentOffline) {
       await presenceService.markUserLastSeen(userId);
+      await clearListening(userId).catch(() => undefined);
       const revision = await nextPresenceRevision(userId);
       emitPresenceUpdated({
         userId,

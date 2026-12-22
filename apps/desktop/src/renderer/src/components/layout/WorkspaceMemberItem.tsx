@@ -4,8 +4,10 @@ import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
 import { useAuthStore } from "../../store/auth.js";
 import { useDmStore } from "../../store/dm.js";
+import { useListening } from "../../store/listening.js";
 import { useDisplayPresence } from "../../store/presence.js";
 import { profileAnchorFromEvent, useUserProfileStore } from "../../store/userProfile.js";
+import { ListeningLine } from "../connections/ProfileActivity.js";
 import { presenceLabelKey } from "../presence/PresenceDot.js";
 import { Avatar } from "../ui/Avatar.js";
 import { Icon } from "../ui/Icons.js";
@@ -29,6 +31,8 @@ export function WorkspaceMemberItem({
   const isSelf = useAuthStore((s) => s.user?.id === member.user.id);
   const name = resolveWorkspaceMemberName(member);
   const status = useDisplayPresence(member.user.id, member.presenceStatus);
+  // Only people who are around can be listening to something.
+  const listening = useListening(status === "offline" ? null : member.user.id);
   const handle = member.user.username
     ? `@${member.user.username}`
     : member.user.email || t("members.emailHidden");
@@ -69,7 +73,11 @@ export function WorkspaceMemberItem({
               </span>
             )}
           </div>
-          <p className="truncate text-[11.5px] leading-4 text-content-faint">{handle}</p>
+          {listening ? (
+            <ListeningLine listening={listening} className="leading-4" />
+          ) : (
+            <p className="truncate text-[11.5px] leading-4 text-content-faint">{handle}</p>
+          )}
         </div>
       </button>
       {!isSelf && (

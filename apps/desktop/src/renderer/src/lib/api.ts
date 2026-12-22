@@ -1867,6 +1867,57 @@ export class ApiClient {
     return this.request(`/feedback/${encodeURIComponent(feedbackId)}`, { method: "DELETE" });
   }
 
+  listLinkedAccountProviders(): Promise<{
+    providers: import("@orrbit/shared").LinkedAccountProviderDTO[];
+  }> {
+    return this.request("/connections/providers");
+  }
+
+  listMyLinkedAccounts(): Promise<{ accounts: import("@orrbit/shared").LinkedAccountDTO[] }> {
+    return this.request("/users/me/connections");
+  }
+
+  startAccountLink(
+    provider: import("@orrbit/shared").LinkedAccountProvider,
+  ): Promise<{ url: string }> {
+    return this.request(`/connections/${encodeURIComponent(provider)}/start`, { method: "POST" });
+  }
+
+  setLinkedAccountVisible(
+    accountId: string,
+    visible: boolean,
+  ): Promise<{ account: import("@orrbit/shared").LinkedAccountDTO }> {
+    return this.request(`/users/me/connections/${encodeURIComponent(accountId)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ visible }),
+    });
+  }
+
+  unlinkAccount(accountId: string): Promise<void> {
+    return this.request(`/users/me/connections/${encodeURIComponent(accountId)}`, {
+      method: "DELETE",
+    });
+  }
+
+  setListening(
+    input: import("@orrbit/shared").ListeningActivityInput,
+  ): Promise<{ listening: import("@orrbit/shared").ListeningDTO }> {
+    return this.request("/users/me/listening", { method: "PUT", body: JSON.stringify(input) });
+  }
+
+  clearListening(): Promise<void> {
+    return this.request("/users/me/listening", { method: "DELETE" });
+  }
+
+  lookupListening(
+    userIds: string[],
+  ): Promise<{ listening: Record<string, import("@orrbit/shared").ListeningDTO> }> {
+    return this.request("/users/listening/lookup", {
+      method: "POST",
+      body: JSON.stringify({ userIds }),
+    });
+  }
+
   getInstancePermissions(): Promise<{
     permissions: import("@orrbit/shared").InstancePermissionsDTO;
   }> {

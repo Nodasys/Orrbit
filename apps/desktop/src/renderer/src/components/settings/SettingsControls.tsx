@@ -23,11 +23,14 @@ export function SettingsSection({
   description,
   children,
   action,
+  bare = false,
 }: {
   title: string;
   description?: string;
   children: ReactNode;
   action?: ReactNode;
+  /** Lay children on the page instead of inside one card (boards, lists of cards). */
+  bare?: boolean;
 }) {
   const repeatsPageTitle = useContext(SettingsPageTitleContext) === title;
   return (
@@ -55,10 +58,20 @@ export function SettingsSection({
         </div>
         {action ? <div className="shrink-0">{action}</div> : null}
       </div>
-      <div className="settings-section-card overflow-hidden rounded-xl border border-border-subtle bg-bg-raised">
-        {children}
-      </div>
+      {bare ? (
+        <div className="flex flex-col gap-3">{children}</div>
+      ) : (
+        <SettingsCard>{children}</SettingsCard>
+      )}
     </section>
+  );
+}
+
+export function SettingsCard({ children }: { children: ReactNode }) {
+  return (
+    <div className="settings-section-card overflow-hidden rounded-xl border border-border-subtle bg-bg-raised">
+      {children}
+    </div>
   );
 }
 

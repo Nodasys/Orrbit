@@ -1524,7 +1524,8 @@
       "thirdPartyNotices": "Mentions tierces",
       "legalInformation": "Informations légales",
       "windowsBackground": "Fenêtre et arrière-plan",
-      "feedbackInbox": "Retours des utilisateurs"
+      "feedbackInbox": "Retours des utilisateurs",
+      "connections": "Connexions"
     },
     "security": {
       "changePassword": "Changer le mot de passe",
@@ -3368,5 +3369,68 @@
       "reply": "Répondre",
       "empty": "Rien en attente ici."
     }
+  },
+  "connections": {
+    "onProfile": "Comptes",
+    "openOn": "Ouvrir sur {{service}}",
+    "notConfigured": "Pas encore configuré sur ce serveur",
+    "waiting": "Terminez la connexion dans votre navigateur…",
+    "why": {
+      "discord": "Affichez votre pseudo Discord",
+      "github": "Affichez votre profil GitHub",
+      "steam": "Affichez votre profil Steam"
+    },
+    "showOnProfile": "Afficher sur le profil",
+    "link": "Lier",
+    "unlink": "Délier",
+    "unlinkTitle": "Délier {{service}} ?",
+    "unlinkDescription": "Orrbit supprime immédiatement ce qu’il gardait sur ce compte. Vous pourrez le lier à nouveau quand vous voulez.",
+    "accountsTitle": "Comptes liés",
+    "accountsDescription": "Affichez vos comptes d’autres services sur votre profil. Vous prouvez qu’ils sont à vous en vous connectant chez eux ; Orrbit ne voit jamais votre mot de passe.",
+    "whoCanSeeAccounts": "Qui peut voir mes comptes liés",
+    "data": {
+      "title": "Où vont vos données",
+      "description": "Ce qui est collecté, où c’est gardé, et combien de temps.",
+      "accountsTitle": "Comptes liés",
+      "accounts": "Gardé sur votre serveur Orrbit ({{host}}) : l’identifiant du compte, son nom public et le lien vers son profil. Pas gardé : mot de passe, e-mail, amis, serveurs, jeux ou messages. L’accès donné à Orrbit par le service est rendu juste après la vérification. Supprimé dès que vous déliez le compte.",
+      "listeningTitle": "Ce que vous écoutez",
+      "listening": "Lu sur cet ordinateur via les commandes multimédias de Windows ; Spotify, Deezer et les autres ne sont jamais contactés. Seulement quand le partage est activé et le lecteur autorisé, le titre, l’artiste, l’album, la durée et le nom du lecteur sont envoyés à {{host}}. Le serveur les garde en mémoire 5 minutes au plus, ne les enregistre jamais, et les oublie dès que vous arrêtez ou passez hors ligne.",
+      "controlTitle": "C’est vous qui décidez",
+      "control": "Chaque élément a son propre interrupteur et son propre public. Le mode invisible masque ce que vous écoutez à tout le monde. Les personnes bloquées ne voient jamais rien de tout ça."
+    }
+  },
+  "listening": {
+    "onApp": "En écoute sur {{app}} : {{track}}",
+    "title": "En écoute sur {{app}}",
+    "by": "de {{artist}}",
+    "onAlbum": "sur {{album}}",
+    "noPlayers": "Rien ne joue sur cet ordinateur pour le moment. Lancez de la musique et votre lecteur apparaîtra ici.",
+    "kind": {
+      "browser": "Navigateur",
+      "other": "Autre appli"
+    },
+    "verdict": {
+      "shared": "Partagé",
+      "app-blocked": "Non autorisé",
+      "video": "Vidéo ignorée",
+      "not-playing": "En pause",
+      "off": "Partage désactivé"
+    },
+    "allow": "Autoriser",
+    "sectionTitle": "Activité musicale",
+    "sectionDescription": "Affichez ce que vous écoutez sur votre profil et dans la liste des membres, comme sur Discord. Fonctionne avec Spotify, Deezer, Apple Music, YouTube Music et la plupart des lecteurs.",
+    "unsupportedTitle": "Disponible sur Windows",
+    "unsupportedReason": "Cela s’appuie sur les commandes multimédias de Windows, absentes de ce système.",
+    "share": "Partager ce que j’écoute",
+    "shareHint": "Désactivé par défaut. Seulement pour cet ordinateur.",
+    "ignoreVideos": "Ignorer les vidéos",
+    "ignoreVideosHint": "Les lecteurs qui indiquent lire une vidéo ne sont jamais partagés.",
+    "whoCanSee": "Qui peut voir ce que j’écoute",
+    "whoCanSeeHint": "Il faut aussi qu’ils puissent voir votre statut en ligne.",
+    "playersTitle": "Lecteurs sur cet ordinateur",
+    "playersHint": "Les applis de musique sont autorisées sauf si vous les décochez. Les navigateurs et autres applis ne sont jamais partagés tant que vous ne les autorisez pas.",
+    "previewTitle": "Ce que les autres voient maintenant",
+    "previewNothing": "Rien n’est partagé pour le moment.",
+    "previewOff": "Le partage est désactivé : personne ne voit ce que vous écoutez."
   }
 }

@@ -356,6 +356,7 @@ model User {
   notificationActors         Notification[]              @relation("NotificationActor")
   feedback                   Feedback[]                  @relation("FeedbackAuthor")
   feedbackVotes              FeedbackVote[]              @relation("FeedbackVoter")
+  linkedAccounts             LinkedAccount[]
   channelReadStates          ChannelReadState[]
   notificationMutes          NotificationMute[]
 
@@ -3005,4 +3006,28 @@ model FeedbackVote {
 
   @@id([feedbackId, userId])
   @@index([userId])
+}
+
+enum LinkedAccountProvider {
+  discord
+  github
+  steam
+}
+
+/// Account on another service, proven by signing in there. No access token is kept.
+model LinkedAccount {
+  id          String                @id @default(uuid()) @db.Uuid
+  userId      String                @db.Uuid
+  user        User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider    LinkedAccountProvider
+  externalId  String                @db.VarChar(64)
+  username    String                @db.VarChar(100)
+  displayName String?               @db.VarChar(100)
+  profileUrl  String?               @db.VarChar(300)
+  visible     Boolean               @default(true)
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  @@unique([userId, provider])
+  @@unique([provider, externalId])
 }

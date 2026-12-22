@@ -29,6 +29,7 @@ const SECTION_ICONS: Record<string, IconName> = {
   "account.profile": "smile",
   "account.security": "shield",
   "account.privacy": "eyeOff",
+  "account.connections": "link",
   "application.appearance": "palette",
   "application.accessibility": "accessibility",
   "application.language": "globe",

@@ -41,6 +41,8 @@ export function parseDmPrivacy(preferences: unknown): DmPrivacySettings {
     whoCanSeeJoinedAt: privacy.whoCanSeeJoinedAt ?? "shared_workspace",
     whoCanSeeBiography: privacy.whoCanSeeBiography ?? "shared_workspace",
     whoCanSeeLinks: privacy.whoCanSeeLinks ?? "shared_workspace",
+    whoCanSeeConnections: privacy.whoCanSeeConnections ?? "shared_workspace",
+    whoCanSeeListening: privacy.whoCanSeeListening ?? "shared_workspace",
     // Older apps saved "workspace" here as an untouchable default; nobody ever chose it.
     whoCanAddToGroups:
       privacy.whoCanAddToGroups === "workspace"
@@ -217,15 +219,50 @@ export async function canSeePresence(viewerId: string, subjectId: string): Promi
 
 export async function listPresenceViewerIds(subjectId: string): Promise<string[]> {
   const privacy = await loadDmPrivacy(subjectId);
+  return listAudienceViewerIds(subjectId, privacy.whoCanSeeOnlineStatus);
+}
+
+/** Can `viewerId` see the external accounts `subjectId` linked and chose to show? */
+export async function canSeeConnections(viewerId: string, subjectId: string): Promise<boolean> {
+  if (viewerId === subjectId) return true;
+  const privacy = await loadDmPrivacy(subjectId);
+  return audienceAllows(privacy.whoCanSeeConnections, viewerId, subjectId);
+}
+
+/** What someone listens to is presence too: both audiences must allow the viewer. */
+export async function canSeeListening(viewerId: string, subjectId: string): Promise<boolean> {
+  if (viewerId === subjectId) return true;
+  if (!(await canSeePresence(viewerId, subjectId))) return false;
+  const privacy = await loadDmPrivacy(subjectId);
+  return audienceAllows(privacy.whoCanSeeListening, viewerId, subjectId);
+}
+
+export async function listListeningViewerIds(subjectId: string): Promise<string[]> {
+  const privacy = await loadDmPrivacy(subjectId);
+  if (privacy.whoCanSeeListening === "nobody" || privacy.whoCanSeeOnlineStatus === "nobody") {
+    return [subjectId];
+  }
+  const [presence, listening] = await Promise.all([
+    listAudienceViewerIds(subjectId, privacy.whoCanSeeOnlineStatus),
+    listAudienceViewerIds(subjectId, privacy.whoCanSeeListening),
+  ]);
+  const allowed = new Set(listening);
+  return presence.filter((viewerId) => allowed.has(viewerId));
+}
+
+async function listAudienceViewerIds(
+  subjectId: string,
+  audience: DmPrivacyAudience,
+): Promise<string[]> {
   let viewerIds: string[] = [];
 
-  if (privacy.whoCanSeeOnlineStatus === "everyone") {
+  if (audience === "everyone") {
     const users = await prisma.user.findMany({
       where: { accountState: "active", deletedAt: null, disabledAt: null },
       select: { id: true },
     });
     viewerIds = users.map((user) => user.id);
-  } else if (privacy.whoCanSeeOnlineStatus === "contacts") {
+  } else if (audience === "contacts") {
     const contacts = await prisma.contactRelationship.findMany({
       where: {
         status: "accepted",
@@ -234,7 +271,7 @@ export async function listPresenceViewerIds(subjectId: string): Promise<string[]
       select: { ownerId: true, peerId: true },
     });
     viewerIds = contacts.map((row) => (row.ownerId === subjectId ? row.peerId : row.ownerId));
-  } else if (privacy.whoCanSeeOnlineStatus === "shared_workspace") {
+  } else if (audience === "shared_workspace") {
     const memberships = await prisma.workspaceMember.findMany({
       where: { userId: subjectId },
       select: { workspaceId: true },

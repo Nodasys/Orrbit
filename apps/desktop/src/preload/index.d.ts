@@ -25,6 +25,7 @@ import type {
   GlobalShortcutStatus,
   InstanceConnectionSettings,
   MachineSettings,
+  NowPlayingState,
   OfflineAccountState,
   OfflineAttachmentPlaceholder,
   OfflineCacheRecord,
@@ -204,6 +205,12 @@ export interface OrrbitBridgeApi {
   };
   presence: {
     getSystemIdleTime: () => Promise<number>;
+  };
+  /** Older builds (and other systems) may not have it. */
+  nowPlaying?: {
+    get: () => Promise<NowPlayingState>;
+    setPreview: (watching: boolean) => Promise<NowPlayingState>;
+    subscribe: (listener: (state: NowPlayingState) => void) => () => void;
   };
   activity?: {
     get: () => Promise<AppActivityState>;

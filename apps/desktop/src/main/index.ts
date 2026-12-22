@@ -60,6 +60,7 @@ import {
 import { readMachineSettings, registerMachineSettingsHandlers } from "./machine-settings.js";
 import { registerMediaSecurity } from "./media-security.js";
 import { pinActiveInstanceToReachableIpv4, rendererDevUrl } from "./network-address.js";
+import { disposeNowPlaying, registerNowPlaying } from "./now-playing.js";
 import { registerOfflineStoreHandlers } from "./offline-store.js";
 import { PRESENCE_IDLE_CHANNELS } from "./presence-idle.js";
 import { registerSessionHandlers } from "./session-store.js";
@@ -362,6 +363,7 @@ app.whenReady().then(async () => {
   desktopIntegration.initialize();
   ipcMain.handle(GLOBAL_SHORTCUT_CHANNELS.GET, () => getGlobalShortcutStatus());
   registerGlobalShortcut(machineSettings, () => mainWindow ?? createWindow(icon));
+  registerNowPlaying(ipcMain, machineSettings, () => mainWindow);
   diagnosticLog("info", "desktop-ready", {
     hardwareAcceleration: machineSettings.hardwareAcceleration,
   });
@@ -382,6 +384,7 @@ app.on("before-quit", () => {
 
 app.on("will-quit", () => {
   disposeGlobalShortcut();
+  disposeNowPlaying();
   disposeAppActivityHandlers();
   setDesktopUpdateProgressReporter(null);
   desktopIntegration?.destroy();

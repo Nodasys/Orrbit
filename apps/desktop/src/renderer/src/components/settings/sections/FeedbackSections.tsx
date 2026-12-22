@@ -22,6 +22,7 @@ import {
   ConfirmDialog,
   SectionNavLink,
   SegmentedControl,
+  SettingsCard,
   SettingsSection,
 } from "../SettingsControls.js";
 
@@ -414,20 +415,23 @@ export function ReportProblemSection() {
       <SettingsSection
         title={t("settings.nav.reportProblem")}
         description={t("feedback.report.description")}
+        bare
       >
         <FeedbackForm
           kind="problem"
           onSent={(item) => setMine((items) => [item, ...(items ?? [])])}
         />
-        <SectionNavLink
-          label={t("settings.nav.diagnostics", { defaultValue: "Diagnostics" })}
-          description={t("feedback.report.diagnosticsHint")}
-          onClick={() => setSettingsSection("management.diagnostics")}
-        />
+        <SettingsCard>
+          <SectionNavLink
+            label={t("settings.nav.diagnostics", { defaultValue: "Diagnostics" })}
+            description={t("feedback.report.diagnosticsHint")}
+            onClick={() => setSettingsSection("management.diagnostics")}
+          />
+        </SettingsCard>
       </SettingsSection>
       {remove.dialog}
       {mine && mine.length > 0 && (
-        <SettingsSection title={t("feedback.report.mine")}>
+        <SettingsSection title={t("feedback.report.mine")} bare>
           <ul className="flex flex-col gap-2">
             {mine.map((item) => (
               <FeedbackCard key={item.id} item={item} onDelete={remove.ask} />
@@ -472,6 +476,7 @@ export function FeatureRequestsSection() {
     <SettingsSection
       title={t("settings.nav.featureRequests")}
       description={t("feedback.ideas.description")}
+      bare
       action={
         !composing && (
           <Button size="sm" onClick={() => setComposing(true)}>
@@ -668,6 +673,7 @@ export function FeedbackInboxSection() {
     <SettingsSection
       title={t("settings.nav.feedbackInbox")}
       description={t("feedback.inbox.description")}
+      bare
     >
       {remove.dialog}
       <div className="flex flex-wrap items-center gap-2">

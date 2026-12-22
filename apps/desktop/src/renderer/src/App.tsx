@@ -21,6 +21,7 @@ import { useChatStore } from "./store/chat.js";
 import { useConnectionStore } from "./store/connection.js";
 import { useConversationStore } from "./store/conversations.js";
 import { useDmStore } from "./store/dm.js";
+import { startListeningPublisher } from "./store/listening.js";
 import { useNotificationStore } from "./store/notifications.js";
 import { ensurePresenceSocketBinding } from "./store/presence.js";
 import { useSettingsStore } from "./store/settings.js";
@@ -294,6 +295,7 @@ function AuthenticatedRuntime() {
   useEffect(() => attachDmRealtime(), [attachDmRealtime]);
   useEffect(() => initializeVoice(), [initializeVoice]);
   useEffect(() => ensurePresenceSocketBinding(), []);
+  useEffect(() => startListeningPublisher(), []);
 
   // Channel/conversation binders stay mounted while Settings is open so realtime is not dropped.
   useEffect(() => {

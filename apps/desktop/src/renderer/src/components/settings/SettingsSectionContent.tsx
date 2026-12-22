@@ -20,6 +20,7 @@ import {
   WindowsBackgroundSection,
 } from "./sections/ApplicationSections.js";
 import { ApplicationUpdatesSection } from "./sections/ApplicationUpdatesSection.js";
+import { ConnectionsSection } from "./sections/ConnectionsSections.js";
 import {
   AboutSection,
   ActivityHistorySection,
@@ -62,6 +63,8 @@ export function renderSettingsSection(sectionId: string): ReactNode {
       return <SecuritySection />;
     case "account.privacy":
       return <PrivacySection />;
+    case "account.connections":
+      return <ConnectionsSection />;
     case "application.appearance":
       return <AppearanceSection />;
     case "application.accessibility":

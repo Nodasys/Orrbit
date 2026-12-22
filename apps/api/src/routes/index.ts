@@ -4,6 +4,10 @@ import { attachmentRoutes } from "../modules/attachments/attachment.routes.js";
 import { authRoutes } from "../modules/auth/auth.routes.js";
 import { channelRoutes } from "../modules/channels/channel.routes.js";
 import { composerRoutes } from "../modules/composer/composer.routes.js";
+import {
+  connectionCallbackRoutes,
+  connectionRoutes,
+} from "../modules/connections/connections.routes.js";
 import { conversationRoutes } from "../modules/conversations/conversation.routes.js";
 import { dmRoutes } from "../modules/dm/dm.routes.js";
 import { e2eeRoutes } from "../modules/e2ee/e2ee.routes.js";
@@ -40,6 +44,7 @@ import { registerHealthRoutes } from "./health.routes.js";
 export async function registerRoutes(app: FastifyInstance): Promise<void> {
   await registerHealthRoutes(app);
   await app.register(invitePageRoutes);
+  await app.register(connectionCallbackRoutes);
 
   app.addHook("onRequest", installationSetupGuard);
 
@@ -78,6 +83,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       await api.register(voiceWebhookRoutes);
       await api.register(instanceAdminRoutes);
       await api.register(feedbackRoutes);
+      await api.register(connectionRoutes);
     },
     { prefix: "/api" },
   );

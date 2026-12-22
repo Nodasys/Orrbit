@@ -107,3 +107,9 @@ export const E2EE_CHANNELS = {
   STATUS: "e2ee-foundation:status",
   INITIALIZE_FOUNDATION: "e2ee-foundation:initialize",
 } as const;
+
+export const NOW_PLAYING_CHANNELS = {
+  GET: "now-playing:get",
+  CHANGED: "now-playing:changed",
+  SET_PREVIEW: "now-playing:set-preview",
+} as const;

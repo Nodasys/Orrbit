@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { pushDismissHandler } from "../../commands/dismiss.js";
 import { useChatStore } from "../../store/chat.js";
 import { useUserProfileStore } from "../../store/userProfile.js";
+import { LinkedAccountChips, ListeningCard } from "../connections/ProfileActivity.js";
 import { PresenceDot, presenceLabelKey } from "../presence/PresenceDot.js";
 import { Avatar } from "../ui/Avatar.js";
 import { Button } from "../ui/Button.js";
@@ -148,6 +149,10 @@ function FullProfileBody({
           </p>
         )}
 
+        <div className="mt-3 empty:hidden">
+          <ListeningCard listening={full.listening} userId={full.id} />
+        </div>
+
         {(full.badges.length > 0 || full.roles.length > 0) && (
           <div className="mt-3">
             <ProfileBadges profile={full} />
@@ -180,6 +185,17 @@ function FullProfileBody({
                 ))}
               </dl>
             )}
+          </section>
+        )}
+
+        {full.linkedAccounts.length > 0 && (
+          <section className="mt-6">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wide text-content-faint">
+              {t("connections.onProfile")}
+            </h3>
+            <div className="mt-2">
+              <LinkedAccountChips accounts={full.linkedAccounts} />
+            </div>
           </section>
         )}
 

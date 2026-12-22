@@ -63,6 +63,28 @@ export type DesktopNativeAction =
   | { type: "set-presence"; status: ManualPresence }
   | { type: "check-updates" };
 
+/** One player Windows lists in its media controls. Stays on this computer. */
+export interface MediaSessionSnapshot {
+  /** Windows' id for the player (AppUserModelID). */
+  appId: string;
+  /** Process whose window shows the track, when it could be found (e.g. "Spotify"). */
+  processName: string;
+  title: string;
+  artist: string;
+  album: string;
+  status: "playing" | "paused" | "stopped" | "other";
+  isVideo: boolean;
+  positionMs: number | null;
+  durationMs: number | null;
+}
+
+export interface NowPlayingState {
+  /** False off Windows, or when this Windows has no media controls API. */
+  supported: boolean;
+  running: boolean;
+  sessions: MediaSessionSnapshot[];
+}
+
 export interface MachineSettings {
   appearance: AppearanceMode;
   language: AppLanguage;
@@ -130,6 +152,11 @@ export interface MachineSettings {
   notificationVolume: number;
   soundPreset: string;
   mentionSoundPreset: string;
+  /** Share what plays on this computer (Windows media controls). Off until switched on. */
+  listeningShareEnabled: boolean;
+  listeningIgnoreVideos: boolean;
+  /** Player id → allowed. Players not listed fall back to their default. */
+  listeningApps: Record<string, boolean>;
   showTray: boolean;
   startWithWindows: boolean;
   startMinimized: boolean;

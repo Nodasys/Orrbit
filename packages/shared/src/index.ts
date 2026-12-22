@@ -23,6 +23,7 @@ export * from "./schemas/auth.js";
 export * from "./schemas/channel.js";
 export * from "./schemas/compatibility.js";
 export * from "./schemas/composer.js";
+export * from "./schemas/connections.js";
 export * from "./schemas/conversation.js";
 export * from "./schemas/discovery.js";
 export * from "./schemas/dm.js";
