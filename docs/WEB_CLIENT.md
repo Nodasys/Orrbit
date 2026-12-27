@@ -35,7 +35,9 @@ Another site cannot use the cookie: the custom header cannot be sent cross-site
 without a CORS preflight, which the API refuses for unknown origins, and the cookie
 is `SameSite=Strict`. Other clients are unchanged.
 
-Tests: `npm run test:web-session`.
+Tests: `npm run test:web-session` (API) and `npm run test:e2e:web` (a plain Chromium
+window signs in through a Caddy-like server, sends a message, reloads with the session
+kept, and signs out).
 
 ## Serving (production)
 
