@@ -1,4 +1,3 @@
-import data from "@emoji-mart/data";
 import { QUICK_REACTION_EMOJIS } from "@orrbit/shared";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -23,7 +22,17 @@ type EmojiMartData = {
   emojis: Record<string, EmojiMartEmoji>;
 };
 
-const emojiData = data as EmojiMartData;
+/** The full emoji list is large: it is only loaded the first time a picker opens. */
+let emojiData: EmojiMartData | null = null;
+let emojiDataLoading: Promise<EmojiMartData> | null = null;
+
+function loadEmojiData(): Promise<EmojiMartData> {
+  emojiDataLoading ??= import("@emoji-mart/data").then((module) => {
+    emojiData = (module.default ?? module) as unknown as EmojiMartData;
+    return emojiData;
+  });
+  return emojiDataLoading;
+}
 
 const CATEGORY_ORDER = [
   "people",
@@ -73,25 +82,38 @@ export function EmojiPicker({ mode, recentEmojis = [], onSelect, className }: Em
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("people");
   const searchRef = useRef<HTMLInputElement>(null);
+  const [data, setData] = useState<EmojiMartData | null>(emojiData);
 
   useEffect(() => {
     searchRef.current?.focus();
   }, []);
 
+  useEffect(() => {
+    if (data) return;
+    let cancelled = false;
+    void loadEmojiData().then((loaded) => {
+      if (!cancelled) setData(loaded);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [data]);
+
   const results = useMemo(() => {
+    if (!data) return [];
     const q = query.trim().toLowerCase();
     if (!q) {
-      const cat = emojiData.categories.find((item) => item.id === category);
+      const cat = data.categories.find((item) => item.id === category);
       return (cat?.emojis ?? [])
         .map((id) => {
-          const emoji = emojiData.emojis[id];
+          const emoji = data.emojis[id];
           const native = emoji?.skins?.[0]?.native ?? emoji?.native;
           return native ? { id, native, name: emoji?.name ?? native } : null;
         })
         .filter((value): value is { id: string; native: string; name: string } => Boolean(value))
         .slice(0, 160);
     }
-    return Object.values(emojiData.emojis)
+    return Object.values(data.emojis)
       .filter((emoji) => {
         const haystack = [emoji.name, ...(emoji.keywords ?? [])].join(" ").toLowerCase();
         return haystack.includes(q);
@@ -102,7 +124,7 @@ export function EmojiPicker({ mode, recentEmojis = [], onSelect, className }: Em
       })
       .filter((value): value is { id: string; native: string; name: string } => Boolean(value))
       .slice(0, 96);
-  }, [query, category]);
+  }, [data, query, category]);
 
   const recent = recentEmojis.slice(0, 24);
 

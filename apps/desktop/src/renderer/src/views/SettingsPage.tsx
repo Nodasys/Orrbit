@@ -306,6 +306,7 @@ export function SettingsPage() {
           </div>
 
           <nav
+            data-dense-list
             className="min-h-0 flex-1 overflow-y-auto px-3 pb-3"
             aria-label={t("settings.title", { defaultValue: "Settings" })}
           >

@@ -163,7 +163,7 @@ export function NavigationSidebar() {
         <WorkspaceSearchButton />
       </div>
 
-      <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-4 pt-1">
+      <nav data-dense-list className="min-h-0 flex-1 overflow-y-auto px-2 pb-4 pt-1">
         <NavSection
           title={t("navigation.channels")}
           collapsed={collapsed.includes("channels")}

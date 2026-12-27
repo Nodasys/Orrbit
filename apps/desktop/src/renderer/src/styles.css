@@ -536,3 +536,18 @@
     transform: scaleY(0.7);
   }
 }
+
+/*
+ * Long lists (channels, members, conversations, messages, settings): hover
+ * colours and hover reveals switch at once. Chromium paints colour transitions
+ * frame by frame, and sweeping the mouse over a list starts dozens of them, plus
+ * a fade for every row's hidden buttons — measured at about 70% of a CPU core on
+ * the channel list, under 10% without. Collapsing sections and turning chevrons
+ * stay animated.
+ */
+[data-dense-list] *,
+[data-dense-list] *::before,
+[data-dense-list] *::after {
+  transition-property:
+    transform, translate, scale, rotate, grid-template-rows, visibility !important;
+}

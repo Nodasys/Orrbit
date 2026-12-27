@@ -141,7 +141,12 @@ export function MessageList({ channelId }: { channelId: string }) {
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div ref={scrollRef} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto px-1 py-5">
+      <div
+        ref={scrollRef}
+        onScroll={onScroll}
+        data-dense-list
+        className="min-h-0 flex-1 overflow-y-auto px-1 py-5"
+      >
         {loadingOlder && (
           <div className="flex justify-center py-2">
             <Spinner className="h-4 w-4" />

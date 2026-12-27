@@ -42,8 +42,12 @@ export default defineConfig(({ mode }) => {
         "import.meta.env.VITE_SOCKET_URL": JSON.stringify(socketUrl),
         "import.meta.env.VITE_ORRBIT_BACKEND": JSON.stringify(backend),
       },
+      // Function names stay readable in error reports even though the code is minified.
+      esbuild: { keepNames: true },
       build: {
         outDir: "out/renderer",
+        // Smaller to read and parse at every start (it was shipped unminified).
+        minify: "esbuild",
         rollupOptions: {
           input: { index: resolve(__dirname, "src/renderer/index.html") },
         },

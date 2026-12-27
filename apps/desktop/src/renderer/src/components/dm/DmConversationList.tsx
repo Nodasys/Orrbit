@@ -199,7 +199,7 @@ export function DmConversationList({
         ))}
       </div>
 
-      <div className="min-h-0 flex-1 space-y-px overflow-y-auto pb-2">
+      <div data-dense-list className="min-h-0 flex-1 space-y-px overflow-y-auto pb-2">
         {loading && conversations.length === 0 ? (
           <div className="flex justify-center py-8">
             <Spinner className="h-4 w-4" />

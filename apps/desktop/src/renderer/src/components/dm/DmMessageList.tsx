@@ -47,7 +47,7 @@ export function DmMessageList({ conversationId }: { conversationId: string }) {
   }
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+    <div data-dense-list className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
       {hasMore && (
         <button
           type="button"

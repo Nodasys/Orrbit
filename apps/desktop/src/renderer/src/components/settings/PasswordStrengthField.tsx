@@ -1,8 +1,18 @@
 import { LIMITS } from "@orrbit/shared";
-import { useMemo } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import zxcvbn from "zxcvbn";
 import { cn } from "../../lib/cn.js";
+
+type Zxcvbn = typeof import("zxcvbn");
+
+/** Its dictionaries are large: loaded only when someone types a password. */
+let zxcvbnLoading: Promise<Zxcvbn> | null = null;
+function loadZxcvbn(): Promise<Zxcvbn> {
+  zxcvbnLoading ??= import("zxcvbn").then(
+    (module) => ((module as unknown as { default?: Zxcvbn }).default ?? module) as Zxcvbn,
+  );
+  return zxcvbnLoading;
+}
 
 const STRENGTH_KEYS = [
   "security.passwordStrength.veryWeak",
@@ -33,9 +43,19 @@ export function PasswordStrengthField({
 }: PasswordStrengthFieldProps) {
   const { t } = useTranslation();
 
-  const analysis = useMemo(() => {
-    if (!password) return null;
-    return zxcvbn(password);
+  const [analysis, setAnalysis] = useState<ReturnType<Zxcvbn> | null>(null);
+  useEffect(() => {
+    if (!password) {
+      setAnalysis(null);
+      return;
+    }
+    let cancelled = false;
+    void loadZxcvbn().then((zxcvbn) => {
+      if (!cancelled) setAnalysis(zxcvbn(password));
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [password]);
 
   if (!password) return null;

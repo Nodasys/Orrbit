@@ -111,6 +111,8 @@ export function MessageComposer({
   const [dragOver, setDragOver] = useState(false);
   const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const skipNextDraftSave = useRef(false);
+  /** The draft save waiting for typing to pause, so leaving can still send it. */
+  const pendingDraftSave = useRef<(() => void) | null>(null);
 
   const draftKey = threadRootMessageId ?? "main";
   const attachments = useComposerAttachments(
@@ -248,10 +250,16 @@ export function MessageComposer({
   useEffect(() => {
     if (skipNextDraftSave.current) {
       skipNextDraftSave.current = false;
+      // Just sent or loaded: an older save still waiting must not bring text back.
+      if (draftTimer.current) clearTimeout(draftTimer.current);
+      draftTimer.current = null;
+      pendingDraftSave.current = null;
       return;
     }
     if (draftTimer.current) clearTimeout(draftTimer.current);
     const save = () => {
+      draftTimer.current = null;
+      pendingDraftSave.current = null;
       if (accountId) {
         void window.orrbit.offline.putDraft({
           key: `channel:${channelId}:${draftKey}`,
@@ -283,13 +291,10 @@ export function MessageComposer({
         })
         .catch(() => undefined);
     };
+    // Saved once typing pauses — not on every keystroke (which wrote to disk and
+    // to the server each time).
+    pendingDraftSave.current = save;
     draftTimer.current = setTimeout(save, 600);
-    return () => {
-      if (draftTimer.current) {
-        clearTimeout(draftTimer.current);
-        save();
-      }
-    };
   }, [
     value,
     accountId,
@@ -303,6 +308,21 @@ export function MessageComposer({
     scheduleFor,
     scheduleTz,
   ]);
+
+  // Leaving this conversation, closing the app or going to sleep: save at once.
+  useEffect(() => {
+    const flush = () => {
+      if (draftTimer.current) clearTimeout(draftTimer.current);
+      pendingDraftSave.current?.();
+    };
+    window.addEventListener("beforeunload", flush);
+    window.addEventListener("orrbit:flush-drafts", flush);
+    return () => {
+      window.removeEventListener("beforeunload", flush);
+      window.removeEventListener("orrbit:flush-drafts", flush);
+      flush();
+    };
+  }, [channelId, draftKey]);
 
   const startTyping = () => {
     if (!typingRef.current) {

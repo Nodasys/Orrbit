@@ -44,10 +44,10 @@ export function MessageActionToolbar({
     <div
       className={cn(
         "absolute -top-4 right-4 z-20 flex items-center gap-0.5 rounded-xl border border-border bg-bg-panel p-1 shadow-theme",
-        "transition-[opacity,transform] duration-150 ease-out",
+        // Shown at once: a fade on every message the mouse crosses kept the GPU busy.
         active
-          ? "translate-y-0 opacity-100"
-          : "pointer-events-none translate-y-1 opacity-0 focus-within:pointer-events-auto focus-within:translate-y-0 focus-within:opacity-100 group-focus-within:pointer-events-auto group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100",
+          ? "opacity-100"
+          : "pointer-events-none opacity-0 focus-within:pointer-events-auto focus-within:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100",
         className,
       )}
     >

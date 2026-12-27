@@ -159,7 +159,7 @@ export function ConversationList() {
           </p>
         </div>
       ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto pb-2">
+        <div data-dense-list className="min-h-0 flex-1 overflow-y-auto pb-2">
           {loadingList && <div className="h-0.5 animate-pulse bg-brand" />}
           {conversations.map((conversation) => (
             <ConversationListItem
