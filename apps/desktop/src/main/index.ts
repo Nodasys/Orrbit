@@ -27,11 +27,19 @@ import {
   flushPendingDeepLink,
   registerDeepLinkProtocol,
 } from "./deep-links.js";
+import {
+  disposeDesktopHealth,
+  prepareDesktopHealth,
+  registerDesktopHealth,
+  reportHealthyStart,
+} from "./desktop-health.js";
 import { DesktopIntegration } from "./desktop-integration.js";
 import { DESKTOP_INTEGRATION_CHANNELS } from "./desktop-integration-channels.js";
 import { findDesktopLaunchAction } from "./desktop-integration-core.js";
 import { registerDesktopNotificationHandlers } from "./desktop-notifications.js";
 import {
+  getDesktopHealthEndpoint,
+  getDesktopUpdateStatus,
   markDesktopUpdateHealthy,
   prepareDesktopUpdatesBeforeWindow,
   registerDesktopUpdateHandlers,
@@ -69,6 +77,7 @@ import { isSafeExternalUrl } from "./url-safety.js";
 // Before ready: AppUserModelID, product name, stable userData path.
 applyAppIdentity();
 registerDeepLinkProtocol();
+prepareDesktopHealth();
 prepareAppRecovery();
 
 // WGC StartCapture returns E_INVALIDARG (-2147024809) on some Windows setups;
@@ -282,7 +291,14 @@ app.whenReady().then(async () => {
 
   const getMainWindow = () => mainWindow;
   registerSessionHandlers(ipcMain, getMainWindow);
-  registerRecoveryHandlers(ipcMain, markDesktopUpdateHealthy, getMainWindow);
+  registerRecoveryHandlers(
+    ipcMain,
+    async () => {
+      await markDesktopUpdateHealthy();
+      void reportHealthyStart();
+    },
+    getMainWindow,
+  );
   registerDiagnosticsHandlers(ipcMain, getMainWindow);
   registerMachineSettingsHandlers(ipcMain, getMainWindow);
   registerMediaSecurity(ipcMain, getMainWindow);
@@ -296,6 +312,11 @@ app.whenReady().then(async () => {
   registerE2eeFoundationHandlers(ipcMain, () => mainWindow);
   ipcMain.handle(DEEP_LINK_CHANNELS.GET_PENDING, () => consumePendingDeepLink());
   registerPresenceIdle(ipcMain);
+  registerDesktopHealth(ipcMain, {
+    getWindow: getMainWindow,
+    channel: () => getDesktopUpdateStatus().channel,
+    baseUrl: getDesktopHealthEndpoint(),
+  });
   desktopIntegration = new DesktopIntegration(
     () => mainWindow ?? createWindow(icon),
     resolveTrayIconPath(),
@@ -384,6 +405,7 @@ app.on("will-quit", () => {
   disposeGlobalShortcut();
   disposeNowPlaying();
   disposePresenceIdle();
+  disposeDesktopHealth();
   disposeAppActivityHandlers();
   setDesktopUpdateProgressReporter(null);
   desktopIntegration?.destroy();

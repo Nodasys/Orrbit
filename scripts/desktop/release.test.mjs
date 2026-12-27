@@ -9,6 +9,7 @@ import {
   nextPatchVersion,
   normalizeReleaseFile,
   parseReleaseArgs,
+  parseRolloutSpec,
   signDesktopManifest,
   validateInstallerEvidence,
   validatePublishedManifest,
@@ -29,6 +30,7 @@ test("release defaults to the next patch and optional notes override the default
     channel: "stable",
     publishAll: false,
     noGithub: false,
+    rollout: null,
   });
   assert.deepEqual(parseReleaseArgs(["2.0.0", "New calls"], "1.2.3"), {
     version: "2.0.0",
@@ -37,6 +39,7 @@ test("release defaults to the next patch and optional notes override the default
     channel: "stable",
     publishAll: false,
     noGithub: false,
+    rollout: null,
   });
   assert.equal(parseReleaseArgs(["--channel", "development"], "1.2.3").channel, "development");
   assert.equal(parseReleaseArgs(["--publish-all"], "1.2.3").publishAll, true);
@@ -190,4 +193,49 @@ test("release summary never collapses independent completion gates", () => {
   assert.match(summary, /Code merged: yes/);
   assert.match(summary, /Desktop installer signed: no/);
   assert.match(summary, /Old-version in-app update verified: no/);
+});
+
+test("rollout plans grow to everyone and are signed with the manifest", () => {
+  const startedAt = "2026-12-27T12:00:00.000Z";
+  assert.deepEqual(parseRolloutSpec("50:6,25:0,100:24", startedAt), {
+    startedAt,
+    stages: [
+      { afterHours: 0, percent: 25 },
+      { afterHours: 6, percent: 50 },
+      { afterHours: 24, percent: 100 },
+    ],
+  });
+  assert.equal(parseRolloutSpec("100", startedAt), null);
+  assert.throws(() => parseRolloutSpec("25:0,50:6", startedAt), /100%/);
+  assert.throws(() => parseRolloutSpec("50:0,25:6,100:24", startedAt), /lower/);
+  assert.throws(() => parseRolloutSpec("abc", startedAt), /Invalid/);
+  assert.equal(parseReleaseArgs(["--rollout", "10:0,100:48"], "1.2.3").rollout, "10:0,100:48");
+
+  const rollout = parseRolloutSpec("25:0,100:24", startedAt);
+  const manifest = createDesktopManifest({
+    currentVersion: "1.2.3",
+    version: "1.2.4",
+    notes: "x",
+    downloadUrl: "https://example.invalid/a.exe",
+    sha256: "a".repeat(64),
+    signature: "sig",
+    packageSizeBytes: 10,
+    rollout,
+  });
+  assert.deepEqual(manifest.rollout, rollout);
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const signed = signDesktopManifest(manifest, privateKey);
+  const tampered = {
+    ...signed,
+    rollout: { ...rollout, stages: [{ afterHours: 0, percent: 100 }] },
+  };
+  const payload = (value) =>
+    Buffer.from(canonicalJson(value, new Set(["manifestSignature"])), "utf8");
+  const signature = Buffer.from(signed.manifestSignature, "base64");
+  assert.equal(verify("RSA-SHA256", payload(signed), publicKey, signature), true);
+  assert.equal(verify("RSA-SHA256", payload(tampered), publicKey, signature), false);
+  assert.equal(
+    "rollout" in createDesktopManifest({ currentVersion: "1.2.3", version: "1.2.4" }),
+    false,
+  );
 });

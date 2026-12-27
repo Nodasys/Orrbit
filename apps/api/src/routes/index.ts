@@ -9,6 +9,10 @@ import {
   connectionRoutes,
 } from "../modules/connections/connections.routes.js";
 import { conversationRoutes } from "../modules/conversations/conversation.routes.js";
+import {
+  desktopHealthAdminRoutes,
+  desktopHealthPublicRoutes,
+} from "../modules/desktop-health/desktop-health.routes.js";
 import { dmRoutes } from "../modules/dm/dm.routes.js";
 import { e2eeRoutes } from "../modules/e2ee/e2ee.routes.js";
 import { featureFlagRoutes } from "../modules/feature-flags/feature-flag.routes.js";
@@ -84,6 +88,8 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       await api.register(instanceAdminRoutes);
       await api.register(feedbackRoutes);
       await api.register(connectionRoutes);
+      await api.register(desktopHealthPublicRoutes);
+      await api.register(desktopHealthAdminRoutes);
     },
     { prefix: "/api" },
   );

@@ -44,7 +44,7 @@ const migrationNames = readdirSync(migrationsRoot, { withFileTypes: true })
   .map((entry) => entry.name)
   .sort();
 const foundationIndex = migrationNames.indexOf("20260729120000_e2ee_foundation");
-assert.equal(migrationNames.at(-1), "20261222130000_linked_accounts");
+assert.equal(migrationNames.at(-1), "20261227120000_desktop_health");
 assert(foundationIndex > 0, "E2EE foundation migration is missing");
 assert(
   migrationNames.includes("20260803132000_voice_video_foundation"),

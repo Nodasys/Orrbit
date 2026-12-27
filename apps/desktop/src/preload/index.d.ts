@@ -7,8 +7,10 @@ import type {
 } from "@orrbit/shared";
 import type {
   AppMetadata,
+  CrashReportConsent,
   DeepLinkCommand,
   DeepLinkPayload,
+  DesktopHealthStatus,
   DesktopInstallBehavior,
   DesktopNativeAction,
   DesktopRendererState,
@@ -208,6 +210,15 @@ export interface OrrbitBridgeApi {
     /** Older builds do not have these. */
     getActivity?: () => Promise<"active" | "idle">;
     subscribeActivity?: (listener: (level: "active" | "idle") => void) => () => void;
+  };
+  /** Older builds do not have it. */
+  crashReports?: {
+    get: () => Promise<DesktopHealthStatus>;
+    setConsent: (consent: CrashReportConsent) => Promise<DesktopHealthStatus>;
+    sendPending: () => Promise<DesktopHealthStatus>;
+    discardPending: () => Promise<DesktopHealthStatus>;
+    reportRendererError: (error: { message: string; stack?: string }) => Promise<void>;
+    subscribe: (listener: (status: DesktopHealthStatus) => void) => () => void;
   };
   /** Older builds (and other systems) may not have it. */
   nowPlaying?: {

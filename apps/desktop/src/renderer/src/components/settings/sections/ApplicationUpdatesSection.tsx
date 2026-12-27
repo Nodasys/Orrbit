@@ -417,6 +417,16 @@ function DesktopApplicationUpdates() {
               : t("updates.app.readyToInstallFallback")}
           </p>
         )}
+        {status?.rolloutHold && (
+          <p className="border-t border-border px-4 py-3 text-sm text-content-muted">
+            {t(
+              status.rolloutHold.reason === "halted"
+                ? "updates.app.rolloutHalted"
+                : "updates.app.rolloutStaged",
+              { version: status.rolloutHold.version, percent: status.rolloutHold.percent ?? 0 },
+            )}
+          </p>
+        )}
         {status?.awaitingStartupHealth && (
           <p className="border-t border-border px-4 py-3 text-sm text-content-muted">
             {t("updates.app.awaitingStartupHealth")}

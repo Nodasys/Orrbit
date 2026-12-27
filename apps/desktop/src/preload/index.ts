@@ -4,6 +4,7 @@ import {
   type AppActivityState,
   BADGE_CHANNELS,
   DEEP_LINK_CHANNELS,
+  DESKTOP_HEALTH_CHANNELS,
   DIAGNOSTICS_CHANNELS,
   E2EE_CHANNELS,
   EXTERNAL_LINK_CHANNELS,
@@ -21,8 +22,10 @@ import { DESKTOP_INTEGRATION_CHANNELS } from "../main/desktop-integration-channe
 import { DESKTOP_UPDATE_CHANNELS } from "../main/desktop-updates-channels.js";
 import { DEVTOOLS_CHANNELS } from "../main/devtools-channels.js";
 import type {
+  CrashReportConsent,
   DeepLinkCommand,
   DeepLinkPayload,
+  DesktopHealthStatus,
   DesktopInstallBehavior,
   DesktopNativeAction,
   DesktopRendererState,
@@ -292,6 +295,23 @@ const api = {
         listener(level);
       ipcRenderer.on(PRESENCE_IDLE_CHANNELS.CHANGED, handler);
       return () => ipcRenderer.removeListener(PRESENCE_IDLE_CHANNELS.CHANGED, handler);
+    },
+  },
+  crashReports: {
+    get: (): Promise<DesktopHealthStatus> => ipcRenderer.invoke(DESKTOP_HEALTH_CHANNELS.GET),
+    setConsent: (consent: CrashReportConsent): Promise<DesktopHealthStatus> =>
+      ipcRenderer.invoke(DESKTOP_HEALTH_CHANNELS.SET_CONSENT, consent),
+    sendPending: (): Promise<DesktopHealthStatus> =>
+      ipcRenderer.invoke(DESKTOP_HEALTH_CHANNELS.SEND_PENDING),
+    discardPending: (): Promise<DesktopHealthStatus> =>
+      ipcRenderer.invoke(DESKTOP_HEALTH_CHANNELS.DISCARD_PENDING),
+    reportRendererError: (error: { message: string; stack?: string }): Promise<void> =>
+      ipcRenderer.invoke(DESKTOP_HEALTH_CHANNELS.REPORT_RENDERER_ERROR, error),
+    subscribe: (listener: (status: DesktopHealthStatus) => void): (() => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, status: DesktopHealthStatus) =>
+        listener(status);
+      ipcRenderer.on(DESKTOP_HEALTH_CHANNELS.CHANGED, handler);
+      return () => ipcRenderer.removeListener(DESKTOP_HEALTH_CHANNELS.CHANGED, handler);
     },
   },
   nowPlaying: {

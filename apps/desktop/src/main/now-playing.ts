@@ -1,8 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { app, type BrowserWindow, type IpcMain } from "electron";
+import type { BrowserWindow, IpcMain } from "electron";
 import { NOW_PLAYING_CHANNELS } from "../ipc-channels.js";
 import type {
   MachineSettings,
@@ -11,6 +10,7 @@ import type {
 } from "../preload/bridge-types.js";
 import { diagnosticLog } from "./diagnostics.js";
 import { onMachineSettingsChanged } from "./machine-settings.js";
+import { nativeHelperPath } from "./native-helper.js";
 import { parseMediaSessions } from "./now-playing-core.js";
 
 /**
@@ -117,25 +117,6 @@ function powershellPath(): string {
     "v1.0",
     "powershell.exe",
   );
-}
-
-function nativeHelperPath(): string | null {
-  const candidates = app.isPackaged
-    ? [join(process.resourcesPath, "bin", "orrbit-helper.exe")]
-    : [
-        join(app.getAppPath(), "resources", "bin", "orrbit-helper.exe"),
-        join(
-          app.getAppPath(),
-          "..",
-          "..",
-          "native",
-          "orrbit-helper",
-          "target",
-          "release",
-          "orrbit-helper.exe",
-        ),
-      ];
-  return candidates.find((candidate) => existsSync(candidate)) ?? null;
 }
 
 function spawnWatcher(): { proc: ChildProcess; native: boolean } {

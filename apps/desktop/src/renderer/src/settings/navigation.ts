@@ -157,6 +157,12 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
     keywords: ["audit", "login", "security", "history"],
   },
   {
+    id: "data.crashReports",
+    category: "data",
+    labelKey: "settings.nav.crashReports",
+    keywords: ["crash", "report", "telemetry", "bug", "privacy", "plantage"],
+  },
+  {
     id: "data.export",
     category: "data",
     labelKey: "settings.nav.exportData",
@@ -181,6 +187,12 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
     category: "management",
     labelKey: "settings.nav.feedbackInbox",
     keywords: ["feedback", "reports", "ideas", "bugs", "inbox", "suggestions"],
+  },
+  {
+    id: "management.desktopHealth",
+    category: "management",
+    labelKey: "settings.nav.desktopHealth",
+    keywords: ["crash", "rollout", "release", "health", "versions", "plantage"],
   },
   {
     id: "management.diagnostics",

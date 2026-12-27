@@ -21,6 +21,7 @@ import {
 } from "./sections/ApplicationSections.js";
 import { ApplicationUpdatesSection } from "./sections/ApplicationUpdatesSection.js";
 import { ConnectionsSection } from "./sections/ConnectionsSections.js";
+import { CrashReportsSection, DesktopHealthSection } from "./sections/CrashReportSections.js";
 import {
   AboutSection,
   ActivityHistorySection,
@@ -103,6 +104,10 @@ export function renderSettingsSection(sectionId: string): ReactNode {
       return <InstanceMembersRolesSection />;
     case "management.feedback":
       return <FeedbackInboxSection />;
+    case "management.desktopHealth":
+      return <DesktopHealthSection />;
+    case "data.crashReports":
+      return <CrashReportsSection />;
     case "management.diagnostics":
       return <DiagnosticsSection />;
     case "management.about":

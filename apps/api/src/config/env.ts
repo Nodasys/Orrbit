@@ -131,6 +131,10 @@ const envSchema = z.object({
   RELIABILITY_RESULTS_DIR: z.string().optional(),
   /** Written by deploy/vps/ipv6-keepalive. Unset hides IPv6 from the System status page. */
   IPV6_KEEPALIVE_LOG: z.string().optional(),
+  /** A desktop version stops rolling out once this many installations started it... */
+  DESKTOP_HALT_MIN_INSTALLATIONS: z.coerce.number().int().min(1).max(100_000).default(5),
+  /** ...and at least this share of them crashed with it (0.25 = one in four). */
+  DESKTOP_HALT_CRASH_RATE: z.coerce.number().min(0.01).max(1).default(0.25),
 
   // Media / attachments
   ATTACHMENTS_ENABLED: z

@@ -5,6 +5,8 @@ import "./lib/i18n.js";
 import "./styles.css";
 import { ErrorBoundary } from "./components/ErrorBoundary.js";
 import { SafeModeBanner } from "./components/SafeModeBanner.js";
+import { CrashReportPrompt } from "./components/settings/sections/CrashReportSections.js";
+import { installRendererErrorReporting } from "./lib/crash-reports.js";
 
 // Window chrome differs per OS (caption buttons drawn over the tab strip on Windows/Linux).
 document.documentElement.dataset.platform = window.orrbit.platform;
@@ -19,6 +21,8 @@ const syncCaptionOverlay = () => {
 };
 syncCaptionOverlay();
 captionOverlay?.addEventListener("geometrychange", syncCaptionOverlay);
+
+installRendererErrorReporting();
 
 const container = document.getElementById("root");
 if (!container) throw new Error("Root element not found");
@@ -35,6 +39,7 @@ createRoot(container).render(
     <ErrorBoundary>
       <SafeModeBanner />
       <App />
+      <CrashReportPrompt />
     </ErrorBoundary>
   </StrictMode>,
 );

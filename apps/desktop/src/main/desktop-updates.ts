@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   createWriteStream,
   existsSync,
@@ -9,19 +10,31 @@ import {
   statfsSync,
   writeFileSync,
 } from "node:fs";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { ORRBIT_API_COMPATIBILITY_VERSION, parseSemVer, satisfiesMinimum } from "@orrbit/shared";
 import { app, BrowserWindow, type IpcMain, Notification, powerMonitor, shell } from "electron";
 import { markRecoveryExit } from "./app-recovery.js";
 import { loadWindowIcon } from "./branding-icon.js";
+import { getInstallationId } from "./desktop-health.js";
 import { DESKTOP_UPDATE_CHANNELS } from "./desktop-updates-channels.js";
 import {
   type DesktopReleaseConfig,
+  desktopHealthBaseUrl,
   desktopUpdateTrustPolicy,
   parseDesktopReleaseConfig,
 } from "./desktop-updates-config.js";
+import {
+  type DeltaInfo,
+  deltaAvailable,
+  deltaReady,
+  installDirectory,
+  parseDeltaInfo,
+  prepareDelta,
+  removeTree,
+  startDeltaApply,
+} from "./desktop-updates-delta.js";
 import { verifyDesktopManifestSignature } from "./desktop-updates-manifest.js";
 import {
   AUTO_CHECK_INTERVAL_MS,
@@ -42,6 +55,12 @@ import {
   UPDATE_READY_SNOOZE_MS,
   wouldDowngrade,
 } from "./desktop-updates-policy.js";
+import {
+  fetchHaltedVersions,
+  parseRolloutPlan,
+  type RolloutHold,
+  rolloutHoldFor,
+} from "./desktop-updates-rollout.js";
 import { trustedPackageUrl } from "./desktop-updates-trust.js";
 import { safeUnlink, verifyUpdatePackage } from "./desktop-updates-verify.js";
 import { isNewerVersion } from "./desktop-updates-version.js";
@@ -130,9 +149,13 @@ export interface DesktopUpdateStatus {
   rollbackAvailable: boolean;
   awaitingStartupHealth: boolean;
   lifecycle: DesktopUpdateLifecycle;
+  /** A newer version exists but is not offered here yet (staged) or any more (halted). */
+  rolloutHold: RolloutHold | null;
 }
 
 interface PendingPackage {
+  /** "delta": `path` is a staging folder of rebuilt files, not an installer. */
+  kind?: "delta";
   channel: DesktopUpdateChannel;
   version: string;
   path: string;
@@ -168,6 +191,11 @@ interface DesktopUpdateState {
   lastInstallFailed: boolean;
   dataCompatibilityVersion: 1;
   lifecycle: DesktopUpdateLifecycle;
+  rolloutHold: RolloutHold | null;
+  /** Chunked download offered by the feed for `latestVersion`. */
+  expectedDelta: DeltaInfo | null;
+  /** Files a delta update replaced, kept until the new version proves healthy. */
+  deltaBackup: { path: string; version: string } | null;
 }
 
 interface FeedManifest {
@@ -190,6 +218,8 @@ interface FeedManifest {
   arch?: string;
   supportedArchitectures?: string[];
   minimumSupportedVersion?: string;
+  rollout?: unknown;
+  delta?: unknown;
 }
 
 interface RuntimeContext {
@@ -288,6 +318,9 @@ function defaultState(): DesktopUpdateState {
     lastInstallFailed: false,
     dataCompatibilityVersion: 1,
     lifecycle: "idle",
+    rolloutHold: null,
+    expectedDelta: null,
+    deltaBackup: null,
   };
 }
 
@@ -337,6 +370,9 @@ function loadState(): DesktopUpdateState {
         typeof parsed.awaitingHealthVersion === "string" ? parsed.awaitingHealthVersion : null,
       lastInstallFailed: parsed.lastInstallFailed === true,
       dataCompatibilityVersion: 1,
+      rolloutHold: sanitizeHold(parsed.rolloutHold),
+      expectedDelta: parseDeltaInfo(parsed.expectedDelta),
+      deltaBackup: sanitizeDeltaBackup(parsed.deltaBackup),
       lifecycle:
         typeof parsed.lifecycle === "string" &&
         [
@@ -359,6 +395,52 @@ function loadState(): DesktopUpdateState {
   } catch {
     return defaultState();
   }
+}
+
+function deltaResultPath(): string {
+  return join(packagesDir(), "delta-result.json");
+}
+
+/** The rebuilt files were checked file by file; make sure nothing swapped the index since. */
+function verifyDeltaPackage(pkg: PendingPackage): { ok: true } | { ok: false; reason: string } {
+  try {
+    const index = readFileSync(join(dirname(pkg.path), "index.json"));
+    if (createHash("sha256").update(index).digest("hex") !== pkg.sha256) {
+      return { ok: false, reason: "delta_index_changed" };
+    }
+    return deltaReady(pkg.path) ? { ok: true } : { ok: false, reason: "delta_staging_missing" };
+  } catch {
+    return { ok: false, reason: "delta_staging_missing" };
+  }
+}
+
+/** An installer file, or a delta's whole work folder (index, chunks, staging). */
+function discardPackage(pkg: PendingPackage | null | undefined): void {
+  if (!pkg) return;
+  if (pkg.kind === "delta") removeTree(dirname(pkg.path));
+  else safeUnlink(pkg.path);
+}
+
+function sanitizeDeltaBackup(value: unknown): DesktopUpdateState["deltaBackup"] {
+  if (!value || typeof value !== "object") return null;
+  const item = value as { path?: unknown; version?: unknown };
+  if (typeof item.path !== "string" || typeof item.version !== "string") return null;
+  const nested = relative(resolve(packagesDir()), resolve(item.path));
+  if (nested.startsWith("..") || isAbsolute(nested)) return null;
+  return { path: resolve(item.path), version: item.version };
+}
+
+function sanitizeHold(value: unknown): RolloutHold | null {
+  if (!value || typeof value !== "object") return null;
+  const hold = value as Partial<RolloutHold>;
+  if (typeof hold.version !== "string" || (hold.reason !== "staged" && hold.reason !== "halted")) {
+    return null;
+  }
+  return {
+    version: hold.version.slice(0, 32),
+    reason: hold.reason,
+    percent: typeof hold.percent === "number" ? hold.percent : null,
+  };
 }
 
 function writeState(state: DesktopUpdateState): void {
@@ -384,6 +466,15 @@ function releaseConfig(): DesktopReleaseConfig | null {
   return releaseConfigCache;
 }
 
+/** Base URL of the publisher's crash report and rollout API, or null in builds without one. */
+export function getDesktopHealthEndpoint(): string | null {
+  return desktopHealthBaseUrl(
+    releaseConfig(),
+    app.isPackaged,
+    process.env.ORRBIT_DESKTOP_HEALTH_URL,
+  );
+}
+
 function sanitizePackage(value: unknown): PendingPackage | null {
   if (!value || typeof value !== "object") return null;
   const item = value as Partial<PendingPackage>;
@@ -405,6 +496,7 @@ function sanitizePackage(value: unknown): PendingPackage | null {
   const nested = relative(root, path);
   if (nested.startsWith("..") || isAbsolute(nested)) return null;
   return {
+    ...(item.kind === "delta" ? { kind: "delta" as const } : {}),
     channel: item.channel as DesktopUpdateChannel,
     version: item.version,
     path,
@@ -574,16 +666,20 @@ function toStatus(state: DesktopUpdateState): DesktopUpdateStatus {
     snoozeUntil: state.snoozeUntil,
     rollbackAvailable: Boolean(
       state.awaitingHealthVersion === currentVersion &&
-        state.rollbackPackage?.verified &&
-        existsSync(state.rollbackPackage.path),
+        ((state.rollbackPackage?.verified && existsSync(state.rollbackPackage.path)) ||
+          (state.deltaBackup && existsSync(state.deltaBackup.path))),
     ),
     awaitingStartupHealth: state.awaitingHealthVersion === currentVersion,
     lifecycle:
       state.awaitingHealthVersion === currentVersion
-        ? state.rollbackPackage
+        ? state.rollbackPackage || state.deltaBackup
           ? "rollback_available"
           : "validating"
         : state.lifecycle,
+    rolloutHold:
+      state.rolloutHold && isNewerVersion(state.rolloutHold.version, currentVersion)
+        ? state.rolloutHold
+        : null,
   };
 }
 
@@ -779,6 +875,54 @@ async function runDesktopUpdateCheck(options?: {
       return emitStatus(state);
     }
 
+    const hold = isNewerVersion(latest, currentVersion)
+      ? rolloutHoldFor({
+          version: latest,
+          plan: parseRolloutPlan(manifest.rollout),
+          installationId: getInstallationId(),
+          haltedVersions: await fetchHaltedVersions(getDesktopHealthEndpoint(), channel),
+          manual,
+          now: Date.now(),
+        })
+      : null;
+    if (state.channel !== channel) return toStatus(state);
+    if (hold) {
+      // Not offered here (yet, or any more): behave as if this version did not exist.
+      state.lastCheckedAt = new Date().toISOString();
+      state.rolloutHold = hold;
+      state.latestVersion = currentVersion;
+      state.releaseNotes = null;
+      state.downloadUrl = null;
+      state.expectedSha256 = null;
+      state.expectedSignature = null;
+      state.expectedPackageSize = null;
+      state.expectedDelta = null;
+      if (
+        hold.reason === "halted" &&
+        state.pendingPackage &&
+        !isNewerVersion(state.pendingPackage.version, latest)
+      ) {
+        // Downloaded before the halt: never install it.
+        discardPackage(state.pendingPackage);
+        state.pendingPackage = null;
+        state.pendingInstallMode = null;
+      }
+      restingPhase();
+      if (!silent) {
+        pushHistory(state, {
+          action: "checked",
+          channel: state.channel,
+          previousVersion: currentVersion,
+          targetVersion: latest,
+          status: "up_to_date",
+          detail: `rollout_${hold.reason}`,
+        });
+      }
+      writeState(state);
+      return emitStatus(state);
+    }
+    state.rolloutHold = null;
+
     state.lastCheckedAt = new Date().toISOString();
     // "Later" was about the version offered at the time, not about the next one.
     if (state.latestVersion !== latest) state.snoozeUntil = null;
@@ -793,6 +937,7 @@ async function runDesktopUpdateCheck(options?: {
       (typeof manifest.checksum === "string" && manifest.checksum) ||
       null;
     state.expectedSignature = typeof manifest.signature === "string" ? manifest.signature : null;
+    state.expectedDelta = parseDeltaInfo(manifest.delta);
     state.expectedPackageSize =
       typeof manifest.packageSizeBytes === "number" &&
       Number.isSafeInteger(manifest.packageSizeBytes) &&
@@ -809,7 +954,7 @@ async function runDesktopUpdateCheck(options?: {
     const available = isNewerVersion(latest, currentVersion);
     if (state.pendingPackage && isNewerVersion(latest, state.pendingPackage.version)) {
       // Superseded: offering it would show the new version and install the old one.
-      safeUnlink(state.pendingPackage.path);
+      discardPackage(state.pendingPackage);
       state.pendingPackage = null;
       state.pendingInstallMode = null;
     }
@@ -916,7 +1061,7 @@ async function runDesktopUpdateDownload(options?: {
   const abort = new AbortController();
   downloadAbort = abort;
 
-  safeUnlink(state.pendingPackage?.path);
+  discardPackage(state.pendingPackage);
   state.pendingPackage = null;
   state.pendingInstallMode = null;
   state.downloadPhase = "downloading";
@@ -933,71 +1078,125 @@ async function runDesktopUpdateDownload(options?: {
   );
 
   try {
-    let received = 0;
-    for (let attempt = 0; ; attempt += 1) {
+    let pkg: PendingPackage | null = null;
+    const { expectedDelta } = state;
+    const installDir = installDirectory(process.execPath);
+    if (expectedDelta && app.isPackaged && !state.lastInstallFailed && deltaAvailable(installDir)) {
+      // Only the changed parts: usually a few MB instead of the whole installer.
+      const workDir = join(packagesDir(), `delta-${latestVersion}`);
       try {
-        received = await fetchPackage(downloadUrl, targetPath, abort.signal, (bytes, total) => {
-          state.downloadBytes = bytes;
-          state.downloadTotalBytes = total ?? expectedPackageSize;
-          emitStatus(state);
+        const result = await prepareDelta({
+          delta: expectedDelta,
+          installDir,
+          workDir,
+          signal: abort.signal,
+          trusted: (url) => Boolean(trustedUpdatePackageUrl(url, feedUrl)),
+          onProgress: (bytes, total) => {
+            state.downloadBytes = bytes;
+            state.downloadTotalBytes = total;
+            emitStatus(state);
+          },
         });
-        if (expectedPackageSize && received !== expectedPackageSize) {
-          throw new Error("Downloaded package size does not match the manifest");
-        }
-        break;
+        pkg = {
+          kind: "delta",
+          channel,
+          version: latestVersion,
+          path: result.stagingDir,
+          sha256: expectedDelta.indexSha256,
+          packageSizeBytes: Math.max(1, result.downloadBytes),
+          signature: null,
+          verified: true,
+          downloadUrl: expectedDelta.indexUrl,
+        };
       } catch (error) {
-        const delay = DOWNLOAD_RETRY_DELAYS_MS[attempt];
-        if (abort.signal.aborted || delay === undefined) throw error;
-        safeUnlink(targetPath);
-        await new Promise((resolveDelay) => setTimeout(resolveDelay, delay));
         if (abort.signal.aborted) throw error;
+        removeTree(workDir);
+        pushHistory(state, {
+          action: "download_failed",
+          channel: state.channel,
+          previousVersion: app.getVersion(),
+          targetVersion: latestVersion,
+          status: "failed",
+          detail: `delta_fallback: ${error instanceof Error ? error.message : "failed"}`.slice(
+            0,
+            300,
+          ),
+        });
+        state.downloadBytes = 0;
+        state.downloadTotalBytes = expectedPackageSize;
+        emitStatus(state);
       }
     }
 
-    state.downloadPhase = "verifying";
-    state.lifecycle = "verifying";
-    state.downloadBytes = received;
-    writeState(state);
-    emitStatus(state);
+    if (!pkg) {
+      let received = 0;
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          received = await fetchPackage(downloadUrl, targetPath, abort.signal, (bytes, total) => {
+            state.downloadBytes = bytes;
+            state.downloadTotalBytes = total ?? expectedPackageSize;
+            emitStatus(state);
+          });
+          if (expectedPackageSize && received !== expectedPackageSize) {
+            throw new Error("Downloaded package size does not match the manifest");
+          }
+          break;
+        } catch (error) {
+          const delay = DOWNLOAD_RETRY_DELAYS_MS[attempt];
+          if (abort.signal.aborted || delay === undefined) throw error;
+          safeUnlink(targetPath);
+          await new Promise((resolveDelay) => setTimeout(resolveDelay, delay));
+          if (abort.signal.aborted) throw error;
+        }
+      }
 
-    const verified = await verifyUpdatePackage({
-      filePath: targetPath,
-      expectedSha256,
-      expectedSizeBytes: expectedPackageSize,
-      signatureBase64: expectedSignature,
-      publicKeyPem: publicKeyPem(),
-      ...verificationPolicy(channel),
-    });
-    abort.signal.throwIfAborted();
-
-    if (!verified.ok) {
-      safeUnlink(targetPath);
-      state.downloadPhase = "failed";
-      state.lifecycle = "failed";
-      state.lastError = verified.reason;
-      pushHistory(state, {
-        action: "verify_failed",
-        channel: state.channel,
-        previousVersion: app.getVersion(),
-        targetVersion: state.latestVersion,
-        status: "failed",
-        detail: verified.reason,
-      });
+      state.downloadPhase = "verifying";
+      state.lifecycle = "verifying";
+      state.downloadBytes = received;
       writeState(state);
       emitStatus(state);
-      throw new Error(`Update verification failed: ${verified.reason}`);
+
+      const verified = await verifyUpdatePackage({
+        filePath: targetPath,
+        expectedSha256,
+        expectedSizeBytes: expectedPackageSize,
+        signatureBase64: expectedSignature,
+        publicKeyPem: publicKeyPem(),
+        ...verificationPolicy(channel),
+      });
+      abort.signal.throwIfAborted();
+
+      if (!verified.ok) {
+        safeUnlink(targetPath);
+        state.downloadPhase = "failed";
+        state.lifecycle = "failed";
+        state.lastError = verified.reason;
+        pushHistory(state, {
+          action: "verify_failed",
+          channel: state.channel,
+          previousVersion: app.getVersion(),
+          targetVersion: state.latestVersion,
+          status: "failed",
+          detail: verified.reason,
+        });
+        writeState(state);
+        emitStatus(state);
+        throw new Error(`Update verification failed: ${verified.reason}`);
+      }
+
+      pkg = {
+        channel,
+        version: latestVersion,
+        path: targetPath,
+        sha256: expectedSha256,
+        packageSizeBytes: expectedPackageSize ?? received,
+        signature: expectedSignature,
+        verified: true,
+        downloadUrl,
+      };
     }
 
-    state.pendingPackage = {
-      channel,
-      version: latestVersion,
-      path: targetPath,
-      sha256: expectedSha256,
-      packageSizeBytes: expectedPackageSize ?? received,
-      signature: expectedSignature,
-      verified: true,
-      downloadUrl,
-    };
+    state.pendingPackage = pkg;
     state.downloadPhase = "ready";
     state.lifecycle = "waiting_install";
     state.lastError = null;
@@ -1007,7 +1206,7 @@ async function runDesktopUpdateDownload(options?: {
       previousVersion: app.getVersion(),
       targetVersion: state.latestVersion,
       status: "ready",
-      detail: silent ? "auto" : "manual",
+      detail: `${silent ? "auto" : "manual"}${pkg.kind === "delta" ? "_delta" : ""}`,
     });
 
     if (state.preferences.installBehavior === "ask") {
@@ -1173,14 +1372,17 @@ async function runPendingInstall(reason: InstallReason): Promise<boolean> {
   // the package on disk (checksum + optional signature) immediately before
   // executing it, so tampering with the state file or swapping the file cannot
   // lead to running an unverified installer.
-  const recheck = await verifyUpdatePackage({
-    filePath: pkg.path,
-    expectedSha256: pkg.sha256,
-    expectedSizeBytes: pkg.packageSizeBytes,
-    signatureBase64: pkg.signature,
-    publicKeyPem: publicKeyPem(),
-    ...verificationPolicy(pkg.channel),
-  });
+  const recheck =
+    pkg.kind === "delta"
+      ? verifyDeltaPackage(pkg)
+      : await verifyUpdatePackage({
+          filePath: pkg.path,
+          expectedSha256: pkg.sha256,
+          expectedSizeBytes: pkg.packageSizeBytes,
+          signatureBase64: pkg.signature,
+          publicKeyPem: publicKeyPem(),
+          ...verificationPolicy(pkg.channel),
+        });
   if (!recheck.ok) {
     safeUnlink(pkg.path);
     state.pendingPackage = null;
@@ -1195,6 +1397,30 @@ async function runPendingInstall(reason: InstallReason): Promise<boolean> {
       targetVersion: pkg.version,
       status: "failed",
       detail: `preinstall_${recheck.reason}`,
+    });
+    writeState(state);
+    emitStatus(state);
+    return false;
+  }
+
+  // A halt published while the package was downloading still stops it. Unreachable = no halt.
+  const halted = await fetchHaltedVersions(getDesktopHealthEndpoint(), pkg.channel);
+  if (halted.includes(pkg.version)) {
+    discardPackage(pkg);
+    state.pendingPackage = null;
+    state.pendingInstallMode = null;
+    state.rolloutHold = { version: pkg.version, reason: "halted", percent: null };
+    state.latestVersion = app.getVersion();
+    state.downloadUrl = null;
+    state.downloadPhase = "idle";
+    state.lifecycle = "idle";
+    pushHistory(state, {
+      action: "checked",
+      channel: pkg.channel,
+      previousVersion: app.getVersion(),
+      targetVersion: pkg.version,
+      status: "up_to_date",
+      detail: "preinstall_rollout_halted",
     });
     writeState(state);
     emitStatus(state);
@@ -1228,6 +1454,9 @@ async function runPendingInstall(reason: InstallReason): Promise<boolean> {
   });
   state.rollbackPackage =
     state.lastKnownGoodPackage?.version === app.getVersion() ? state.lastKnownGoodPackage : null;
+  const deltaBackupDir = join(packagesDir(), `delta-backup-${app.getVersion()}`);
+  state.deltaBackup =
+    pkg.kind === "delta" ? { path: deltaBackupDir, version: app.getVersion() } : null;
   state.awaitingHealthVersion = pkg.version;
   state.pendingInstallMode = null;
   writeState(state);
@@ -1235,12 +1464,25 @@ async function runPendingInstall(reason: InstallReason): Promise<boolean> {
   const silent = !state.lastInstallFailed;
   const relaunch = reason !== "close";
   try {
-    await runInstaller(pkg.path, installerArguments({ relaunch, silent }));
+    if (pkg.kind === "delta") {
+      await startDeltaApply({
+        stagingDir: pkg.path,
+        installDir: installDirectory(process.execPath),
+        backupDir: deltaBackupDir,
+        version: pkg.version,
+        relaunchExe: relaunch ? process.execPath : null,
+        resultFile: deltaResultPath(),
+        workDir: packagesDir(),
+      });
+    } else {
+      await runInstaller(pkg.path, installerArguments({ relaunch, silent }));
+    }
   } catch (error) {
     state.lastError = error instanceof Error ? error.message : "install_failed";
     state.pendingInstallMode = "ask";
     state.lifecycle = "waiting_install";
     state.awaitingHealthVersion = null;
+    state.deltaBackup = null;
     writeState(state);
     emitStatus(state);
     applyingOnQuit = false;
@@ -1274,21 +1516,25 @@ export async function markDesktopUpdateHealthy(): Promise<void> {
   const pkg = state.pendingPackage?.version === app.getVersion() ? state.pendingPackage : null;
   // The new version is running, so the update succeeded whatever happened to the package file.
   // The file only decides whether a rollback to this version will be possible later.
-  const verified = pkg
-    ? await verifyUpdatePackage({
-        filePath: pkg.path,
-        expectedSha256: pkg.sha256,
-        expectedSizeBytes: pkg.packageSizeBytes,
-        signatureBase64: pkg.signature,
-        publicKeyPem: publicKeyPem(),
-        ...verificationPolicy(pkg.channel),
-      })
-    : null;
+  const verified =
+    pkg && pkg.kind !== "delta"
+      ? await verifyUpdatePackage({
+          filePath: pkg.path,
+          expectedSha256: pkg.sha256,
+          expectedSizeBytes: pkg.packageSizeBytes,
+          signatureBase64: pkg.signature,
+          publicKeyPem: publicKeyPem(),
+          ...verificationPolicy(pkg.channel),
+        })
+      : null;
   const obsolete = state.lastKnownGoodPackage;
   state.lastKnownGoodPackage = pkg && verified?.ok ? pkg : null;
   state.pendingPackage = null;
   state.rollbackPackage = null;
   state.awaitingHealthVersion = null;
+  // The new version works: the files it replaced are no longer needed.
+  removeTree(state.deltaBackup?.path);
+  state.deltaBackup = null;
   state.downloadPhase = "idle";
   state.lifecycle = "updated";
   state.lastError = null;
@@ -1306,7 +1552,7 @@ export async function markDesktopUpdateHealthy(): Promise<void> {
   // The window read "update ready" before this ran; tell it the update is done.
   emitStatus(state);
   if (obsolete?.path !== state.lastKnownGoodPackage?.path) safeUnlink(obsolete?.path);
-  if (pkg && !state.lastKnownGoodPackage) safeUnlink(pkg.path);
+  if (pkg && !state.lastKnownGoodPackage) discardPackage(pkg);
   updateNotification(
     `Orrbit was updated successfully (${app.getVersion()}).`,
     `Orrbit a bien été mis à jour (${app.getVersion()}).`,
@@ -1315,6 +1561,35 @@ export async function markDesktopUpdateHealthy(): Promise<void> {
 
 async function rollbackDesktopUpdate(): Promise<DesktopUpdateStatus> {
   const state = readState();
+  const backup = state.deltaBackup;
+  if (backup && state.awaitingHealthVersion === app.getVersion() && deltaReady(backup.path)) {
+    // The files a delta replaced are an update back to the previous version.
+    pushHistory(state, {
+      action: "rollback_started",
+      channel: state.channel,
+      previousVersion: app.getVersion(),
+      targetVersion: backup.version,
+      status: "completed",
+      detail: "delta_backup",
+    });
+    state.awaitingHealthVersion = null;
+    state.pendingPackage = null;
+    state.deltaBackup = null;
+    state.lifecycle = "rolling_back";
+    writeState(state);
+    markRecoveryExit("update");
+    await startDeltaApply({
+      stagingDir: backup.path,
+      installDir: installDirectory(process.execPath),
+      backupDir: `${backup.path}-undo`,
+      version: backup.version,
+      relaunchExe: process.execPath,
+      resultFile: deltaResultPath(),
+      workDir: packagesDir(),
+    });
+    app.quit();
+    return toStatus(state);
+  }
   const pkg = state.rollbackPackage;
   if (
     !pkg?.verified ||
@@ -1483,6 +1758,25 @@ function reconcileStateAtStartup(): void {
       detail: null,
     });
   }
+  // What the delta helper reported, when it replaced (or failed to replace) the files.
+  try {
+    const result = JSON.parse(readFileSync(deltaResultPath(), "utf8")) as {
+      ok?: boolean;
+      error?: string;
+    };
+    if (result.ok === false) {
+      state.lastError = `Delta update failed: ${String(result.error ?? "unknown").slice(0, 300)}`;
+      // Next time, use the full installer.
+      state.lastInstallFailed = true;
+    }
+  } catch {
+    // No delta was applied.
+  }
+  safeUnlink(deltaResultPath());
+  if (state.awaitingHealthVersion !== app.getVersion() && state.deltaBackup) {
+    removeTree(state.deltaBackup.path);
+    state.deltaBackup = null;
+  }
   writeState(state);
 
   const kept = new Set(
@@ -1490,9 +1784,19 @@ function reconcileStateAtStartup(): void {
       item ? resolve(item.path) : null,
     ),
   );
+  const keptDirs = new Set(
+    [
+      state.pendingPackage?.kind === "delta" ? dirname(state.pendingPackage.path) : null,
+      state.deltaBackup?.path ?? null,
+    ]
+      .filter((item): item is string => Boolean(item))
+      .map((item) => resolve(item)),
+  );
   for (const name of readdirSync(packagesDir())) {
     const path = resolve(packagesDir(), name);
     if (/^orrbit-.+\.(exe|bin)$/.test(name) && !kept.has(path)) safeUnlink(path);
+    if (/^delta-/.test(name) && !keptDirs.has(path) && !name.endsWith(".json")) removeTree(path);
+    if (name === "orrbit-helper-apply.exe") safeUnlink(path);
   }
 }
 
@@ -1533,7 +1837,7 @@ export function registerDesktopUpdateHandlers(
       const previous = state.channel;
       if (previous !== channel) {
         downloadAbort?.abort();
-        safeUnlink(state.pendingPackage?.path);
+        discardPackage(state.pendingPackage);
         state.latestVersion = null;
         state.releaseNotes = null;
         state.downloadUrl = null;

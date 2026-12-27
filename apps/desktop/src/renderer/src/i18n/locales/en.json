@@ -1525,7 +1525,9 @@
       "legalInformation": "Legal information",
       "windowsBackground": "Window and background",
       "feedbackInbox": "User feedback",
-      "connections": "Connections"
+      "connections": "Connections",
+      "crashReports": "Crash reports",
+      "desktopHealth": "Application health"
     },
     "security": {
       "changePassword": "Change password",
@@ -2057,7 +2059,9 @@
         "bridgeMissing": "Restart Orrbit fully to enable application updates.",
         "restartFailed": "Could not restart Orrbit.",
         "rollbackFailed": "Could not roll back Orrbit."
-      }
+      },
+      "rolloutStaged": "Version {{version}} is reaching computers gradually ({{percent}}% so far) and will arrive here soon. \"Check for updates\" gets it now.",
+      "rolloutHalted": "Version {{version}} was paused by the publisher after problems were reported. You will be offered the next version."
     },
     "instance": {
       "title": "Instance updates",
@@ -3434,5 +3438,86 @@
     "previewOff": "Sharing is off: nobody sees what you listen to.",
     "pausedTitle": "Paused on {{app}}",
     "pausedOnApp": "Paused on {{app}}: {{track}}"
+  },
+  "crashReports": {
+    "title": "Crash reports",
+    "description": "When Orrbit crashes, a short technical report can help fix it. You decide whether it is sent.",
+    "consent": "Send reports",
+    "consentHint": "Ask: you are asked after each crash. Always: sent automatically, and each version you start is counted. Never: nothing is kept.",
+    "consentAsk": "Ask",
+    "consentAlways": "Always",
+    "consentNever": "Never",
+    "destination": "Sent to",
+    "destinationHint": "The server that publishes Orrbit updates, not the servers you chat on.",
+    "noDestination": "None in this build",
+    "sent": "Reports sent",
+    "lastSent": "Last one on {{date}}",
+    "neverSent": "None sent from this computer yet.",
+    "contentTitle": "What a report contains",
+    "contentDescription": "Everything is shown below before it leaves your computer.",
+    "content": {
+      "included": "The Orrbit version and channel, Windows version, what crashed and the error message with its location in the code.",
+      "excluded": "Never your account, messages, IP address or files. Your folder names, e-mail addresses and ids are removed from messages.",
+      "dumps": "When Windows crashes the app itself, only the fact that it crashed is reported: the memory snapshot stays on this computer.",
+      "retention": "Reports carry a random number made on this computer, not linked to you. They are deleted after 30 days."
+    },
+    "pendingTitle": "Waiting on this computer ({{count}})",
+    "pendingDescription": "Reports that have not been sent. Open one to see exactly what would be sent.",
+    "nothingPending": "Nothing waiting.",
+    "sendNow": "Send now",
+    "discard": "Delete",
+    "discarded": "Reports deleted",
+    "sentToast": "Reports sent. Thank you!",
+    "unavailableTitle": "Not available",
+    "unavailableReason": "This version of the app cannot keep crash reports.",
+    "kind": {
+      "main-fatal": "Orrbit closed after an error",
+      "unhandled-rejection": "Unexpected error",
+      "renderer-gone": "The window stopped working",
+      "renderer-error": "Interface error",
+      "gpu-gone": "Graphics process crashed",
+      "native-crash": "Orrbit was stopped by Windows",
+      "startup-failure": "Orrbit could not start",
+      "window-unresponsive": "The window stopped responding"
+    },
+    "prompt": {
+      "title": "Orrbit ran into a problem",
+      "body": "Send a technical report to {{host}} to help fix it? It contains no messages or account information. You can read it in Settings → Crash reports.",
+      "send": "Send",
+      "always": "Always send",
+      "no": "Don't send"
+    }
+  },
+  "desktopHealth": {
+    "title": "Application health",
+    "description": "Crashes reported by installations that agreed to send them. A version stops being offered by itself once {{count}} installations started it and {{rate}} of them crashed.",
+    "period": "Period",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "loadFailed": "Could not load application health",
+    "noData": "No reports or starts in this period yet.",
+    "version": "Version",
+    "installations": "Installations",
+    "crashed": "Crashed",
+    "rate": "Crash rate",
+    "rollout": "Rollout",
+    "channel": {
+      "stable": "Stable",
+      "beta": "Beta",
+      "development": "Development"
+    },
+    "reports_one": "{{count}} report",
+    "reports_other": "{{count}} reports",
+    "installationsCount_one": "{{count}} installation",
+    "installationsCount_other": "{{count}} installations",
+    "haltedAuto": "Halted automatically",
+    "haltedManual": "Halted",
+    "halt": "Halt",
+    "resume": "Resume",
+    "halted": "{{version}} is no longer offered",
+    "resumed": "{{version}} is offered again",
+    "groupsTitle": "Most frequent crashes",
+    "groupsDescription": "Identical crashes are grouped. Open one to see where it happened in the code.",
+    "lastSeen": "last {{date}}"
   }
 }

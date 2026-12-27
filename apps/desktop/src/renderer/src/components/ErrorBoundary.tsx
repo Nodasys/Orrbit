@@ -1,6 +1,7 @@
 import { redactSensitive } from "@orrbit/shared";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { reportRendererError } from "../lib/crash-reports.js";
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -19,6 +20,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   override componentDidCatch(error: Error, info: ErrorInfo): void {
+    reportRendererError(error, info.componentStack);
     void window.orrbit.diagnostics.logStartup({
       process: "renderer",
       stage: "renderer_startup",

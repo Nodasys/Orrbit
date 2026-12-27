@@ -37,6 +37,13 @@
 		Content-Type "application/vnd.microsoft.portable-executable"
 	}
 
+	# Delta update chunks are named by their SHA-256: they never change.
+	@desktop_update_chunks path /desktop-updates/delta/chunks/*
+	header @desktop_update_chunks {
+		Cache-Control "public, max-age=31536000, immutable"
+		Content-Type "application/zstd"
+	}
+
 	handle_path /desktop-updates/* {
 		root * /srv/desktop-updates
 		file_server

@@ -1525,7 +1525,9 @@
       "legalInformation": "Informations légales",
       "windowsBackground": "Fenêtre et arrière-plan",
       "feedbackInbox": "Retours des utilisateurs",
-      "connections": "Connexions"
+      "connections": "Connexions",
+      "crashReports": "Rapports de plantage",
+      "desktopHealth": "Santé de l'application"
     },
     "security": {
       "changePassword": "Changer le mot de passe",
@@ -2057,7 +2059,9 @@
         "bridgeMissing": "Redémarrez complètement Orrbit pour activer les mises à jour de l’application.",
         "restartFailed": "Impossible de redémarrer Orrbit.",
         "rollbackFailed": "Impossible de restaurer la version précédente d’Orrbit."
-      }
+      },
+      "rolloutStaged": "La version {{version}} arrive progressivement sur les ordinateurs ({{percent}} % pour l'instant) et sera bientôt disponible ici. « Rechercher des mises à jour » vous la donne tout de suite.",
+      "rolloutHalted": "La version {{version}} a été suspendue par l'éditeur après des problèmes signalés. La version suivante vous sera proposée."
     },
     "instance": {
       "title": "Mises à jour de l’instance",
@@ -3434,5 +3438,86 @@
     "previewOff": "Le partage est désactivé : personne ne voit ce que vous écoutez.",
     "pausedTitle": "En pause sur {{app}}",
     "pausedOnApp": "En pause sur {{app}} : {{track}}"
+  },
+  "crashReports": {
+    "title": "Rapports de plantage",
+    "description": "Quand Orrbit plante, un court rapport technique peut aider à corriger le problème. Vous décidez s'il est envoyé.",
+    "consent": "Envoyer les rapports",
+    "consentHint": "Demander : la question vous est posée après chaque plantage. Toujours : envoi automatique, et chaque version démarrée est comptée. Jamais : rien n'est conservé.",
+    "consentAsk": "Demander",
+    "consentAlways": "Toujours",
+    "consentNever": "Jamais",
+    "destination": "Envoyés à",
+    "destinationHint": "Le serveur qui publie les mises à jour d'Orrbit, pas les serveurs sur lesquels vous discutez.",
+    "noDestination": "Aucun dans cette version",
+    "sent": "Rapports envoyés",
+    "lastSent": "Dernier envoi le {{date}}",
+    "neverSent": "Aucun envoyé depuis cet ordinateur pour l'instant.",
+    "contentTitle": "Ce que contient un rapport",
+    "contentDescription": "Tout est visible ci-dessous avant de quitter votre ordinateur.",
+    "content": {
+      "included": "La version et le canal d'Orrbit, la version de Windows, ce qui a planté et le message d'erreur avec son emplacement dans le code.",
+      "excluded": "Jamais votre compte, vos messages, votre adresse IP ni vos fichiers. Les noms de vos dossiers, les adresses e-mail et les identifiants sont retirés des messages.",
+      "dumps": "Quand c'est Windows qui interrompt l'application, seul le fait qu'elle a planté est signalé : la copie de la mémoire reste sur cet ordinateur.",
+      "retention": "Les rapports portent un numéro aléatoire créé sur cet ordinateur, sans lien avec vous. Ils sont supprimés après 30 jours."
+    },
+    "pendingTitle": "En attente sur cet ordinateur ({{count}})",
+    "pendingDescription": "Les rapports qui n'ont pas été envoyés. Ouvrez-en un pour voir exactement ce qui serait envoyé.",
+    "nothingPending": "Rien en attente.",
+    "sendNow": "Envoyer maintenant",
+    "discard": "Supprimer",
+    "discarded": "Rapports supprimés",
+    "sentToast": "Rapports envoyés. Merci !",
+    "unavailableTitle": "Non disponible",
+    "unavailableReason": "Cette version de l'application ne peut pas conserver de rapports de plantage.",
+    "kind": {
+      "main-fatal": "Orrbit s'est fermé après une erreur",
+      "unhandled-rejection": "Erreur inattendue",
+      "renderer-gone": "La fenêtre a cessé de fonctionner",
+      "renderer-error": "Erreur dans l'interface",
+      "gpu-gone": "Le processus graphique a planté",
+      "native-crash": "Orrbit a été interrompu par Windows",
+      "startup-failure": "Orrbit n'a pas pu démarrer",
+      "window-unresponsive": "La fenêtre ne répondait plus"
+    },
+    "prompt": {
+      "title": "Orrbit a rencontré un problème",
+      "body": "Envoyer un rapport technique à {{host}} pour aider à corriger le problème ? Il ne contient ni messages ni informations de compte. Vous pouvez le lire dans Paramètres → Rapports de plantage.",
+      "send": "Envoyer",
+      "always": "Toujours envoyer",
+      "no": "Ne pas envoyer"
+    }
+  },
+  "desktopHealth": {
+    "title": "Santé de l'application",
+    "description": "Les plantages signalés par les installations qui ont accepté de les envoyer. Une version cesse d'être proposée d'elle-même dès que {{count}} installations l'ont démarrée et que {{rate}} d'entre elles ont planté.",
+    "period": "Période",
+    "days_one": "{{count}} jour",
+    "days_other": "{{count}} jours",
+    "loadFailed": "Impossible de charger la santé de l'application",
+    "noData": "Aucun rapport ni démarrage sur cette période pour l'instant.",
+    "version": "Version",
+    "installations": "Installations",
+    "crashed": "Ont planté",
+    "rate": "Taux",
+    "rollout": "Diffusion",
+    "channel": {
+      "stable": "Stable",
+      "beta": "Bêta",
+      "development": "Développement"
+    },
+    "reports_one": "{{count}} rapport",
+    "reports_other": "{{count}} rapports",
+    "installationsCount_one": "{{count}} installation",
+    "installationsCount_other": "{{count}} installations",
+    "haltedAuto": "Suspendue automatiquement",
+    "haltedManual": "Suspendue",
+    "halt": "Suspendre",
+    "resume": "Reprendre",
+    "halted": "La version {{version}} n'est plus proposée",
+    "resumed": "La version {{version}} est de nouveau proposée",
+    "groupsTitle": "Plantages les plus fréquents",
+    "groupsDescription": "Les plantages identiques sont regroupés. Ouvrez-en un pour voir où il s'est produit dans le code.",
+    "lastSeen": "dernier le {{date}}"
   }
 }

@@ -33,6 +33,15 @@ export const PRESENCE_IDLE_CHANNELS = {
   CHANGED: "presence:activity-changed",
 } as const;
 
+export const DESKTOP_HEALTH_CHANNELS = {
+  GET: "desktop-health:get",
+  SET_CONSENT: "desktop-health:set-consent",
+  SEND_PENDING: "desktop-health:send-pending",
+  DISCARD_PENDING: "desktop-health:discard-pending",
+  REPORT_RENDERER_ERROR: "desktop-health:report-renderer-error",
+  CHANGED: "desktop-health:changed",
+} as const;
+
 export const EXTERNAL_LINK_CHANNELS = {
   OPEN: "orrbit:open-external-url",
 } as const;

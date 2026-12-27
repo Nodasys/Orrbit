@@ -1,15 +1,17 @@
 //! Small native helpers for the Orrbit desktop app.
 //!
 //! Each helper is a subcommand that talks to the app through JSON lines on
-//! stdout. Nothing here opens a network connection.
+//! stdout. Nothing here opens a network connection: the app downloads, the
+//! helper checks and assembles.
 
+mod delta;
+mod delta_cli;
 #[cfg(windows)]
 mod media;
 
 use std::io::Read;
 
-const USAGE: &str =
-    "usage: orrbit-helper <media> [--exit-with-stdin]\n       orrbit-helper --version";
+const USAGE: &str = "usage: orrbit-helper media [--exit-with-stdin]\n       orrbit-helper delta <index|plan|build|apply> --key value ...\n       orrbit-helper --version";
 
 /// When the app goes away (even if it crashes), its end of our stdin closes.
 fn exit_when_stdin_closes() {
@@ -36,6 +38,7 @@ fn main() {
         Some("media") => std::process::exit(media::run()),
         #[cfg(not(windows))]
         Some("media") => std::process::exit(3),
+        Some("delta") => std::process::exit(delta_cli::run(&args[1..])),
         _ => {
             eprintln!("{USAGE}");
             std::process::exit(2);

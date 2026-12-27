@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
 import { createHash, createPrivateKey, createPublicKey, createSign } from "node:crypto";
-import { createReadStream } from "node:fs";
+import { createReadStream, existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
@@ -58,6 +58,7 @@ export function parseReleaseArgs(argv, currentVersion) {
   let channel = "stable";
   let publishAll = false;
   let noGithub = false;
+  let rollout = null;
   const positional = [];
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -72,6 +73,9 @@ export function parseReleaseArgs(argv, currentVersion) {
       if (!["stable", "development"].includes(channel)) {
         throw new Error("--channel must be stable or development");
       }
+    } else if (argument === "--rollout") {
+      rollout = argv[++index];
+      parseRolloutSpec(rollout, new Date().toISOString());
     } else if (argument === "--publish-all") {
       publishAll = true;
     } else if (argument === "--skip-github" || argument === "--no-github") {
@@ -97,7 +101,37 @@ export function parseReleaseArgs(argv, currentVersion) {
     channel,
     publishAll,
     noGithub,
+    rollout,
   };
+}
+
+/** Stable reaches everyone within a day; beta and development get it at once. */
+export const DEFAULT_ROLLOUT = { stable: "25:0,50:6,100:24", beta: "100", development: "100" };
+
+/**
+ * "25:0,50:6,100:24" = 25% at once, 50% after 6 hours, everyone after 24 hours.
+ * "100" = everyone at once (no plan in the manifest).
+ */
+export function parseRolloutSpec(spec, startedAt) {
+  const text = String(spec ?? "").trim();
+  if (!text) throw new Error("--rollout requires a plan such as 25:0,50:6,100:24 or 100");
+  if (text === "100") return null;
+  const stages = text.split(",").map((part) => {
+    const match = /^(\d{1,3}):(\d{1,4}(?:\.\d+)?)$/.exec(part.trim());
+    if (!match) throw new Error(`Invalid rollout stage: ${part}`);
+    const percent = Number(match[1]);
+    const afterHours = Number(match[2]);
+    if (percent < 1 || percent > 100) throw new Error(`Rollout percent out of range: ${part}`);
+    return { afterHours, percent };
+  });
+  stages.sort((a, b) => a.afterHours - b.afterHours);
+  if (stages.at(-1).percent !== 100) throw new Error("The last rollout stage must reach 100%");
+  for (let index = 1; index < stages.length; index += 1) {
+    if (stages[index].percent < stages[index - 1].percent) {
+      throw new Error("Rollout stages must never lower the share");
+    }
+  }
+  return { startedAt, stages };
 }
 
 export function assertVersionSources(versions) {
@@ -144,8 +178,12 @@ export function createDesktopManifest({
   packageSizeBytes,
   minimumSupportedVersion = currentVersion,
   publishedAt = new Date().toISOString(),
+  rollout = null,
+  delta = null,
 }) {
   return {
+    ...(rollout ? { rollout } : {}),
+    ...(delta ? { delta } : {}),
     product: "orrbit",
     channel,
     version,
@@ -196,7 +234,7 @@ export function validateInstallerEvidence(evidence, expected, channel = "stable"
 function run(command, args, options = {}) {
   return new Promise((resolveRun, reject) => {
     const child = spawn(command, args, {
-      cwd: repoRoot,
+      cwd: options.cwd ?? repoRoot,
       env: process.env,
       stdio: options.capture ? ["ignore", "pipe", "inherit"] : "inherit",
       windowsHide: true,
@@ -238,6 +276,170 @@ function isNewerVersion(candidate, current) {
       part > right[index] &&
       left.slice(0, index).every((value, previous) => value === right[previous]),
   );
+}
+
+const deltaStorePath = join(repoRoot, "apps", "desktop", "release", "delta-store");
+const helperPath = join(
+  repoRoot,
+  "native",
+  "orrbit-helper",
+  "target",
+  "release",
+  "orrbit-helper.exe",
+);
+
+/**
+ * Indexes the unpacked app into content-defined chunks for delta updates. The chunk store is
+ * kept between releases, so only new chunks are compressed (and uploaded).
+ */
+async function buildDeltaArtifact({ version, temporaryDir }) {
+  const unpacked = join(repoRoot, "apps", "desktop", "release", "win-unpacked");
+  await stat(join(unpacked, "Orrbit.exe"));
+  if (!existsSync(helperPath)) throw new Error("The native helper was not built");
+  await mkdir(deltaStorePath, { recursive: true });
+  const indexPath = join(temporaryDir, `delta-${version}.json`);
+  const summary = JSON.parse(
+    await run(
+      helperPath,
+      [
+        "delta",
+        "index",
+        "--dir",
+        unpacked,
+        "--out",
+        indexPath,
+        "--chunks",
+        deltaStorePath,
+        "--version",
+        version,
+        "--level",
+        "12",
+      ],
+      { capture: true },
+    ),
+  );
+  if (summary.ok !== true) throw new Error(`Delta index failed: ${summary.error}`);
+  const index = JSON.parse(await readFile(indexPath, "utf8"));
+  const chunks = [...new Set(index.files.flatMap((file) => file.chunks.map((chunk) => chunk.h)))];
+  console.log(
+    `Delta index: ${summary.files} files, ${chunks.length} chunks, ${summary.newChunks} new (${Math.round(summary.newCompressedBytes / 1024)} KiB)`,
+  );
+  return {
+    indexPath,
+    indexName: basename(indexPath),
+    indexSha256: await sha256File(indexPath),
+    indexSizeBytes: (await stat(indexPath)).size,
+    chunks,
+  };
+}
+
+/** Signed into the manifest: where the index and chunks are, and the index's exact hash. */
+export function deltaManifestField(artifact, channelFeedUrl) {
+  return {
+    format: 1,
+    indexUrl: new URL(`../delta/indexes/${artifact.indexName}`, channelFeedUrl).toString(),
+    indexSha256: artifact.indexSha256,
+    indexSizeBytes: artifact.indexSizeBytes,
+    chunkBaseUrl: new URL("../delta/chunks/", channelFeedUrl).toString(),
+  };
+}
+
+/** Uploads the chunks the server does not have yet, then the index. Before any manifest. */
+async function publishDeltaArtifact(artifact) {
+  const sshTarget = process.env.ORRBIT_RELEASE_SSH_TARGET?.trim() || "contabo";
+  const remoteDir =
+    process.env.ORRBIT_DESKTOP_UPDATE_REMOTE_DIR?.trim() || "/opt/orrbit/data/desktop-updates";
+  if (!/^\/opt\/orrbit\/data\/[A-Za-z0-9/_-]+$/.test(remoteDir)) {
+    throw new Error("ORRBIT_DESKTOP_UPDATE_REMOTE_DIR is invalid");
+  }
+  if (!/^delta-\d+\.\d+\.\d+\.json$/.test(artifact.indexName)) {
+    throw new Error("Delta index filename is invalid");
+  }
+  const chunkDir = `${remoteDir}/delta/chunks`;
+  const indexDir = `${remoteDir}/delta/indexes`;
+  const listing = await run(
+    "ssh",
+    [
+      sshTarget,
+      `install -d -m 0755 '${chunkDir}' '${indexDir}' && cd '${chunkDir}' && find . -type f -name '*.zst' -printf '%f\\n'`,
+    ],
+    { capture: true },
+  );
+  const existing = new Set(
+    listing
+      .split("\n")
+      .map((line) => line.trim().replace(/\.zst$/, ""))
+      .filter(Boolean),
+  );
+  const missing = artifact.chunks.filter((hash) => !existing.has(hash));
+  const stagingDir = `${remoteDir}/delta/.staging-${Date.now()}`;
+  const listPath = join(deltaStorePath, "..", "delta-upload.txt");
+  const tarPath = join(deltaStorePath, "..", "delta-upload.tar");
+  await run("ssh", [sshTarget, `install -d -m 0755 '${stagingDir}'`]);
+  try {
+    if (missing.length > 0) {
+      await writeFile(
+        listPath,
+        `${missing.map((hash) => `${hash.slice(0, 2)}/${hash}.zst`).join("\n")}\n`,
+      );
+      // Relative paths only: GNU tar reads "C:" as a remote host.
+      const windowsTar = "C:\\Windows\\System32\\tar.exe";
+      await run(
+        existsSync(windowsTar) ? windowsTar : "tar",
+        ["-cf", "../delta-upload.tar", "-T", "../delta-upload.txt"],
+        { cwd: deltaStorePath },
+      );
+      await run("scp", [tarPath, `${sshTarget}:${stagingDir}/chunks.tar`]);
+    }
+    await run("scp", [artifact.indexPath, `${sshTarget}:${stagingDir}/${artifact.indexName}`]);
+    await run("ssh", [
+      sshTarget,
+      [
+        "set -eu",
+        missing.length > 0
+          ? `tar -xf '${stagingDir}/chunks.tar' -C '${chunkDir}' --no-same-owner --no-same-permissions`
+          : "true",
+        `test "$(sha256sum '${stagingDir}/${artifact.indexName}' | cut -d' ' -f1)" = '${artifact.indexSha256}'`,
+        `mv -f '${stagingDir}/${artifact.indexName}' '${indexDir}/${artifact.indexName}'`,
+        `chmod -R a+rX '${remoteDir}/delta'`,
+        `docker exec orrbit-caddy test -r '/srv/desktop-updates/delta/indexes/${artifact.indexName}'`,
+        `rm -rf '${stagingDir}'`,
+      ].join(" && "),
+    ]);
+    console.log(`Delta chunks uploaded: ${missing.length} of ${artifact.chunks.length}`);
+  } catch (error) {
+    await run("ssh", [sshTarget, `rm -rf '${stagingDir}'`]).catch(() => undefined);
+    throw error;
+  } finally {
+    await rm(listPath, { force: true });
+    await rm(tarPath, { force: true });
+  }
+}
+
+/** The index and one chunk are served exactly as published. */
+async function verifyPublishedDelta(delta) {
+  const response = await fetch(`${delta.indexUrl}?verify=${Date.now()}`, {
+    headers: { "Accept-Encoding": "identity" },
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (response.status !== 200) {
+    throw new Error(`Published delta index returned HTTP ${response.status}`);
+  }
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (createHash("sha256").update(bytes).digest("hex") !== delta.indexSha256) {
+    throw new Error("Published delta index differs from the generated one");
+  }
+  const first = JSON.parse(bytes.toString("utf8")).files.find((file) => file.chunks.length > 0)
+    ?.chunks[0];
+  if (first) {
+    const chunk = await fetch(
+      new URL(`${first.h.slice(0, 2)}/${first.h}.zst`, delta.chunkBaseUrl),
+      { method: "HEAD", signal: AbortSignal.timeout(15_000) },
+    );
+    if (chunk.status !== 200) {
+      throw new Error(`Published delta chunk returned HTTP ${chunk.status}`);
+    }
+  }
 }
 
 async function publishRelease({
@@ -466,6 +668,8 @@ function printHelp() {
   npm run release:stable -- --skip-github 0.2.0 "VPS feed only"
 
 The version defaults to the next patch. Release notes are optional.
+--rollout 25:0,50:6,100:24 sets the share of installations offered the version over time
+(percent:hours). The default is ${DEFAULT_ROLLOUT.stable} on stable and 100 (everyone) elsewhere.
 --skip-github publishes the update feed and pushes the version commit without a Git tag or GitHub Release.
 ORRBIT_RELEASE_SKIP_GITHUB=1 has the same effect (safer through npm than --no-github).`);
 }
@@ -599,6 +803,8 @@ export async function main(argv = process.argv.slice(2)) {
     );
     releaseSummary.installerSigned = evidence.authenticodeStatus === "Valid";
 
+    const deltaArtifact = await buildDeltaArtifact({ version: options.version, temporaryDir });
+
     const signer = createSign("RSA-SHA256");
     signer.update(Buffer.from(sha256, "hex"));
     signer.end();
@@ -652,6 +858,11 @@ export async function main(argv = process.argv.slice(2)) {
           signature,
           packageSizeBytes,
           minimumSupportedVersion: process.env.ORRBIT_MIN_SUPPORTED_VERSION || "0.1.0",
+          rollout: parseRolloutSpec(
+            options.rollout ?? DEFAULT_ROLLOUT[channel],
+            new Date().toISOString(),
+          ),
+          delta: deltaManifestField(deltaArtifact, channelFeedUrl),
         }),
         privateKey,
       );
@@ -678,6 +889,7 @@ export async function main(argv = process.argv.slice(2)) {
     await run("git", ["commit", "-m", `Release Orrbit ${options.version}`]);
     versionCommitted = true;
 
+    await publishDeltaArtifact(deltaArtifact);
     for (const artifact of channelArtifacts) {
       await publishRelease({
         channel: artifact.channel,
@@ -698,6 +910,7 @@ export async function main(argv = process.argv.slice(2)) {
         evidenceSha256: artifact.evidenceSha256,
       });
     }
+    await verifyPublishedDelta(channelArtifacts[0].manifest.delta);
     releaseSummary.publicFeedVerified = true;
     const primaryArtifact = channelArtifacts.find(
       (artifact) => artifact.channel === options.channel,

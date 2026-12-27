@@ -1831,6 +1831,25 @@ export class ApiClient {
     return this.request("/feedback/mine");
   }
 
+  getDesktopHealthAccess(): Promise<{ canView: boolean; canManage: boolean }> {
+    return this.request("/desktop-health/access");
+  }
+
+  getDesktopHealthSummary(days = 14): Promise<import("@orrbit/shared").DesktopHealthSummaryDTO> {
+    return this.request(`/desktop-health/summary?days=${days}`);
+  }
+
+  setDesktopRolloutHalted(
+    channel: import("@orrbit/shared").DesktopHealthChannel,
+    version: string,
+    halted: boolean,
+  ): Promise<void> {
+    return this.request(`/desktop-health/rollout/${halted ? "halt" : "resume"}`, {
+      method: "POST",
+      body: JSON.stringify({ channel, version }),
+    });
+  }
+
   getFeedbackAccess(): Promise<{ canTriage: boolean }> {
     return this.request("/feedback/access");
   }

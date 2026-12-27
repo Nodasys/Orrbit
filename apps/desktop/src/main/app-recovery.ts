@@ -3,6 +3,7 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 import { redactSensitive } from "@orrbit/shared";
 import { app, type BrowserWindow, type IpcMain, screen, session } from "electron";
 import { RECOVERY_CHANNELS } from "../ipc-channels.js";
+import { recordCrash } from "./desktop-health.js";
 import { recoveryForLaunch, rendererRecoveryAction } from "./recovery-policy.js";
 import { trustedIpcHandler } from "./trusted-renderer.js";
 
@@ -20,6 +21,8 @@ interface RecoveryState {
   exitReason: ExitReason;
   startupFailures: number;
   lastStartedAt: string;
+  /** Version of the last run, which may be gone after an update or rollback. */
+  lastStartedVersion: string | null;
   lastHealthyAt: string | null;
   lastKnownGoodVersion: string | null;
   safeMode: boolean;
@@ -59,6 +62,7 @@ function defaults(): RecoveryState {
     exitReason: "quit",
     startupFailures: 0,
     lastStartedAt: new Date().toISOString(),
+    lastStartedVersion: null,
     lastHealthyAt: null,
     lastKnownGoodVersion: null,
     safeMode: false,
@@ -89,6 +93,10 @@ function sanitize(value: unknown): RecoveryState {
       : 0,
     lastStartedAt:
       typeof candidate.lastStartedAt === "string" ? candidate.lastStartedAt : base.lastStartedAt,
+    lastStartedVersion:
+      typeof candidate.lastStartedVersion === "string"
+        ? candidate.lastStartedVersion.slice(0, 32)
+        : null,
     lastHealthyAt: typeof candidate.lastHealthyAt === "string" ? candidate.lastHealthyAt : null,
     lastKnownGoodVersion:
       typeof candidate.lastKnownGoodVersion === "string" ? candidate.lastKnownGoodVersion : null,
@@ -142,7 +150,18 @@ function persist(): void {
   renameSync(temporary, path);
 }
 
+/** Recovery events that are also crash reports (kept locally, sent only with consent). */
+const CRASH_KIND_OF: Record<string, Parameters<typeof recordCrash>[0]> = {
+  "main-fatal": "main-fatal",
+  "unhandled-rejection": "unhandled-rejection",
+  "renderer-gone": "renderer-gone",
+  "gpu-process-gone": "gpu-gone",
+  "window-unresponsive": "window-unresponsive",
+};
+
 function event(kind: string, detail: unknown = null): void {
+  const crashKind = CRASH_KIND_OF[kind];
+  if (crashKind) recordCrash(crashKind, detail, { safeMode: state.safeMode });
   state.events = [
     { at: new Date().toISOString(), kind, detail: redactSensitive(detail) },
     ...state.events,
@@ -170,6 +189,12 @@ export function prepareAppRecovery(): RecoveryStatus {
   ) {
     state.startupFailures = 0;
   }
+  // The last run never reached a working window and did not close normally.
+  const neverBecameHealthy =
+    !state.cleanExit &&
+    state.exitReason === "running" &&
+    (!state.lastHealthyAt || Date.parse(state.lastHealthyAt) < Date.parse(state.lastStartedAt));
+  const failedVersion = state.lastStartedVersion ?? app.getVersion();
   const launch = recoveryForLaunch({
     previousCleanExit: state.cleanExit,
     startupFailures: state.startupFailures,
@@ -183,8 +208,16 @@ export function prepareAppRecovery(): RecoveryStatus {
   state.cleanExit = false;
   state.exitReason = "running";
   state.lastStartedAt = new Date().toISOString();
+  state.lastStartedVersion = app.getVersion();
   state.rendererRecoveries = 0;
   persist();
+  if (neverBecameHealthy) {
+    recordCrash(
+      "startup-failure",
+      { message: `Orrbit ${failedVersion} closed before its window was ready` },
+      { safeMode: state.safeMode, appVersion: failedVersion },
+    );
+  }
   if (!fatalMonitorInstalled) {
     fatalMonitorInstalled = true;
     process.on("uncaughtExceptionMonitor", (error) => {

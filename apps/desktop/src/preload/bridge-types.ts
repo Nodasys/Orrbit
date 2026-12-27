@@ -85,6 +85,36 @@ export interface NowPlayingState {
   sessions: MediaSessionSnapshot[];
 }
 
+export type CrashReportConsent = "ask" | "always" | "never";
+
+/** A crash report as kept on this computer, exactly as it would be sent. */
+export interface PendingCrashReport {
+  id: string;
+  appVersion: string;
+  channel: string;
+  platform: string;
+  arch: string;
+  osVersion?: string;
+  electronVersion?: string;
+  kind: string;
+  process: string;
+  message: string;
+  stack?: string;
+  occurredAt: string;
+  uptimeSeconds?: number;
+  safeMode: boolean;
+  installationId: string;
+}
+
+export interface DesktopHealthStatus {
+  consent: CrashReportConsent;
+  /** Host that receives the reports, or null when this build has none. */
+  destination: string | null;
+  pending: PendingCrashReport[];
+  sentCount: number;
+  lastSentAt: string | null;
+}
+
 export interface MachineSettings {
   appearance: AppearanceMode;
   language: AppLanguage;
@@ -384,6 +414,8 @@ export interface DesktopUpdateStatus {
   rollbackAvailable: boolean;
   awaitingStartupHealth: boolean;
   lifecycle: DesktopUpdateLifecycle;
+  /** A newer version is not offered here yet (staged rollout) or any more (halted). */
+  rolloutHold?: { version: string; reason: "staged" | "halted"; percent: number | null } | null;
 }
 
 export type DesktopUpdateEvent =

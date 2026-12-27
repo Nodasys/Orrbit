@@ -3031,3 +3031,57 @@ model LinkedAccount {
   @@unique([userId, provider])
   @@unique([provider, externalId])
 }
+
+/// Crash report a desktop app sent with the person's consent. Keyed by a hashed random
+/// installation id: no account, no IP address, no message content.
+model DesktopCrashReport {
+  id               String   @id @db.Uuid
+  installationHash String   @db.VarChar(64)
+  appVersion       String   @db.VarChar(32)
+  channel          String   @db.VarChar(16)
+  platform         String   @db.VarChar(16)
+  arch             String   @db.VarChar(16)
+  osVersion        String?  @db.VarChar(64)
+  electronVersion  String?  @db.VarChar(32)
+  kind             String   @db.VarChar(32)
+  process          String   @db.VarChar(16)
+  signature        String   @db.VarChar(64)
+  message          String   @db.VarChar(500)
+  stack            String?
+  uptimeSeconds    Int?
+  safeMode         Boolean  @default(false)
+  occurredAt       DateTime
+  receivedAt       DateTime @default(now())
+
+  @@index([appVersion, channel, receivedAt])
+  @@index([signature, receivedAt])
+  @@index([receivedAt])
+}
+
+/// One row per installation and version that reached a working window: the base of crash rates.
+model DesktopVersionStart {
+  installationHash String   @db.VarChar(64)
+  appVersion       String   @db.VarChar(32)
+  channel          String   @db.VarChar(16)
+  platform         String   @db.VarChar(16)
+  arch             String   @db.VarChar(16)
+  firstSeenAt      DateTime @default(now())
+  lastSeenAt       DateTime @default(now())
+
+  @@id([installationHash, appVersion, channel])
+  @@index([appVersion, channel])
+  @@index([lastSeenAt])
+}
+
+/// A desktop version whose rollout is stopped on a channel, by an administrator or by the
+/// crash-rate check.
+model DesktopRolloutHalt {
+  channel    String   @db.VarChar(16)
+  version    String   @db.VarChar(32)
+  reason     String   @db.VarChar(16)
+  detail     String?  @db.VarChar(300)
+  haltedById String?  @db.Uuid
+  haltedAt   DateTime @default(now())
+
+  @@id([channel, version])
+}

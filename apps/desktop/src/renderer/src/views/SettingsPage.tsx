@@ -45,10 +45,12 @@ const SECTION_ICONS: Record<string, IconName> = {
   "data.storage": "database",
   "data.backups": "archive",
   "data.activity": "history",
+  "data.crashReports": "activity",
   "data.export": "download",
   "management.members": "team",
   "management.updates": "refresh",
   "management.feedback": "inbox",
+  "management.desktopHealth": "gauge",
   "management.diagnostics": "activity",
   "management.about": "info",
   "help.center": "help",
@@ -82,6 +84,7 @@ export function SettingsPage() {
   const [operatorAllowed, setOperatorAllowed] = useState(false);
   const [instanceAdminAllowed, setInstanceAdminAllowed] = useState(false);
   const [feedbackInboxAllowed, setFeedbackInboxAllowed] = useState(false);
+  const [desktopHealthAllowed, setDesktopHealthAllowed] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [eraseLocalData, setEraseLocalData] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -96,9 +99,18 @@ export function SettingsPage() {
       if (item.id === "data.backups") return operatorAllowed;
       if (item.id === "management.members") return instanceAdminAllowed;
       if (item.id === "management.feedback") return feedbackInboxAllowed;
+      if (item.id === "management.desktopHealth") return desktopHealthAllowed;
       return true;
     });
-  }, [query, t, updatesAllowed, operatorAllowed, instanceAdminAllowed, feedbackInboxAllowed]);
+  }, [
+    query,
+    t,
+    updatesAllowed,
+    operatorAllowed,
+    instanceAdminAllowed,
+    feedbackInboxAllowed,
+    desktopHealthAllowed,
+  ]);
   const activeItem = findSettingsNavItem(resolvedSection);
   const labelOf = (item: SettingsNavItem) =>
     t(item.labelKey, { defaultValue: item.id.split(".").pop() ?? item.id });
@@ -127,6 +139,10 @@ export function SettingsPage() {
       .getFeedbackAccess()
       .then(({ canTriage }) => setFeedbackInboxAllowed(canTriage))
       .catch(() => setFeedbackInboxAllowed(false));
+    void api
+      .getDesktopHealthAccess()
+      .then(({ canView }) => setDesktopHealthAllowed(canView))
+      .catch(() => setDesktopHealthAllowed(false));
   }, []);
 
   useEffect(() => {

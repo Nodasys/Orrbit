@@ -9,6 +9,8 @@ export interface DesktopReleaseConfig {
   trustedOrigins?: string[];
   allowDevelopmentChannel?: boolean;
   allowUnsignedAuthenticodeChannels?: DesktopUpdateChannel[];
+  /** Where crash reports, version starts and rollout status go (the publisher's API). */
+  healthUrl?: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -29,6 +31,7 @@ export function parseDesktopReleaseConfig(value: unknown): DesktopReleaseConfig 
   if (!isRecord(value)) return null;
   if (value.feedUrl !== undefined && !validUrl(value.feedUrl)) return null;
   if (value.publicKeyPem !== undefined && typeof value.publicKeyPem !== "string") return null;
+  if (value.healthUrl !== undefined && !validUrl(value.healthUrl)) return null;
   if (
     value.allowDevelopmentChannel !== undefined &&
     typeof value.allowDevelopmentChannel !== "boolean"
@@ -83,7 +86,39 @@ export function parseDesktopReleaseConfig(value: unknown): DesktopReleaseConfig 
     trustedOrigins,
     allowDevelopmentChannel: value.allowDevelopmentChannel as boolean | undefined,
     allowUnsignedAuthenticodeChannels,
+    healthUrl: value.healthUrl as string | undefined,
   };
+}
+
+/**
+ * Crash reports and rollout status go to the publisher that serves the updates: the
+ * configured health URL, or the API next to the update feed.
+ */
+export function desktopHealthBaseUrl(
+  config: DesktopReleaseConfig | null,
+  packaged: boolean,
+  override?: string,
+): string | null {
+  const candidates = [
+    override?.trim(),
+    config?.healthUrl,
+    config?.feeds?.stable ? new URL("/api/desktop-health", config.feeds.stable).toString() : null,
+    config?.feedUrl ? new URL("/api/desktop-health", config.feedUrl).toString() : null,
+  ];
+  for (const raw of candidates) {
+    if (!raw) continue;
+    try {
+      const url = new URL(raw);
+      if (url.username || url.password) continue;
+      if (packaged ? url.protocol !== "https:" : !["http:", "https:"].includes(url.protocol)) {
+        continue;
+      }
+      return url.toString().replace(/\/+$/, "");
+    } catch {
+      // Keep the default.
+    }
+  }
+  return null;
 }
 
 export function desktopUpdateTrustPolicy(
