@@ -48,6 +48,20 @@ kept, and signs out).
   `frame-ancestors 'none'`, and a Permissions-Policy that allows the microphone and
   camera for calls (the rest of the site keeps them off).
 
+## Installing it as an app
+
+The build writes `manifest.json`, its icons (`icons/256.png`, `icons/512.png`) and
+a service worker (`sw.js`, from `src/renderer/web-sw.js`), so browsers offer to
+install Orrbit in a window of its own. The service worker only handles the app's
+own files: hashed `/app/assets/*` from its cache once fetched, pages from the
+network first (the last one answers when offline). API calls, sockets, uploads and
+media never go through it. Each build names its cache, so a deploy clears the
+previous one. It is not registered on the dev server.
+
+The web build is always a production build: the repository's `.env` sets
+`NODE_ENV=development` for the API, which would otherwise make Vite bundle React's
+development build.
+
 ## Local development
 
 ```sh
@@ -64,5 +78,5 @@ Both forward `/api`, `/socket.io` and `/health` to `ORRBIT_WEB_API`
 ## Not in the web client (yet)
 
 Updates, tray, start with Windows, global shortcut, media controls ("listening to"),
-the local search core, crash reports, and offline storage across visits (drafts and
-the outbox last for the visit).
+the local core (search and conversations kept for offline reading), crash reports,
+and offline storage across visits (drafts and the outbox last for the visit).

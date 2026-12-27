@@ -324,6 +324,50 @@ test("sign in from a browser and send a message", { skip, timeout: 180_000 }, as
   assert.equal(refresh.path, "/api/auth");
 });
 
+test("the web client is installable and keeps only its own files", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const page = browser ? (await browser.windows())[0]! : await open();
+  const manifest = await page.evaluate(async () => {
+    const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+    return link ? ((await (await fetch(link.href)).json()) as Record<string, unknown>) : null;
+  });
+  assert.ok(manifest, "the page links a manifest");
+  assert.equal(manifest.start_url, "/app/");
+  assert.equal(manifest.display, "standalone");
+  const icons = manifest.icons as Array<{ src: string; sizes: string }>;
+  assert.ok(icons.some((icon) => icon.sizes === "512x512"));
+  for (const icon of icons) {
+    const ok = await page.evaluate(async (src) => (await fetch(src)).ok, icon.src);
+    assert.ok(ok, `${icon.src} is served`);
+  }
+
+  // The service worker takes the page over after a reload; the app still works through it.
+  await page.reload();
+  await waitFor(
+    () => page.evaluate(() => (navigator.serviceWorker.controller ? true : null)),
+    "the service worker",
+  );
+  await openGeneral(page);
+  const kept = await page.evaluate(async () => {
+    const urls: string[] = [];
+    for (const name of await caches.keys()) {
+      for (const request of await (await caches.open(name)).keys()) urls.push(request.url);
+    }
+    return urls.map((url) => new URL(url).pathname);
+  });
+  assert.ok(
+    kept.some((path) => path.startsWith("/app/assets/")),
+    "assets are kept",
+  );
+  assert.deepEqual(
+    kept.filter((path) => !path.startsWith("/app/")),
+    [],
+    "nothing outside the app (API, media) is kept",
+  );
+});
+
 test("a reload keeps the session, and signing out ends it", {
   skip,
   timeout: 120_000,
