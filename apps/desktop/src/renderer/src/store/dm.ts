@@ -26,7 +26,7 @@ import {
 } from "../lib/local-cache.js";
 import { offlineAccountId } from "../lib/offline-account.js";
 import { type OutboxEvent, outbox } from "../lib/outbox.js";
-import { reconcileWithLatestPage } from "../lib/reconcile-page.js";
+import { forgetDropped, reconcileWithLatestPage } from "../lib/reconcile-page.js";
 import { socketManager } from "../lib/socket.js";
 import { getUserFacingErrorMessage } from "../lib/user-facing-error.js";
 import { useAuthStore } from "./auth.js";
@@ -881,18 +881,15 @@ export const useDmStore = create<DmState>((set, get) => ({
         }
 
         // Messages deleted or hidden while the app was closed go (the kept copy still had them).
-        const existing = reconcileWithLatestPage(
-          state.messagesByConversation[conversationId] ?? [],
-          page.messages,
-          page.hasMore,
-          {
-            pending: (item) =>
-              item.id.startsWith("temp-") ||
-              item.deliveryState === "pending" ||
-              item.deliveryState === "failed",
-            outsidePage: (item) => Boolean(item.parentId),
-          },
-        );
+        const shown = state.messagesByConversation[conversationId] ?? [];
+        const existing = reconcileWithLatestPage(shown, page.messages, page.hasMore, {
+          pending: (item) =>
+            item.id.startsWith("temp-") ||
+            item.deliveryState === "pending" ||
+            item.deliveryState === "failed",
+          outsidePage: (item) => Boolean(item.parentId),
+        });
+        forgetDropped(shown, existing);
         const mergedMessages = mergeDmMessages(existing, page.messages.map(normalizeDmMessage));
 
         const localDraft = state.draftsByConversation[conversationId];

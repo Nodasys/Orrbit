@@ -65,3 +65,15 @@ test("nothing to drop returns the same list", () => {
   const shown = [item("a", 1)];
   assert.equal(reconcileWithLatestPage(shown, [item("a", 1)], true, options), shown);
 });
+
+test("dropped messages leave the search index", async () => {
+  const removed: string[][] = [];
+  (globalThis as { window?: unknown }).window = {
+    orrbit: { localCore: { remove: async (ids: string[]) => removed.push(ids) } },
+  };
+  const { forgetDropped } = await import("./reconcile-page.js");
+  const before = [item("a", 1), item("gone", 2)];
+  forgetDropped(before, before);
+  forgetDropped(before, [item("a", 1)]);
+  assert.deepEqual(removed, [["gone"]]);
+});

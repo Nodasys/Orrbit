@@ -12,6 +12,16 @@ export interface PageItem {
   createdAt: string;
 }
 
+/** Dropped by a reconciliation: they leave this computer's search index too. */
+export function forgetDropped(before: PageItem[], after: PageItem[]): void {
+  if (before === after) return;
+  const kept = new Set(after.map((item) => item.id));
+  const dropped = before.filter((item) => !kept.has(item.id)).map((item) => item.id);
+  if (dropped.length > 0) {
+    void window.orrbit?.localCore?.remove(dropped).catch(() => undefined);
+  }
+}
+
 export function reconcileWithLatestPage<T extends PageItem>(
   shown: T[],
   page: PageItem[],
