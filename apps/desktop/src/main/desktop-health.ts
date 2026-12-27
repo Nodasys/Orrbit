@@ -185,6 +185,8 @@ export function recordCrash(
   try {
     const current = load();
     if (current.consent === "never") return;
+    // Crashpad also leaves a minidump for this crash: it is this report, not another one.
+    if (kind === "renderer-gone" || kind === "gpu-gone") absorbDumpsSoon();
     const { message, stack } = describe(detail);
     const report: QueuedReport = {
       id: randomUUID(),
@@ -293,25 +295,55 @@ export async function reportHealthyStart(): Promise<void> {
   }
 }
 
+function dumpRoot(): string | null {
+  try {
+    const root = join(app.getPath("crashDumps"), "reports");
+    return existsSync(root) ? root : null;
+  } catch {
+    return null;
+  }
+}
+
+function dumpNames(root: string): string[] {
+  try {
+    return readdirSync(root).filter((name) => name.endsWith(".dmp"));
+  } catch {
+    return [];
+  }
+}
+
+let absorbTimer: NodeJS.Timeout | null = null;
+
+/** Marks the minidumps on disk now as known, without reporting them. */
+function absorbDumps(): void {
+  if (absorbTimer) clearTimeout(absorbTimer);
+  absorbTimer = null;
+  const root = dumpRoot();
+  if (!root) return;
+  const current = load();
+  const fresh = dumpNames(root).filter((name) => !current.seenDumps.includes(name));
+  if (fresh.length === 0) return;
+  current.seenDumps = [...current.seenDumps, ...fresh].slice(-100);
+  persist();
+}
+
+/** Crashpad writes the dump of a crash the app just saw shortly after: wait for it. */
+function absorbDumpsSoon(): void {
+  if (absorbTimer) clearTimeout(absorbTimer);
+  absorbTimer = setTimeout(absorbDumps, 3_000);
+  absorbTimer.unref?.();
+}
+
 /**
  * Native crashes leave a minidump. Its content (memory) never leaves the computer: only the
- * fact that a crash happened is reported.
+ * fact that a crash happened is reported. Crashes the app saw happen (a renderer or GPU
+ * process gone) are already reported; their dumps are absorbed instead.
  */
 function countNativeCrashes(): void {
   const current = load();
-  let root: string;
-  try {
-    root = join(app.getPath("crashDumps"), "reports");
-  } catch {
-    return;
-  }
-  if (!existsSync(root)) return;
-  let names: string[];
-  try {
-    names = readdirSync(root).filter((name) => name.endsWith(".dmp"));
-  } catch {
-    return;
-  }
+  const root = dumpRoot();
+  if (!root) return;
+  const names = dumpNames(root);
   const fresh = names.filter((name) => !current.seenDumps.includes(name));
   if (fresh.length === 0) return;
   // Dumps that predate this feature are not news.
@@ -429,4 +461,6 @@ export function registerDesktopHealth(
 export function disposeDesktopHealth(): void {
   if (flushTimer) clearInterval(flushTimer);
   flushTimer = null;
+  // Quitting right after a crash the app saw: its dump must not come back as another one.
+  if (absorbTimer) absorbDumps();
 }
