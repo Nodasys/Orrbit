@@ -29,6 +29,7 @@ import {
 import { offlineAccountId } from "../lib/offline-account.js";
 import { useAuthStore } from "../store/auth.js";
 import { useChatStore } from "../store/chat.js";
+import { useConnectionStore } from "../store/connection.js";
 import { useConversationStore } from "../store/conversations.js";
 import { useDmStore } from "../store/dm.js";
 import { useNotificationStore } from "../store/notifications.js";
@@ -52,6 +53,16 @@ export function AppShell() {
   const setConversationWorkspace = useConversationStore((s) => s.setWorkspace);
   const conversationError = useConversationStore((s) => s.error);
   const dmError = useDmStore((s) => s.error);
+  const connected = useConnectionStore((s) => s.phase === "connected");
+  const anyError = chatError ?? conversationError ?? dmError;
+  // While the connection banner says the server is out of reach, "cannot reach the server"
+  // from a store only repeats it.
+  const storeError =
+    anyError &&
+    !connected &&
+    (anyError === t("errors.offline") || anyError === t("errors.reconnecting"))
+      ? null
+      : anyError;
   const activeSelection = useUiStore((s) => s.activeSelection);
   const activeView = useUiStore((s) => s.activeView);
   const selectUiChannel = useUiStore((s) => s.selectChannel);
@@ -221,13 +232,13 @@ export function AppShell() {
           )}
         </div>
       </div>
-      {(chatError || conversationError || dmError) && (
+      {storeError && (
         <div className="pointer-events-none absolute inset-x-0 bottom-20 z-40 flex justify-center px-4">
           <div
             role="status"
             className="max-w-xl rounded-lg border border-danger/30 bg-danger-muted px-3 py-2 text-xs text-danger-fg shadow-theme"
           >
-            {chatError ?? conversationError ?? dmError}
+            {storeError}
           </div>
         </div>
       )}

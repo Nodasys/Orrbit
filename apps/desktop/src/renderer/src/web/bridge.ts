@@ -426,6 +426,7 @@ export function createWebBridge(): OrrbitBridgeApi {
       putOutbox: nothing,
       deleteOutbox: nothing,
       putCache: nothing,
+      clearCache: nothing,
       clearAccount: async () => stagedFiles.clear(),
       stageFile: async (_accountId, file): Promise<OfflineAttachmentPlaceholder> => {
         const id = crypto.randomUUID();

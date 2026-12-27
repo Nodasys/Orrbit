@@ -42,6 +42,8 @@ import type {
   E2eeFoundationStatus,
   GlobalShortcutStatus,
   InstanceConnectionSettings,
+  LocalCacheEntry,
+  LocalCoreAccount,
   LocalCoreStatus,
   LocalIndexMessage,
   LocalSearchQuery,
@@ -134,6 +136,8 @@ const api = {
       ipcRenderer.invoke(OFFLINE_CHANNELS.DELETE_OUTBOX, { accountId, clientMessageId }),
     putCache: (record: OfflineCacheRecord): Promise<void> =>
       ipcRenderer.invoke(OFFLINE_CHANNELS.PUT_CACHE, record),
+    clearCache: (accountId: string): Promise<void> =>
+      ipcRenderer.invoke(OFFLINE_CHANNELS.CLEAR_CACHE, accountId),
     clearAccount: (accountId: string): Promise<void> =>
       ipcRenderer.invoke(OFFLINE_CHANNELS.CLEAR_ACCOUNT, accountId),
     stageFile: (accountId: string, file: File): Promise<OfflineAttachmentPlaceholder> =>
@@ -313,6 +317,19 @@ const api = {
       ipcRenderer.invoke(LOCAL_CORE_CHANNELS.SEARCH, query),
     refresh: (): Promise<LocalCoreStatus> => ipcRenderer.invoke(LOCAL_CORE_CHANNELS.REFRESH),
     clear: (): Promise<LocalCoreStatus> => ipcRenderer.invoke(LOCAL_CORE_CHANNELS.CLEAR),
+    forget: (account: LocalCoreAccount): Promise<LocalCoreStatus> =>
+      ipcRenderer.invoke(LOCAL_CORE_CHANNELS.FORGET, { account }),
+    cacheGet: (
+      account: LocalCoreAccount,
+      key: string,
+    ): Promise<{ payload: string; updatedAt: number } | null> =>
+      ipcRenderer.invoke(LOCAL_CORE_CHANNELS.CACHE_GET, { account, key }),
+    cachePut: (account: LocalCoreAccount, entry: LocalCacheEntry): Promise<boolean> =>
+      ipcRenderer.invoke(LOCAL_CORE_CHANNELS.CACHE_PUT, { account, entry }),
+    cacheDrop: (account: LocalCoreAccount, keys: string[]): Promise<number> =>
+      ipcRenderer.invoke(LOCAL_CORE_CHANNELS.CACHE_DROP, { account, keys }),
+    cacheClear: (account: LocalCoreAccount): Promise<LocalCoreStatus> =>
+      ipcRenderer.invoke(LOCAL_CORE_CHANNELS.CACHE_CLEAR, { account }),
     subscribe: (listener: (status: LocalCoreStatus) => void): (() => void) => {
       const handler = (_event: Electron.IpcRendererEvent, status: LocalCoreStatus) =>
         listener(status);

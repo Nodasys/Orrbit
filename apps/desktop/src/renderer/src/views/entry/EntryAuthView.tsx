@@ -133,14 +133,14 @@ function LoginForm({ instanceName }: { instanceName?: string | null }) {
             onClick={async () => {
               try {
                 await api.cancelAccountDeletion(email, password);
-                setCancellationMessage("Account deletion cancelled. You can sign in again.");
+                setCancellationMessage(t("entry.actions.deletionCancelled"));
                 auth.clearError();
               } catch (error) {
                 setCancellationMessage(getUserFacingErrorMessage(error, "generic"));
               }
             }}
           >
-            Cancel pending account deletion
+            {t("entry.actions.cancelDeletion")}
           </Button>
           {(startup.bootstrap?.registrationPolicy === "open" ||
             startup.bootstrap?.registrationPolicy === "approval_required") && (

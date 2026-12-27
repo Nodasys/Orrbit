@@ -17,6 +17,13 @@ import {
   parseGroupMemberEventPayload,
   userDisplayName,
 } from "../lib/dm-group-helpers.js";
+import {
+  dropCachedRows,
+  keepDmMessage,
+  latestKept,
+  readCachedRows,
+  writeCachedRows,
+} from "../lib/local-cache.js";
 import { offlineAccountId } from "../lib/offline-account.js";
 import { type OutboxEvent, outbox } from "../lib/outbox.js";
 import { socketManager } from "../lib/socket.js";
@@ -251,6 +258,8 @@ function removeConversationFromState(
 ): Pick<DmState, "conversations" | "activeConversationId" | "activeDetail"> {
   const wasActive = state.activeConversationId === conversationId;
   if (wasActive) socketManager.leaveDm(conversationId);
+  // Left or removed: this computer no longer keeps its messages to show.
+  void dropCachedRows([`messages:dm:${conversationId}`]);
   return {
     conversations: state.conversations.filter((item) => item.id !== conversationId),
     activeConversationId: wasActive ? null : state.activeConversationId,
@@ -258,12 +267,8 @@ function removeConversationFromState(
   };
 }
 
-async function cachedDmRows<T>(key: string): Promise<T[] | null> {
-  const accountId = offlineAccountScope();
-  if (!accountId) return null;
-  const state = await window.orrbit.offline.load(accountId).catch(() => null);
-  const rows = state?.cache.find((item) => item.key === key)?.messages;
-  return Array.isArray(rows) ? (rows as T[]) : null;
+function cachedDmRows<T>(key: string): Promise<T[] | null> {
+  return readCachedRows<T>(key);
 }
 
 function normalizeDmMessage(message: DmMessageDTO): DmMessageDTO {
@@ -301,17 +306,8 @@ function toMessage(err: unknown): string {
   return getUserFacingErrorMessage(err, "conversation");
 }
 
-function saveDmRows(key: string, targetId: string, messages: unknown[]): void {
-  const accountId = offlineAccountScope();
-  if (!accountId) return;
-  void window.orrbit.offline.putCache({
-    key,
-    accountId,
-    kind: "dm",
-    targetId,
-    updatedAt: new Date().toISOString(),
-    messages,
-  });
+function saveDmRows(key: string, targetId: string, rows: unknown[]): void {
+  void writeCachedRows(key, "dm", targetId, rows);
 }
 
 export const useDmStore = create<DmState>((set, get) => ({
@@ -765,6 +761,13 @@ export const useDmStore = create<DmState>((set, get) => ({
   async loadConversations(filter) {
     const nextFilter = filter ?? get().filter;
     set({ loadingConversations: true, error: null, filter: nextFilter });
+    if (get().conversations.length === 0) {
+      // Show the list this computer kept at once; the server's answer replaces it.
+      const kept = await cachedDmRows<DmConversationListItemDTO>(`navigation:dm:${nextFilter}`);
+      if (kept?.length && get().conversations.length === 0 && get().filter === nextFilter) {
+        set({ conversations: kept.map(normalizeConversationListItem) });
+      }
+    }
     try {
       if (!get().capabilities) void get().loadCapabilities();
       const page = await api.listDmConversations({ filter: nextFilter });
@@ -807,6 +810,8 @@ export const useDmStore = create<DmState>((set, get) => ({
     useUiStore.getState().selectDm(conversationId);
     socketManager.joinDm(conversationId);
 
+    // The kept page is read alongside the draft: both come from this computer.
+    const keptPage = cachedDmRows<unknown>(`messages:dm:${conversationId}`).catch(() => null);
     const uid = offlineAccountScope();
     if (uid) {
       const local = await window.orrbit.offline.load(uid).catch(() => null);
@@ -837,27 +842,25 @@ export const useDmStore = create<DmState>((set, get) => ({
           },
         }));
       }
-      const cached = local?.cache.find(
-        (item) => item.key === `messages:dm:${conversationId}`,
-      )?.messages;
-      if (cached?.length) {
-        const [detail, ...messages] = cached as [DmConversationDetailDTO, ...DmMessageDTO[]];
-        if (detail?.id === conversationId && messages.length > 0) {
-          set((state) => {
-            if (state.requestGenerations[conversationId] !== nextGen) return state;
-            const existing = state.messagesByConversation[conversationId] ?? [];
-            const merged = mergeDmMessages(existing, messages.map(normalizeDmMessage));
-            const isCurrentlyActive = state.activeConversationId === conversationId;
-            return {
-              activeDetail: isCurrentlyActive ? detail : state.activeDetail,
-              loadingMessages: isCurrentlyActive ? false : state.loadingMessages,
-              messagesByConversation: {
-                ...state.messagesByConversation,
-                [conversationId]: merged,
-              },
-            };
-          });
-        }
+    }
+    const cached = await keptPage;
+    if (cached?.length) {
+      const [detail, ...messages] = cached as [DmConversationDetailDTO, ...DmMessageDTO[]];
+      if (detail?.id === conversationId && messages.length > 0) {
+        set((state) => {
+          if (state.requestGenerations[conversationId] !== nextGen) return state;
+          const existing = state.messagesByConversation[conversationId] ?? [];
+          const merged = mergeDmMessages(existing, messages.map(normalizeDmMessage));
+          const isCurrentlyActive = state.activeConversationId === conversationId;
+          return {
+            activeDetail: isCurrentlyActive ? detail : state.activeDetail,
+            loadingMessages: isCurrentlyActive ? false : state.loadingMessages,
+            messagesByConversation: {
+              ...state.messagesByConversation,
+              [conversationId]: merged,
+            },
+          };
+        });
       }
     }
 
@@ -914,8 +917,9 @@ export const useDmStore = create<DmState>((set, get) => ({
       });
 
       const finalMessages = get().messagesByConversation[conversationId] ?? [];
-      if (finalMessages.length > 0) {
-        saveDmRows(`messages:dm:${conversationId}`, conversationId, [detail, ...finalMessages]);
+      const latest = latestKept(finalMessages, keepDmMessage);
+      if (latest.length > 0) {
+        saveDmRows(`messages:dm:${conversationId}`, conversationId, [detail, ...latest]);
       }
 
       if (get().activeConversationId === conversationId) {

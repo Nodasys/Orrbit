@@ -12,8 +12,9 @@ export function nativeHelperPath(): string | null {
   const { app } = electron;
   const candidates = app.isPackaged
     ? [join(process.resourcesPath, "bin", "orrbit-helper.exe")]
-    : [
-        join(app.getAppPath(), "resources", "bin", "orrbit-helper.exe"),
+    : // Unpackaged: the fresh cargo build first. Packaging copies it to resources/bin, and
+      // that copy would otherwise hide every later build.
+      [
         join(
           app.getAppPath(),
           "..",
@@ -24,6 +25,7 @@ export function nativeHelperPath(): string | null {
           "release",
           "orrbit-helper.exe",
         ),
+        join(app.getAppPath(), "resources", "bin", "orrbit-helper.exe"),
       ];
   return candidates.find((candidate) => existsSync(candidate)) ?? null;
 }

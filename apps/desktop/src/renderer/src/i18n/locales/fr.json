@@ -3120,7 +3120,9 @@
       "backToSignIn": "Retour à la connexion",
       "notNow": "Pas maintenant",
       "finish": "Terminer",
-      "skip": "Ignorer"
+      "skip": "Ignorer",
+      "cancelDeletion": "Annuler la suppression du compte",
+      "deletionCancelled": "La suppression du compte est annulée. Vous pouvez vous reconnecter."
     },
     "login": {
       "title": "Bon retour",
@@ -3532,7 +3534,7 @@
     "title": "Recherche locale",
     "description": "Orrbit garde sur cet ordinateur une copie chiffrée des messages que vous avez vus, pour une recherche instantanée, même hors ligne.",
     "enable": "Recherche sur cet ordinateur",
-    "enableHint": "La désactiver supprime aussitôt la copie locale.",
+    "enableHint": "La désactiver supprime aussitôt la copie de recherche. Les conversations gardées pour la lecture hors ligne restent.",
     "indexed": "Indexé",
     "indexedHint": "Dans {{conversations}} salons et conversations",
     "messages_one": "{{formatted}} message",
@@ -3551,6 +3553,15 @@
       "private": "Elle ne quitte jamais cet ordinateur. Les messages éphémères ne sont jamais indexés, et les messages supprimés en sont retirés."
     },
     "unavailableTitle": "La recherche locale n'est pas disponible",
-    "unavailableReason": "Cette version d'Orrbit a été installée sans son module natif."
+    "unavailableReason": "Cette version d'Orrbit a été installée sans son module natif.",
+    "kept": {
+      "title": "Conversations gardées pour la lecture hors ligne",
+      "description": "Les derniers messages de chaque conversation ouverte restent sur cet ordinateur, chiffrés, pour s'afficher aussitôt au démarrage d'Orrbit, même sans connexion.",
+      "pages": "Gardé",
+      "pagesHint": "Conversations et listes, taille sur le disque. 48 Mo au plus : les moins récemment ouvertes laissent la place.",
+      "clear": "Effacer les conversations gardées",
+      "clearHint": "Elles seront de nouveau gardées quand vous les rouvrirez.",
+      "cleared": "Conversations gardées effacées"
+    }
   }
 }

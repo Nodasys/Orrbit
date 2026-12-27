@@ -118,10 +118,13 @@ Targeted repair clears Chromium cache, service-worker cache, Cache Storage,
 shader cache, GPUCache, and DawnCache. It does not touch the credential vault,
 drafts, outbox, or user attachments.
 
-Orrbit desktop currently has no embedded SQL database or local search index.
-Its durable local records are the versioned encrypted offline-state file and
-the separate non-cryptographic E2EE foundation file, plus small versioned JSON
-state stores. The future local E2EE-search contract is main-process-only,
+Orrbit desktop's durable local records are the versioned encrypted
+offline-state file (drafts, outbox, staged files), the local core's two
+encrypted SQLite files (search index and kept conversations, see
+[LOCAL_CORE.md](LOCAL_CORE.md)), the separate non-cryptographic E2EE foundation
+file, and small versioned JSON state stores. The local core's files are caches:
+one that cannot be read with its key is set aside and started again, and the
+server still has everything in it. The future local E2EE-search contract is main-process-only,
 partitioned per account/device, and requires drop-and-rebuild on an unknown
 schema version; no index engine exists. Consequently there is no SQL repair or
 production index-rebuild action to claim. The update manifest carries a local data
@@ -194,8 +197,9 @@ Crash and storage recovery:
 - corrupted Chromium/media cache, invalid offline-state record, permissions
   failure, and full disk;
 - draft/outbox restoration and acknowledged-message reconciliation;
-- local search-index corruption/rebuild is not applicable because no local
-  search index exists;
+- an unreadable local core file (index or kept conversations) is set aside as
+  `*.unreadable` and a fresh one starts; search and offline reading fill up
+  again as conversations are opened;
 - diagnostic copy contains no message text, identity labels, full user paths,
   deep-link secrets, cookies, or credentials.
 

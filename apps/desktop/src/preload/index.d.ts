@@ -26,6 +26,8 @@ import type {
   E2eeFoundationStatus,
   GlobalShortcutStatus,
   InstanceConnectionSettings,
+  LocalCacheEntry,
+  LocalCoreAccount,
   LocalCoreStatus,
   LocalIndexMessage,
   LocalSearchQuery,
@@ -116,6 +118,8 @@ export interface OrrbitBridgeApi {
     putOutbox: (record: OfflineOutboxRecord) => Promise<void>;
     deleteOutbox: (accountId: string, clientMessageId: string) => Promise<void>;
     putCache: (record: OfflineCacheRecord) => Promise<void>;
+    /** Older builds do not have it. */
+    clearCache?: (accountId: string) => Promise<void>;
     clearAccount: (accountId: string) => Promise<void>;
     stageFile: (accountId: string, file: File) => Promise<OfflineAttachmentPlaceholder>;
     readFile: (
@@ -223,7 +227,21 @@ export interface OrrbitBridgeApi {
     remove: (ids: string[]) => Promise<number>;
     search: (query: LocalSearchQuery) => Promise<LocalSearchResult>;
     refresh: () => Promise<LocalCoreStatus>;
+    /** Clears the search index; the cache stays. */
     clear: () => Promise<LocalCoreStatus>;
+    /** Clears everything this computer keeps for the account: index and cache. */
+    forget?: (account: LocalCoreAccount) => Promise<LocalCoreStatus>;
+    /**
+     * Older builds do not have the cache. Rejects when the core is not running or
+     * has another account open.
+     */
+    cacheGet?: (
+      account: LocalCoreAccount,
+      key: string,
+    ) => Promise<{ payload: string; updatedAt: number } | null>;
+    cachePut?: (account: LocalCoreAccount, entry: LocalCacheEntry) => Promise<boolean>;
+    cacheDrop?: (account: LocalCoreAccount, keys: string[]) => Promise<number>;
+    cacheClear?: (account: LocalCoreAccount) => Promise<LocalCoreStatus>;
     subscribe: (listener: (status: LocalCoreStatus) => void) => () => void;
   };
   /** Older builds do not have it. */

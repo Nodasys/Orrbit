@@ -15,7 +15,12 @@ import {
 } from "@orrbit/shared";
 import { create } from "zustand";
 import { ApiError, api } from "../lib/api.js";
-import { offlineAccountId } from "../lib/offline-account.js";
+import {
+  keepChannelMessage,
+  latestKept,
+  readCachedRows,
+  writeCachedRows,
+} from "../lib/local-cache.js";
 import { type OutboxEvent, outbox } from "../lib/outbox.js";
 import { socketManager } from "../lib/socket.js";
 import { getUserFacingErrorMessage } from "../lib/user-facing-error.js";
@@ -58,6 +63,8 @@ interface ChatState {
 
   attachRealtime: () => () => void;
   loadWorkspaces: () => Promise<void>;
+  /** Shows the workspaces (and the first one's channels) this computer kept. */
+  showCachedWorkspaces: () => Promise<boolean>;
   selectWorkspace: (workspaceId: string) => Promise<void>;
   selectChannel: (channelId: string) => Promise<void>;
   loadWorkspaceMembers: (workspaceId: string) => Promise<void>;
@@ -222,34 +229,21 @@ function patchMessageFlag(
   return next;
 }
 
-async function cachedRows<T>(key: string): Promise<T[] | null> {
-  const userId = useAuthStore.getState().user?.id;
-  if (!userId) return null;
-  const accountId = offlineAccountId(userId);
-  const state = await window.orrbit.offline.load(accountId).catch(() => null);
-  const rows = state?.cache.find((item) => item.key === key)?.messages;
-  return Array.isArray(rows) ? (rows as T[]) : null;
+/** The workspace being selected, before `activeWorkspaceId` says so. */
+let selectingWorkspaceId: string | null = null;
+
+function cachedRows<T>(key: string): Promise<T[] | null> {
+  return readCachedRows<T>(key);
 }
 
 function saveCachedRows(
   key: string,
   kind: "channel" | "dm",
   targetId: string,
-  messages: unknown[],
+  rows: unknown[],
   workspaceId?: string | null,
 ): void {
-  const userId = useAuthStore.getState().user?.id;
-  if (!userId) return;
-  const accountId = offlineAccountId(userId);
-  void window.orrbit.offline.putCache({
-    key,
-    accountId,
-    kind,
-    targetId,
-    workspaceId,
-    updatedAt: new Date().toISOString(),
-    messages,
-  });
+  void writeCachedRows(key, kind, targetId, rows, workspaceId);
 }
 
 export const useChatStore = create<ChatState>((set, get) => ({
@@ -532,12 +526,14 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   async loadWorkspaces() {
     set({ loadingWorkspaces: true, error: null });
+    // Starting up: show what this computer kept at once, then catch up with the server.
+    const shownFromCache = get().workspaces.length === 0 && (await get().showCachedWorkspaces());
     try {
       const workspaces = await api.listWorkspaces();
       set({ workspaces, loadingWorkspaces: false });
       const accountId = useAuthStore.getState().user?.id;
       if (accountId) saveCachedRows("navigation:workspaces", "channel", accountId, workspaces);
-      const current = get().activeWorkspaceId;
+      const current = get().activeWorkspaceId ?? selectingWorkspaceId;
       const target =
         current && workspaces.some((workspace) => workspace.id === current)
           ? current
@@ -557,6 +553,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
         void import("./ui.js").then(({ useUiStore }) => useUiStore.getState().selectHome());
       }
     } catch (err) {
+      if (shownFromCache && get().activeWorkspaceId) {
+        set({ loadingWorkspaces: false });
+        return;
+      }
       const workspaces = (await cachedRows<WorkspaceDTO>("navigation:workspaces")) ?? [];
       set({
         workspaces,
@@ -568,7 +568,22 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
   },
 
+  async showCachedWorkspaces() {
+    const workspaces = (await cachedRows<WorkspaceDTO>("navigation:workspaces")) ?? [];
+    if (workspaces.length === 0 || get().workspaces.length > 0) return false;
+    set({ workspaces });
+    const remembered = get().activeWorkspaceId;
+    const target =
+      remembered && workspaces.some((workspace) => workspace.id === remembered)
+        ? remembered
+        : workspaces[0]!.id;
+    // Shows the kept channels and messages at once, and asks the server for fresh ones.
+    if (target !== remembered) void get().selectWorkspace(target);
+    return true;
+  },
+
   async selectWorkspace(workspaceId) {
+    selectingWorkspaceId = workspaceId;
     const previousChannelId = get().activeChannelId;
     if (previousChannelId) {
       socketManager.leaveChannel(previousChannelId);
@@ -576,6 +591,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
     useVoiceStore.getState().clearPresence();
     const cachedChannels =
       (await cachedRows<ChannelDTO>(`navigation:channels:${workspaceId}`).catch(() => null)) ?? [];
+    if (selectingWorkspaceId !== workspaceId) return;
+    selectingWorkspaceId = null;
     set({
       activeWorkspaceId: workspaceId,
       loadingChannels: cachedChannels.length === 0,
@@ -588,6 +605,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
     socketManager.joinWorkspace(workspaceId);
     try {
       const channels = await api.listChannels(workspaceId);
+      // Another workspace was chosen meanwhile: its channels are on their way.
+      if (get().activeWorkspaceId !== workspaceId) return;
       set({ channels, loadingChannels: false });
       saveCachedRows(
         `navigation:channels:${workspaceId}`,
@@ -601,7 +620,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
       const first = channels[0];
       if (first) await get().selectChannel(first.id);
     } catch (err) {
+      if (get().activeWorkspaceId !== workspaceId) return;
       const channels = (await cachedRows<ChannelDTO>(`navigation:channels:${workspaceId}`)) ?? [];
+      void get().loadWorkspaceMembers(workspaceId);
       set({
         channels,
         loadingChannels: false,
@@ -684,13 +705,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
         };
       });
 
-      const finalMessages = get().messagesByChannel[channelId] ?? [];
-      if (finalMessages.length > 0) {
+      const latest = latestKept(get().messagesByChannel[channelId] ?? [], keepChannelMessage);
+      if (latest.length > 0) {
         saveCachedRows(
           `messages:channel:${channelId}`,
           "channel",
           channelId,
-          finalMessages,
+          latest,
           get().activeWorkspaceId,
         );
       }
@@ -716,6 +737,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       const presence = Object.fromEntries(
         page.members.map((member) => [member.user.id, member.presenceStatus ?? "offline"]),
       ) as Record<string, DisplayPresenceStatus>;
+      if (get().activeWorkspaceId !== workspaceId) return;
       set((state) => ({
         workspaceMembers: page.members,
         myWorkspaceMember,
@@ -723,6 +745,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
         membersError: null,
         presence: { ...state.presence, ...presence },
       }));
+      saveCachedRows(
+        `navigation:members:${workspaceId}`,
+        "channel",
+        workspaceId,
+        page.members,
+        workspaceId,
+      );
       void import("./presence.js").then(({ usePresenceStore }) => {
         const store = usePresenceStore.getState();
         for (const member of page.members) {
@@ -736,6 +765,26 @@ export const useChatStore = create<ChatState>((set, get) => ({
         }
       });
     } catch (err) {
+      // Offline: the members this computer kept, their presence unknown until the server answers.
+      const kept = await cachedRows<WorkspaceMemberDTO>(`navigation:members:${workspaceId}`).catch(
+        () => null,
+      );
+      if (get().activeWorkspaceId !== workspaceId) return;
+      if (kept?.length) {
+        const userId = useAuthStore.getState().user?.id;
+        const members = kept.map((member) => ({
+          ...member,
+          presenceStatus: "offline" as const,
+          isConnected: false,
+        }));
+        set({
+          workspaceMembers: members,
+          myWorkspaceMember: members.find((member) => member.user.id === userId) ?? null,
+          loadingMembers: false,
+          membersError: null,
+        });
+        return;
+      }
       set({ loadingMembers: false, membersError: toMessage(err) });
     }
   },

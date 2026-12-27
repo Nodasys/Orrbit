@@ -2,8 +2,9 @@
  * End-to-end test of the desktop app against a real local API and a disposable database.
  *
  * It drives the built Electron app like a person would: connect to an instance, sign in, send
- * a message, restart with the session kept, survive a renderer crash and report it, and see a
- * signed update offered then held back by a rollout halt.
+ * a message, restart with the session kept, survive a renderer crash and report it, see a
+ * signed update offered then held back by a rollout halt, and read the conversation again
+ * with the server down.
  *
  * Run with `npm run test:e2e:desktop`. It needs DATABASE_URL pointing at a database whose name
  * contains "test" (migrated) and Redis. It builds the app with its default instance set to the
@@ -14,7 +15,7 @@ import assert from "node:assert/strict";
 import { type ChildProcess, spawn } from "node:child_process";
 import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { createRequire } from "node:module";
 import { type AddressInfo, createServer as createNetServer } from "node:net";
@@ -31,6 +32,9 @@ declare global {
       updates: {
         check(): Promise<DesktopUpdateStatus>;
         getStatus(): Promise<DesktopUpdateStatus>;
+      };
+      crashReports: {
+        get(): Promise<{ pending: Array<{ kind: string }> }>;
       };
     };
   }
@@ -62,6 +66,8 @@ let feed: Server | null = null;
 let feedUrl = "";
 let userData = "";
 let electronApp: ElectronApplication | null = null;
+/** The message the first test sends: read again offline by the last one. */
+let sentText = "";
 const keys = generateKeyPairSync("rsa", { modulusLength: 2048 });
 
 async function freePort(): Promise<number> {
@@ -341,6 +347,7 @@ test("connect, sign in and send a message", { skip, timeout: 180_000 }, async ()
 
   await openGeneral(page);
   const text = `Hello from the end-to-end test ${randomUUID()}`;
+  sentText = text;
   await composer(page).fill(text);
   await composer(page).press("Enter");
   await page.getByText(text).waitFor({ timeout: 20_000 });
@@ -430,6 +437,11 @@ test("a signed update is offered, and held back once halted", {
   await quit();
   const page = await launch();
   const check = () => page.evaluate(() => window.orrbit.updates.check());
+  // The renderer crash was reported once: its minidump does not come back as another crash.
+  const pendingKinds = await page.evaluate(() =>
+    window.orrbit.crashReports.get().then((status) => status.pending.map((report) => report.kind)),
+  );
+  assert.deepEqual(pendingKinds, []);
 
   const offered = await check();
   assert.equal(offered.latestVersion, updateVersion);
@@ -458,4 +470,37 @@ test("a signed update is offered, and held back once halted", {
     JSON.stringify({ channel: offered.channel, hold: held.rolloutHold ?? null, rollout }),
   );
   assert.equal(held.rolloutHold?.reason, "halted");
+});
+
+test("with the server down, a restart shows the conversation this computer kept", {
+  skip,
+  timeout: 180_000,
+}, async () => {
+  assert.ok(sentText, "the first test sent a message");
+  // Quitting lets the local core save its files.
+  await quit();
+  const dir = join(userData, "local-core");
+  const cacheFile = await waitFor(
+    async () => (await readdir(dir)).find((name) => name.endsWith(".cache.bin")) ?? null,
+    "the kept conversations on disk",
+    20_000,
+  );
+  const raw = await readFile(join(dir, cacheFile));
+  assert.equal(raw.subarray(0, 5).toString("latin1"), "ORLX1", "encrypted");
+  assert.equal(raw.includes(Buffer.from(sentText)), false, "no message in plain text on disk");
+
+  api?.kill();
+  await waitFor(
+    async () =>
+      (await fetch(`${apiUrl}/health`).then(
+        () => false,
+        () => true,
+      ))
+        ? true
+        : null,
+    "the API to stop",
+  );
+  const page = await launch();
+  await openGeneral(page);
+  await page.getByText(sentText).waitFor({ timeout: 30_000 });
 });

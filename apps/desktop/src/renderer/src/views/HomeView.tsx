@@ -18,6 +18,7 @@ import {
 import { outbox } from "../lib/outbox.js";
 import { useAuthStore } from "../store/auth.js";
 import { useChatStore } from "../store/chat.js";
+import { useConnectionStore } from "../store/connection.js";
 import { dmConversationTitle, useDmStore } from "../store/dm.js";
 import { useNotificationStore } from "../store/notifications.js";
 import { usePresenceStore, useSelfPresence } from "../store/presence.js";
@@ -241,7 +242,10 @@ export function HomeView() {
       setOutgoing(contactPage.outgoing);
       setBlocked(blockPage.blocked);
     } catch {
-      pushToast(t("home.peopleLoadError"), "error");
+      // Offline, the connection banner already says so.
+      if (useConnectionStore.getState().phase === "connected") {
+        pushToast(t("home.peopleLoadError"), "error");
+      }
     } finally {
       setLoadingPeople(false);
     }

@@ -31,6 +31,8 @@ Authenticode status, test date, and evidence location before checking an item.
 - Move/delete an offline attachment source before reconnecting; confirm a permanent missing-source error and no text-only send.
 - Cancel a deferred attachment and confirm it is not uploaded.
 - Logout/login to another account and confirm drafts/cache/outbox never cross accounts.
+- Sign out with "erase this computer's data" and confirm `local-core/index-*.bin` and `index-*.cache.bin` for that account are gone.
+- Turn local search off: the search index goes, kept conversations stay and still open offline.
 - Corrupt a copy of `offline-state.bin`; confirm Orrbit starts with recoverable accounts/records and does not expose tokens in cache records.
 
 ## Deep links

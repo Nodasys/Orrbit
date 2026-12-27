@@ -3,6 +3,8 @@ import test from "node:test";
 import {
   localIndexFileName,
   parseHits,
+  sanitizeCacheEntry,
+  sanitizeCacheKeys,
   sanitizeIds,
   sanitizeIndexBatch,
   sanitizeQuery,
@@ -72,4 +74,26 @@ test("hits from the helper are reshaped defensively", () => {
   assert.equal(hits[0]?.workspaceId, null);
   assert.equal(hits[0]?.authorName, "");
   assert.equal(parseHits(undefined).length, 0);
+});
+
+test("cache entries are checked before they reach the helper", () => {
+  const entry = {
+    key: "messages:channel:c1",
+    kind: "channel",
+    targetId: "c1",
+    workspaceId: "w1",
+    payload: "[]",
+  };
+  assert.deepEqual(sanitizeCacheEntry(entry), entry);
+  assert.equal(sanitizeCacheEntry({ ...entry, workspaceId: "bad id" })?.workspaceId, null);
+  assert.equal(sanitizeCacheEntry({ ...entry, key: "../../secret" }), null);
+  assert.equal(sanitizeCacheEntry({ ...entry, key: "k".repeat(161) }), null);
+  assert.equal(sanitizeCacheEntry({ ...entry, kind: "thread" }), null);
+  assert.equal(sanitizeCacheEntry({ ...entry, targetId: "a b" }), null);
+  assert.equal(sanitizeCacheEntry({ ...entry, payload: "" }), null);
+  assert.equal(sanitizeCacheEntry({ ...entry, payload: 42 }), null);
+  assert.equal(sanitizeCacheEntry({ ...entry, payload: "x".repeat(4 * 1024 * 1024 + 1) }), null);
+  assert.equal(sanitizeCacheEntry(null), null);
+  assert.deepEqual(sanitizeCacheKeys(["a:b", "a b", 3, "c"]), ["a:b", "c"]);
+  assert.equal(sanitizeCacheKeys(Array.from({ length: 500 }, () => "k")).length, 200);
 });

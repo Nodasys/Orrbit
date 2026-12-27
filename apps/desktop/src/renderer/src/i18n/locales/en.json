@@ -3183,7 +3183,9 @@
       "backToSignIn": "Back to sign in",
       "notNow": "Not now",
       "finish": "Finish",
-      "skip": "Skip"
+      "skip": "Skip",
+      "cancelDeletion": "Cancel pending account deletion",
+      "deletionCancelled": "Account deletion cancelled. You can sign in again."
     },
     "login": {
       "title": "Welcome back",
@@ -3532,7 +3534,7 @@
     "title": "Local search",
     "description": "Orrbit keeps an encrypted copy of the messages you have seen on this computer, so search answers instantly, even offline.",
     "enable": "Search on this computer",
-    "enableHint": "Switching it off deletes the local copy at once.",
+    "enableHint": "Turning it off deletes the search copy at once. Conversations kept for offline reading stay.",
     "indexed": "Indexed",
     "indexedHint": "In {{conversations}} channels and conversations",
     "messages_one": "{{formatted}} message",
@@ -3551,6 +3553,15 @@
       "private": "It never leaves this computer. Temporary messages are never indexed, and deleted messages are removed."
     },
     "unavailableTitle": "Local search is unavailable",
-    "unavailableReason": "This version of Orrbit was installed without its native helper."
+    "unavailableReason": "This version of Orrbit was installed without its native helper.",
+    "kept": {
+      "title": "Conversations kept for offline reading",
+      "description": "The latest messages of each conversation you open stay on this computer, encrypted, so they show at once when Orrbit starts, even without a connection.",
+      "pages": "Kept",
+      "pagesHint": "Conversations and lists, size on disk. At most 48 MB: the least recently opened go first.",
+      "clear": "Clear kept conversations",
+      "clearHint": "They will be kept again as you open them.",
+      "cleared": "Kept conversations cleared"
+    }
   }
 }

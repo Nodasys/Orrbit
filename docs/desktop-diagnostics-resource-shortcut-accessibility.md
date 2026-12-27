@@ -29,7 +29,7 @@ The diagnostics page is event-driven and refreshes expensive storage measurement
 
 The controlled connection test requests only the configured Orrbit `/health` endpoint. It starts only after user action, has a five-second timeout, supports cancellation and stale-result cancellation, performs no speed test, and sends no authentication header.
 
-Local SQL database validation/repair and local search-index rebuild are shown as unavailable because the desktop client does not currently own either system. Media, thumbnail, and link-preview caches are not presented as separate stores because Orrbit does not currently have separate cache owners for them.
+The local core (Rust, see [LOCAL_CORE.md](LOCAL_CORE.md)) repairs itself: a file it cannot read is set aside and started again. Its index and kept conversations can be cleared from Settings → Local search. Media, thumbnail, and link-preview caches are not presented as separate stores because Orrbit does not currently have separate cache owners for them.
 
 ## Repair actions and safety
 

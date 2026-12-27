@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type {
+  LocalCacheEntry,
   LocalIndexMessage,
   LocalSearchHit,
   LocalSearchQuery,
@@ -12,9 +13,53 @@ export const LOCAL_CORE_LIMITS = {
   NAME_MAX: 100,
   QUERY_MAX: 200,
   RESULTS_MAX: 100,
+  CACHE_KEY_MAX: 160,
+  /** Same bound as the helper's: one cached page. */
+  CACHE_ENTRY_BYTES: 4 * 1024 * 1024,
+  CACHE_DROP_MAX: 200,
 } as const;
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
+const CACHE_KEY = /^[A-Za-z0-9:_-]+$/;
+
+export function sanitizeCacheKey(value: unknown): string | null {
+  return typeof value === "string" &&
+    value.length <= LOCAL_CORE_LIMITS.CACHE_KEY_MAX &&
+    CACHE_KEY.test(value)
+    ? value
+    : null;
+}
+
+export function sanitizeCacheEntry(value: unknown): LocalCacheEntry | null {
+  if (!value || typeof value !== "object") return null;
+  const entry = value as Record<string, unknown>;
+  const key = sanitizeCacheKey(entry.key);
+  if (!key) return null;
+  if (entry.kind !== "channel" && entry.kind !== "dm") return null;
+  if (typeof entry.targetId !== "string" || !ID.test(entry.targetId)) return null;
+  if (typeof entry.payload !== "string" || entry.payload.length === 0) return null;
+  // UTF-16 length is at most the UTF-8 size; the helper checks the exact bytes.
+  if (entry.payload.length > LOCAL_CORE_LIMITS.CACHE_ENTRY_BYTES) return null;
+  return {
+    key,
+    kind: entry.kind,
+    targetId: entry.targetId,
+    workspaceId:
+      typeof entry.workspaceId === "string" && ID.test(entry.workspaceId)
+        ? entry.workspaceId
+        : null,
+    payload: entry.payload,
+  };
+}
+
+export function sanitizeCacheKeys(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .slice(0, LOCAL_CORE_LIMITS.CACHE_DROP_MAX)
+    .map(sanitizeCacheKey)
+    .filter((key): key is string => key !== null);
+}
+
 const SCOPES = new Set(["channel", "dm", "thread"]);
 
 /** One index file per instance and account, named so it says nothing about either. */

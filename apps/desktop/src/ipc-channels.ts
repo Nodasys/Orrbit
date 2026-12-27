@@ -50,6 +50,11 @@ export const LOCAL_CORE_CHANNELS = {
   SEARCH: "local-core:search",
   REFRESH: "local-core:refresh",
   CLEAR: "local-core:clear",
+  FORGET: "local-core:forget",
+  CACHE_GET: "local-core:cache-get",
+  CACHE_PUT: "local-core:cache-put",
+  CACHE_DROP: "local-core:cache-drop",
+  CACHE_CLEAR: "local-core:cache-clear",
   CHANGED: "local-core:changed",
 } as const;
 
@@ -91,6 +96,7 @@ export const OFFLINE_CHANNELS = {
   PUT_OUTBOX: "offline:outbox:put",
   DELETE_OUTBOX: "offline:outbox:delete",
   PUT_CACHE: "offline:cache:put",
+  CLEAR_CACHE: "offline:cache:clear",
   CLEAR_ACCOUNT: "offline:account:clear",
   STAGE_FILE: "offline:file:stage",
   READ_FILE: "offline:file:read",

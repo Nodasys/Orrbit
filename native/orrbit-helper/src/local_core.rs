@@ -1,15 +1,22 @@
-//! Orrbit's local core: the messages this computer has seen, searchable at once
-//! and offline.
+//! Orrbit's local core: what this computer has seen, readable and searchable
+//! at once, even offline.
 //!
-//! The database lives in memory (SQLite with an FTS5 full-text index that
-//! ignores accents and case) and is saved to disk as one encrypted file
-//! (AES-256-GCM). The key comes from the app, which keeps it with Windows'
-//! own protection (DPAPI); it is passed on stdin, never on the command line.
-//! Nothing in plain text ever touches the disk, the index included.
+//! Two in-memory SQLite databases on one connection, each saved as its own
+//! encrypted file (AES-256-GCM):
+//! - `main`: the search index (FTS5, accents and case ignored);
+//! - `cache`: the latest pages of each conversation and the navigation, as the
+//!   app last showed them, so it can show them again before the server answers
+//!   (or when it cannot be reached).
+//!
+//! Each is rewritten only when it changed, so opening a conversation never
+//! rewrites the search index. The key comes from the app, which keeps it with
+//! Windows' own protection (DPAPI); it is passed on stdin, never on the command
+//! line. Nothing in plain text ever touches the disk.
 //!
 //! Protocol: one JSON request per line on stdin, one JSON answer per line on
 //! stdout, matched by `id`. Ops: open, index, remove, removeScope, search,
-//! stats, flush, clear. Closing stdin saves and exits.
+//! clearSearch, clearCache, cacheGet, cachePut, cacheDrop, stats, flush, clear. Closing
+//! stdin saves and exits.
 
 use std::fs;
 use std::io::{BufRead, Write};
@@ -19,7 +26,7 @@ use std::time::{Duration, Instant};
 
 use aes_gcm::aead::{Aead, KeyInit};
 use aes_gcm::{Aes256Gcm, Key, Nonce};
-use rusqlite::{params, Connection, MAIN_DB};
+use rusqlite::{params, Connection, OptionalExtension, MAIN_DB};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -33,6 +40,11 @@ pub const MAX_MESSAGES: i64 = 250_000;
 const MAX_BODY_CHARS: usize = 8_000;
 const MAX_QUERY_CHARS: usize = 200;
 const MAX_LIMIT: i64 = 100;
+/// The cache keeps this much at most (payload bytes); the least recently read go first.
+pub const MAX_CACHE_BYTES: i64 = 48 * 1024 * 1024;
+/// One cached page (a conversation's latest messages, the channel list…).
+pub const MAX_CACHE_ENTRY_BYTES: usize = 4 * 1024 * 1024;
+const CACHE_DB: &std::ffi::CStr = c"cache";
 /// Snippet markers: control characters that never appear in messages we index.
 const MARK_START: &str = "\u{2}";
 const MARK_END: &str = "\u{3}";
@@ -71,6 +83,31 @@ CREATE TRIGGER IF NOT EXISTS messages_au AFTER UPDATE ON messages BEGIN
 END;
 "#;
 
+const CACHE_SCHEMA: &str = r#"
+CREATE TABLE IF NOT EXISTS cache.entries (
+  key TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  target_id TEXT NOT NULL,
+  workspace_id TEXT,
+  updated_at INTEGER NOT NULL,
+  used_at INTEGER NOT NULL,
+  payload TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS cache.entries_used ON entries (used_at);
+"#;
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CacheEntry {
+    pub key: String,
+    pub kind: String,
+    pub target_id: String,
+    #[serde(default)]
+    pub workspace_id: Option<String>,
+    /// JSON text, stored as the app gave it.
+    pub payload: String,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IndexedMessage {
@@ -107,7 +144,72 @@ pub struct Store {
     file: Option<PathBuf>,
     cipher: Option<Aes256Gcm>,
     dirty: bool,
+    cache_dirty: bool,
     saved_at: Instant,
+}
+
+/// "navigation:workspaces", "messages:channel:<id>"…: letters, digits and : _ -.
+fn valid_cache_key(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 160
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'-' | b'_'))
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+/// Where the cache of an index file lives: `index-x.bin` → `index-x.cache.bin`.
+pub fn cache_file_of(file: &Path) -> PathBuf {
+    file.with_extension("cache.bin")
+}
+
+/// Reads one encrypted database file into `schema`. False: unreadable (set aside).
+fn load_into(
+    conn: &mut Connection,
+    schema: &std::ffi::CStr,
+    file: &Path,
+    cipher: &Aes256Gcm,
+) -> Result<bool, String> {
+    let readable = match fs::read(file) {
+        Ok(bytes) => match decrypt(cipher, &bytes) {
+            Some(plain) => {
+                let size = plain.len();
+                conn.deserialize_read_exact(schema, plain.as_slice(), size, false)
+                    .is_ok()
+            }
+            None => false,
+        },
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(true),
+        Err(error) => return Err(error.to_string()),
+    };
+    if !readable {
+        let _ = fs::rename(file, file.with_extension("unreadable"));
+    }
+    Ok(readable)
+}
+
+fn write_sealed(file: &Path, cipher: &Aes256Gcm, plain: &[u8]) -> Result<(), String> {
+    let sealed = encrypt(cipher, plain)?;
+    let temporary = file.with_extension("tmp");
+    if let Some(parent) = file.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    fs::write(&temporary, sealed).map_err(|e| e.to_string())?;
+    fs::rename(&temporary, file).map_err(|e| e.to_string())
+}
+
+fn remove_if_present(file: &Path) -> Result<(), String> {
+    match fs::remove_file(file) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error.to_string()),
+    }
 }
 
 fn valid_id(value: &str) -> bool {
@@ -147,11 +249,14 @@ impl Store {
     pub fn in_memory() -> rusqlite::Result<Self> {
         let conn = Connection::open_in_memory()?;
         conn.execute_batch(SCHEMA)?;
+        conn.execute_batch("ATTACH DATABASE ':memory:' AS cache;")?;
+        conn.execute_batch(CACHE_SCHEMA)?;
         Ok(Self {
             conn,
             file: None,
             cipher: None,
             dirty: false,
+            cache_dirty: false,
             saved_at: Instant::now(),
         })
     }
@@ -161,38 +266,123 @@ impl Store {
     pub fn open(file: &Path, key: &[u8; 32]) -> Result<(Self, bool), String> {
         let cipher = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(key));
         let mut conn = Connection::open_in_memory().map_err(|e| e.to_string())?;
-        let mut reset = false;
-        match fs::read(file) {
-            Ok(bytes) => match decrypt(&cipher, &bytes) {
-                Some(plain) => {
-                    let size = plain.len();
-                    if conn
-                        .deserialize_read_exact(MAIN_DB, plain.as_slice(), size, false)
-                        .is_err()
-                    {
-                        conn = Connection::open_in_memory().map_err(|e| e.to_string())?;
-                        reset = true;
-                    }
-                }
-                None => reset = true,
-            },
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => return Err(error.to_string()),
-        }
-        if reset && file.exists() {
-            let _ = fs::rename(file, file.with_extension("unreadable"));
+        let mut reset = !load_into(&mut conn, MAIN_DB, file, &cipher)?;
+        if reset {
+            // A failed load can leave the database unusable: start clean.
+            conn = Connection::open_in_memory().map_err(|e| e.to_string())?;
         }
         conn.execute_batch(SCHEMA).map_err(|e| e.to_string())?;
+        conn.execute_batch("ATTACH DATABASE ':memory:' AS cache;")
+            .map_err(|e| e.to_string())?;
+        let cache_file = cache_file_of(file);
+        if !load_into(&mut conn, CACHE_DB, &cache_file, &cipher)? {
+            reset = true;
+            conn.execute_batch("DETACH DATABASE cache; ATTACH DATABASE ':memory:' AS cache;")
+                .map_err(|e| e.to_string())?;
+        }
+        conn.execute_batch(CACHE_SCHEMA)
+            .map_err(|e| e.to_string())?;
         Ok((
             Self {
                 conn,
                 file: Some(file.to_path_buf()),
                 cipher: Some(cipher),
                 dirty: reset,
+                cache_dirty: reset,
                 saved_at: Instant::now(),
             },
             reset,
         ))
+    }
+
+    /// The cached page under `key` (JSON text), marked as just read.
+    pub fn cache_get(&mut self, key: &str) -> rusqlite::Result<Option<(String, i64)>> {
+        if !valid_cache_key(key) {
+            return Ok(None);
+        }
+        let found = self
+            .conn
+            .query_row(
+                "SELECT payload, updated_at FROM cache.entries WHERE key = ?1",
+                [key],
+                |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?)),
+            )
+            .optional()?;
+        if found.is_some() {
+            // Only for eviction order: not worth rewriting the file for.
+            self.conn.execute(
+                "UPDATE cache.entries SET used_at = ?2 WHERE key = ?1",
+                params![key, now_ms()],
+            )?;
+        }
+        Ok(found)
+    }
+
+    /// Stores a page. Unchanged pages change nothing (and are not saved again).
+    pub fn cache_put(&mut self, entry: &CacheEntry) -> Result<bool, String> {
+        if !valid_cache_key(&entry.key)
+            || !matches!(entry.kind.as_str(), "channel" | "dm")
+            || !valid_id(&entry.target_id)
+        {
+            return Err("invalid cache entry".into());
+        }
+        if entry.payload.len() > MAX_CACHE_ENTRY_BYTES {
+            return Err("cache entry is too large".into());
+        }
+        serde_json::from_str::<Value>(&entry.payload).map_err(|_| "payload is not JSON")?;
+        let workspace = entry.workspace_id.as_deref().filter(|id| valid_id(id));
+        let now = now_ms();
+        let changed = self
+            .conn
+            .execute(
+                "INSERT INTO cache.entries (key, kind, target_id, workspace_id, updated_at, used_at, payload)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?6)
+                 ON CONFLICT (key) DO UPDATE SET
+                   kind = excluded.kind, target_id = excluded.target_id,
+                   workspace_id = excluded.workspace_id, updated_at = excluded.updated_at,
+                   used_at = excluded.used_at, payload = excluded.payload
+                 WHERE payload IS NOT excluded.payload",
+                params![entry.key, entry.kind, entry.target_id, workspace, now, entry.payload],
+            )
+            .map_err(|e| e.to_string())?;
+        if changed > 0 {
+            self.cache_dirty = true;
+            self.evict_cache().map_err(|e| e.to_string())?;
+        }
+        Ok(changed > 0)
+    }
+
+    fn evict_cache(&mut self) -> rusqlite::Result<()> {
+        let total: i64 = self.conn.query_row(
+            "SELECT coalesce(sum(length(payload)), 0) FROM cache.entries",
+            [],
+            |row| row.get(0),
+        )?;
+        if total <= MAX_CACHE_BYTES {
+            return Ok(());
+        }
+        // Least recently read first, until the rest fits.
+        self.conn.execute(
+            "DELETE FROM cache.entries WHERE key IN (
+               SELECT key FROM (
+                 SELECT key, sum(length(payload)) OVER (ORDER BY used_at DESC, key) AS kept
+                 FROM cache.entries
+               ) WHERE kept > ?1
+             )",
+            [MAX_CACHE_BYTES],
+        )?;
+        Ok(())
+    }
+
+    pub fn cache_drop(&mut self, keys: &[String]) -> rusqlite::Result<usize> {
+        let mut dropped = 0;
+        for key in keys {
+            dropped += self
+                .conn
+                .execute("DELETE FROM cache.entries WHERE key = ?1", [key])?;
+        }
+        self.cache_dirty |= dropped > 0;
+        Ok(dropped)
     }
 
     pub fn index(&mut self, messages: &[IndexedMessage]) -> rusqlite::Result<usize> {
@@ -333,48 +523,76 @@ impl Store {
         let page_size: i64 = self
             .conn
             .query_row("PRAGMA page_size", [], |row| row.get(0))?;
+        let (cache_entries, cache_bytes): (i64, i64) = self.conn.query_row(
+            "SELECT count(*), coalesce(sum(length(payload)), 0) FROM cache.entries",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )?;
         Ok(json!({
             "messages": messages,
             "conversations": conversations,
             "bytes": pages * page_size,
+            "cacheEntries": cache_entries,
+            "cacheBytes": cache_bytes,
         }))
     }
 
-    pub fn clear(&mut self) -> Result<(), String> {
+    /// Forgets the search index (local search switched off). The cache stays.
+    pub fn clear_search(&mut self) -> Result<(), String> {
         self.conn
-            .execute_batch("DELETE FROM messages; INSERT INTO messages_fts (messages_fts) VALUES ('rebuild'); VACUUM;")
+            .execute_batch("DELETE FROM messages; INSERT INTO messages_fts (messages_fts) VALUES ('rebuild'); VACUUM main;")
             .map_err(|e| e.to_string())?;
         if let Some(file) = &self.file {
-            match fs::remove_file(file) {
-                Ok(()) => {}
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-                Err(error) => return Err(error.to_string()),
-            }
+            remove_if_present(file)?;
         }
         self.dirty = false;
         Ok(())
     }
 
-    /// Writes the encrypted file if anything changed (or `force`).
-    pub fn save(&mut self, force: bool) -> Result<bool, String> {
-        if !self.dirty && !force {
-            return Ok(false);
+    /// Forgets the kept pages. The search index stays.
+    pub fn clear_cache(&mut self) -> Result<(), String> {
+        self.conn
+            .execute_batch("DELETE FROM cache.entries; VACUUM cache;")
+            .map_err(|e| e.to_string())?;
+        if let Some(file) = &self.file {
+            remove_if_present(&cache_file_of(file))?;
         }
+        self.cache_dirty = false;
+        Ok(())
+    }
+
+    /// Forgets everything: the index and the cache.
+    pub fn clear(&mut self) -> Result<(), String> {
+        self.clear_search()?;
+        self.clear_cache()
+    }
+
+    /// Writes whichever encrypted file changed (both with `force`).
+    pub fn save(&mut self, force: bool) -> Result<bool, String> {
         let (Some(file), Some(cipher)) = (self.file.clone(), self.cipher.clone()) else {
             return Ok(false);
         };
-        let plain = self.conn.serialize(MAIN_DB).map_err(|e| e.to_string())?;
-        let sealed = encrypt(&cipher, &plain)?;
-        drop(plain);
-        let temporary = file.with_extension("tmp");
-        if let Some(parent) = file.parent() {
-            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        let mut saved = false;
+        if self.dirty || force {
+            let plain = self.conn.serialize(MAIN_DB).map_err(|e| e.to_string())?;
+            write_sealed(&file, &cipher, &plain)?;
+            self.dirty = false;
+            saved = true;
         }
-        fs::write(&temporary, sealed).map_err(|e| e.to_string())?;
-        fs::rename(&temporary, &file).map_err(|e| e.to_string())?;
-        self.dirty = false;
-        self.saved_at = Instant::now();
-        Ok(true)
+        if self.cache_dirty || force {
+            let plain = self.conn.serialize(CACHE_DB).map_err(|e| e.to_string())?;
+            write_sealed(&cache_file_of(&file), &cipher, &plain)?;
+            self.cache_dirty = false;
+            saved = true;
+        }
+        if saved {
+            self.saved_at = Instant::now();
+        }
+        Ok(saved)
+    }
+
+    fn unsaved(&self) -> bool {
+        self.dirty || self.cache_dirty
     }
 }
 
@@ -470,6 +688,32 @@ fn handle(store: &mut Option<Store>, request: &Value) -> Result<Value, String> {
             let hits = store.search(&query).map_err(|e| e.to_string())?;
             Ok(json!({ "hits": hits, "tookMs": started.elapsed().as_secs_f64() * 1000.0 }))
         }
+        "clearSearch" => {
+            store.clear_search()?;
+            Ok(json!({}))
+        }
+        "clearCache" => {
+            store.clear_cache()?;
+            Ok(json!({}))
+        }
+        "cacheGet" => {
+            let key = request["key"].as_str().unwrap_or_default();
+            Ok(match store.cache_get(key).map_err(|e| e.to_string())? {
+                Some((payload, updated_at)) => json!({ "payload": payload, "updatedAt": updated_at }),
+                None => json!({ "payload": null }),
+            })
+        }
+        "cachePut" => {
+            let entry: CacheEntry =
+                serde_json::from_value(request["entry"].clone()).map_err(|e| e.to_string())?;
+            Ok(json!({ "changed": store.cache_put(&entry)? }))
+        }
+        "cacheDrop" => {
+            let keys: Vec<String> =
+                serde_json::from_value(request["keys"].clone()).map_err(|e| e.to_string())?;
+            let dropped = store.cache_drop(&keys).map_err(|e| e.to_string())?;
+            Ok(json!({ "dropped": dropped }))
+        }
         "stats" => store.stats().map_err(|e| e.to_string()),
         "flush" => Ok(json!({ "saved": store.save(false)? })),
         "clear" => {
@@ -510,7 +754,7 @@ pub fn run() -> i32 {
             Err(RecvTimeoutError::Disconnected) => break,
         }
         if let Some(open) = store.as_mut() {
-            if open.dirty && open.saved_at.elapsed() >= SAVE_EVERY {
+            if open.unsaved() && open.saved_at.elapsed() >= SAVE_EVERY {
                 if let Err(error) = open.save(false) {
                     eprintln!("save failed: {error}");
                 }
@@ -667,6 +911,112 @@ mod tests {
             file.with_extension("unreadable").exists(),
             "the old file is set aside"
         );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn entry(key: &str, payload: &str) -> CacheEntry {
+        CacheEntry {
+            key: key.into(),
+            kind: "channel".into(),
+            target_id: "c1".into(),
+            workspace_id: Some("w1".into()),
+            payload: payload.into(),
+        }
+    }
+
+    #[test]
+    fn the_cache_keeps_pages_and_refuses_junk() {
+        let mut store = Store::in_memory().unwrap();
+        assert!(store.cache_put(&entry("messages:channel:c1", r#"[{"id":"m1"}]"#)).unwrap());
+        assert!(
+            !store.cache_put(&entry("messages:channel:c1", r#"[{"id":"m1"}]"#)).unwrap(),
+            "the same page twice changes nothing"
+        );
+        let (payload, _) = store.cache_get("messages:channel:c1").unwrap().unwrap();
+        assert_eq!(payload, r#"[{"id":"m1"}]"#);
+        assert!(store.cache_get("messages:channel:missing").unwrap().is_none());
+        assert!(store.cache_get("../../etc").unwrap().is_none());
+
+        assert!(store.cache_put(&entry("bad key!", "[]")).is_err());
+        assert!(store.cache_put(&entry("messages:channel:c1", "not json")).is_err());
+        let mut wrong_kind = entry("k", "[]");
+        wrong_kind.kind = "thread".into();
+        assert!(store.cache_put(&wrong_kind).is_err());
+        let huge = format!("\"{}\"", "x".repeat(MAX_CACHE_ENTRY_BYTES));
+        assert!(store.cache_put(&entry("k", &huge)).is_err());
+
+        assert_eq!(store.cache_drop(&["messages:channel:c1".into()]).unwrap(), 1);
+        assert!(store.cache_get("messages:channel:c1").unwrap().is_none());
+    }
+
+    #[test]
+    fn the_cache_forgets_the_least_recently_read_pages_first() {
+        let mut store = Store::in_memory().unwrap();
+        let page = format!("\"{}\"", "x".repeat(3 * 1024 * 1024));
+        // As many pages as fit, so the next one has to push something out.
+        let pages = (MAX_CACHE_BYTES / page.len() as i64) as usize;
+        for index in 0..pages {
+            store.cache_put(&entry(&format!("p{index}"), &page)).unwrap();
+            // Distinct read times, oldest first.
+            store
+                .conn
+                .execute(
+                    "UPDATE cache.entries SET used_at = ?2 WHERE key = ?1",
+                    params![format!("p{index}"), index as i64],
+                )
+                .unwrap();
+        }
+        // p0 is read again: it becomes the most recent.
+        store
+            .conn
+            .execute("UPDATE cache.entries SET used_at = 1000000 WHERE key = 'p0'", [])
+            .unwrap();
+        store.cache_put(&entry("new", &page)).unwrap();
+        let total: i64 = store
+            .conn
+            .query_row("SELECT sum(length(payload)) FROM cache.entries", [], |r| r.get(0))
+            .unwrap();
+        assert!(total <= MAX_CACHE_BYTES);
+        assert!(store.cache_get("new").unwrap().is_some());
+        assert!(store.cache_get("p0").unwrap().is_some(), "recently read survives");
+        assert!(store.cache_get("p1").unwrap().is_none(), "least recently read goes");
+    }
+
+    #[test]
+    fn the_cache_is_saved_encrypted_on_its_own() {
+        let dir = std::env::temp_dir().join(format!("orrbit-cache-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let file = dir.join("index.bin");
+        let key = [9u8; 32];
+        {
+            let (mut store, _) = Store::open(&file, &key).unwrap();
+            store
+                .cache_put(&entry("messages:channel:c1", r#"[{"body":"rendez-vous au phare"}]"#))
+                .unwrap();
+            assert!(store.save(false).unwrap());
+            assert!(!file.exists(), "an untouched search index is not rewritten");
+            store.cache_get("messages:channel:c1").unwrap();
+            assert!(!store.save(false).unwrap(), "reading does not rewrite anything");
+        }
+        let raw = fs::read(cache_file_of(&file)).unwrap();
+        assert!(raw.starts_with(MAGIC));
+        assert!(!raw.windows(5).any(|part| part == b"phare"), "no plain text on disk");
+
+        let (mut store, reset) = Store::open(&file, &key).unwrap();
+        assert!(!reset);
+        let (payload, _) = store.cache_get("messages:channel:c1").unwrap().unwrap();
+        assert!(payload.contains("phare"));
+
+        store.clear_search().unwrap();
+        assert!(store.cache_get("messages:channel:c1").unwrap().is_some(), "search off keeps the cache");
+        store.clear().unwrap();
+        assert!(store.cache_get("messages:channel:c1").unwrap().is_none());
+        assert!(!cache_file_of(&file).exists());
+
+        fs::write(cache_file_of(&file), b"ORLX1\0garbage").unwrap();
+        let (mut store, reset) = Store::open(&file, &[9u8; 32]).unwrap();
+        assert!(reset, "an unreadable cache starts over");
+        assert!(store.cache_put(&entry("k", "[]")).unwrap(), "and works");
         let _ = fs::remove_dir_all(&dir);
     }
 }

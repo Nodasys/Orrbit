@@ -127,6 +127,25 @@ export interface LocalCoreStatus {
   messages: number;
   conversations: number;
   bytes: number;
+  /** Conversations and lists kept to show at once, even offline. */
+  cacheEntries: number;
+  cacheBytes: number;
+}
+
+/** Whose files a local core request is for: it is refused for anyone else. */
+export interface LocalCoreAccount {
+  instance: string;
+  userId: string;
+}
+
+/** A page the app keeps to show again at once (latest messages, a channel list…). */
+export interface LocalCacheEntry {
+  key: string;
+  kind: "channel" | "dm";
+  targetId: string;
+  workspaceId?: string | null;
+  /** JSON text. */
+  payload: string;
 }
 
 export interface NowPlayingState {

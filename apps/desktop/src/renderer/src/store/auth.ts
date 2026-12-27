@@ -273,6 +273,10 @@ export const useAuthStore = create<AuthState>((set, get) => {
       const userId = get().user?.id ?? null;
       if (options?.eraseLocalData && userId) {
         await window.orrbit.offline.clearAccount(offlineAccountId(userId));
+        // The local core too: its search index and the conversations it kept.
+        await import("../lib/local-cache.js").then(({ forgetLocalAccount }) =>
+          forgetLocalAccount(userId),
+        );
         syncManager.eraseAccount(userId);
         eraseFeatureFlagCache(userId);
       } else {

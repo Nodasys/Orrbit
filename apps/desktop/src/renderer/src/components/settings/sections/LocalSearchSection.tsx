@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { LocalCoreStatus } from "../../../../../preload/bridge-types.js";
+import { config } from "../../../lib/config.js";
 import { getUserFacingErrorMessage } from "../../../lib/user-facing-error.js";
+import { useAuthStore } from "../../../store/auth.js";
 import { useSettingsStore } from "../../../store/settings.js";
 import { useToastStore } from "../../../store/toast.js";
 import { Button } from "../../ui/Button.js";
@@ -39,7 +41,7 @@ function formatBytes(bytes: number, language: string): string {
   return `${new Intl.NumberFormat(language, { maximumFractionDigits: unit === 0 ? 0 : 1 }).format(value)} ${units[unit]}`;
 }
 
-/** Settings → Local search: the Rust core's encrypted index on this computer. */
+/** Settings → Local search: what the Rust core keeps, encrypted, on this computer. */
 export function LocalSearchSection() {
   const { t, i18n } = useTranslation();
   const status = useLocalCoreStatus();
@@ -47,6 +49,7 @@ export function LocalSearchSection() {
   const updateMachine = useSettingsStore((s) => s.updateMachine);
   const pushToast = useToastStore((s) => s.push);
   const [busy, setBusy] = useState(false);
+  const userId = useAuthStore((s) => s.user?.id ?? null);
   const bridge = window.orrbit?.localCore;
 
   if (!bridge || (status && !status.available)) {
@@ -68,6 +71,19 @@ export function LocalSearchSection() {
     try {
       await bridge.clear();
       pushToast(t("localSearch.cleared"), "success");
+    } catch (error) {
+      pushToast(getUserFacingErrorMessage(error), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const clearKept = async () => {
+    if (!userId || !bridge.cacheClear) return;
+    setBusy(true);
+    try {
+      await bridge.cacheClear({ instance: config.apiUrl, userId });
+      pushToast(t("localSearch.kept.cleared"), "success");
     } catch (error) {
       pushToast(getUserFacingErrorMessage(error), "error");
     } finally {
@@ -117,6 +133,36 @@ export function LocalSearchSection() {
           </>
         )}
       </SettingsSection>
+
+      {bridge.cacheClear && (
+        <SettingsSection
+          title={t("localSearch.kept.title")}
+          description={t("localSearch.kept.description")}
+        >
+          <SettingsRow
+            label={t("localSearch.kept.pages")}
+            description={t("localSearch.kept.pagesHint")}
+          >
+            <span className="text-sm tabular-nums text-content-muted">
+              {number.format(status.cacheEntries ?? 0)} ·{" "}
+              {formatBytes(status.cacheBytes ?? 0, i18n.language)}
+            </span>
+          </SettingsRow>
+          <SettingsRow
+            label={t("localSearch.kept.clear")}
+            description={t("localSearch.kept.clearHint")}
+          >
+            <Button
+              variant="subtle"
+              size="sm"
+              disabled={busy || !userId || !status.cacheEntries}
+              onClick={() => void clearKept()}
+            >
+              {t("localSearch.clearAction")}
+            </Button>
+          </SettingsRow>
+        </SettingsSection>
+      )}
 
       <SettingsSection title={t("localSearch.howTitle")}>
         <ul className="settings-block grid gap-2 text-[13px] leading-5 text-content-muted">

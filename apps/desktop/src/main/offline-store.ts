@@ -343,6 +343,15 @@ export function registerOfflineStoreHandlers(
       }
     },
   );
+  // Once the local core holds the cache, the copy here only takes room from drafts and the outbox.
+  ipcMain.handle(OFFLINE_CHANNELS.CLEAR_CACHE, (event, accountId: unknown) => {
+    trust(event);
+    validateAccountId(accountId);
+    return mutate((state) => {
+      const current = state.accounts[accountId];
+      if (current) current.cache = [];
+    });
+  });
   ipcMain.handle(OFFLINE_CHANNELS.CLEAR_ACCOUNT, (event, accountId: unknown) => {
     trust(event);
     validateAccountId(accountId);
