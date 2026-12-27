@@ -8,6 +8,7 @@ import {
 import { create } from "zustand";
 import type { DisplayMediaSource } from "../../../preload/bridge-types.js";
 import { ApiError, api } from "../lib/api.js";
+import { isWebClient } from "../lib/config.js";
 import { socketManager } from "../lib/socket.js";
 import { getUserFacingErrorMessage } from "../lib/user-facing-error.js";
 import { mergeVoicePresenceMap, normalizeVoicePresence } from "../lib/voice-presence.js";
@@ -328,6 +329,16 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
     if (get().displaySourcePickerOpen || get().displaySourceSelecting) return;
     const phase = get().session.screenShare.phase;
     if (phase === "starting" || phase === "stopping") return;
+    if (isWebClient) {
+      // Browsers show their own screen and window picker when sharing starts.
+      set({
+        displaySources: [
+          { id: "browser", name: "Screen", kind: "screen", thumbnail: "", appIcon: null },
+        ],
+      });
+      await get().selectDisplaySource("browser", true);
+      return;
+    }
     set({ displaySourcePickerOpen: true, displaySourcePickerLoading: true, error: null });
     try {
       const displaySources = await window.orrbit.media.listDisplaySources();

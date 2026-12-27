@@ -198,6 +198,8 @@ services:
       - ${ORRBIT_DATA_DIR}/caddy/data:/data
       - ${ORRBIT_DATA_DIR}/caddy/config:/config
       - ${ORRBIT_DATA_DIR}/desktop-updates:/srv/desktop-updates:ro
+      # Each release brings its own web client (built by deploy.ps1).
+      - ../../web:/srv/web:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:2019/config/"]
       interval: 30s

@@ -6,10 +6,13 @@ import {
 
 /** Renderer runtime configuration. Override via VITE_* env files at the repo root. */
 const viteEnv = import.meta.env ?? {};
-const DEFAULT_API_URL = (viteEnv.VITE_API_URL ?? "https://vmi3475237.contaboserver.net").replace(
-  /\/+$/,
-  "",
-);
+/** The web client (built with vite.web.config.ts) talks to the server that serves it. */
+export const isWebClient = viteEnv.VITE_ORRBIT_TARGET === "web";
+const DEFAULT_API_URL = (
+  isWebClient && typeof window !== "undefined"
+    ? window.location.origin
+    : (viteEnv.VITE_API_URL ?? "https://vmi3475237.contaboserver.net")
+).replace(/\/+$/, "");
 const DEFAULT_SOCKET_URL = (viteEnv.VITE_SOCKET_URL ?? DEFAULT_API_URL).replace(/\/+$/, "");
 
 let runtimeApiUrl = DEFAULT_API_URL;
@@ -28,7 +31,7 @@ export function resetRuntimeEndpoints(): void {
 
 export const config = {
   clientVersion: viteEnv.VITE_APP_VERSION ?? "0.1.0",
-  clientPlatform: "desktop",
+  clientPlatform: isWebClient ? "web" : "desktop",
   clientChannel:
     (viteEnv.VITE_UPDATE_CHANNEL as "stable" | "beta" | "internal" | undefined) ?? "stable",
   apiContractVersion: ORRBIT_API_COMPATIBILITY_VERSION,

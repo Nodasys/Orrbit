@@ -48,7 +48,7 @@ export function refreshTokenExpiry(): Date {
 }
 
 /** Minimal duration parser supporting s/m/h/d suffixes. */
-function parseDurationMs(input: string): number {
+export function parseDurationMs(input: string): number {
   const match = /^(\d+)([smhd])$/.exec(input.trim());
   if (!match) {
     // Fallback: 30 days.

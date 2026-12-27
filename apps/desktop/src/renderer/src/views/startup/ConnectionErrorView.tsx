@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/Button.js";
 import { copyToClipboard } from "../../lib/clipboard.js";
+import { isWebClient } from "../../lib/config.js";
 import { useAuthStore } from "../../store/auth.js";
 import { useStartupStore } from "../../store/startup.js";
 import { StartupLayout } from "./StartupLayout.js";
@@ -71,9 +72,11 @@ export function ConnectionErrorView() {
         <Button className="w-full" loading={probing} onClick={() => void retryDetection()}>
           {t("startup.actions.retryConnection")}
         </Button>
-        <Button className="w-full" variant="subtle" onClick={() => void switchInstance()}>
-          {t("startup.actions.useAnotherInstance")}
-        </Button>
+        {!isWebClient && (
+          <Button className="w-full" variant="subtle" onClick={() => void switchInstance()}>
+            {t("startup.actions.useAnotherInstance")}
+          </Button>
+        )}
         <div className="grid grid-cols-2 gap-2">
           <Button variant="ghost" onClick={() => void window.orrbit.diagnostics.openLogs()}>
             {t("startup.recovery.openLogs")}

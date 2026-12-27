@@ -18,7 +18,8 @@
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "no-referrer"
-		Permissions-Policy "camera=(), geolocation=(), microphone=()"
+		# A default: the web client (/app/) sets its own, which allows calls.
+		?Permissions-Policy "camera=(), geolocation=(), microphone=()"
 	}
 
 	@desktop_update_manifest path /desktop-updates/manifest.json /desktop-updates/*/manifest.json
@@ -42,6 +43,26 @@
 	header @desktop_update_chunks {
 		Cache-Control "public, max-age=31536000, immutable"
 		Content-Type "application/zstd"
+	}
+
+	# The web client: the desktop app's interface, built for browsers.
+	redir /app /app/ 308
+	@web_assets path /app/assets/*
+	header @web_assets Cache-Control "public, max-age=31536000, immutable"
+	@web_page {
+		path /app/*
+		not path /app/assets/*
+	}
+	header @web_page {
+		Cache-Control "no-cache"
+		# Calls need the microphone and camera; screen sharing uses the browser's picker.
+		Permissions-Policy "camera=(self), microphone=(self), display-capture=(self), geolocation=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: data: https:; font-src 'self' data:; connect-src 'self' blob: https: wss:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'self' blob:"
+	}
+	handle_path /app/* {
+		root * /srv/web
+		try_files {path} /index.html
+		file_server
 	}
 
 	handle_path /desktop-updates/* {

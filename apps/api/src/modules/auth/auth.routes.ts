@@ -34,6 +34,29 @@ import * as emailVerification from "./email-verification.service.js";
 import * as passwordRecovery from "./password-recovery.service.js";
 import * as twoFactor from "./two-factor.service.js";
 import * as usernameService from "./username.service.js";
+import {
+  clearedRefreshCookie,
+  isWebClient,
+  moveRefreshTokenToCookie,
+  webRefreshBody,
+} from "./web-session.js";
+
+type CookieRequest = {
+  headers: Record<string, string | string[] | undefined>;
+  protocol: string;
+};
+type CookieReply = { header: (name: string, value: string) => unknown };
+
+/** Web clients get their refresh token as an HttpOnly cookie instead of in the answer. */
+function forClient<T extends { tokens?: { refreshToken: string } }>(
+  request: CookieRequest,
+  reply: CookieReply,
+  result: T,
+) {
+  return moveRefreshTokenToCookie(request.headers, request.protocol === "https", result, (value) =>
+    reply.header("set-cookie", value),
+  );
+}
 
 async function authResponse<T extends object>(
   request: { headers: Record<string, string | string[] | undefined> },
@@ -103,29 +126,44 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   app.post("/auth/register", async (request, reply) => {
     const input = registerSchema.parse(request.body);
     const result = await authService.register(input, sessionMetadata(request));
-    return reply.status(201).send(await authResponse(request, result));
+    return reply.status(201).send(await authResponse(request, forClient(request, reply, result)));
   });
 
   app.post("/auth/login", async (request, reply) => {
     const input = loginSchema.parse(request.body);
     const result = await authService.login(input, sessionMetadata(request));
-    return reply.send(await authResponse(request, result));
+    return reply.send(await authResponse(request, forClient(request, reply, result)));
   });
 
   app.post("/auth/login/2fa", async (request, reply) => {
     const input = login2faSchema.parse(request.body);
     const result = await authService.completeLogin2fa(input, sessionMetadata(request));
-    return reply.send(await authResponse(request, result));
+    return reply.send(await authResponse(request, forClient(request, reply, result)));
   });
 
   app.post("/auth/refresh", async (request, reply) => {
-    const { refreshToken } = refreshSchema.parse(request.body);
-    const tokens = await authService.refresh(refreshToken);
-    return reply.send(await authResponse(request, { tokens }));
+    const { refreshToken } = refreshSchema.parse(webRefreshBody(request.headers, request.body));
+    let tokens: Awaited<ReturnType<typeof authService.refresh>>;
+    try {
+      tokens = await authService.refresh(refreshToken);
+    } catch (error) {
+      // A browser whose session ended: drop the useless cookie.
+      if (isWebClient(request.headers)) {
+        reply.header("set-cookie", clearedRefreshCookie(request.protocol === "https"));
+      }
+      throw error;
+    }
+    return reply.send(await authResponse(request, forClient(request, reply, { tokens })));
   });
 
   app.post("/auth/logout", async (request, reply) => {
-    const { refreshToken } = logoutSchema.parse(request.body);
+    const body = webRefreshBody(request.headers, request.body);
+    if (isWebClient(request.headers)) {
+      reply.header("set-cookie", clearedRefreshCookie(request.protocol === "https"));
+      // Signing out of a browser that holds no session is already done.
+      if (!(body as { refreshToken?: string }).refreshToken) return reply.status(204).send();
+    }
+    const { refreshToken } = logoutSchema.parse(body);
     await authService.logout(refreshToken);
     return reply.status(204).send();
   });

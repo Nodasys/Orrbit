@@ -1,3 +1,4 @@
+import { isWebClient } from "../lib/config.js";
 import type { FeatureFlagId } from "../lib/feature-flags.js";
 import { isFeatureEnabled } from "../lib/feature-flags.js";
 
@@ -11,6 +12,8 @@ export interface SettingsNavItem {
   featureFlag?: FeatureFlagId;
   /** Show as disabled “coming later” entry when flag is off. */
   showWhenDisabled?: boolean;
+  /** About this computer's app (updates, tray, local data): hidden in the web client. */
+  desktopOnly?: boolean;
 }
 
 export const SETTINGS_NAV: SettingsNavItem[] = [
@@ -82,6 +85,7 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
   },
   {
     id: "application.windows",
+    desktopOnly: true,
     category: "application",
     labelKey: "settings.nav.windowsBackground",
     keywords: ["windows", "tray", "taskbar", "startup", "background", "close"],
@@ -108,6 +112,7 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
   },
   {
     id: "application.performance",
+    desktopOnly: true,
     category: "application",
     labelKey: "desktopSystems.performance.title",
     keywords: ["battery", "network", "data usage", "downloads", "performance", "power"],
@@ -138,6 +143,7 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
   // DATA
   {
     id: "data.storage",
+    desktopOnly: true,
     category: "data",
     labelKey: "settings.nav.dataStorage",
     keywords: ["cache", "download", "storage"],
@@ -158,12 +164,14 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
   },
   {
     id: "data.localSearch",
+    desktopOnly: true,
     category: "data",
     labelKey: "settings.nav.localSearch",
     keywords: ["search", "index", "offline", "rust", "recherche", "hors ligne"],
   },
   {
     id: "data.crashReports",
+    desktopOnly: true,
     category: "data",
     labelKey: "settings.nav.crashReports",
     keywords: ["crash", "report", "telemetry", "bug", "privacy", "plantage"],
@@ -184,6 +192,7 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
   },
   {
     id: "management.updates",
+    desktopOnly: true,
     category: "management",
     labelKey: "settings.nav.updates",
     keywords: ["update", "version", "release", "upgrade"],
@@ -196,12 +205,14 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
   },
   {
     id: "management.desktopHealth",
+    desktopOnly: true,
     category: "management",
     labelKey: "settings.nav.desktopHealth",
     keywords: ["crash", "rollout", "release", "health", "versions", "plantage"],
   },
   {
     id: "management.diagnostics",
+    desktopOnly: true,
     category: "management",
     labelKey: "settings.nav.diagnostics",
     keywords: ["logs", "connection", "debug", "diagnose"],
@@ -308,6 +319,7 @@ export function findSettingsNavItem(id: string): SettingsNavItem | undefined {
 }
 
 export function isNavItemVisible(item: SettingsNavItem): boolean {
+  if (item.desktopOnly && isWebClient) return false;
   if (!item.featureFlag) return true;
   if (isFeatureEnabled(item.featureFlag)) return true;
   return Boolean(item.showWhenDisabled);

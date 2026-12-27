@@ -10,6 +10,7 @@
   "scripts": {
     "postinstall": "node ../../scripts/desktop/ensure-electron.mjs",
     "dev": "node ../../scripts/desktop/ensure-electron.mjs && electron-vite dev",
+    "build:web": "vite build --config vite.web.config.ts",
     "build": "npm run icons && electron-vite build && node ../../scripts/desktop/validate-packaged-assets.mjs",
     "start": "node ../../scripts/desktop/ensure-electron.mjs && electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",

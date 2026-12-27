@@ -1,6 +1,7 @@
 import type { ManualPresenceStatus } from "@orrbit/shared";
 import { applyAppearance } from "../lib/appearance.js";
 import { copyToClipboard } from "../lib/clipboard.js";
+import { isWebClient } from "../lib/config.js";
 import { socketManager } from "../lib/socket.js";
 import { SETTINGS_NAV } from "../settings/navigation.js";
 import { useChatStore } from "../store/chat.js";
@@ -1210,7 +1211,7 @@ const definitions: CommandDefinition[] = [
   },
 
   // —— Settings pages (palette search) ——
-  ...SETTINGS_NAV.map(
+  ...SETTINGS_NAV.filter((item) => !(item.desktopOnly && isWebClient)).map(
     (item): CommandDefinition => ({
       id: `settings.open.${item.id}`,
       labelKey: item.labelKey,

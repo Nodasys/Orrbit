@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/Button.js";
 import { Input } from "../../components/ui/Input.js";
 import { ApiError, api } from "../../lib/api.js";
+import { isWebClient } from "../../lib/config.js";
 import { getUserFacingErrorMessage } from "../../lib/user-facing-error.js";
 import { useAuthStore } from "../../store/auth.js";
 import { useChatStore } from "../../store/chat.js";
@@ -152,9 +153,12 @@ function LoginForm({ instanceName }: { instanceName?: string | null }) {
               {t("entry.actions.createAccount")}
             </Button>
           )}
-          <Button type="button" variant="ghost" onClick={() => void switchInstance()}>
-            {t("entry.actions.otherInstance")}
-          </Button>
+          {/* The web client belongs to the server that serves it. */}
+          {!isWebClient && (
+            <Button type="button" variant="ghost" onClick={() => void switchInstance()}>
+              {t("entry.actions.otherInstance")}
+            </Button>
+          )}
         </form>
       )}
     </EntryShell>

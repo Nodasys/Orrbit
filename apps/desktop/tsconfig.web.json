@@ -13,5 +13,11 @@
       "@renderer/*": ["src/renderer/src/*"]
     }
   },
-  "include": ["src/renderer/**/*", "src/preload/index.d.ts", "src/preload/bridge-types.ts"]
+  "include": [
+    "src/renderer/**/*",
+    "src/preload/index.d.ts",
+    "src/preload/bridge-types.ts",
+    "src/main/machine-settings-core.ts",
+    "src/main/machine-settings-voice-core.ts"
+  ]
 }
