@@ -14,6 +14,8 @@ interface UiState {
   activeView: AppView;
   settingsSection: SettingsSectionId;
   settingsMobilePane: "nav" | "content";
+  /** Phones and narrow windows show one pane at a time: the lists, or what is open. */
+  mobilePane: "list" | "main";
   activeSelection: ActiveSelection | null;
   isFilterPanelOpen: boolean;
   workspaceSearchOpen: boolean;
@@ -32,6 +34,7 @@ interface UiState {
   closeSettings: () => Promise<void>;
   setSettingsSection: (section: SettingsSectionId) => void;
   setSettingsMobilePane: (pane: "nav" | "content") => void;
+  setMobilePane: (pane: "list" | "main") => void;
   selectChannel: (id: string) => void;
   selectConversation: (id: string) => void;
   selectDm: (id?: string | null) => void;
@@ -59,6 +62,7 @@ const initialState = {
   activeView: "home" as AppView,
   settingsSection: "account.myAccount",
   settingsMobilePane: "nav" as "nav" | "content",
+  mobilePane: "list" as "list" | "main",
   activeSelection: null as ActiveSelection | null,
   workspaceSearchOpen: false,
   isFilterPanelOpen: false,
@@ -116,10 +120,15 @@ export const useUiStore = create<UiState>((set, get) => ({
     set({ settingsMobilePane });
   },
 
+  setMobilePane(mobilePane) {
+    set({ mobilePane });
+  },
+
   selectChannel(id) {
     set({
       activeView: "workspace",
       activeSelection: { kind: "channel", id },
+      mobilePane: "main",
     });
     void get().applySelectionPanelDefault({ kind: "channel", id });
   },
@@ -128,6 +137,7 @@ export const useUiStore = create<UiState>((set, get) => ({
     set({
       activeView: "workspace",
       activeSelection: { kind: "conversation", id },
+      mobilePane: "main",
     });
     void get().applySelectionPanelDefault({ kind: "conversation", id });
   },
@@ -136,6 +146,7 @@ export const useUiStore = create<UiState>((set, get) => ({
     set({
       activeView: "dm",
       activeSelection: { kind: "dm", id },
+      mobilePane: id ? "main" : "list",
     });
   },
 

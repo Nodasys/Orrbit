@@ -402,7 +402,7 @@ export function HomeView() {
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-bg-panel">
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-[1200px] space-y-6 px-6 py-7 lg:px-10 lg:py-9">
+        <div className="mx-auto w-full max-w-[1200px] space-y-6 px-4 py-6 md:px-6 md:py-7 lg:px-10 lg:py-9">
           {workspaces.length === 0 && (
             <section
               aria-label={t("home.noWorkspaceTitle")}
@@ -463,7 +463,7 @@ export function HomeView() {
                 </p>
               </div>
             </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-2 max-md:shrink">
               {(unreadDms > 0 || importantCount > 0) && (
                 <Button
                   size="sm"

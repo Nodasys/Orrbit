@@ -8,18 +8,20 @@
  *
  * Run with `npm run test:e2e:web`. Same needs as the desktop test: DATABASE_URL on a database
  * whose name contains "test" (migrated) and Redis. ORRBIT_E2E_SKIP_BUILD=1 reuses out/web.
+ * ORRBIT_E2E_ARTIFACTS=<dir> keeps a screenshot and the screen text of every test, and
+ * ORRBIT_E2E_VIEWPORT=390x844 opens the window at that size (a phone, say).
  */
 import assert from "node:assert/strict";
 import { type ChildProcess, spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, request as httpRequest, type Server } from "node:http";
 import { createRequire } from "node:module";
 import { type AddressInfo, connect } from "node:net";
 import { tmpdir } from "node:os";
 import { extname, join, normalize, resolve } from "node:path";
-import { after, before, test } from "node:test";
+import { after, afterEach, before, test } from "node:test";
 import { _electron, type ElectronApplication, type Page } from "playwright-core";
 
 declare global {
@@ -211,6 +213,24 @@ async function seed(): Promise<void> {
   await createWorkspace(userId, { name: `Web E2E ${suffix}` });
 }
 
+const viewport = (() => {
+  const [width, height] = (process.env.ORRBIT_E2E_VIEWPORT ?? "1280x800").split("x").map(Number);
+  return { width: width || 1280, height: height || 800 };
+})();
+
+/** With ORRBIT_E2E_ARTIFACTS set, keeps a screenshot and the screen text of every test. */
+afterEach(async (context) => {
+  const dir = process.env.ORRBIT_E2E_ARTIFACTS;
+  if (!dir || !browser) return;
+  await mkdir(dir, { recursive: true });
+  const name = context.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
+  for (const [index, page] of browser.windows().entries()) {
+    await page.screenshot({ path: join(dir, `${name}-${index}.png`) }).catch(() => undefined);
+    const text = await page.evaluate(() => document.body.innerText).catch(() => "");
+    await writeFile(join(dir, `${name}-${index}.txt`), text).catch(() => undefined);
+  }
+});
+
 /** A plain browser window: sandboxed, no preload, so the page has only what a browser gives. */
 async function open(): Promise<Page> {
   const require = createRequire(join(repoRoot, "package.json"));
@@ -220,8 +240,9 @@ async function open(): Promise<Page> {
     `const { app, BrowserWindow } = require("electron");
 app.whenReady().then(() => {
   const win = new BrowserWindow({
-    width: 1280,
-    height: 800,
+    width: ${viewport.width},
+    height: ${viewport.height},
+    useContentSize: true,
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
   });
   win.loadURL(${JSON.stringify(`${siteUrl}/app/`)});
@@ -366,6 +387,42 @@ test("the web client is installable and keeps only its own files", {
     [],
     "nothing outside the app (API, media) is kept",
   );
+});
+
+test("on a phone, one pane at a time", { skip, timeout: 120_000 }, async () => {
+  assert.ok(browser);
+  const page = (await browser.windows())[0]!;
+  const resize = (width: number, height: number) =>
+    browser!.evaluate(
+      ({ BrowserWindow }, size) =>
+        BrowserWindow.getAllWindows()[0]?.setContentSize(size[0], size[1]),
+      [width, height] as const,
+    );
+  const back = page.getByRole("button", { name: "Back", exact: true });
+  const channelInList = page.locator("aside.ops-desk").getByText("general", { exact: true });
+  try {
+    await resize(390, 844);
+    await openGeneral(page);
+    // The conversation alone, with a way back.
+    await back.waitFor({ timeout: 10_000 });
+    assert.equal(await channelInList.isVisible(), false, "the channel list is out of the way");
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      true,
+      "nothing overflows sideways",
+    );
+    await back.click();
+    await channelInList.waitFor({ timeout: 10_000 });
+    assert.equal(await composer(page).isVisible(), false, "the list alone");
+  } finally {
+    await resize(viewport.width, viewport.height);
+  }
+  // Wide again: both, and no back button.
+  await openGeneral(page);
+  if (viewport.width >= 768) {
+    assert.equal(await back.isVisible(), false);
+    assert.equal(await channelInList.isVisible(), true);
+  }
 });
 
 test("a reload keeps the session, and signing out ends it", {

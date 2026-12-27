@@ -9,6 +9,7 @@ import { CollapsiblePanelToggle } from "../components/layout/CollapsiblePanelTog
 import { ConnectionBanner } from "../components/layout/ConnectionBanner.js";
 import { LayoutOverlays } from "../components/layout/LayoutOverlays.js";
 import { ShowSidebarButton } from "../components/layout/LayoutPanelControls.js";
+import { MobileBackBar } from "../components/layout/MobileBackBar.js";
 import { NavigationSidebar } from "../components/layout/NavigationSidebar.js";
 import { RightContextPanel } from "../components/layout/RightContextPanel.js";
 import { WorkspaceMembersPanel } from "../components/layout/WorkspaceMembersPanel.js";
@@ -21,6 +22,7 @@ import { IncomingCallHost } from "../components/voice/IncomingCallHost.js";
 import { VoiceControlPanel } from "../components/voice/VoiceControlPanel.js";
 import { usePresenceActivity } from "../hooks/usePresenceActivity.js";
 import { usePreventWindowFileNavigation } from "../hooks/usePreventWindowFileNavigation.js";
+import { cn } from "../lib/cn.js";
 import {
   hasFeatureFlagSnapshot,
   isFeatureEnabled,
@@ -68,6 +70,7 @@ export function AppShell() {
   const selectUiChannel = useUiStore((s) => s.selectChannel);
   const collapsed = useUiStore((s) => s.conversationsPanelCollapsed);
   const operationsDeskCollapsed = useUiStore((s) => s.operationsDeskCollapsed);
+  const mobilePane = useUiStore((s) => s.mobilePane);
   const toggleConversationsPanel = useUiStore((s) => s.toggleConversationsPanel);
   const clearSelection = useUiStore((s) => s.clearSelection);
   const hydrateConversationsPanel = useUiStore((s) => s.hydrateConversationsPanel);
@@ -177,9 +180,13 @@ export function AppShell() {
   const settingsView = activeView === "settings";
   const showWorkspaceChrome = !homeView && !dmView && !settingsView && workspaces.length > 0;
   const channelOpen = activeSelection?.kind === "channel";
+  const conversationSelected = activeSelection?.kind === "conversation";
+  // Phones and narrow windows (max-md): the lists, or what is open, never both.
+  const mobileMain = mobilePane === "main" && (showWorkspaceChrome || dmView);
+  const mobileList = mobilePane === "list" && showWorkspaceChrome;
 
   return (
-    <div className="relative flex h-full w-full min-w-[860px] overflow-hidden bg-bg-sidebar">
+    <div className="relative flex h-full w-full overflow-hidden bg-bg-sidebar md:min-w-[860px]">
       {backendTemporarilyUnavailable && (
         <div
           role="alert"
@@ -188,11 +195,29 @@ export function AppShell() {
           {t("connection.compatibilityPaused")}
         </div>
       )}
-      <WorkspaceRail />
+      <div className={cn("flex shrink-0", mobileMain && "max-md:hidden")}>
+        <WorkspaceRail />
+      </div>
       {/* Everything right of the rail is one raised surface with a soft top-left corner. */}
-      <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-tl-xl border-l border-t border-border-subtle bg-bg-panel">
-        {showWorkspaceChrome && !operationsDeskCollapsed && <NavigationSidebar />}
-        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-tl-xl border-l border-t border-border-subtle bg-bg-panel max-md:rounded-none">
+        {showWorkspaceChrome && (
+          <div
+            className={cn(
+              "mobile-pane flex min-h-0 max-md:min-w-0",
+              operationsDeskCollapsed && "md:hidden",
+              mobileList ? "max-md:flex-1" : "max-md:hidden",
+            )}
+          >
+            <NavigationSidebar />
+          </div>
+        )}
+        <div
+          className={cn(
+            "relative flex min-h-0 min-w-0 flex-1 flex-col",
+            mobileList && "max-md:hidden",
+          )}
+        >
+          {mobileMain && <MobileBackBar />}
           <ConnectionBanner />
           {settingsView ? (
             <Suspense fallback={<CenteredSpinner label={t("common.starting")} />}>
@@ -204,8 +229,22 @@ export function AppShell() {
             <DmShell />
           ) : (
             <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
-              {conversationsEnabled && !channelOpen && <ConversationList />}
-              <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+              {conversationsEnabled && !channelOpen && (
+                <div
+                  className={cn(
+                    "mobile-pane flex min-h-0",
+                    conversationSelected ? "max-md:hidden" : "max-md:min-w-0 max-md:flex-1",
+                  )}
+                >
+                  <ConversationList />
+                </div>
+              )}
+              <div
+                className={cn(
+                  "relative flex min-h-0 min-w-0 flex-1 flex-col",
+                  !channelOpen && !conversationSelected && "max-md:hidden",
+                )}
+              >
                 {!channelOpen && (collapsed || operationsDeskCollapsed) && (
                   <div className="absolute left-2 top-2 z-20 flex items-center gap-1 rounded-md bg-bg-panel shadow-theme">
                     <ShowSidebarButton />
@@ -221,12 +260,18 @@ export function AppShell() {
               </div>
               {channelOpen ? (
                 activeThreadId ? (
-                  <ThreadPanel />
+                  <div className="mobile-overlay-panels flex shrink-0">
+                    <ThreadPanel />
+                  </div>
                 ) : (
-                  <WorkspaceMembersPanel />
+                  <div className="flex shrink-0 max-md:hidden">
+                    <WorkspaceMembersPanel />
+                  </div>
                 )
               ) : activeSelection?.kind === "conversation" && rightPanelOpen ? (
-                <RightContextPanel />
+                <div className="flex shrink-0 max-md:hidden">
+                  <RightContextPanel />
+                </div>
               ) : null}
             </div>
           )}

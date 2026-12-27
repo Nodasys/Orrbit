@@ -62,6 +62,16 @@ The web build is always a production build: the repository's `.env` sets
 `NODE_ENV=development` for the API, which would otherwise make Vite bundle React's
 development build.
 
+## Phones and narrow windows
+
+Below 768 px wide the interface shows one pane at a time: the workspace rail
+and lists, or what is open (a channel, a conversation, a direct message) with a
+Back button. Threads and group details cover the conversation instead of sitting
+beside it, and side panels cannot be resized. The state lives in
+`useUiStore().mobilePane`; opening something switches to it. Desktop windows are
+never that narrow (their minimum width is 940 px), so the desktop app is
+unchanged. `ORRBIT_E2E_VIEWPORT=390x844` runs the web e2e suite at phone size.
+
 ## Local development
 
 ```sh

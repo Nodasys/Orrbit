@@ -551,3 +551,26 @@
   transition-property:
     transform, translate, scale, rotate, grid-template-rows, visibility !important;
 }
+
+/*
+ * Phones and narrow windows (the web client; desktop windows are wider): one pane at a time.
+ * A side panel shown alone takes the whole width, and nothing can be resized.
+ */
+@media (max-width: 767px) {
+  .mobile-pane > aside,
+  .mobile-pane > section {
+    width: 100% !important;
+    flex: 1 1 auto;
+  }
+  .mobile-pane [role="separator"][aria-orientation="vertical"] {
+    display: none;
+  }
+  /* A thread or group details opened from a conversation covers it. */
+  .mobile-overlay-panels > aside,
+  .mobile-overlay-panels main ~ aside {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    width: 100% !important;
+  }
+}
