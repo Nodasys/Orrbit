@@ -46,7 +46,19 @@ export const LISTENING_LIMITS = {
   TTL_SECONDS: 5 * 60,
   MAX_DURATION_MS: 24 * 60 * 60 * 1000,
   LOOKUP_MAX: 100,
+  /** A cover is a small square JPEG (128 px from the desktop helper). */
+  ARTWORK_MAX_BYTES: 24 * 1024,
 } as const;
+
+/** `data:image/jpeg;base64,...`, at most ARTWORK_MAX_BYTES once decoded. */
+export const LISTENING_ARTWORK_PREFIX = "data:image/jpeg;base64,";
+const artworkField = z
+  .string()
+  .max(LISTENING_ARTWORK_PREFIX.length + Math.ceil(LISTENING_LIMITS.ARTWORK_MAX_BYTES / 3) * 4)
+  .regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/);
+
+/** Content id of a cover: the first 32 hex characters of its SHA-256. */
+export const listeningArtworkIdSchema = z.string().regex(/^[a-f0-9]{32}$/);
 
 const durationField = z
   .number()
@@ -70,6 +82,11 @@ export const listeningActivitySchema = z.object({
   /** Where the track is right now, as the player reports it. */
   positionMs: durationField,
   paused: z.boolean().default(false),
+  /**
+   * The cover. Left out: keep the one already sent for this track. Null: none.
+   * Sent once per track; viewers fetch it by `artworkId`.
+   */
+  artwork: artworkField.nullable().optional(),
 });
 export type ListeningActivityInput = z.infer<typeof listeningActivitySchema>;
 
@@ -92,6 +109,8 @@ export interface ListeningDTO {
    */
   positionMs: number | null;
   paused: boolean;
+  /** Fetch with GET /users/listening/artwork/:id. Null when there is no cover. */
+  artworkId: string | null;
   updatedAt: string;
   /** Viewers drop the activity after this unless a newer update arrives. */
   expiresAt: string;

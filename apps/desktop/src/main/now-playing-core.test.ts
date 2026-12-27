@@ -28,8 +28,19 @@ describe("parseMediaSessions", () => {
         isVideo: false,
         durationMs: 181448,
         positionMs: 109162,
+        artwork: null,
       },
     ]);
+  });
+
+  test("turns the helper's cover into a data URL, and refuses anything else", () => {
+    const base = { app: "spotify", title: "Song", status: 4 };
+    const read = (art: unknown) => parseMediaSessions(JSON.stringify([{ ...base, art }]))?.[0];
+    assert.equal(read("/9j/4AAQSkZJRg==")?.artwork, "data:image/jpeg;base64,/9j/4AAQSkZJRg==");
+    assert.equal(read("")?.artwork, null, "no cover");
+    assert.equal(read("iVBORw0KGgo=")?.artwork, null, "a PNG is not what the helper sends");
+    assert.equal(read("/9j/<script>")?.artwork, null, "not base64");
+    assert.equal(read(`/9j/${"A".repeat(50_000)}`)?.artwork, null, "far too big");
   });
 
   test("accepts a single unwrapped session and empty lists", () => {

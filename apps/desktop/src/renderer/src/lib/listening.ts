@@ -5,6 +5,8 @@ import { identifyMediaApp, isMediaAppAllowed } from "./media-apps.js";
 export interface ListeningChoices {
   listeningShareEnabled: boolean;
   listeningIgnoreVideos: boolean;
+  /** Missing counts as on: covers come with the track unless switched off. */
+  listeningShareArtwork?: boolean;
   listeningApps: Record<string, boolean>;
 }
 
@@ -26,7 +28,11 @@ export function sessionVerdict(
   return null;
 }
 
-function toActivity(session: MediaSessionSnapshot, paused: boolean): ListeningActivityInput {
+function toActivity(
+  session: MediaSessionSnapshot,
+  paused: boolean,
+  choices: ListeningChoices,
+): ListeningActivityInput {
   const app = identifyMediaApp(session.appId, session.processName);
   const clip = (value: string) => value.trim().slice(0, LISTENING_LIMITS.TEXT_MAX);
   return {
@@ -39,6 +45,7 @@ function toActivity(session: MediaSessionSnapshot, paused: boolean): ListeningAc
     durationMs: session.durationMs,
     positionMs: session.positionMs,
     paused,
+    artwork: choices.listeningShareArtwork === false ? null : (session.artwork ?? null),
   };
 }
 
@@ -53,13 +60,13 @@ export function pickListening(
 ): ListeningActivityInput | null {
   if (!choices.listeningShareEnabled) return null;
   const playing = sessions.find((candidate) => sessionVerdict(candidate, choices) === null);
-  if (playing) return toActivity(playing, false);
+  if (playing) return toActivity(playing, false, choices);
   if (!current) return null;
   for (const session of sessions) {
     if (session.status !== "paused") continue;
     const verdict = sessionVerdict({ ...session, status: "playing" }, choices);
     if (verdict !== null) continue;
-    const activity = toActivity(session, true);
+    const activity = toActivity(session, true, choices);
     if (sameTrack(activity, current)) return activity;
   }
   return null;

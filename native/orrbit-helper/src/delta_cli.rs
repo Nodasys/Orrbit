@@ -11,7 +11,9 @@ fn options(args: &[String]) -> Result<HashMap<String, String>, String> {
         let key = args[index]
             .strip_prefix("--")
             .ok_or_else(|| format!("unexpected argument: {}", args[index]))?;
-        let value = args.get(index + 1).ok_or_else(|| format!("--{key} needs a value"))?;
+        let value = args
+            .get(index + 1)
+            .ok_or_else(|| format!("--{key} needs a value"))?;
         out.insert(key.to_string(), value.clone());
         index += 2;
     }
@@ -35,7 +37,9 @@ fn write_result(file: Option<&String>, value: &serde_json::Value) {
 #[cfg(windows)]
 fn wait_for_pid(pid: u32) {
     use windows::Win32::Foundation::CloseHandle;
-    use windows::Win32::System::Threading::{OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE};
+    use windows::Win32::System::Threading::{
+        OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE,
+    };
     unsafe {
         if let Ok(handle) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) {
             WaitForSingleObject(handle, 120_000);
@@ -55,7 +59,10 @@ fn update_uninstall_version(install: &Path, version: &str) {
         RegCloseKey, RegEnumKeyExW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW, HKEY,
         HKEY_CURRENT_USER, KEY_READ, KEY_SET_VALUE, REG_SZ,
     };
-    let wanted = install.to_string_lossy().trim_end_matches('\\').to_lowercase();
+    let wanted = install
+        .to_string_lossy()
+        .trim_end_matches('\\')
+        .to_lowercase();
     let root = HSTRING::from("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall");
     unsafe {
         let mut uninstall = HKEY::default();
@@ -94,30 +101,43 @@ fn update_uninstall_version(install: &Path, version: &str) {
                 continue;
             }
             // electron-builder leaves InstallLocation empty: match the uninstaller's folder.
-            let matches = ["InstallLocation", "UninstallString"].iter().any(|value_name| {
-                let mut buffer = [0u16; 1024];
-                let mut size = (buffer.len() * 2) as u32;
-                RegQueryValueExW(
-                    key,
-                    &HSTRING::from(*value_name),
-                    None,
-                    None,
-                    Some(buffer.as_mut_ptr() as *mut u8),
-                    Some(&mut size),
-                )
-                .is_ok()
-                    && {
-                        let chars = (size as usize / 2).min(buffer.len());
-                        let text = String::from_utf16_lossy(&buffer[..chars]);
-                        let text = text.trim_end_matches('\0').trim().trim_start_matches('"').to_lowercase();
-                        text.trim_end_matches('\\') == wanted
-                            || text.starts_with(&format!("{wanted}\\"))
-                    }
-            });
+            let matches = ["InstallLocation", "UninstallString"]
+                .iter()
+                .any(|value_name| {
+                    let mut buffer = [0u16; 1024];
+                    let mut size = (buffer.len() * 2) as u32;
+                    RegQueryValueExW(
+                        key,
+                        &HSTRING::from(*value_name),
+                        None,
+                        None,
+                        Some(buffer.as_mut_ptr() as *mut u8),
+                        Some(&mut size),
+                    )
+                    .is_ok()
+                        && {
+                            let chars = (size as usize / 2).min(buffer.len());
+                            let text = String::from_utf16_lossy(&buffer[..chars]);
+                            let text = text
+                                .trim_end_matches('\0')
+                                .trim()
+                                .trim_start_matches('"')
+                                .to_lowercase();
+                            text.trim_end_matches('\\') == wanted
+                                || text.starts_with(&format!("{wanted}\\"))
+                        }
+                });
             if matches {
                 let value: Vec<u16> = version.encode_utf16().chain(std::iter::once(0)).collect();
-                let bytes = std::slice::from_raw_parts(value.as_ptr() as *const u8, value.len() * 2);
-                let _ = RegSetValueExW(key, &HSTRING::from("DisplayVersion"), Some(0), REG_SZ, Some(bytes));
+                let bytes =
+                    std::slice::from_raw_parts(value.as_ptr() as *const u8, value.len() * 2);
+                let _ = RegSetValueExW(
+                    key,
+                    &HSTRING::from("DisplayVersion"),
+                    Some(0),
+                    REG_SZ,
+                    Some(bytes),
+                );
             }
             let _ = RegCloseKey(key);
         }
@@ -147,7 +167,10 @@ pub fn run(args: &[String]) -> i32 {
     let outcome = (|| -> Result<serde_json::Value, String> {
         match command.as_str() {
             "index" => {
-                let level = options.get("level").and_then(|v| v.parse().ok()).unwrap_or(12);
+                let level = options
+                    .get("level")
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(12);
                 let version = options.get("version").ok_or("--version is required")?;
                 delta::index(
                     &path(&options, "dir")?,
@@ -169,7 +192,11 @@ pub fn run(args: &[String]) -> i32 {
                     wait_for_pid(pid);
                 }
                 let install = path(&options, "install")?;
-                let applied = delta::apply(&path(&options, "staging")?, &install, &path(&options, "backup")?);
+                let applied = delta::apply(
+                    &path(&options, "staging")?,
+                    &install,
+                    &path(&options, "backup")?,
+                );
                 if applied.is_ok() {
                     if let Some(version) = options.get("version") {
                         update_uninstall_version(&install, version);

@@ -4,7 +4,7 @@ import {
   type ListeningUpdatedEvent,
   SOCKET_EVENTS,
 } from "@orrbit/shared";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { create } from "zustand";
 import type { NowPlayingState } from "../../../preload/bridge-types.js";
 import { api } from "../lib/api.js";
@@ -120,6 +120,47 @@ export function useListening(userId: string | null | undefined): LiveListening |
   return isLive(listening) ? listening : null;
 }
 
+/* ── Covers ───────────────────────────────────────────────────────────────── */
+
+/** Covers are content-addressed: once fetched, an id always shows the same picture. */
+const MAX_COVERS = 200;
+const covers = new Map<string, Promise<string | null>>();
+
+function loadCover(id: string): Promise<string | null> {
+  const known = covers.get(id);
+  if (known) return known;
+  const loading = api
+    .getListeningArtwork(id)
+    .then(({ artwork }) => artwork)
+    .catch(() => {
+      // Gone or unreachable: let a later render try again.
+      covers.delete(id);
+      return null;
+    });
+  if (covers.size >= MAX_COVERS) {
+    const oldest = covers.keys().next().value;
+    if (oldest !== undefined) covers.delete(oldest);
+  }
+  covers.set(id, loading);
+  return loading;
+}
+
+/** The cover for `listening` as a data URL, or null while loading / when there is none. */
+export function useListeningArtwork(artworkId: string | null | undefined): string | null {
+  const [cover, setCover] = useState<{ id: string; url: string | null } | null>(null);
+  useEffect(() => {
+    if (!artworkId) return;
+    let alive = true;
+    void loadCover(artworkId).then((url) => {
+      if (alive) setCover({ id: artworkId, url });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [artworkId]);
+  return artworkId && cover?.id === artworkId ? cover.url : null;
+}
+
 /* ── Publishing what plays on this computer ─────────────────────────────── */
 
 function currentChoices(): ListeningChoices | null {
@@ -128,6 +169,7 @@ function currentChoices(): ListeningChoices | null {
   return {
     listeningShareEnabled: machine.listeningShareEnabled === true,
     listeningIgnoreVideos: machine.listeningIgnoreVideos !== false,
+    listeningShareArtwork: machine.listeningShareArtwork !== false,
     listeningApps: machine.listeningApps ?? {},
   };
 }
@@ -148,6 +190,8 @@ export function startListeningPublisher(): () => void {
   let pausedSince: number | null = null;
   let localAt = Date.now();
   let sending = Promise.resolve();
+  /** The cover the server holds for the shared track; resent only when it changes. */
+  let sentCover: { track: ListeningActivityInput; artwork: string | null } | null = null;
 
   /** Position now, from Windows' last report plus the time since it came. */
   const positionNow = (activity: ListeningActivityInput, now = Date.now()) => {
@@ -167,8 +211,20 @@ export function startListeningPublisher(): () => void {
       try {
         const now = Date.now();
         const positionMs = next ? positionNow(next, now) : null;
-        if (next) await api.setListening({ ...next, positionMs });
-        else await api.clearListening();
+        if (next) {
+          const artwork = next.artwork ?? null;
+          const known =
+            sentCover && sameTrack(sentCover.track, next) && sentCover.artwork === artwork;
+          // Left out, the server keeps the cover it has for this track.
+          const { artwork: _artwork, ...rest } = next;
+          await api.setListening(
+            known ? { ...rest, positionMs } : { ...rest, positionMs, artwork },
+          );
+          sentCover = { track: next, artwork };
+        } else {
+          await api.clearListening();
+          sentCover = null;
+        }
         lastSentAt = now;
         sentPosition = positionMs;
         useListeningStore.setState({ sharing: next });
@@ -213,7 +269,11 @@ export function startListeningPublisher(): () => void {
     clearTimer = null;
     const now = Date.now();
     const stale = now - lastSentAt >= HEARTBEAT_MS;
-    const changed = !sameTrack(candidate, sharing) || candidate.paused !== sharing?.paused;
+    const changed =
+      !sameTrack(candidate, sharing) ||
+      candidate.paused !== sharing?.paused ||
+      // The cover often arrives a moment after the title.
+      (candidate.artwork ?? null) !== (sharing?.artwork ?? null);
     const actual = positionNow(candidate, now);
     const expected = sharing ? expectedPosition(sharing, now) : null;
     const jumped =
@@ -263,6 +323,8 @@ export function startListeningPublisher(): () => void {
     socket.on(SOCKET_EVENTS.LISTENING_UPDATED, onListening);
     useListeningStore.getState().reset();
     useListeningStore.setState({ sharing: null });
+    // A new connection may reach a server that lost what we sent.
+    sentCover = null;
     evaluate(true);
     return () => {
       socket.off(SOCKET_EVENTS.LISTENING_UPDATED, onListening);

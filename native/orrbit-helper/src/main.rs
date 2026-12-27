@@ -4,6 +4,8 @@
 //! stdout. Nothing here opens a network connection: the app downloads, the
 //! helper checks and assembles.
 
+#[cfg(windows)]
+mod artwork;
 mod delta;
 mod delta_cli;
 #[cfg(windows)]

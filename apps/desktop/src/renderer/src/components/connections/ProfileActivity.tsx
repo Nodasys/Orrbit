@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn.js";
 import { formatTrackTime, type LiveListening, listeningPosition } from "../../lib/listening.js";
 import { openExternalUrl } from "../../lib/openExternal.js";
-import { useListening } from "../../store/listening.js";
+import { useListening, useListeningArtwork } from "../../store/listening.js";
 import { Icon } from "../ui/Icons.js";
 import { PROVIDER_NAMES, ProviderLogo } from "./ProviderLogo.js";
 
@@ -59,6 +59,7 @@ export function ListeningCard({
     [given],
   );
   const listening = live ?? fromProfile;
+  const cover = useListeningArtwork(listening?.artworkId);
   const now = useNow(Boolean(listening?.durationMs && !listening.paused));
   if (!listening || Date.parse(listening.expiresAt) <= now) return null;
   const position = listeningPosition(listening, now);
@@ -66,59 +67,88 @@ export function ListeningCard({
     position !== null && listening.durationMs ? position / listening.durationMs : null;
 
   return (
-    <div className="rounded-xl border border-border-subtle bg-bg-raised/60 p-3">
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-content-faint">
-        {t(listening.paused ? "listening.pausedTitle" : "listening.title", {
-          app: listening.appName,
-        })}
-      </p>
-      <div className="mt-2 flex items-center gap-3">
-        <span className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gradient-to-br from-success/30 to-brand/25 text-success">
-          <Icon name="music" size={20} />
-          {!listening.paused && (
-            <span
-              className="orrbit-eq absolute bottom-1 right-1 flex items-end gap-[2px]"
-              aria-hidden
-            >
-              <span />
-              <span />
-              <span />
-            </span>
-          )}
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-content" title={listening.title}>
-            {listening.title}
-          </p>
-          {listening.artist && (
-            <p className="truncate text-[12.5px] text-content-muted">
-              {t("listening.by", { artist: listening.artist })}
-            </p>
-          )}
-          {listening.album && (
-            <p className="truncate text-xs text-content-faint">
-              {t("listening.onAlbum", { album: listening.album })}
-            </p>
-          )}
-        </div>
-      </div>
-      {progress !== null && listening.durationMs && (
-        <div className="mt-2.5">
-          <div className="h-1 overflow-hidden rounded-full bg-bg-hover">
-            <div
-              className={cn(
-                "h-full rounded-full transition-[width] duration-1000 ease-linear",
-                listening.paused ? "bg-content-faint" : "bg-success",
-              )}
-              style={{ width: `${progress * 100}%` }}
-            />
-          </div>
-          <div className="mt-1 flex justify-between text-[10.5px] tabular-nums text-content-faint">
-            <span>{formatTrackTime(position ?? 0)}</span>
-            <span>{formatTrackTime(listening.durationMs)}</span>
-          </div>
-        </div>
+    <div className="relative overflow-hidden rounded-xl border border-border-subtle bg-bg-raised/60 p-3">
+      {cover && (
+        // The cover, blurred far out, tints the card like the player would.
+        <img
+          src={cover}
+          alt=""
+          aria-hidden
+          draggable={false}
+          className="pointer-events-none absolute inset-0 h-full w-full scale-150 object-cover opacity-25 blur-2xl saturate-150"
+        />
       )}
+      <div className="relative">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-content-faint">
+          {t(listening.paused ? "listening.pausedTitle" : "listening.title", {
+            app: listening.appName,
+          })}
+        </p>
+        <div className="mt-2 flex items-center gap-3">
+          <span
+            className={cn(
+              "relative flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gradient-to-br from-success/30 to-brand/25 text-success",
+              cover ? "h-14 w-14 shadow-md ring-1 ring-black/10" : "h-11 w-11",
+            )}
+          >
+            {cover ? (
+              <img
+                src={cover}
+                alt={t("listening.coverAlt", { album: listening.album || listening.title })}
+                draggable={false}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <Icon name="music" size={20} />
+            )}
+            {!listening.paused && (
+              <span
+                className={cn(
+                  "orrbit-eq absolute bottom-1 right-1 flex items-end gap-[2px]",
+                  cover && "rounded-sm bg-black/50 p-[2px]",
+                )}
+                aria-hidden
+              >
+                <span />
+                <span />
+                <span />
+              </span>
+            )}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-content" title={listening.title}>
+              {listening.title}
+            </p>
+            {listening.artist && (
+              <p className="truncate text-[12.5px] text-content-muted">
+                {t("listening.by", { artist: listening.artist })}
+              </p>
+            )}
+            {listening.album && (
+              <p className="truncate text-xs text-content-faint">
+                {t("listening.onAlbum", { album: listening.album })}
+              </p>
+            )}
+          </div>
+        </div>
+        {progress !== null && listening.durationMs && (
+          <div className="mt-2.5">
+            <div className="h-1 overflow-hidden rounded-full bg-bg-hover">
+              <div
+                className={cn(
+                  "h-full rounded-full transition-[width] duration-1000 ease-linear",
+                  listening.paused ? "bg-content-faint" : "bg-success",
+                )}
+                style={{ width: `${progress * 100}%` }}
+              />
+            </div>
+            <div className="mt-1 flex justify-between text-[10.5px] tabular-nums text-content-faint">
+              <span>{formatTrackTime(position ?? 0)}</span>
+              <span>{formatTrackTime(listening.durationMs)}</span>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

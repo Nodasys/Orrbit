@@ -76,6 +76,8 @@ export interface MediaSessionSnapshot {
   isVideo: boolean;
   positionMs: number | null;
   durationMs: number | null;
+  /** The cover as a `data:image/jpeg;base64,` URL (128 px square), or null. */
+  artwork: string | null;
 }
 
 export interface NowPlayingState {
@@ -185,6 +187,8 @@ export interface MachineSettings {
   /** Share what plays on this computer (Windows media controls). Off until switched on. */
   listeningShareEnabled: boolean;
   listeningIgnoreVideos: boolean;
+  /** Send the track's cover along with it. */
+  listeningShareArtwork: boolean;
   /** Player id → allowed. Players not listed fall back to their default. */
   listeningApps: Record<string, boolean>;
   showTray: boolean;

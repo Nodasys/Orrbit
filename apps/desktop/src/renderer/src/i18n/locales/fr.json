@@ -3437,7 +3437,10 @@
     "previewNothing": "Rien n’est partagé pour le moment.",
     "previewOff": "Le partage est désactivé : personne ne voit ce que vous écoutez.",
     "pausedTitle": "En pause sur {{app}}",
-    "pausedOnApp": "En pause sur {{app}} : {{track}}"
+    "pausedOnApp": "En pause sur {{app}} : {{track}}",
+    "shareArtwork": "Partager les pochettes",
+    "shareArtworkHint": "Envoie la pochette affichée par votre lecteur avec le morceau. Elle n'est conservée que pendant l'écoute.",
+    "coverAlt": "Pochette de {{album}}"
   },
   "crashReports": {
     "title": "Rapports de plantage",

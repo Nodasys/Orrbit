@@ -1,9 +1,11 @@
 import {
   listeningActivitySchema,
+  listeningArtworkIdSchema,
   listeningLookupSchema,
   updateUserPresenceSchema,
 } from "@orrbit/shared";
 import type { FastifyInstance } from "fastify";
+import { NotFoundError } from "../../lib/errors.js";
 import { enforceRateLimit, rateLimitKey } from "../../lib/rate-limit.js";
 import { authenticate, requireUser } from "../../middlewares/authenticate.js";
 import * as listeningService from "./listening.service.js";
@@ -49,6 +51,22 @@ export async function presenceRoutes(app: FastifyInstance): Promise<void> {
     );
     await listeningService.clearListening(user.id);
     reply.code(204);
+  });
+
+  app.get("/users/listening/artwork/:id", async (request, reply) => {
+    const user = requireUser(request);
+    await enforceRateLimit(
+      rateLimitKey("listening-artwork", user.id),
+      240,
+      60,
+      "LISTENING_RATE_LIMITED",
+    );
+    const id = listeningArtworkIdSchema.parse((request.params as { id?: unknown }).id);
+    const artwork = await listeningService.getListeningArtwork(id);
+    if (!artwork) throw new NotFoundError("Cover not found");
+    // Content-addressed: the same id is always the same picture.
+    reply.header("Cache-Control", "private, max-age=86400, immutable");
+    return { artwork };
   });
 
   app.post("/users/listening/lookup", async (request) => {

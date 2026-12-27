@@ -1928,6 +1928,10 @@ export class ApiClient {
     return this.request("/users/me/listening", { method: "DELETE" });
   }
 
+  getListeningArtwork(id: string): Promise<{ artwork: string }> {
+    return this.request(`/users/listening/artwork/${encodeURIComponent(id)}`);
+  }
+
   lookupListening(
     userIds: string[],
   ): Promise<{ listening: Record<string, import("@orrbit/shared").ListeningDTO> }> {

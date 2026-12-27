@@ -78,7 +78,10 @@ pub fn hex(bytes: &[u8]) -> String {
 }
 
 fn is_hash(value: &str) -> bool {
-    value.len() == 64 && value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
 /// Index paths are relative, forward-slash, and never climb out of the folder.
@@ -107,7 +110,10 @@ struct LocalChunk {
 }
 
 /// Cuts one file into chunks; calls `each` with (hash, offset, data) and returns the file hash.
-fn chunk_file(path: &Path, mut each: impl FnMut(String, u64, &[u8]) -> Result<()>) -> Result<(String, u64)> {
+fn chunk_file(
+    path: &Path,
+    mut each: impl FnMut(String, u64, &[u8]) -> Result<()>,
+) -> Result<(String, u64)> {
     let file = File::open(path).map_err(err(&path.display().to_string()))?;
     let reader = BufReader::with_capacity(1 << 20, file);
     let mut whole = Sha256::new();
@@ -130,7 +136,9 @@ fn walk(root: &Path, dir: &Path, out: &mut Vec<String>) -> Result<()> {
     entries.sort_by_key(|entry| entry.file_name());
     for entry in entries {
         let path = entry.path();
-        let kind = entry.file_type().map_err(err(&path.display().to_string()))?;
+        let kind = entry
+            .file_type()
+            .map_err(err(&path.display().to_string()))?;
         if kind.is_symlink() {
             continue;
         }
@@ -158,7 +166,13 @@ fn chunk_store_path(store: &Path, hash: &str, nested: bool) -> PathBuf {
 }
 
 /// Release side: index a built app folder and add its missing chunks to a chunk store.
-pub fn index(dir: &Path, out: &Path, store: &Path, version: &str, level: i32) -> Result<serde_json::Value> {
+pub fn index(
+    dir: &Path,
+    out: &Path,
+    store: &Path,
+    version: &str,
+    level: i32,
+) -> Result<serde_json::Value> {
     let mut paths = Vec::new();
     walk(dir, dir, &mut paths)?;
     let mut files = Vec::new();
@@ -166,28 +180,40 @@ pub fn index(dir: &Path, out: &Path, store: &Path, version: &str, level: i32) ->
     let (mut total, mut new_chunks, mut new_bytes, mut chunk_count) = (0u64, 0u64, 0u64, 0u64);
     for relative in &paths {
         let mut chunks = Vec::new();
-        let (sha256, size) = chunk_file(&dir.join(safe_relative(relative)?), |hash, _offset, data| {
-            let target = chunk_store_path(store, &hash, true);
-            let compressed = if let Ok(meta) = fs::metadata(&target) {
-                meta.len()
-            } else {
-                let packed = zstd::bulk::compress(data, level).map_err(err("compress"))?;
-                fs::create_dir_all(target.parent().unwrap()).map_err(err("chunk store"))?;
-                let temporary = target.with_extension("tmp");
-                fs::write(&temporary, &packed).map_err(err("chunk store"))?;
-                fs::rename(&temporary, &target).map_err(err("chunk store"))?;
-                if seen.insert(hash.clone()) {
-                    new_chunks += 1;
-                    new_bytes += packed.len() as u64;
-                }
-                packed.len() as u64
-            };
-            chunk_count += 1;
-            chunks.push(ChunkRef { h: hash, s: data.len() as u64, z: compressed });
-            Ok(())
-        })?;
+        let (sha256, size) = chunk_file(
+            &dir.join(safe_relative(relative)?),
+            |hash, _offset, data| {
+                let target = chunk_store_path(store, &hash, true);
+                let compressed = if let Ok(meta) = fs::metadata(&target) {
+                    meta.len()
+                } else {
+                    let packed = zstd::bulk::compress(data, level).map_err(err("compress"))?;
+                    fs::create_dir_all(target.parent().unwrap()).map_err(err("chunk store"))?;
+                    let temporary = target.with_extension("tmp");
+                    fs::write(&temporary, &packed).map_err(err("chunk store"))?;
+                    fs::rename(&temporary, &target).map_err(err("chunk store"))?;
+                    if seen.insert(hash.clone()) {
+                        new_chunks += 1;
+                        new_bytes += packed.len() as u64;
+                    }
+                    packed.len() as u64
+                };
+                chunk_count += 1;
+                chunks.push(ChunkRef {
+                    h: hash,
+                    s: data.len() as u64,
+                    z: compressed,
+                });
+                Ok(())
+            },
+        )?;
         total += size;
-        files.push(FileEntry { path: relative.clone(), size, sha256, chunks });
+        files.push(FileEntry {
+            path: relative.clone(),
+            size,
+            sha256,
+            chunks,
+        });
     }
     let index = Index {
         format: 1,
@@ -218,7 +244,11 @@ pub fn load_index(path: &Path) -> Result<Index> {
         if !paths.insert(file.path.to_ascii_lowercase()) || !is_hash(&file.sha256) {
             return Err(format!("invalid index entry: {}", file.path));
         }
-        if file.chunks.iter().any(|chunk| !is_hash(&chunk.h) || chunk.s as usize > MAX_CHUNK) {
+        if file
+            .chunks
+            .iter()
+            .any(|chunk| !is_hash(&chunk.h) || chunk.s as usize > MAX_CHUNK)
+        {
             return Err(format!("invalid chunk in index: {}", file.path));
         }
         if file.chunks.iter().map(|chunk| chunk.s).sum::<u64>() != file.size {
@@ -240,12 +270,18 @@ fn scan_install(index: &Index, install: &Path) -> Result<LocalScan> {
     let mut unchanged = HashSet::new();
     for file in &index.files {
         let path = install.join(safe_relative(&file.path)?);
-        let Ok(meta) = fs::metadata(&path) else { continue };
+        let Ok(meta) = fs::metadata(&path) else {
+            continue;
+        };
         if !meta.is_file() {
             continue;
         }
         let (sha256, _) = chunk_file(&path, |hash, offset, data| {
-            chunks.entry(hash).or_insert(LocalChunk { path: path.clone(), offset, length: data.len() });
+            chunks.entry(hash).or_insert(LocalChunk {
+                path: path.clone(),
+                offset,
+                length: data.len(),
+            });
             Ok(())
         })?;
         if sha256 == file.sha256 {
@@ -262,7 +298,11 @@ pub fn plan(index_path: &Path, install: &Path) -> Result<serde_json::Value> {
     let mut missing: Vec<&ChunkRef> = Vec::new();
     let mut listed = HashSet::new();
     let (mut reused, mut changed) = (0u64, 0u64);
-    for file in index.files.iter().filter(|file| !scan.unchanged.contains(&file.path)) {
+    for file in index
+        .files
+        .iter()
+        .filter(|file| !scan.unchanged.contains(&file.path))
+    {
         changed += 1;
         for chunk in &file.chunks {
             if scan.chunks.contains_key(&chunk.h) {
@@ -285,14 +325,20 @@ pub fn plan(index_path: &Path, install: &Path) -> Result<serde_json::Value> {
 
 fn read_local(chunk: &LocalChunk) -> Result<Vec<u8>> {
     let mut file = File::open(&chunk.path).map_err(err("local chunk"))?;
-    file.seek(SeekFrom::Start(chunk.offset)).map_err(err("local chunk"))?;
+    file.seek(SeekFrom::Start(chunk.offset))
+        .map_err(err("local chunk"))?;
     let mut data = vec![0u8; chunk.length];
     file.read_exact(&mut data).map_err(err("local chunk"))?;
     Ok(data)
 }
 
 /// Installation side: rebuild changed files into `staging` and check every one.
-pub fn build(index_path: &Path, install: &Path, store: &Path, staging: &Path) -> Result<serde_json::Value> {
+pub fn build(
+    index_path: &Path,
+    install: &Path,
+    store: &Path,
+    staging: &Path,
+) -> Result<serde_json::Value> {
     let index = load_index(index_path)?;
     let scan = scan_install(&index, install)?;
     if staging.exists() {
@@ -301,7 +347,11 @@ pub fn build(index_path: &Path, install: &Path, store: &Path, staging: &Path) ->
     fs::create_dir_all(staging).map_err(err("staging"))?;
     let mut replace = Vec::new();
     let mut written = 0u64;
-    for file in index.files.iter().filter(|file| !scan.unchanged.contains(&file.path)) {
+    for file in index
+        .files
+        .iter()
+        .filter(|file| !scan.unchanged.contains(&file.path))
+    {
         let target = staging.join(safe_relative(&file.path)?);
         if let Some(parent) = target.parent() {
             fs::create_dir_all(parent).map_err(err("staging"))?;
@@ -330,10 +380,19 @@ pub fn build(index_path: &Path, install: &Path, store: &Path, staging: &Path) ->
         written += file.size;
         replace.push(file.path.clone());
     }
-    let plan = ApplyPlan { version: index.version.clone(), replace, delete: Vec::new() };
-    fs::write(staging.join(PLAN_FILE), serde_json::to_vec(&plan).map_err(err("plan"))?)
-        .map_err(err("plan"))?;
-    Ok(serde_json::json!({ "version": index.version, "files": plan.replace.len(), "bytes": written }))
+    let plan = ApplyPlan {
+        version: index.version.clone(),
+        replace,
+        delete: Vec::new(),
+    };
+    fs::write(
+        staging.join(PLAN_FILE),
+        serde_json::to_vec(&plan).map_err(err("plan"))?,
+    )
+    .map_err(err("plan"))?;
+    Ok(
+        serde_json::json!({ "version": index.version, "files": plan.replace.len(), "bytes": written }),
+    )
 }
 
 fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
@@ -362,7 +421,10 @@ fn prune_empty_dirs(root: &Path, relative: &Path) {
 }
 
 /// A file Orrbit just closed can stay locked for a moment (antivirus, the system).
-fn with_retries(deadline: Instant, mut action: impl FnMut() -> std::io::Result<()>) -> std::io::Result<()> {
+fn with_retries(
+    deadline: Instant,
+    mut action: impl FnMut() -> std::io::Result<()>,
+) -> std::io::Result<()> {
     loop {
         match action() {
             Ok(()) => return Ok(()),
@@ -408,7 +470,11 @@ pub fn apply(staging: &Path, install: &Path, backup: &Path) -> Result<serde_json
                 }
                 return Err(format!("could not place {path}: {error}"));
             }
-            done.push(if existed { Done::Replaced(path.clone()) } else { Done::Added(path.clone()) });
+            done.push(if existed {
+                Done::Replaced(path.clone())
+            } else {
+                Done::Added(path.clone())
+            });
         }
         for path in &plan.delete {
             let relative = safe_relative(path)?;
@@ -431,7 +497,8 @@ pub fn apply(staging: &Path, install: &Path, backup: &Path) -> Result<serde_json
                 Done::Replaced(path) => {
                     let relative = safe_relative(path)?;
                     let target = install.join(&relative);
-                    fs::remove_file(&target).and_then(|_| move_file(&backup.join(&relative), &target))
+                    fs::remove_file(&target)
+                        .and_then(|_| move_file(&backup.join(&relative), &target))
                 }
                 Done::Added(path) => {
                     let relative = safe_relative(path)?;
@@ -475,9 +542,14 @@ pub fn apply(staging: &Path, install: &Path, backup: &Path) -> Result<serde_json
             })
             .collect(),
     };
-    fs::write(backup.join(PLAN_FILE), serde_json::to_vec(&undo).map_err(err("backup plan"))?)
-        .map_err(err("backup plan"))?;
-    Ok(serde_json::json!({ "version": plan.version, "replaced": undo.replace.len(), "added": undo.delete.len() }))
+    fs::write(
+        backup.join(PLAN_FILE),
+        serde_json::to_vec(&undo).map_err(err("backup plan"))?,
+    )
+    .map_err(err("backup plan"))?;
+    Ok(
+        serde_json::json!({ "version": plan.version, "replaced": undo.replace.len(), "added": undo.delete.len() }),
+    )
 }
 
 #[cfg(test)]
@@ -546,7 +618,11 @@ mod tests {
         fs::create_dir_all(&chunks).unwrap();
         for item in missing {
             let hash = item["h"].as_str().unwrap();
-            fs::copy(chunk_store_path(&store, hash, true), chunk_store_path(&chunks, hash, false)).unwrap();
+            fs::copy(
+                chunk_store_path(&store, hash, true),
+                chunk_store_path(&chunks, hash, false),
+            )
+            .unwrap();
         }
 
         let built = build(&root.join("index.json"), &old, &chunks, &staging).unwrap();
@@ -567,7 +643,12 @@ mod tests {
     #[test]
     fn a_damaged_chunk_stops_the_build() {
         let root = temp("damaged");
-        let (old, new, store, chunks) = (root.join("old"), root.join("new"), root.join("store"), root.join("chunks"));
+        let (old, new, store, chunks) = (
+            root.join("old"),
+            root.join("new"),
+            root.join("store"),
+            root.join("chunks"),
+        );
         fs::create_dir_all(&old).unwrap();
         fs::create_dir_all(&new).unwrap();
         fs::write(new.join("a.bin"), noise(300_000, 11)).unwrap();
@@ -579,7 +660,13 @@ mod tests {
             let wrong = zstd::bulk::compress(b"not the right bytes", 1).unwrap();
             fs::write(chunk_store_path(&chunks, hash, false), wrong).unwrap();
         }
-        let error = build(&root.join("index.json"), &old, &chunks, &root.join("staging")).unwrap_err();
+        let error = build(
+            &root.join("index.json"),
+            &old,
+            &chunks,
+            &root.join("staging"),
+        )
+        .unwrap_err();
         assert!(error.contains("damaged"), "{error}");
         let _ = fs::remove_dir_all(&root);
     }

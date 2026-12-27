@@ -3437,7 +3437,10 @@
     "previewNothing": "Nothing is shared right now.",
     "previewOff": "Sharing is off: nobody sees what you listen to.",
     "pausedTitle": "Paused on {{app}}",
-    "pausedOnApp": "Paused on {{app}}: {{track}}"
+    "pausedOnApp": "Paused on {{app}}: {{track}}",
+    "shareArtwork": "Share album covers",
+    "shareArtworkHint": "Send the cover your player shows along with the track. It is kept only while you listen.",
+    "coverAlt": "Cover of {{album}}"
   },
   "crashReports": {
     "title": "Crash reports",

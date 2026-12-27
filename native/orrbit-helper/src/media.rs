@@ -3,7 +3,8 @@
 //! Windows tells us when something changes; a slow check every few seconds is
 //! only a safety net for players that forget to. One JSON line is written when
 //! what we would report changes, and every 30 seconds otherwise, in the format
-//! `now-playing-core.ts` reads.
+//! `now-playing-core.ts` reads. Each session carries its cover as a small
+//! base64 JPEG (`art`, empty when the player gives none): see `artwork.rs`.
 
 use std::collections::HashMap;
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
@@ -15,7 +16,10 @@ use windows::Foundation::TypedEventHandler;
 use windows::Media::Control::{
     GlobalSystemMediaTransportControlsSession as Session,
     GlobalSystemMediaTransportControlsSessionManager as Manager,
+    GlobalSystemMediaTransportControlsSessionMediaProperties as MediaProperties,
 };
+
+use crate::artwork;
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM};
 use windows::Win32::System::Threading::{
     OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
@@ -33,6 +37,39 @@ const MAX_SESSIONS: u32 = 12;
 /// 100 ns ticks between 1601-01-01 (Windows) and 1970-01-01 (Unix).
 const EPOCH_DIFF_TICKS: i64 = 116_444_736_000_000_000;
 const PLAYING: i32 = 4;
+/// Covers kept in memory (one per track recently seen).
+const MAX_COVERS: usize = 48;
+/// Players often set the cover a moment after the title: try again a few times.
+const COVER_ATTEMPTS: u8 = 4;
+
+/// Covers already encoded, by track. `None` = not available (yet).
+#[derive(Default)]
+pub(crate) struct Covers {
+    entries: HashMap<String, (Option<String>, u8)>,
+}
+
+impl Covers {
+    fn get(&mut self, track: &str, properties: &MediaProperties) -> String {
+        if let Some((Some(art), _)) = self.entries.get(track) {
+            return art.clone();
+        }
+        let attempts = self.entries.get(track).map(|entry| entry.1).unwrap_or(0);
+        if attempts >= COVER_ATTEMPTS {
+            return String::new();
+        }
+        let art = properties
+            .Thumbnail()
+            .ok()
+            .and_then(|reference| artwork::cover_jpeg(&reference))
+            .map(|jpeg| artwork::base64(&jpeg));
+        if self.entries.len() >= MAX_COVERS && !self.entries.contains_key(track) {
+            self.entries.clear();
+        }
+        self.entries
+            .insert(track.to_string(), (art.clone(), attempts + 1));
+        art.unwrap_or_default()
+    }
+}
 
 enum Event {
     SessionsChanged,
@@ -179,7 +216,11 @@ fn process_showing(title: &str) -> Option<String> {
 }
 
 /// One session as the app expects it, plus the timeline stamp for change detection.
-fn describe(session: &Session, names: &mut HashMap<String, String>) -> Option<(Value, i64)> {
+fn describe(
+    session: &Session,
+    names: &mut HashMap<String, String>,
+    covers: &mut Covers,
+) -> Option<(Value, i64)> {
     let properties = session.TryGetMediaPropertiesAsync().ok()?.get().ok()?;
     let app = text(session.SourceAppUserModelId());
     let title = text(properties.Title());
@@ -219,12 +260,23 @@ fn describe(session: &Session, names: &mut HashMap<String, String>) -> Option<(V
         },
     };
 
+    let artist = text(properties.Artist());
+    let album = text(properties.AlbumTitle());
+    let art = if title.is_empty() {
+        String::new()
+    } else {
+        covers.get(
+            &format!("{app}\u{0}{title}\u{0}{artist}\u{0}{album}"),
+            &properties,
+        )
+    };
     let value = json!({
         "app": app,
         "proc": process,
         "title": title,
-        "artist": text(properties.Artist()),
-        "album": text(properties.AlbumTitle()),
+        "artist": artist,
+        "album": album,
+        "art": art,
         "status": status,
         "type": kind,
         "pos": position,
@@ -252,6 +304,7 @@ pub fn run() -> i32 {
 
     let mut subscriptions: Vec<Subscription> = Vec::new();
     let mut names: HashMap<String, String> = HashMap::new();
+    let mut covers = Covers::default();
     let mut last_signature: Option<String> = None;
     let mut last_written = Instant::now();
     let mut resubscribe = true;
@@ -269,10 +322,11 @@ pub fn run() -> i32 {
         let mut list = Vec::new();
         let mut signature = String::new();
         for subscription in &subscriptions {
-            if let Some((value, stamp)) = describe(&subscription.session, &mut names) {
-                // A seek, pause or play changes the stamp: report it at once.
+            if let Some((value, stamp)) = describe(&subscription.session, &mut names, &mut covers) {
+                // A seek, pause or play changes the stamp: report it at once. So does a
+                // cover arriving after the title.
                 signature.push_str(&format!(
-                    "{}|{}|{}|{}|{}|{}|{}|{}\n",
+                    "{}|{}|{}|{}|{}|{}|{}|{}|{}\n",
                     value["app"],
                     value["title"],
                     value["artist"],
@@ -280,7 +334,8 @@ pub fn run() -> i32 {
                     value["status"],
                     value["type"],
                     value["end"],
-                    stamp
+                    stamp,
+                    value["art"].as_str().map(str::len).unwrap_or(0)
                 ));
                 list.push(value);
             }

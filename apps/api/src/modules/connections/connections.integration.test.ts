@@ -10,6 +10,7 @@ import { registerSession, unregisterSession } from "../../websocket/presence.js"
 import {
   clearListening,
   getListening,
+  getListeningArtwork,
   lookupListening,
   setListening,
 } from "../presence/listening.service.js";
@@ -183,6 +184,49 @@ test("Steam answers that Steam does not vouch for are refused", async () => {
   } finally {
     steam.restore();
     await prisma.user.delete({ where: { id: alice.id } });
+  }
+});
+
+test("a cover is stored once per track and fetched by id", async () => {
+  const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
+  const dj = await makeUser("cover", suffix);
+  // Smallest thing that passes for a JPEG: the start-of-image marker and a few bytes.
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, ...Buffer.from(suffix)]);
+  const artwork = `data:image/jpeg;base64,${jpeg.toString("base64")}`;
+  const track = {
+    appKey: "spotify",
+    appName: "Spotify",
+    title: "La Javanaise",
+    artist: "Serge Gainsbourg",
+    album: "",
+    durationMs: 140_000,
+    positionMs: 1_000,
+    paused: false,
+  };
+  let artworkId: string | null = null;
+  try {
+    const first = await setListening(dj.id, { ...track, artwork });
+    artworkId = first.artworkId;
+    assert.match(artworkId ?? "", /^[a-f0-9]{32}$/);
+    assert.equal(await getListeningArtwork(artworkId!), artwork, "served back as sent");
+
+    const later = await setListening(dj.id, { ...track, positionMs: 30_000 });
+    assert.equal(later.artworkId, artworkId, "updates without a cover keep the track's cover");
+
+    const next = await setListening(dj.id, { ...track, title: "Couleur café" });
+    assert.equal(next.artworkId, null, "a new track without a cover has none");
+
+    const notJpeg = `data:image/jpeg;base64,${Buffer.from("<svg/>").toString("base64")}`;
+    const bad = await setListening(dj.id, { ...track, artwork: notJpeg });
+    assert.equal(bad.artworkId, null, "only real JPEG data is kept");
+
+    const removed = await setListening(dj.id, { ...track, artwork: null });
+    assert.equal(removed.artworkId, null, "null removes the cover");
+  } finally {
+    await redis.del(`orrbit:listening:${dj.id}`);
+    if (artworkId) await redis.del(`orrbit:listening-art:${artworkId}`);
+    await redis.del(`rate:listening-art:${dj.id}`);
+    await prisma.user.delete({ where: { id: dj.id } });
   }
 });
 

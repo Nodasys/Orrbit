@@ -19,6 +19,7 @@ const spotify: MediaSessionSnapshot = {
   isVideo: false,
   positionMs: 1000,
   durationMs: 181000,
+  artwork: "data:image/jpeg;base64,/9j/4AAQ",
 };
 const youtube: MediaSessionSnapshot = {
   ...spotify,
@@ -44,7 +45,13 @@ describe("pickListening", () => {
       durationMs: 181000,
       positionMs: 1000,
       paused: false,
+      artwork: "data:image/jpeg;base64,/9j/4AAQ",
     });
+  });
+
+  test("the cover stays on this computer when covers are switched off", () => {
+    assert.equal(pickListening([spotify], { ...on, listeningShareArtwork: false })?.artwork, null);
+    assert.equal(pickListening([{ ...spotify, artwork: null }], on)?.artwork, null);
   });
 
   test("respects paused players, blocked apps, browsers and videos", () => {
@@ -94,6 +101,7 @@ test("track helpers", () => {
     expiresAt: new Date(0).toISOString(),
     positionMs: 40_000,
     paused: false,
+    artworkId: null,
     receivedAt: 50_000,
   };
   // Counted from when it arrived here, whatever the startedAt clock says.

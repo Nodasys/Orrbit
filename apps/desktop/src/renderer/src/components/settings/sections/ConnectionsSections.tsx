@@ -344,13 +344,22 @@ function DetectedPlayers({
           >
             <span
               className={cn(
-                "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
+                "flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg",
                 app.kind === "music"
                   ? "bg-success/15 text-success"
                   : "bg-bg-hover text-content-muted",
               )}
             >
-              <Icon name={app.kind === "browser" ? "globe" : "music"} size={17} />
+              {session.artwork ? (
+                <img
+                  src={session.artwork}
+                  alt=""
+                  draggable={false}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <Icon name={app.kind === "browser" ? "globe" : "music"} size={17} />
+              )}
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
@@ -416,6 +425,7 @@ function ListeningSection() {
   const choices: ListeningChoices = {
     listeningShareEnabled: machine.listeningShareEnabled === true,
     listeningIgnoreVideos: machine.listeningIgnoreVideos !== false,
+    listeningShareArtwork: machine.listeningShareArtwork !== false,
     listeningApps: machine.listeningApps ?? {},
   };
   const supported = Boolean(bridge) && local.supported;
@@ -443,6 +453,12 @@ function ListeningSection() {
             description={t("listening.ignoreVideosHint")}
             checked={choices.listeningIgnoreVideos}
             onChange={(listeningIgnoreVideos) => void updateMachine({ listeningIgnoreVideos })}
+          />
+          <ToggleRow
+            label={t("listening.shareArtwork")}
+            description={t("listening.shareArtworkHint")}
+            checked={choices.listeningShareArtwork !== false}
+            onChange={(listeningShareArtwork) => void updateMachine({ listeningShareArtwork })}
           />
           <SelectRow
             label={t("listening.whoCanSee")}
