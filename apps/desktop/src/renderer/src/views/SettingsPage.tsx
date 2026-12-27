@@ -45,6 +45,7 @@ const SECTION_ICONS: Record<string, IconName> = {
   "data.storage": "database",
   "data.backups": "archive",
   "data.activity": "history",
+  "data.localSearch": "search",
   "data.crashReports": "activity",
   "data.export": "download",
   "management.members": "team",

@@ -80,6 +80,55 @@ export interface MediaSessionSnapshot {
   artwork: string | null;
 }
 
+/** A message handed to the local core for search. Only what search needs. */
+export interface LocalIndexMessage {
+  id: string;
+  scope: "channel" | "dm" | "thread";
+  /** Channel or conversation id. */
+  scopeId: string;
+  workspaceId: string | null;
+  authorId: string | null;
+  authorName: string;
+  /** Milliseconds since 1970. */
+  createdAt: number;
+  body: string;
+}
+
+export interface LocalSearchQuery {
+  q: string;
+  scope?: LocalIndexMessage["scope"];
+  scopeId?: string;
+  workspaceId?: string;
+  limit?: number;
+}
+
+export interface LocalSearchHit {
+  id: string;
+  scope: LocalIndexMessage["scope"];
+  scopeId: string;
+  workspaceId: string | null;
+  authorId: string | null;
+  authorName: string;
+  createdAt: number;
+  /** Excerpt with matches between \u0002 and \u0003. */
+  snippet: string;
+}
+
+export interface LocalSearchResult {
+  hits: LocalSearchHit[];
+  tookMs: number;
+}
+
+export interface LocalCoreStatus {
+  /** The Rust helper is present on this computer. */
+  available: boolean;
+  enabled: boolean;
+  open: boolean;
+  messages: number;
+  conversations: number;
+  bytes: number;
+}
+
 export interface NowPlayingState {
   /** False off Windows, or when this Windows has no media controls API. */
   supported: boolean;
@@ -189,6 +238,8 @@ export interface MachineSettings {
   listeningIgnoreVideos: boolean;
   /** Send the track's cover along with it. */
   listeningShareArtwork: boolean;
+  /** Keep an encrypted, searchable copy of seen messages on this computer. */
+  localSearchEnabled: boolean;
   /** Player id → allowed. Players not listed fall back to their default. */
   listeningApps: Record<string, boolean>;
   showTray: boolean;

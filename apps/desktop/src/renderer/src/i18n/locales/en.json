@@ -995,7 +995,11 @@
       "file": "Files"
     },
     "short": "Search",
-    "hint": "Search messages, channels and conversations in this workspace."
+    "hint": "Search messages, channels and conversations in this workspace.",
+    "localCategory": "On this computer",
+    "localTook": "{{ms}} ms",
+    "localUnknownAuthor": "Message",
+    "offlineLocal": "The server cannot be reached: these results come from this computer."
   },
   "gif": {
     "search": "Search GIFs",
@@ -1527,7 +1531,8 @@
       "feedbackInbox": "User feedback",
       "connections": "Connections",
       "crashReports": "Crash reports",
-      "desktopHealth": "Application health"
+      "desktopHealth": "Application health",
+      "localSearch": "Local search"
     },
     "security": {
       "changePassword": "Change password",
@@ -3522,5 +3527,30 @@
     "groupsTitle": "Most frequent crashes",
     "groupsDescription": "Identical crashes are grouped. Open one to see where it happened in the code.",
     "lastSeen": "last {{date}}"
+  },
+  "localSearch": {
+    "title": "Local search",
+    "description": "Orrbit keeps an encrypted copy of the messages you have seen on this computer, so search answers instantly, even offline.",
+    "enable": "Search on this computer",
+    "enableHint": "Switching it off deletes the local copy at once.",
+    "indexed": "Indexed",
+    "indexedHint": "In {{conversations}} channels and conversations",
+    "messages_one": "{{formatted}} message",
+    "messages_other": "{{formatted}} messages",
+    "size": "Size on disk",
+    "sizeHint": "Encrypted. The oldest messages make room past 250,000.",
+    "clear": "Clear the local copy",
+    "clearHint": "Messages you open again will be indexed again.",
+    "clearAction": "Clear",
+    "cleared": "Local copy cleared",
+    "howTitle": "How it works",
+    "how": {
+      "speed": "A small engine written in Rust searches thousands of messages in a few milliseconds, ignoring accents and capitals.",
+      "offline": "When the server cannot be reached, search still answers with what this computer knows.",
+      "encrypted": "The copy is encrypted (AES-256) with a key protected by your Windows account. Nothing is written in plain text, the index included.",
+      "private": "It never leaves this computer. Temporary messages are never indexed, and deleted messages are removed."
+    },
+    "unavailableTitle": "Local search is unavailable",
+    "unavailableReason": "This version of Orrbit was installed without its native helper."
   }
 }

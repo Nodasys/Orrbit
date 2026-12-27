@@ -44,6 +44,7 @@ import {
 } from "./sections/FeedbackSections.js";
 import { InstanceMembersRolesSection } from "./sections/InstanceMembersRolesSection.js";
 import { KeyboardShortcutsSection } from "./sections/KeyboardShortcutsSection.js";
+import { LocalSearchSection } from "./sections/LocalSearchSection.js";
 import { WorkspacesSection } from "./sections/WorkspaceSections.js";
 
 function UnknownSection({ sectionId }: { sectionId: string }) {
@@ -106,6 +107,8 @@ export function renderSettingsSection(sectionId: string): ReactNode {
       return <FeedbackInboxSection />;
     case "management.desktopHealth":
       return <DesktopHealthSection />;
+    case "data.localSearch":
+      return <LocalSearchSection />;
     case "data.crashReports":
       return <CrashReportsSection />;
     case "management.diagnostics":

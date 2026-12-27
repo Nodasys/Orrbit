@@ -26,6 +26,10 @@ import type {
   E2eeFoundationStatus,
   GlobalShortcutStatus,
   InstanceConnectionSettings,
+  LocalCoreStatus,
+  LocalIndexMessage,
+  LocalSearchQuery,
+  LocalSearchResult,
   MachineSettings,
   NowPlayingState,
   OfflineAccountState,
@@ -210,6 +214,17 @@ export interface OrrbitBridgeApi {
     /** Older builds do not have these. */
     getActivity?: () => Promise<"active" | "idle">;
     subscribeActivity?: (listener: (level: "active" | "idle") => void) => () => void;
+  };
+  /** Older builds do not have it. */
+  localCore?: {
+    status: () => Promise<LocalCoreStatus>;
+    open: (account: { instance: string; userId: string } | null) => Promise<LocalCoreStatus>;
+    index: (messages: LocalIndexMessage[]) => Promise<number>;
+    remove: (ids: string[]) => Promise<number>;
+    search: (query: LocalSearchQuery) => Promise<LocalSearchResult>;
+    refresh: () => Promise<LocalCoreStatus>;
+    clear: () => Promise<LocalCoreStatus>;
+    subscribe: (listener: (status: LocalCoreStatus) => void) => () => void;
   };
   /** Older builds do not have it. */
   crashReports?: {

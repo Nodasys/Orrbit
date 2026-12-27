@@ -10,6 +10,7 @@ import {
   EXTERNAL_LINK_CHANNELS,
   GLOBAL_SHORTCUT_CHANNELS,
   INSTANCE_CONNECTION_CHANNELS,
+  LOCAL_CORE_CHANNELS,
   MACHINE_CHANNELS,
   MEDIA_CHANNELS,
   NOW_PLAYING_CHANNELS,
@@ -41,6 +42,10 @@ import type {
   E2eeFoundationStatus,
   GlobalShortcutStatus,
   InstanceConnectionSettings,
+  LocalCoreStatus,
+  LocalIndexMessage,
+  LocalSearchQuery,
+  LocalSearchResult,
   MachineSettings,
   NowPlayingState,
   OfflineAccountState,
@@ -295,6 +300,24 @@ const api = {
         listener(level);
       ipcRenderer.on(PRESENCE_IDLE_CHANNELS.CHANGED, handler);
       return () => ipcRenderer.removeListener(PRESENCE_IDLE_CHANNELS.CHANGED, handler);
+    },
+  },
+  localCore: {
+    status: (): Promise<LocalCoreStatus> => ipcRenderer.invoke(LOCAL_CORE_CHANNELS.STATUS),
+    open: (account: { instance: string; userId: string } | null): Promise<LocalCoreStatus> =>
+      ipcRenderer.invoke(LOCAL_CORE_CHANNELS.OPEN, account),
+    index: (messages: LocalIndexMessage[]): Promise<number> =>
+      ipcRenderer.invoke(LOCAL_CORE_CHANNELS.INDEX, messages),
+    remove: (ids: string[]): Promise<number> => ipcRenderer.invoke(LOCAL_CORE_CHANNELS.REMOVE, ids),
+    search: (query: LocalSearchQuery): Promise<LocalSearchResult> =>
+      ipcRenderer.invoke(LOCAL_CORE_CHANNELS.SEARCH, query),
+    refresh: (): Promise<LocalCoreStatus> => ipcRenderer.invoke(LOCAL_CORE_CHANNELS.REFRESH),
+    clear: (): Promise<LocalCoreStatus> => ipcRenderer.invoke(LOCAL_CORE_CHANNELS.CLEAR),
+    subscribe: (listener: (status: LocalCoreStatus) => void): (() => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, status: LocalCoreStatus) =>
+        listener(status);
+      ipcRenderer.on(LOCAL_CORE_CHANNELS.CHANGED, handler);
+      return () => ipcRenderer.removeListener(LOCAL_CORE_CHANNELS.CHANGED, handler);
     },
   },
   crashReports: {

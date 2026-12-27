@@ -995,7 +995,11 @@
       "file": "Fichiers"
     },
     "short": "Rechercher",
-    "hint": "Recherchez des messages, des canaux et des conversations dans cet espace de travail."
+    "hint": "Recherchez des messages, des canaux et des conversations dans cet espace de travail.",
+    "localCategory": "Sur cet ordinateur",
+    "localTook": "{{ms}} ms",
+    "localUnknownAuthor": "Message",
+    "offlineLocal": "Le serveur est injoignable : ces résultats viennent de cet ordinateur."
   },
   "gif": {
     "search": "Rechercher des GIF",
@@ -1527,7 +1531,8 @@
       "feedbackInbox": "Retours des utilisateurs",
       "connections": "Connexions",
       "crashReports": "Rapports de plantage",
-      "desktopHealth": "Santé de l'application"
+      "desktopHealth": "Santé de l'application",
+      "localSearch": "Recherche locale"
     },
     "security": {
       "changePassword": "Changer le mot de passe",
@@ -3522,5 +3527,30 @@
     "groupsTitle": "Plantages les plus fréquents",
     "groupsDescription": "Les plantages identiques sont regroupés. Ouvrez-en un pour voir où il s'est produit dans le code.",
     "lastSeen": "dernier le {{date}}"
+  },
+  "localSearch": {
+    "title": "Recherche locale",
+    "description": "Orrbit garde sur cet ordinateur une copie chiffrée des messages que vous avez vus, pour une recherche instantanée, même hors ligne.",
+    "enable": "Recherche sur cet ordinateur",
+    "enableHint": "La désactiver supprime aussitôt la copie locale.",
+    "indexed": "Indexé",
+    "indexedHint": "Dans {{conversations}} salons et conversations",
+    "messages_one": "{{formatted}} message",
+    "messages_other": "{{formatted}} messages",
+    "size": "Taille sur le disque",
+    "sizeHint": "Chiffrée. Au-delà de 250 000 messages, les plus anciens laissent la place.",
+    "clear": "Effacer la copie locale",
+    "clearHint": "Les messages que vous rouvrirez seront de nouveau indexés.",
+    "clearAction": "Effacer",
+    "cleared": "Copie locale effacée",
+    "howTitle": "Comment ça marche",
+    "how": {
+      "speed": "Un petit moteur écrit en Rust parcourt des milliers de messages en quelques millisecondes, sans tenir compte des accents ni des majuscules.",
+      "offline": "Quand le serveur est injoignable, la recherche répond quand même avec ce que cet ordinateur connaît.",
+      "encrypted": "La copie est chiffrée (AES-256) avec une clé protégée par votre compte Windows. Rien n'est écrit en clair, index compris.",
+      "private": "Elle ne quitte jamais cet ordinateur. Les messages éphémères ne sont jamais indexés, et les messages supprimés en sont retirés."
+    },
+    "unavailableTitle": "La recherche locale n'est pas disponible",
+    "unavailableReason": "Cette version d'Orrbit a été installée sans son module natif."
   }
 }

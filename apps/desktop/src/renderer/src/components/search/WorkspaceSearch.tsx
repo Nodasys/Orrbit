@@ -1,10 +1,12 @@
 import type { WorkspaceSearchHitDTO } from "@orrbit/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { LocalSearchHit } from "../../../../preload/bridge-types.js";
 import { pushDismissHandler } from "../../commands/dismiss.js";
 import { useShortcutLabel } from "../../commands/search.js";
 import { api } from "../../lib/api.js";
 import { cn } from "../../lib/cn.js";
+import { snippetParts } from "../../lib/local-index.js";
 import { useChatStore } from "../../store/chat.js";
 import { useConversationStore } from "../../store/conversations.js";
 import { useMessageUiStore } from "../../store/messageUi.js";
@@ -13,6 +15,27 @@ import { Icon } from "../ui/Icons.js";
 import { Spinner } from "../ui/Spinner.js";
 
 const RECENT_KEY = "orrbit:recent-searches";
+/** The local core answers in milliseconds: barely wait for typing to pause. */
+const LOCAL_DEBOUNCE_MS = 40;
+
+/** A server hit, or a message found by the local core (with its highlighted excerpt). */
+type DisplayHit = WorkspaceSearchHitDTO & { local?: LocalSearchHit };
+
+function Snippet({ text }: { text: string }) {
+  return (
+    <>
+      {snippetParts(text).map((part, index) =>
+        part.match ? (
+          <mark key={index} className="rounded-sm bg-brand/20 px-0.5 text-content">
+            {part.text}
+          </mark>
+        ) : (
+          <span key={index}>{part.text}</span>
+        ),
+      )}
+    </>
+  );
+}
 
 function loadRecent(): string[] {
   try {
@@ -69,6 +92,9 @@ export function WorkspaceSearchDialog() {
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<WorkspaceSearchHitDTO[]>([]);
   const [loading, setLoading] = useState(false);
+  const [serverFailed, setServerFailed] = useState(false);
+  const [local, setLocal] = useState<{ hits: LocalSearchHit[]; tookMs: number } | null>(null);
+  const channels = useChatStore((s) => s.channels);
   const [recent, setRecent] = useState<string[]>(loadRecent);
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -89,33 +115,91 @@ export function WorkspaceSearchDialog() {
   useEffect(() => {
     if (!open || !workspaceId || query.trim().length < 2) {
       setHits([]);
+      setServerFailed(false);
       return;
     }
     const timer = window.setTimeout(() => {
       setLoading(true);
       void api
         .searchWorkspace(workspaceId, { q: query.trim(), limit: 20 })
-        .then((result) => setHits(result.hits))
-        .catch(() => setHits([]))
+        .then((result) => {
+          setHits(result.hits);
+          setServerFailed(false);
+        })
+        .catch(() => {
+          // Offline or unreachable: what this computer found still shows.
+          setHits([]);
+          setServerFailed(true);
+        })
         .finally(() => setLoading(false));
     }, 250);
     return () => window.clearTimeout(timer);
   }, [open, workspaceId, query]);
 
+  // The local core (Rust, on this computer): instant, and works offline.
+  useEffect(() => {
+    const core = window.orrbit?.localCore;
+    if (!open || !workspaceId || !core || query.trim().length < 2) {
+      setLocal(null);
+      return;
+    }
+    let alive = true;
+    const timer = window.setTimeout(() => {
+      void core
+        .search({ q: query.trim(), workspaceId, limit: 20 })
+        .then((result) => {
+          if (alive) setLocal(result);
+        })
+        .catch(() => {
+          if (alive) setLocal(null);
+        });
+    }, LOCAL_DEBOUNCE_MS);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [open, workspaceId, query]);
+
+  const channelNames = useMemo(
+    () => new Map(channels.map((channel) => [channel.id, channel.name])),
+    [channels],
+  );
+
+  /** Server hits first; then what only this computer knows (older pages, offline). */
+  const flatHits = useMemo<DisplayHit[]>(() => {
+    const known = new Set(hits.map((hit) => hit.messageId).filter(Boolean));
+    const localOnly: DisplayHit[] = (local?.hits ?? [])
+      .filter((hit) => !known.has(hit.id))
+      .map((hit) => ({
+        id: `local-${hit.id}`,
+        type: "message",
+        title: hit.authorName || t("search.localUnknownAuthor"),
+        subtitle: channelNames.has(hit.scopeId) ? `#${channelNames.get(hit.scopeId)}` : null,
+        excerpt: null,
+        channelId: hit.scope === "dm" ? null : hit.scopeId,
+        channelName: channelNames.get(hit.scopeId) ?? null,
+        conversationId: hit.scope === "dm" ? hit.scopeId : null,
+        messageId: hit.id,
+        url: null,
+        authorName: hit.authorName,
+        createdAt: new Date(hit.createdAt).toISOString(),
+        local: hit,
+      }));
+    return [...hits, ...localOnly];
+  }, [hits, local, channelNames, t]);
+
   const grouped = useMemo(() => {
-    const groups = new Map<string, WorkspaceSearchHitDTO[]>();
-    for (const hit of hits) {
-      const key = hit.type;
+    const groups = new Map<string, DisplayHit[]>();
+    for (const hit of flatHits) {
+      const key = hit.local ? "local" : hit.type;
       const list = groups.get(key) ?? [];
       list.push(hit);
       groups.set(key, list);
     }
     return groups;
-  }, [hits]);
+  }, [flatHits]);
 
-  const flatHits = hits;
-
-  const openHit = async (hit: WorkspaceSearchHitDTO) => {
+  const openHit = async (hit: DisplayHit) => {
     saveRecent(query);
     setRecent(loadRecent());
     setOpen(false);
@@ -219,13 +303,27 @@ export function WorkspaceSearchDialog() {
                   ))}
                 </div>
               )}
-              {!loading && query.trim().length >= 2 && hits.length === 0 && (
+              {serverFailed && query.trim().length >= 2 && (
+                <p className="mx-2 mb-2 flex items-center gap-2 rounded-lg bg-warning/10 px-3 py-2 text-xs text-content-muted">
+                  <Icon name="wifiOff" size={13} className="shrink-0 text-warning" />
+                  {t("search.offlineLocal")}
+                </p>
+              )}
+              {!loading && query.trim().length >= 2 && flatHits.length === 0 && (
                 <p className="px-3 py-6 text-sm text-content-muted">{t("search.noResults")}</p>
               )}
               {[...grouped.entries()].map(([type, items]) => (
                 <div key={type} className="mb-2">
-                  <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-content-faint">
-                    {t(`search.category.${type}`, { defaultValue: type })}
+                  <p className="flex items-center gap-1.5 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-content-faint">
+                    {type === "local" && <Icon name="spark" size={11} className="text-brand" />}
+                    {type === "local"
+                      ? t("search.localCategory")
+                      : t(`search.category.${type}`, { defaultValue: type })}
+                    {type === "local" && local && (
+                      <span className="font-normal normal-case tracking-normal">
+                        · {t("search.localTook", { ms: Math.max(1, Math.round(local.tookMs)) })}
+                      </span>
+                    )}
                   </p>
                   {items.map((hit) => {
                     const index = flatHits.findIndex(
@@ -246,10 +344,16 @@ export function WorkspaceSearchDialog() {
                         {hit.subtitle && (
                           <span className="text-xs text-content-faint">{hit.subtitle}</span>
                         )}
-                        {hit.excerpt && (
+                        {hit.local ? (
                           <span className="mt-0.5 line-clamp-2 text-xs text-content-muted">
-                            {hit.excerpt}
+                            <Snippet text={hit.local.snippet} />
                           </span>
+                        ) : (
+                          hit.excerpt && (
+                            <span className="mt-0.5 line-clamp-2 text-xs text-content-muted">
+                              {hit.excerpt}
+                            </span>
+                          )
                         )}
                       </button>
                     );

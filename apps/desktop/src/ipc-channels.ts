@@ -42,6 +42,17 @@ export const DESKTOP_HEALTH_CHANNELS = {
   CHANGED: "desktop-health:changed",
 } as const;
 
+export const LOCAL_CORE_CHANNELS = {
+  STATUS: "local-core:status",
+  OPEN: "local-core:open",
+  INDEX: "local-core:index",
+  REMOVE: "local-core:remove",
+  SEARCH: "local-core:search",
+  REFRESH: "local-core:refresh",
+  CLEAR: "local-core:clear",
+  CHANGED: "local-core:changed",
+} as const;
+
 export const EXTERNAL_LINK_CHANNELS = {
   OPEN: "orrbit:open-external-url",
 } as const;

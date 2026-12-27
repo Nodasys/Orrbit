@@ -157,6 +157,12 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
     keywords: ["audit", "login", "security", "history"],
   },
   {
+    id: "data.localSearch",
+    category: "data",
+    labelKey: "settings.nav.localSearch",
+    keywords: ["search", "index", "offline", "rust", "recherche", "hors ligne"],
+  },
+  {
     id: "data.crashReports",
     category: "data",
     labelKey: "settings.nav.crashReports",

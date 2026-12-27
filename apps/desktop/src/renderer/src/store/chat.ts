@@ -355,6 +355,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
       const onDeleted = (payload: { channelId: string; messageId: string }) => {
         if (!isActive()) return;
+        // Deleted for everyone: the local search copy goes too.
+        void window.orrbit?.localCore?.remove([payload.messageId]).catch(() => undefined);
         set((state) => {
           const existing = state.messagesByChannel[payload.channelId];
           if (!existing) return state;

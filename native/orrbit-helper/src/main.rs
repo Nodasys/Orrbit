@@ -8,12 +8,13 @@
 mod artwork;
 mod delta;
 mod delta_cli;
+mod local_core;
 #[cfg(windows)]
 mod media;
 
 use std::io::Read;
 
-const USAGE: &str = "usage: orrbit-helper media [--exit-with-stdin]\n       orrbit-helper delta <index|plan|build|apply> --key value ...\n       orrbit-helper --version";
+const USAGE: &str = "usage: orrbit-helper media [--exit-with-stdin]\n       orrbit-helper delta <index|plan|build|apply> --key value ...\n       orrbit-helper core (JSON lines on stdin)\n       orrbit-helper --version";
 
 /// When the app goes away (even if it crashes), its end of our stdin closes.
 fn exit_when_stdin_closes() {
@@ -41,6 +42,7 @@ fn main() {
         #[cfg(not(windows))]
         Some("media") => std::process::exit(3),
         Some("delta") => std::process::exit(delta_cli::run(&args[1..])),
+        Some("core") => std::process::exit(local_core::run()),
         _ => {
             eprintln!("{USAGE}");
             std::process::exit(2);

@@ -65,6 +65,7 @@ import {
   readInstanceConnectionSettings,
   registerInstanceConnectionHandlers,
 } from "./instance-connection.js";
+import { disposeLocalCore, registerLocalCore } from "./local-core.js";
 import { readMachineSettings, registerMachineSettingsHandlers } from "./machine-settings.js";
 import { registerMediaSecurity } from "./media-security.js";
 import { pinActiveInstanceToReachableIpv4, rendererDevUrl } from "./network-address.js";
@@ -383,6 +384,10 @@ app.whenReady().then(async () => {
   ipcMain.handle(GLOBAL_SHORTCUT_CHANNELS.GET, () => getGlobalShortcutStatus());
   registerGlobalShortcut(machineSettings, () => mainWindow ?? createWindow(icon));
   registerNowPlaying(ipcMain, machineSettings, () => mainWindow);
+  registerLocalCore(ipcMain, {
+    getWindow: () => mainWindow,
+    enabled: machineSettings.localSearchEnabled !== false,
+  });
   diagnosticLog("info", "desktop-ready", {
     hardwareAcceleration: machineSettings.hardwareAcceleration,
   });
@@ -406,6 +411,7 @@ app.on("will-quit", () => {
   disposeNowPlaying();
   disposePresenceIdle();
   disposeDesktopHealth();
+  disposeLocalCore();
   disposeAppActivityHandlers();
   setDesktopUpdateProgressReporter(null);
   desktopIntegration?.destroy();

@@ -10,6 +10,7 @@ import { useDesktopIntegration } from "./hooks/useDesktopIntegration.js";
 import { flushPendingActivation, handleActivation } from "./lib/activation-router.js";
 import { connectionManager } from "./lib/connection-manager.js";
 import { hydrateFeatureFlags, subscribeFeatureFlags } from "./lib/feature-flags.js";
+import { startLocalIndexer } from "./lib/local-index.js";
 import { offlineAccountId } from "./lib/offline-account.js";
 import { outbox } from "./lib/outbox.js";
 import type { StartupStage } from "./lib/startup-control.js";
@@ -296,6 +297,7 @@ function AuthenticatedRuntime() {
   useEffect(() => initializeVoice(), [initializeVoice]);
   useEffect(() => ensurePresenceSocketBinding(), []);
   useEffect(() => startListeningPublisher(), []);
+  useEffect(() => startLocalIndexer(), []);
 
   // Channel/conversation binders stay mounted while Settings is open so realtime is not dropped.
   useEffect(() => {
