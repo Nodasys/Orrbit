@@ -1,3 +1,20 @@
+; Orrbit's native helper (media controls, local search, delta updates) stops when Orrbit
+; closes, the local search saving first. Should one still run, its file could not be
+; replaced: give it a moment, then stop it (its saves are atomic, nothing is lost).
+!macro stopOrrbitHelpers
+  Sleep 1000
+  nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM orrbit-helper.exe'
+  Pop $0
+!macroend
+
+!macro customInit
+  !insertmacro stopOrrbitHelpers
+!macroend
+
+!macro customUnInit
+  !insertmacro stopOrrbitHelpers
+!macroend
+
 !macro customInstall
   WriteRegStr SHCTX "Software\Classes\orrbit" "" "URL:Orrbit Protocol"
   WriteRegStr SHCTX "Software\Classes\orrbit" "URL Protocol" ""
