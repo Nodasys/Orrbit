@@ -504,3 +504,25 @@ test("with the server down, a restart shows the conversation this computer kept"
   await openGeneral(page);
   await page.getByText(sentText).waitFor({ timeout: 30_000 });
 });
+
+test("a message deleted while the app was closed leaves the kept conversation", {
+  skip,
+  timeout: 180_000,
+}, async () => {
+  assert.ok(sentText, "the first test sent a message");
+  await quit();
+  await startApi();
+  // Deleted for everyone while this computer was away: its kept copy still has it.
+  const deleted = await prisma.message.updateMany({
+    where: { authorId: userId, deletedAt: null },
+    data: { deletedAt: new Date() },
+  });
+  assert.equal(deleted.count, 1);
+  const page = await launch();
+  await openGeneral(page);
+  await waitFor(
+    async () => ((await page.getByText(sentText).count()) === 0 ? true : null),
+    "the deleted message to go",
+    30_000,
+  );
+});

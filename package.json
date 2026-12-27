@@ -72,7 +72,7 @@
     "test:desktop-health": "node --import tsx --import ./apps/api/src/tests/test-lifecycle.ts --test apps/api/src/modules/desktop-health/desktop-health.integration.test.ts",
     "test:feedback": "node --import tsx --import ./apps/api/src/tests/test-lifecycle.ts --test apps/api/src/modules/feedback/feedback.integration.test.ts",
     "test:native": "cargo test --release --locked --manifest-path native/orrbit-helper/Cargo.toml",
-    "test:local-core": "node --import tsx --test apps/desktop/src/main/local-core-core.test.ts apps/desktop/src/renderer/src/lib/local-index.test.ts apps/desktop/src/renderer/src/lib/local-cache.test.ts",
+    "test:local-core": "node --import tsx --test apps/desktop/src/main/local-core-core.test.ts apps/desktop/src/renderer/src/lib/local-index.test.ts apps/desktop/src/renderer/src/lib/local-cache.test.ts apps/desktop/src/renderer/src/lib/reconcile-page.test.ts",
     "test:now-playing": "node --import tsx --test apps/desktop/src/main/now-playing-core.test.ts apps/desktop/src/renderer/src/lib/media-apps.test.ts apps/desktop/src/renderer/src/lib/listening.test.ts",
     "build:web": "npm run build --workspace @orrbit/shared && npm run build:web --workspace @orrbit/desktop",
     "test:web-session": "node --import tsx --import ./apps/api/src/tests/test-lifecycle.ts --test apps/api/src/modules/auth/web-session.integration.test.ts",

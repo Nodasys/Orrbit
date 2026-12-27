@@ -22,6 +22,7 @@ import {
   writeCachedRows,
 } from "../lib/local-cache.js";
 import { type OutboxEvent, outbox } from "../lib/outbox.js";
+import { reconcileWithLatestPage } from "../lib/reconcile-page.js";
 import { socketManager } from "../lib/socket.js";
 import { getUserFacingErrorMessage } from "../lib/user-facing-error.js";
 import { useAuthStore } from "./auth.js";
@@ -685,9 +686,20 @@ export const useChatStore = create<ChatState>((set, get) => ({
         if (state.requestGenerationsByChannel[channelId] !== nextGen) return state;
 
         // A page of history left by a jump would leave a gap before the latest page: drop it.
+        // Messages deleted while the app was closed go (the kept copy still had them).
         const existing = state.historyWindowByChannel[channelId]
           ? []
-          : (state.messagesByChannel[channelId] ?? []);
+          : reconcileWithLatestPage(
+              state.messagesByChannel[channelId] ?? [],
+              page.messages,
+              page.hasMore,
+              {
+                pending: (item) =>
+                  Boolean(item.clientTempId) ||
+                  (item.deliveryState !== undefined && item.deliveryState !== "sent"),
+                outsidePage: (item) => Boolean(item.parentId),
+              },
+            );
         const mergedMessages = mergeChannelMessages(
           existing,
           page.messages.map(normalizeMessageForStore),
